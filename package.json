@@ -20,6 +20,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check:public": "node scripts/check-public.mjs",
+    "hooks": "node scripts/hooks.mjs",
     "bump": "node scripts/bump.mjs"
   },
   "devDependencies": {

@@ -16,7 +16,8 @@ This repo is public. Nothing private goes into a tracked file, a commit message 
 
 - No local paths, real names, email addresses, private project names, server addresses, IPs, tokens or passwords. Samples use invented players and `example.org`.
 - Private notes and paths live in `CLAUDE.local.md`, private terms in `internal-terms.local`, secrets in `.env`. All three are gitignored, never force-add them.
-- Run `npm run check:public` before every commit, the pre-commit hook does too. Fix what it finds, never bypass it with `--no-verify`.
+- `npm run hooks` once per clone: from then on every commit, its message and every push are checked. Cherry-pick and fast-forward check nothing, only the push does. `npm run check:public` checks by hand. Fix what it finds, never bypass it with `--no-verify`.
+- `internal-terms.local` lies in the main checkout only, its worktrees use it too. Without it the check fails, except on GitHub.
 - The app itself loads nothing from other hosts: fonts, icons and logos ship with it.
 
 ## Done means proven
