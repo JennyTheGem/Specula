@@ -136,7 +136,6 @@
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Admin flag on the account, moderator and helper per server, checked on every call. A form that is a minute old must not give back a role that another admin just took: today it does, even the admin role.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-27T20:50:41.075Z",
       "size": "L",
       "pointers": {
         "how": [
@@ -156,7 +155,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "note": "On main since 2026-12-28 (0.16.57): sign in, sessions, rights on every call, accounts, handing over. Left: the password question for every new account and every set password, single servers instead of all roles at once in a change, the Minecraft name, the setup, and the real pages."
     },
     {
       "id": "server-start-stop-restart-with-live-console-rcon",
@@ -889,10 +889,9 @@
       "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-27T20:50:45.071Z",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "note": "Backend part done 2026-12-27: it refuses to start open without https unless ALLOW_PLAIN_HTTP=yes. Left: the warning in the app, comes with the real pages."
     },
     {
@@ -2336,7 +2335,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "note": "On main since 2026-12-28 (0.16.57): the table, writing for everything the backend can do so far, reading with filters, 90 days. Left: counts for failed sign ins, wrong passwords in an open session, filter by id, the new role in the entry, and rules for commands and reasons."
     },
     {
       "id": "github-settings-that-are-still-open",
@@ -2360,6 +2360,25 @@
         "check": [
           "A force push to main and moving a tag v* are refused.",
           "A commit that changes only goals.json starts the small check, and a local path in it turns it red."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "one-account-cannot-block-the-password-checks-of",
+      "section": 1,
+      "title": "One account cannot block the password checks of everyone else",
+      "body": "Seen on 2026-12-27: a helper with 14 open sessions sends the own right password again and again. That fills the queue for known people, and every password question of the owner answers 503 busy, also the sign in from a known browser.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "At most one password check at a time for each account, over all its sessions and known browsers, in backend/src/auth/limits.ts."
+        ],
+        "check": [
+          "14 sessions of a helper confirm without a pause: the owner's password question and sign in still work every time."
         ]
       },
       "created": "2026-12-28",

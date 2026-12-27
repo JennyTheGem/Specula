@@ -15,7 +15,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, owner account) (next)
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
-- `auth-jwt-cookie-bcrypt-per-server-roles-admin` Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server (now, working on)
+- `auth-jwt-cookie-bcrypt-per-server-roles-admin` Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server (now)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (next)
 - `online-offline-player-count-via-rcon-polling` Online/offline + player count via RCON polling (`list uuids`) (next)
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (next)
@@ -33,7 +33,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next)
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (now)
-- `no-passwords-over-plain-http` No passwords over plain HTTP (now, working on)
+- `no-passwords-over-plain-http` No passwords over plain HTTP (now)
 - `locked-down-containers` Locked down containers, and only a small helper talks to Docker (next)
 - `security-check-before-the-first-release` Security check before the first release: eight things tried on a fresh VPS (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
@@ -62,6 +62,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `ops-management` See who is an operator in the game, and take it away (next)
 - `admin-action-audit-log` Backend: the activity log (now)
 - `github-settings-that-are-still-open` GitHub settings that are still open (now)
+- `one-account-cannot-block-the-password-checks-of` One account cannot block the password checks of everyone else (now)
 
 ## 2. Phase 2: Hosting panel expansion
 
