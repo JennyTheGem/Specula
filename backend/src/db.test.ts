@@ -36,6 +36,27 @@ test("a failing migration changes nothing", () => {
   expect(db.prepare("SELECT count(*) FROM sqlite_master").pluck().get()).toBe(0);
 });
 
+test("a step that builds a table new keeps the rows that point to it", () => {
+  const db = empty();
+  const first = "CREATE TABLE a (id INTEGER PRIMARY KEY) STRICT; CREATE TABLE b (a INTEGER REFERENCES a (id) ON DELETE CASCADE) STRICT; INSERT INTO a VALUES (1); INSERT INTO b VALUES (1)";
+  migrate(db, [first]);
+  const rebuilt = "CREATE TABLE next (id INTEGER PRIMARY KEY, name TEXT) STRICT; INSERT INTO next SELECT id, 'x' FROM a; DROP TABLE a; ALTER TABLE next RENAME TO a";
+  migrate(db, [first, rebuilt]);
+  expect([version(db), all(db, "a"), all(db, "b")]).toEqual([2, 1, 1]);
+  // Afterwards they are watched again.
+  expect(() => db.exec("INSERT INTO b VALUES (7)")).toThrow(/constraint/);
+  db.exec("DELETE FROM a");
+  expect(all(db, "b")).toBe(0);
+});
+
+test("a step that leaves a row pointing to nothing changes nothing", () => {
+  const db = empty();
+  const first = "CREATE TABLE a (id INTEGER PRIMARY KEY) STRICT; CREATE TABLE b (a INTEGER REFERENCES a (id)) STRICT; INSERT INTO a VALUES (1); INSERT INTO b VALUES (1)";
+  migrate(db, [first]);
+  expect(() => migrate(db, [first, "DELETE FROM a"])).toThrow(/b points to a/);
+  expect([version(db), all(db, "a"), db.pragma("foreign_keys", { simple: true })]).toEqual([1, 1, 1]);
+});
+
 test("refuses a database from a newer Specula", () => {
   const db = empty();
   db.pragma("user_version = 5");

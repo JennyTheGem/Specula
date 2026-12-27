@@ -115,11 +115,21 @@ function ready(db: Db, work: (db: Db) => void) {
   return db;
 }
 
+/** Runs the steps that are new, all or none. Foreign keys are off meanwhile, or building a table new would delete every row that points to it. So a step deletes such rows itself: one that points to nothing afterwards undoes everything. */
 export function migrate(db: Db, steps: string[]) {
   const version = db.pragma("user_version", { simple: true }) as number;
   if (version > steps.length) throw new Error(`Database is at version ${version}, this Specula only knows ${steps.length}. Update Specula.`);
-  db.transaction(() => {
-    for (const sql of steps.slice(version)) db.exec(sql);
-    db.pragma(`user_version = ${steps.length}`);
-  })();
+  if (version === steps.length) return;
+  // Inside a transaction it would do nothing.
+  db.pragma("foreign_keys = OFF");
+  try {
+    db.transaction(() => {
+      for (const sql of steps.slice(version)) db.exec(sql);
+      const [lost] = db.pragma("foreign_key_check") as { table: string; parent: string }[];
+      if (lost) throw new Error(`The update of the database failed: a row of ${lost.table} points to ${lost.parent}, but to nothing there.`);
+      db.pragma(`user_version = ${steps.length}`);
+    })();
+  } finally {
+    db.pragma("foreign_keys = ON");
+  }
 }
