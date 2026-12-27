@@ -133,7 +133,7 @@ test("the dev tools switch the role, open any page and stay there on the whiteli
   await screen.findByLabelText("Password");
   // An admin's page from the sign in page.
   press("Accounts");
-  await screen.findByRole("heading", { name: "Accounts" });
+  await screen.findByRole("region", { name: "Accounts" });
   const again = panel.getByRole("button", { name: "Password needed again" });
   expect([passwordNeeded(), again.getAttribute("aria-disabled")]).toEqual([false, null]);
   press("Password needed again");

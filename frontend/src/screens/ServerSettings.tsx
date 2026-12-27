@@ -2,14 +2,12 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
 
-import { attempt } from "../actions";
-import { api, type Server, type ServerSettings as Settings, type SettingsChanges, type SetupInfo } from "../api";
+import type { Server, ServerSettings as Settings, SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
 import Alert from "../components/beyond/primitives/alert";
 import Skeleton from "../components/beyond/primitives/skeleton";
-import { toast } from "../components/beyond/primitives/toast";
 import { useDiscord } from "../components/discord/useDiscord";
 import GeneralSettings from "../components/GeneralSettings";
 import RestartNotice from "../components/RestartNotice";
@@ -17,7 +15,6 @@ import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import AnnounceSection from "../components/settings/AnnounceSection";
 import BackupsSection from "../components/settings/BackupsSection";
-import DiscordSection from "../components/settings/DiscordSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import JoinPageSection from "../components/settings/JoinPageSection";
@@ -30,7 +27,8 @@ import ScheduleSection from "../components/settings/ScheduleSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
 import StatusPageSection from "../components/settings/StatusPageSection";
 import { areJobs } from "../schedule";
-import { differing, isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
+import { isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
+import { useSavedSettings, useSettingsDraft } from "../settingsDraft";
 import { TABS, type Tab } from "../settingsTabs";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
@@ -40,28 +38,16 @@ const useTab = () => {
   return { tab: TABS.find(({ path }) => path === tab) ?? TABS[0], known: TABS.some(({ path }) => path === tab) };
 };
 
-// Spaces in front of a message centre it in Minecraft's list.
-const tidied = (key: string, value: unknown) => (typeof value !== "string" ? value : key.startsWith("message") ? value.trimEnd() : value.trim());
-
-/** What gets sent: only the sections and fields that someone changed. */
-function changesOf(draft: SettingsChanges, saved: Settings): SettingsChanges {
-  const sections = (Object.keys(draft) as (keyof Settings)[]).map((section) => {
-    const tidy = Object.entries(draft[section] ?? {}).map(([key, value]) => [key, tidied(key, value)]);
-    return [section, differing<object>(Object.fromEntries(tidy), saved[section])] as const;
-  });
-  return Object.fromEntries(sections.filter(([, fields]) => Object.keys(fields).length > 0));
-}
-
 type FormProps = { server: Server; host: SetupInfo; saved: Settings; onSaved: (settings: Settings) => void };
 
 function Form({ server, host, saved, onSaved }: FormProps) {
   const { t } = useTranslation();
   const { id } = server;
   const form = useRef<HTMLFormElement>(null);
-  // Only what someone changed. Everything else follows the saved values.
-  const [draft, setDraft] = useState<SettingsChanges>({});
+  const { changes, changed, busy, edit, send, discard, valuesOf, holds } = useSettingsDraft(id, saved, onSaved);
   const navigate = useNavigate();
   const base = `/servers/${id}/settings`;
+  const to = (path: Tab["path"]) => (path ? `${base}/${path}` : base);
   const { tab } = useTab();
   const [seen, setSeen] = useState(tab);
   // The tabs that show what is wrong: once they are left, or all of them after a try to save.
@@ -72,14 +58,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   }
   const [openPages, setOpenPages] = useState<string[]>([]);
   const findsWrong = useRef(false);
-  const [busy, setBusy] = useState(false);
   const servers = useStore((s) => s.servers);
-  const { bot, failed: botFailed } = useDiscord();
+  const { bot } = useDiscord();
   // Until the bot is there nothing says it is missing.
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
-  const changes = changesOf(draft, saved);
-  const changed = Object.keys(changes).length > 0;
   const { name, address } = changes.general ?? {};
   const wrongName = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
   const errors: { [Section in keyof Settings]: { [Key in keyof Settings[Section]]?: string } } = {
@@ -111,13 +94,6 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     requestAnimationFrame(show);
   });
 
-  const edit = <Section extends keyof Settings>(section: Section, patch: Partial<Settings[Section]>) =>
-    setDraft((now) => {
-      const fields = { ...now[section], ...patch };
-      // Back at the saved value is not a change. During a save that value is about to be another one.
-      return { ...now, [section]: busy ? fields : differing<Settings[Section]>(fields, saved[section]) };
-    });
-
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy || !changed) return;
@@ -125,20 +101,8 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     findsWrong.current = Boolean(wrong);
     setChecked([...TABS]);
     if (wrong) setOpenPages((now) => [...now, ...wrong.sections.filter(hasError)]);
-    if (wrong) return void (wrong !== tab && navigate(`${base}/${wrong.path}`));
-    setBusy(true);
-    const sent = draft;
-    const worked = await attempt(async () => onSaved(await api.saveSettings(id, changes)), {
-      failed: t("accounts.changeFailed"),
-      question: { title: t("settings.server.keepFewer"), description: t("settings.server.keepHint"), confirmLabel: t("accounts.save") },
-    });
-    setBusy(false);
-    if (!worked) return;
-    // What was typed meanwhile stays.
-    setDraft((now) => Object.fromEntries((Object.keys(now) as (keyof Settings)[]).map((section) => [section, differing<object>(now[section]!, sent[section] ?? {})])));
-    setChecked([]);
-    const waits = useStore.getState().servers.some((s) => s.id === id && s.restartNeeded);
-    toast.success(t(waits ? "settings.server.savedWaits" : "settings.server.saved"));
+    if (wrong) return void (wrong !== tab && navigate(to(wrong.path)));
+    if (await send({ title: t("settings.server.keepFewer"), description: t("settings.server.keepHint"), confirmLabel: t("accounts.save") })) setChecked([]);
   };
 
   const isChecked = (section: keyof Settings) => checked.some(({ sections }) => (sections as readonly string[]).includes(section));
@@ -146,7 +110,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     server,
     host,
     saved: saved[section],
-    values: { ...saved[section], ...draft[section] },
+    values: valuesOf(section),
     errors: isChecked(section) ? errors[section] : {},
     onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
   });
@@ -156,7 +120,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
 
   return (
     <form ref={form} className="settingsForm" onSubmit={save} noValidate>
-      <SettingsTabs base={base} current={tab.path} tabs={TABS.map((one) => ({ path: one.path, label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
+      <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map((one) => ({ to: to(one.path), label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
         <GeneralSettings {...part("general")} />
         <MaintenanceSection server={server} />
@@ -175,9 +139,6 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <div {...at("countdown")}>
         <AnnounceSection {...part("announce")} />
       </div>
-      <div {...at("discord")}>
-        <DiscordSection {...part("discord")} bot={bot} failed={botFailed} />
-      </div>
       <div {...at("pages")}>
         <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
           <PageFold {...fold("join")} title={t("joinPage.title")} note={t(whitelist ? "joinPage.hint" : "joinPage.unused")}>
@@ -195,11 +156,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         changed={changed}
         busy={busy}
         onDiscard={() => {
-          setDraft({});
+          discard();
           setChecked([]);
         }}
         base={base}
-        holds={() => useStore.getState().servers.some((s) => s.id === id)}
+        holds={holds}
       />
     </form>
   );
@@ -208,28 +169,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
 function View({ server }: { server: Server }) {
   const { t } = useTranslation();
   const { id, name } = server;
-  const [host, setHost] = useState<SetupInfo | null>(null);
-  const [saved, setSaved] = useState<Settings | null>(null);
-  const [failed, setFailed] = useState(false);
-  const settingsChanged = useStore((s) => s.settingsChanged);
+  const { host, saved, setSaved, failed } = useSavedSettings(id);
   const { tab, known } = useTab();
   useTitle(tab.path && t(`settings.server.${tab.label}`), t("settings.server.title"), name);
-
-  useEffect(() => {
-    let current = true;
-    Promise.all([api.setupInfo(), api.settings(id)]).then(
-      ([info, settings]) => {
-        if (!current) return;
-        setHost(info);
-        setSaved(settings);
-        setFailed(false);
-      },
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [id, settingsChanged]);
 
   return (
     <div className="settingsPage">

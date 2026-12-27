@@ -19,7 +19,6 @@ import Skeleton from "../components/beyond/primitives/skeleton";
 import { timeText } from "../countdown";
 import { playerPath } from "../playerName";
 import { useStore } from "../store";
-import { useTitle } from "../useTitle";
 import "./activity.css";
 
 // No server id and no name is a star.
@@ -185,7 +184,6 @@ let left: { key: string; account?: string; shown: Shown } | null = null;
 
 export default function Activity() {
   const { t } = useTranslation();
-  useTitle(t("activity.title"));
   const [params, setParams] = useSearchParams();
   const server = params.get("server") || undefined;
   const person = params.get("person") || undefined;
@@ -204,7 +202,7 @@ export default function Activity() {
   const [failedFor, setFailedFor] = useState<ActivityFilter | null>(null);
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLHeadingElement>(null);
+  const filters = useRef<HTMLDivElement>(null);
   const older = useRef<HTMLButtonElement>(null);
   /** A row in sight and where it was, so new ones above do not push it away. */
   const held = useRef<{ row: Element; top: number }>(null);
@@ -278,7 +276,7 @@ export default function Activity() {
     });
   const clear = () => {
     setParams({});
-    head.current?.focus();
+    filters.current?.querySelector("button")?.focus();
   };
 
   const there = Object.entries(names).map(([id, label]) => ({ value: id.slice(1), label }));
@@ -292,15 +290,10 @@ export default function Activity() {
 
   return (
     <div className="activity">
-      <header className="pageHead">
-        <div>
-          <h1 ref={head} tabIndex={-1}>
-            {t("activity.title")}
-          </h1>
-          <p>{t("activity.kept", { days: KEEP_DAYS })}</p>
-        </div>
-      </header>
-      <div className="activityFilters">
+      <div className="tabHead">
+        <p>{t("activity.kept", { days: KEEP_DAYS })}</p>
+      </div>
+      <div ref={filters} className="activityFilters">
         <Select label={t("nav.pickServer")} value={server ?? ALL} options={[{ value: ALL, label: t("activity.allServers") }, ...withPicked([...there, ...gone], server)]} onValueChange={(value) => choose("server", value)} />
         <Select label={t("activity.person")} value={person ?? ALL} options={[{ value: ALL, label: t("activity.everyone") }, ...withPicked(people, person)]} onValueChange={(value) => choose("person", value)} />
         <FilterChips label={t("activity.filters")} clearable={false} options={ACTIVITY_GROUPS.map((value) => ({ value, label: t(`activity.group.${value}`) }))} value={kinds ? kinds.split(",") : []} onValueChange={(on) => choose("kind", ACTIVITY_GROUPS.filter((group) => on.includes(group)).join())} />

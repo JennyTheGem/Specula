@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
-import { useStore } from "../store";
+import { applyEvent, setSession, useStore } from "../store";
 
 const signIn = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", name === "admin" ? JSON.stringify({ name, admin: true, typedAt }) : name);
 
@@ -13,6 +13,8 @@ beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // jsdom has none.
+  Element.prototype.scrollIntoView = () => {};
   await i18n.changeLanguage("en");
   dev!.reset();
   signIn("admin");
@@ -20,14 +22,15 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function open(path = "/discord") {
-  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] });
+function open(path = "/servers/survival/discord") {
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", path] });
   render(<RouterProvider router={router} useTransitions={false} />);
-  return { path: () => router.state.location.pathname };
+  return { path: () => router.state.location.pathname, back: () => act(() => void router.navigate(-1)) };
 }
 const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => {
@@ -35,13 +38,17 @@ const press = (name: string) => {
   fireEvent.click(button(name));
 };
 const token = () => screen.getByLabelText<HTMLInputElement>("Bot token");
-const heading = () => screen.getByRole("heading", { level: 1 });
+const botTitle = () => screen.getByRole("heading", { name: "One bot for all servers" });
+const parts = () => screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent);
+const question = () => screen.queryByRole("alertdialog", { name: "Leave without saving?" });
 
 test("without a token it asks for one, checks it, and the field is gone once it is saved", async () => {
   dev!.bot("none");
   const sent = vi.spyOn(api, "setDiscordToken");
   open();
   await screen.findByRole("heading", { name: "Set up the bot" });
+  expect(parts()).toEqual(["One bot for all servers", "Only for Survival"]);
+  screen.getByText("Nothing to set yet. The bot needs its token first.");
   press("Save token");
   await screen.findByText("Paste the token");
   expect(document.activeElement).toBe(token());
@@ -54,8 +61,9 @@ test("without a token it asks for one, checks it, and the field is gone once it 
   await screen.findByText("Starting");
   expect(sent.mock.calls).toEqual([["one.two.three"]]);
   expect(screen.queryByLabelText("Bot token")).toBeNull();
+  expect(parts()).toEqual(["Only for Survival", "One bot for all servers"]);
   expect(document.body.innerHTML).not.toContain("one.two.three");
-  await vi.waitFor(() => expect(document.activeElement).toBe(heading()));
+  await vi.waitFor(() => expect(document.activeElement).toBe(botTitle()));
   await screen.findByText("Online", {}, { timeout: 3000 });
 });
 
@@ -86,7 +94,7 @@ test("removing always asks, and leads back to the start", async () => {
   expect(dialog.textContent).toContain("/whitelist stops working");
   fireEvent.click(within(dialog).getByRole("button", { name: "Remove token" }));
   await screen.findByRole("heading", { name: "Set up the bot" }, { timeout: 3000 });
-  await vi.waitFor(() => expect(document.activeElement).toBe(heading()));
+  await vi.waitFor(() => expect(document.activeElement).toBe(botTitle()));
 });
 
 test("while it is being removed nothing else can be pressed", async () => {
@@ -112,14 +120,14 @@ test("a first token that Discord refuses does not send anyone to an invite that 
   expect(screen.queryByRole("heading", { name: "Discord servers" })).toBeNull();
   cleanup();
   // Its Discord server is still saved, but nobody knows whether the bot is in it.
-  open("/servers/survival/settings/discord");
+  open("/servers/survival/discord");
   await screen.findByText(/has not been online yet/);
   expect(screen.queryByText(/has left the Discord server/)).toBeNull();
 });
 
 test("a Discord server the bot has left can be let go and picked again, the select stays", async () => {
   dev!.bot("alone");
-  open("/servers/survival/settings/discord");
+  open("/servers/survival/discord");
   const picker = () => screen.getByRole("combobox", { name: "Discord server" });
   await screen.findByText(/The bot has left the Discord server you picked/);
   fireEvent.click(picker());
@@ -130,21 +138,30 @@ test("a Discord server the bot has left can be let go and picked again, the sele
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
 });
 
-test("each Discord server names its Minecraft servers, an empty one leads to their settings", async () => {
-  const { path } = open();
+test("each Discord server names its Minecraft servers, an empty one leads to their pages", async () => {
+  const { path } = open("/servers/modded/discord");
   const rows = within(await screen.findByRole("list", { name: "Discord servers" })).getAllByRole("listitem");
-  expect(within(rows[0]).getByRole("link", { name: "Survival" }).getAttribute("href")).toBe("/servers/survival/settings/discord");
+  expect(within(rows[0]).getByRole("link", { name: "Survival" }).getAttribute("href")).toBe("/servers/survival/discord");
   expect(rows[1].textContent).toContain("No Minecraft server belongs to it yet");
+  // The open server is a name, not a link to where one is already.
+  expect(document.querySelector(".guilds__without")!.textContent).toContain("Modded");
+  expect(within(document.querySelector<HTMLElement>(".guilds__without")!).queryByRole("link", { name: "Modded" })).toBeNull();
+  fireEvent.click(within(rows[1]).getByRole("button"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Modded" }));
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Only for Modded"));
   fireEvent.click(within(rows[1]).getByRole("button"));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Creative" }));
-  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings/discord"));
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/discord"));
+  await screen.findByRole("heading", { name: "Only for Creative" });
 });
 
-test("the tab shows its switches only with a Discord server, and says what is missing", async () => {
+test("the server's part shows its switches only with a Discord server, and leads to the bot", async () => {
   const save = vi.spyOn(api, "saveSettings");
-  open("/servers/creative/settings/discord");
+  open("/servers/creative/discord");
   const picker = await screen.findByRole("combobox", { name: "Discord server" });
   expect(screen.queryByRole("switch", { name: "/whitelist" })).toBeNull();
+  press("Add the bot to Discord");
+  expect(document.activeElement).toBe(botTitle());
   fireEvent.click(picker);
   fireEvent.click(await screen.findByRole("option", { name: "Creative Corner" }));
   fireEvent.click(await screen.findByRole("switch", { name: "/whitelist" }));
@@ -156,16 +173,96 @@ test("the tab shows its switches only with a Discord server, and says what is mi
   act(() => dev!.bot("alone"));
   await screen.findByText(/The bot has left the Discord server you picked/);
   expect(screen.queryByRole("switch", { name: "/whitelist" })).toBeNull();
+  act(() => dev!.bot("refused"));
+  await screen.findByText(/Discord does not accept this token/);
+  press("See the bot");
+  expect(document.activeElement).toBe(botTitle());
   act(() => dev!.bot("none"));
-  await screen.findByText("Specula has no Discord bot yet.");
-  expect(screen.getByRole("link", { name: "Set up the bot" }).getAttribute("href")).toBe("/discord");
+  await screen.findByText("Nothing to set yet. The bot needs its token first.");
   expect(screen.queryByRole("combobox", { name: "Discord server" })).toBeNull();
 });
 
-test.each(["mira", "jonas"])("%s gets neither the page nor its entry", async (name) => {
+test("unsaved changes ask before the nav, the server select and going back, and a new token keeps them", async () => {
+  const { path, back } = open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
+  const changed = () => screen.getByRole("switch", { name: "Status channel" }).getAttribute("aria-checked");
+  expect(changed()).toBe("false");
+  const stay = async () => {
+    await vi.waitFor(() => expect(question()).not.toBeNull());
+    press("Stay");
+    await vi.waitFor(() => expect(question()).toBeNull());
+    expect([path(), changed()]).toEqual(["/servers/survival/discord", "false"]);
+  };
+  fireEvent.click(screen.getByRole("link", { name: "Server settings" }));
+  await stay();
+  back();
+  await stay();
+  const pick = async () => {
+    fireEvent.click(screen.getByRole("combobox", { name: "Server" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Creative/ }));
+  };
+  await pick();
+  await stay();
+  act(() => dev!.bot("starting"));
+  await screen.findByText("Starting");
+  expect(changed()).toBe("false");
+  await pick();
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  press("Leave");
+  await screen.findByRole("heading", { name: "Only for Creative" });
+  expect([path(), screen.queryByRole("button", { name: "Save" })]).toEqual(["/servers/creative/discord", null]);
+});
+
+test("without a token there is nothing to save, and a change from before waits for the next one", async () => {
+  const { path } = open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
+  button("Save");
+  act(() => dev!.bot("none"));
+  await screen.findByText("Nothing to set yet. The bot needs its token first.");
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  act(() => dev!.bot("online"));
+  expect((await screen.findByRole("switch", { name: "Status channel" })).getAttribute("aria-checked")).toBe("false");
+  button("Save");
+  act(() => dev!.bot("none"));
+  await screen.findByRole("heading", { name: "Set up the bot" });
+  fireEvent.click(screen.getByRole("link", { name: "Server settings" }));
+  await vi.waitFor(() => expect(path()).toBe("/servers/survival/settings"));
+  expect(question()).toBeNull();
+});
+
+test.each(["mira", "jonas"])("%s is led from the page to the dashboard and gets no entry", async (name) => {
   signIn(name);
   const { path } = open();
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(path()).toBe("/servers/survival");
+  expect(screen.queryByRole("link", { name: "Discord" })).toBeNull();
+});
+
+test("without the admin role, and without its server, the page is over, also with unsaved changes", async () => {
+  const { path } = open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a4", name: "admin", admin: false, servers: { survival: "moderator" } } }));
+  await screen.findByRole("heading", { name: "Survival" });
+  expect([path(), question()]).toEqual(["/servers/survival", null]);
+  cleanup();
+
+  signIn("admin");
+  useStore.setState({ session: null, servers: [], loaded: false });
+  open("/servers/creative/discord");
+  await screen.findByRole("heading", { name: "Only for Creative" });
+  act(() => applyEvent({ type: "removed", serverId: "creative" }));
+  await screen.findByRole("heading", { name: "This server does not exist" });
+  cleanup();
+
+  open("/servers/no-such-server/discord");
+  await screen.findByRole("heading", { name: "This server does not exist" });
+});
+
+test("the old addresses are gone", async () => {
+  const { path } = open("/discord");
   await screen.findByRole("heading", { name: "Servers" });
   expect(path()).toBe("/servers");
-  expect(screen.queryByRole("link", { name: "Discord" })).toBeNull();
+  cleanup();
+  const settings = open("/servers/survival/settings/discord");
+  await vi.waitFor(() => expect(settings.path()).toBe("/servers/survival/settings"));
 });

@@ -10,7 +10,7 @@ export default function BotSetup() {
   const { t } = useTranslation();
   return (
     <section className="settings" aria-labelledby="discord-setup">
-      <h2 id="discord-setup">{t("discord.setUp")}</h2>
+      <h3 id="discord-setup">{t("discord.setUp")}</h3>
       <div className="stack botSetup">
         <p>{t("setup.discordHint")}</p>
         <ol className="plainList botSteps">

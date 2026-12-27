@@ -222,6 +222,7 @@ test("a changed account says which part, saved settings say which tabs", async (
   expect(await parts(change({ survival: "helper" }, false, "long enough"))).toMatchObject({ parts: ["servers", "password"] });
   expect(await parts(change({}, true))).toMatchObject({ parts: ["role"] });
   expect(await parts(() => settle(api.saveSettings("survival", { rules: { weather: false }, map: { public: true }, general: {} })))).toMatchObject({ kind: "settingsSaved", tabs: ["minecraft", "pages"], server: { name: "Survival" } });
+  expect(await parts(() => settle(api.saveSettings("survival", { discord: { status: false } })))).toMatchObject({ kind: "settingsSaved", tabs: ["discord"] });
 });
 
 test("a role on a removed server is no change, and saving an account as it is does nothing", async () => {

@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 
 import type { DiscordBot } from "../../api";
 import { BOT_EVENTS, isIn } from "../../api/discord";
@@ -7,7 +6,6 @@ import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
 import Select from "../beyond/primitives/select";
-import Skeleton from "../beyond/primitives/skeleton";
 import type { SectionProps } from "../GeneralSettings";
 import { SwitchField } from "./fields";
 
@@ -15,30 +13,28 @@ import { SwitchField } from "./fields";
 const NONE = "none";
 
 type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
-  /** Null without a token, undefined until it is there. */
-  bot: DiscordBot | null | undefined;
-  failed: boolean;
+  /** Null without a token. */
+  bot: DiscordBot | null;
+  /** Leads to the bot's part of the page. */
+  onBot: () => void;
 };
 
 /** Which Discord server a server belongs to, and what the bot does there. */
-export default function DiscordSection({ saved, values, onChange, bot, failed }: Props) {
+export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
   const { t } = useTranslation();
   const { guild, whitelist, events, status } = values;
 
   const toBot = (text: string, link: string) => (
     <p className="settings__row settings__more">
       {text}{" "}
-      <Button asChild tone="link" className="roomyLink">
-        <Link to="/discord" state={{ toTitle: true }}>
-          {link}
-        </Link>
+      <Button tone="link" className="roomyLink" onClick={onBot}>
+        {link}
       </Button>
     </p>
   );
 
   const content = () => {
-    if (bot === undefined) return failed ? <Alert tone="danger">{t("login.failed")}</Alert> : <Skeleton role="status" aria-hidden={false} aria-label={t("discord.loading")} />;
-    if (bot === null) return toBot(t("discord.server.noBot"), t("discord.server.setUp"));
+    if (bot === null) return <p className="settings__row settings__more">{t("discord.server.noBot")}</p>;
     if (bot.applicationId === null) return toBot(t("discord.server.neverOnline"), t("discord.server.toBot"));
     // The saved one stays to pick, also while another is.
     const gone = [guild, saved.guild].find((id) => id !== null && !isIn(bot, id));
@@ -64,20 +60,17 @@ export default function DiscordSection({ saved, values, onChange, bot, failed }:
 
   return (
     <>
-      <section className="settings" aria-labelledby="settings-discord">
-        <h2 id="settings-discord" className="sr-only">
-          {t("discord.title")}
-        </h2>
+      <div className="settings">
         {bot?.applicationId && (bot.state === "offline" || bot.state === "refused") && (
-          <Alert tone="warning" action={<Button asChild size="sm" tone="secondary"><Link to="/discord" state={{ toTitle: true }}>{t("discord.server.toBot")}</Link></Button>}>
+          <Alert tone="warning" action={<Button size="sm" tone="secondary" onClick={onBot}>{t("discord.server.toBot")}</Button>}>
             {t("discord.server.down")}
           </Alert>
         )}
         {content()}
-      </section>
+      </div>
       {isIn(bot, guild) && (
         <section className="settings" aria-labelledby="settings-discord-events">
-          <h2 id="settings-discord-events">{t("discord.server.events")}</h2>
+          <h3 id="settings-discord-events">{t("discord.server.events")}</h3>
           {BOT_EVENTS.map((event) => (
             <SwitchField key={event} label={t(`discord.server.event.${event}`)} value={events[event]} onChange={(on) => onChange({ events: { ...events, [event]: on } })} />
           ))}

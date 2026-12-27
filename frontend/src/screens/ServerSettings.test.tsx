@@ -304,12 +304,12 @@ test("whoever went elsewhere during a slow removal stays there", async () => {
   press("Remove server");
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove server" }));
   await vi.waitFor(() => expect(api.removeServer).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole("link", { name: "Accounts" }));
-  await vi.waitFor(() => expect(path()).toBe("/accounts"));
+  fireEvent.click(screen.getByRole("link", { name: "Account" }));
+  await vi.waitFor(() => expect(path()).toBe("/account"));
   await act(async () => answer());
   await screen.findByText("Short lived is removed");
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-  expect(path()).toBe("/accounts");
+  expect(path()).toBe("/account");
 });
 
 test("a running server cannot be removed, and the page says why", async () => {

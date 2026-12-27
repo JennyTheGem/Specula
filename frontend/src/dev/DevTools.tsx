@@ -74,7 +74,7 @@ export default function DevTools() {
   const nearest = (now: Session) => {
     if (now.status !== "signedIn") return now.status === "setup" ? "/setup" : "/login";
     if (opened && dev.servers().some((s) => s.id === opened) && can(now.account, opened, "answer")) return pathname;
-    return ["/settings", "/account", "/accounts", "/activity", "/discord"].includes(pathname) ? pathname : "/servers";
+    return ["/settings", "/account", "/accounts", "/activity"].includes(pathname) ? pathname : "/servers";
   };
 
   const enter = (now: Session, to = nearest(now)) => {
@@ -145,15 +145,15 @@ export default function DevTools() {
               {someone && page(t("dev.player"), playerPath(server.id, someone), () => visit(playerPath(server.id, someone), (a) => can(a, server.id, "answer")))}
               {page(t("dev.noPlayer"), playerPath(server.id, "Nobody"), () => visit(playerPath(server.id, "Nobody"), (a) => can(a, server.id, "answer")))}
               {page(t("map.title"), `${base}/map`, () => visit(`${base}/map`, (a) => can(a, server.id, "answer")))}
+              {page(t("discord.title"), `${base}/discord`, () => visit(`${base}/discord`, (a) => can(a, server.id, "manage")))}
               {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
-              {(["minecraft", "backups", "schedule", "countdown", "discord", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
+              {(["minecraft", "backups", "schedule", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
             </>
           )}
           {page(t("nav.servers"), "/servers", () => visit("/servers"))}
           {page(t("dev.missing"), NOWHERE, () => visit(NOWHERE))}
           {page(t("accounts.title"), "/accounts", () => visit("/accounts", (a) => a.admin))}
           {page(t("activity.title"), "/activity", () => visit("/activity", (a) => a.admin))}
-          {page(t("discord.title"), "/discord", () => visit("/discord", (a) => a.admin))}
           {page(t("account.title"), "/account", () => visit("/account"))}
           {page(t("settings.title"), "/settings", () => visit("/settings"))}
           {page(t("login.title"), "/login", () => enter(dev.lookAs("signedOut"), "/login"))}

@@ -36,8 +36,7 @@ export default function BotDetails({ bot: { tokenSetAt, state, name, application
   };
 
   return (
-    <section className="settings" aria-labelledby="discord-bot">
-      <h2 id="discord-bot">{t("discord.bot")}</h2>
+    <div className="settings">
       {name && (
         <dl className="settings__row settings__fact">
           <dt>{t("discord.name")}</dt>
@@ -81,6 +80,6 @@ export default function BotDetails({ bot: { tokenSetAt, state, name, application
           <BotPermissions />
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 
 import { attempt } from "../actions";
+import { accountPageAt } from "../accountPages";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, history, logout, mapPin, robot, server as serverIcon, settings, shieldUser, sliders, terminal, user, users } from "../components/beyond/icons/plain";
+import { chevronDown, chevronUp, grid, logout, mapPin, robot, server as serverIcon, settings, sliders, terminal, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Badge from "../components/beyond/primitives/badge";
@@ -35,6 +36,7 @@ export default function Shell() {
   const base = `/servers/${server?.id}`;
   const inSettings = pathname.startsWith(`${base}/settings`);
   const inPlayers = pathname.startsWith(`${base}/players`);
+  const inAccount = Boolean(accountPageAt(pathname));
   const [unfolded, setUnfolded] = useState(false);
   // Folded, the open server stays in sight.
   const folds = servers.length > NAV_SERVERS;
@@ -63,7 +65,7 @@ export default function Shell() {
 
   const sidebar = (
     <Sidebar
-      value={inSettings ? `${base}/settings` : inPlayers ? `${base}/players` : pathname}
+      value={inSettings ? `${base}/settings` : inPlayers ? `${base}/players` : inAccount ? "/account" : pathname}
       drawerBelow={flat ? 1025 : 641}
       label={t("nav.label")}
       storageKey="specula-nav"
@@ -84,22 +86,9 @@ export default function Shell() {
       }
       footer={
         <Sidebar.Group>
-          {manage && (
-            <>
-              <Sidebar.Item value="/accounts" icon={<DrawnIcon icon={shieldUser} filled={pathname === "/accounts"} />} asChild>
-                <Link to="/accounts">{t("accounts.title")}</Link>
-              </Sidebar.Item>
-              <Sidebar.Item value="/activity" icon={<DrawnIcon icon={history} filled={pathname === "/activity"} />} asChild>
-                <Link to="/activity">{t("activity.title")}</Link>
-              </Sidebar.Item>
-              <Sidebar.Item value="/discord" icon={<DrawnIcon icon={robot} filled={pathname === "/discord"} />} asChild>
-                <Link to="/discord">{t("discord.title")}</Link>
-              </Sidebar.Item>
-            </>
-          )}
           {import.meta.env.DEV && <DevNavItem />}
-          <Sidebar.Item value="/account" icon={<DrawnIcon icon={user} filled={pathname === "/account"} />} asChild>
-            <Link to="/account">{t("account.title")}</Link>
+          <Sidebar.Item value="/account" icon={<DrawnIcon icon={user} filled={inAccount} />} asChild>
+            <Link to="/account">{t("nav.account")}</Link>
           </Sidebar.Item>
           <Sidebar.Item value="/settings" icon={<DrawnIcon icon={settings} filled={pathname === "/settings"} />} asChild>
             <Link to="/settings">{t("settings.title")}</Link>
@@ -149,9 +138,14 @@ export default function Shell() {
             <Link to={`${base}/map`}>{t("map.title")}</Link>
           </Sidebar.Item>
           {manage && (
-            <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>
-              <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
-            </Sidebar.Item>
+            <>
+              <Sidebar.Item value={`${base}/discord`} icon={<DrawnIcon icon={robot} filled={pathname === `${base}/discord`} />} asChild>
+                <Link to={`${base}/discord`}>{t("discord.title")}</Link>
+              </Sidebar.Item>
+              <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>
+                <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
+              </Sidebar.Item>
+            </>
           )}
         </Sidebar.Group>
       )}

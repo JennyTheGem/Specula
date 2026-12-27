@@ -77,7 +77,7 @@ Outfit, self-hosted. The log and the command line use `--font-mono`.
 | --- | --- | --- | --- | --- |
 | Display | `--type-display` | `--weight-title` | `--tracking-display` | sign in and setup titles |
 | Title | `--type-title` | `--weight-title` | `--tracking-title` | a page's heading, the server's name |
-| Bar title | `--type-bar-title` | `--weight-heading` | `--tracking-bar-title` | names in the server list, dialogs, the brand |
+| Bar title | `--type-bar-title` | `--weight-heading` | `--tracking-bar-title` | names in the server list, dialogs, the brand, the two parts of the Discord page |
 | Section | `--type-body` | `--weight-heading` | 0 | pane titles, names in rows |
 | Body | `--type-body` | `--weight-body` | 0 | text and controls |
 | Meta | `--type-meta` | `--weight-body` | 0 | notes, counts, times (`.meta`) |
@@ -110,6 +110,8 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 ## Patterns
 
 **Shell.** The nav is docked and starts as an icon rail, a drawer on a phone. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
+
+**Where a new page belongs.** Something of one server goes to that server's links in the nav, such as Discord. Accounts and people go to Account, as a tab. How this browser looks goes to Settings. The bottom of the nav gets a new entry only for what is none of these: it stays Account, Settings and Sign out.
 
 **Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for one thing that fills the window: the console, or the map with `fullMap`.
 
@@ -147,17 +149,19 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 
+**Account** (`components/AccountArea.tsx`). One title, Your account, Accounts and Activity as tabs. The tab names the page, so a page starts with a quiet line and its action (`.tabHead`), without a heading of its own. Someone who may only see their own account gets no tabs.
+
 **Own account** (`screens/Account.tsx`). Settings rows for name, role and password, then a row per session: browser and system as its name, when it was last used, when and from where it signed in. This device comes first. Ending one needs no question, only a toast. All the others at once asks. A session that was ended elsewhere is a plain line on the sign in page, never an error.
 
-**Discord page** (`screens/Discord.tsx`). Settings rows for the bot, then a row per Discord server with links to its Minecraft servers. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
+**Discord page** (`screens/Discord.tsx`). Two parts with a larger heading each and a line from edge to edge between them: what the bot does for this server, then the one bot for all servers. Without a token the bot comes first. The bot has settings rows, then a row per Discord server with links to its Minecraft servers. Only the first part waits for the Save bar. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
 
 **Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows. Only the control reacts to a click, never its name or the space beside it (in all forms).
 
-**Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
+**Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through, or pages that share one entry in the nav: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
 
 **Folds** (`PageFold.tsx`). For long parts of one tab that are rarely needed together, such as the public pages: BeyondUI's accordion from edge to edge, several can be open. The folded row says the name, one quiet line about its state, and carries the tab's marks. Saving with a mistake unfolds its part.
 
-**Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
+**Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings or a server's part of the Discord page. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
 
 **Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
 

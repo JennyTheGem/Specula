@@ -339,7 +339,7 @@ dd {
 h1,
 h2,
 .chatPreview__title,
-:is(.announceSteps, .job) h3 {
+:is(.announceSteps, .job, .discordPart) h3 {
   margin: 0;
   font-size: var(--type-body);
   font-weight: var(--weight-heading);
@@ -888,13 +888,20 @@ dt {
 }
 
 /* Servers */
-.pageHead {
+.pageHead,
+.tabHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-md);
   padding: var(--padding-xl) var(--padding-xl) var(--padding-lg);
+}
+
+/* Under the tabs: a line about the open one, and its action. */
+.tabHead {
+  padding-block: var(--padding-md);
+  border-block-start: 1px solid var(--surface-border);
 }
 
 .pageHead p {
@@ -1024,7 +1031,10 @@ dt {
   border-end-end-radius: 0;
 }
 
+/* Inside, or the row cuts it off. */
 .settingsTabs .beyBtn:focus-visible {
+  box-shadow: none;
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
@@ -1560,6 +1570,7 @@ html:has(.saveBar) {
     padding: var(--padding-lg);
   }
 
+  .tabHead,
   .settings {
     padding-inline: var(--padding-lg);
   }

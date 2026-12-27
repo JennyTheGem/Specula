@@ -6,7 +6,6 @@ import ChangePassword from "../components/account/ChangePassword";
 import Sessions from "../components/account/Sessions";
 import Button from "../components/beyond/primitives/button";
 import { useAccount, useStore } from "../store";
-import { useTitle } from "../useTitle";
 
 /** The person's own account. What only applies to this browser is on the settings page. */
 export default function Account() {
@@ -15,15 +14,11 @@ export default function Account() {
   const loaded = useStore((s) => s.loaded);
   const accessText = useAccessText();
   const [changing, setChanging] = useState(false);
-  useTitle(t("account.title"));
 
   if (!account) return null;
   return (
     <div>
-      <header className="pageHead">
-        <h1 tabIndex={-1}>{t("account.title")}</h1>
-      </header>
-      <section className="settings" aria-label={t("account.title")}>
+      <div className="settings">
         <dl className="settings__row settings__fact">
           <dt>{t("login.name")}</dt>
           <dd className="selectable">{account.name}</dd>
@@ -42,7 +37,7 @@ export default function Account() {
             {t("account.change")}
           </Button>
         </div>
-      </section>
+      </div>
       <Sessions />
       <ChangePassword open={changing} onClose={() => setChanging(false)} />
     </div>

@@ -25,7 +25,7 @@ afterEach(() => {
 async function open(search = "") {
   const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", `/activity${search}`] });
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { name: "Activity" });
+  await screen.findByRole("region", { name: "Activity" });
   const rows = () => [...document.querySelectorAll(".activityRow")].map((row) => row.querySelector(".beyListRow__main")!);
   await vi.waitFor(() => expect(document.querySelector(".beySkeleton")).toBeNull());
   return { router, rows, texts: () => rows().map((row) => row.textContent ?? "") };
@@ -85,7 +85,7 @@ test("filters are in the address, back undoes the last one, and the empty page c
   fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
   await vi.waitFor(() => expect(rows()).toHaveLength(50));
   expect(router.state.location.search).toBe("");
-  expect(document.activeElement?.textContent).toBe("Activity");
+  expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Server" }));
 });
 
 test("older entries follow, and the first of them gets the focus", async () => {
@@ -124,7 +124,7 @@ test("going back from a player keeps the older entries, another account starts o
   await act(async () => router.navigate(1));
   act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a9", name: "second", admin: true, servers: {} } }));
   await act(async () => router.navigate(-1));
-  await screen.findByRole("heading", { name: "Activity" });
+  await screen.findByRole("region", { name: "Activity" });
   expect(rows()).toHaveLength(0);
 });
 

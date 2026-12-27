@@ -1,5 +1,5 @@
 import type { PlannedAction } from "../countdown";
-import type { Tab } from "../settingsTabs";
+import type { SAVED_ON } from "../settingsTabs";
 
 export const KEEP_DAYS = 90;
 export const ACTIVITY_PAGE = 50;
@@ -18,7 +18,7 @@ export type Deed =
   | { kind: "crashRestart"; on: boolean }
   /** kicked: how many players had to leave. */
   | { kind: "maintenanceOn" | "maintenanceChanged"; kicked: number }
-  | { kind: "settingsSaved"; tabs: Tab["label"][] }
+  | { kind: "settingsSaved"; tabs: (typeof SAVED_ON)[number]["label"][] }
   /** Without the arguments of a command that can carry secrets. */
   | { kind: "command"; text: string }
   | { kind: "commandSaved" | "commandChanged" | "commandRemoved"; name: string }

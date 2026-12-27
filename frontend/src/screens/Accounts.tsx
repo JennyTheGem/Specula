@@ -18,7 +18,6 @@ import Skeleton from "../components/beyond/primitives/skeleton";
 import { toast } from "../components/beyond/primitives/toast";
 import { useAccount, useStore } from "../store";
 import { askPassword } from "../sure";
-import { useTitle } from "../useTitle";
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void; onHandOver: () => void };
 
@@ -67,7 +66,6 @@ export default function Accounts() {
   const newest = useRef(0);
   /** Brings focus back that goes with its row. */
   const redrawn = useRef<() => void>(null);
-  useTitle(t("accounts.title"));
 
   const load = useCallback(() => {
     const turn = ++newest.current;
@@ -123,15 +121,12 @@ export default function Accounts() {
   const ready = loaded && accounts;
   return (
     <div>
-      <header className="pageHead">
-        <div>
-          <h1 tabIndex={-1}>{t("accounts.title")}</h1>
-          {accounts && <p>{t("accounts.count", { count: accounts.length })}</p>}
-        </div>
+      <div className="tabHead">
+        <p>{accounts && t("accounts.count", { count: accounts.length })}</p>
         <Button tone="secondary" disabled={!ready} onClick={() => setDialog({ open: true, account: null })}>
           {t("accounts.add")}
         </Button>
-      </header>
+      </div>
       {failed && <Alert className="loadingPage" tone="danger">{t("login.failed")}</Alert>}
       {!ready && !failed && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("accounts.loading")} />}
       {ready && (

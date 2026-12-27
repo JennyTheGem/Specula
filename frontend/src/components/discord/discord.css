@@ -1,4 +1,39 @@
-/* The Discord page: the bot, its token, and the Discord servers it is in. */
+/* A server's Discord page: what the bot does for this server, then the bot of all servers. */
+.discordPart {
+  padding-block: var(--padding-lg) var(--padding-md);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.discordPart > h2,
+.discordPart > p {
+  padding-inline: var(--padding-xl);
+}
+
+.discordPart > h2 {
+  scroll-margin-block-start: var(--padding-lg);
+  font-size: var(--type-bar-title);
+  letter-spacing: var(--tracking-bar-title);
+  overflow-wrap: anywhere;
+}
+
+.discordPart > p {
+  padding-block-start: var(--padding-2xs);
+  color: var(--color-fg-secondary);
+}
+
+.discordPart .settings {
+  padding-block-end: var(--padding-md);
+  border-block-start: 0;
+}
+
+.discordPart .settings > h3 {
+  padding: var(--padding-md) 0 var(--padding-sm);
+}
+
+:root .discordPart .settings > h3 + * {
+  border-block-start: 0;
+}
+
 .botSetup,
 .guilds > p {
   max-inline-size: 44rem;
@@ -60,7 +95,7 @@
   padding: var(--padding-sm) 0;
 }
 
-.settings > .sr-only + .beyAlertFrame {
+.discordPart .settings > .beyAlertFrame:first-child {
   padding-block-start: var(--padding-md);
 }
 
@@ -69,12 +104,13 @@
   flex-wrap: wrap;
   gap: var(--gap-xs) var(--gap-lg);
   min-inline-size: 0;
+  /* The open server is plain text, not a link. */
+  overflow-wrap: anywhere;
 }
 
 .guildServers .beyBtn {
   min-inline-size: 0;
   white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .guilds__without {
@@ -90,5 +126,12 @@
 @media (pointer: coarse) {
   .guildServers {
     gap: var(--gap-lg);
+  }
+}
+
+@media (max-width: 45rem) {
+  .discordPart > h2,
+  .discordPart > p {
+    padding-inline: var(--padding-lg);
   }
 }

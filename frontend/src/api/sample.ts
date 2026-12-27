@@ -6,7 +6,7 @@ import { isPlayerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
-import { TABS } from "../settingsTabs";
+import { SAVED_ON } from "../settingsTabs";
 import type { By, Deed } from "./activity";
 import { ConfirmError } from "./confirm";
 import { isBotToken, takesRequests } from "./discord";
@@ -1022,7 +1022,7 @@ export function createSample(changed = () => {}) {
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
       // That switch has its own entry, wherever it was pressed.
-      const tabs = TABS.filter(({ sections }) => sections.some((section) => Object.keys(changes[section] ?? {}).some((key) => key !== "restartAfterCrash"))).map(({ label }) => label);
+      const tabs = SAVED_ON.filter(({ sections }) => sections.some((section) => Object.keys(changes[section] ?? {}).some((key) => key !== "restartAfterCrash"))).map(({ label }) => label);
       if (tabs.length) activity.add(by, { kind: "settingsSaved", tabs }, get(id));
       if (restartAfterCrash !== undefined && restartAfterCrash !== was) activity.add(by, { kind: "crashRestart", on: restartAfterCrash }, get(id));
       return settingsOf(id);

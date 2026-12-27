@@ -70,7 +70,7 @@ test("the owner can hand over to an admin only, a cancel changes nothing, and th
   await vi.waitFor(() => expect(roles().slice(0, 2)).toEqual(["admin: Owner", "owner: Admin"]));
   expect(buttons("admin")).toEqual([]);
   expect(screen.queryByRole("button", { name: /the owner$/ })).toBeNull();
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Accounts" })));
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
 });
 
 test("the hand over asks for the password right after it was typed too, and says in the question what went wrong", async () => {
@@ -171,14 +171,14 @@ test("the open form of someone who becomes the owner closes for good, and no foc
   as("nils");
   await act(() => api.handOver("a1", "long enough"));
   await screen.findByRole("button", { name: "Edit nils" });
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Accounts" })));
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("the own account page says Owner, and Admin once it is handed over", async () => {
   as("owner");
   await open("/account");
-  await screen.findByRole("heading", { name: "Your account" });
+  await screen.findByRole("heading", { name: "Account" });
   await vi.waitFor(() => expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Owner"));
   await act(() => api.handOver("a4", "long enough"));
   expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Admin");

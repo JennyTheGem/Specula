@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation, useMatch } from "react-router";
 
 import { barColor, pageTokens } from "./accent";
 import { api } from "./api";
+import AccountArea from "./components/AccountArea";
 import Backdrop from "./components/Backdrop";
 import { DialogHost } from "./components/beyond/primitives/dialog";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
@@ -63,11 +64,13 @@ function Pages() {
         <Route path="/servers/:id/players" element={<Players />} />
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/map" element={<ServerMap />} />
+        <Route path="/servers/:id/discord" element={manage ? <Discord /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
-        {manage && <Route path="/accounts" element={<Accounts />} />}
-        {manage && <Route path="/activity" element={<Activity />} />}
-        {manage && <Route path="/discord" element={<Discord />} />}
-        <Route path="/account" element={<Account />} />
+        <Route element={<AccountArea />}>
+          <Route path="/account" element={<Account />} />
+          {manage && <Route path="/accounts" element={<Accounts />} />}
+          {manage && <Route path="/activity" element={<Activity />} />}
+        </Route>
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/servers" replace />} />

@@ -11,6 +11,8 @@ type Props = {
   changed: boolean;
   busy: boolean;
   onDiscard: () => void;
+  /** The id of its form, when the bar stands outside of it. */
+  form?: string;
   /** The form's address. The ones below it are its tabs, and moving between them is not leaving. */
   base: string;
   /** Asked at the moment of leaving. False lets everyone go, such as after signing out. */
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** The foot of a form that is saved as a whole: only there while something is changed, and leaving asks first. */
-export default function SaveBar({ changed, busy, onDiscard, base, holds }: Props) {
+export default function SaveBar({ changed, busy, onDiscard, form, base, holds }: Props) {
   const { t } = useTranslation();
   const blocker = useBlocker(({ nextLocation: { pathname } }) => changed && pathname !== base && !pathname.startsWith(`${base}/`) && holds());
 
@@ -60,7 +62,7 @@ export default function SaveBar({ changed, busy, onDiscard, base, holds }: Props
           <Button tone="secondary" disabled={busy} onClick={onDiscard}>
             {t("settings.server.discard")}
           </Button>
-          <Button type="submit" tone="primary" status={busy ? "loading" : "idle"}>
+          <Button type="submit" form={form} tone="primary" status={busy ? "loading" : "idle"}>
             {t("accounts.save")}
           </Button>
         </StickyBar>
