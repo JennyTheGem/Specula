@@ -62,16 +62,16 @@
 .devLooks,
 .devGroup__buttons {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
   gap: var(--gap-xs);
 }
 
 .devLooks {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
 }
 
-.devLooks > * {
-  padding-inline: var(--padding-xs);
+.devLooks > .beyBtn {
+  --bey-btn-pad-x: var(--padding-xs);
 }
 
 .devGroup {
@@ -88,9 +88,9 @@
   line-height: var(--leading-tight);
 }
 
-.devGroup__buttons > * {
+.devGroup__buttons > .beyBtn {
+  --bey-btn-bg: var(--fill-subtle);
   justify-content: flex-start;
-  background: color-mix(in srgb, var(--color-foreground) 5%, transparent);
 }
 
 .devReset {

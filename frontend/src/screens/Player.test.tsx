@@ -196,14 +196,14 @@ test("an unknown name, and an answer that does not come", async () => {
   expect(document.activeElement?.textContent).toBe("Mossfox");
 });
 
-test("the dev tools open a player and an unknown one", async () => {
-  const router = open("admin", "/players");
+test("the dev tools open an unknown player, also on a server this account cannot see", async () => {
+  const router = open("mira", "/players");
+  await act(() => router.navigate("/servers/modded"));
   showDev(true);
-  fireEvent.click(await screen.findByRole("button", { name: "Unknown player" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Pages" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Not found" })).getByRole("button", { name: "Player" }));
   await title("Nobody by that name was here");
-  fireEvent.click(button("Player page"));
-  await title("Mossfox");
-  expect(router.state.location.pathname).toBe("/servers/survival/players/Mossfox");
+  expect(router.state.location.pathname).toBe("/servers/modded/players/Nobody");
 });
 
 /** The next call of this action waits, true makes it fail. */

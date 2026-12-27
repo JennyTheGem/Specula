@@ -33,3 +33,13 @@ test("the dev tools open a public page as a stranger sees it, and the dev button
   await screen.findByRole("link", { name: "Open the full map" }, { timeout: 5000 });
   screen.getByText("Mossfox");
 }, 40_000);
+
+test("the panel opens again on the tab it was closed on", async () => {
+  showDev(true);
+  render(<MemoryRouter initialEntries={["/settings"]}><App /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("tab", { name: "Data" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close dev tools" }));
+  expect(document.querySelector(".devPanel")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Dev tools" }));
+  expect(screen.getByRole("tab", { name: "Data" }).getAttribute("aria-selected")).toBe("true");
+});

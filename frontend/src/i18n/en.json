@@ -418,7 +418,7 @@
   },
   "backingUp": {
     "label": "Backing up",
-    "beside": "backing up",
+    "beside": "backing\u00a0up",
     "again": "A backup is already running",
     "remove": "{{name}} cannot be removed during a backup"
   },

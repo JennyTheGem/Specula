@@ -37,13 +37,13 @@ const ICONS = { users, server: serverIcon, terminal, clock, timeline, mapPin };
 function Group({ icon, title, children }: { icon: ComponentProps<typeof DrawnIcon>["icon"]; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="devGroup" aria-labelledby={id}>
+    <div className="devGroup" role="group" aria-labelledby={id}>
       <h3 id={id}>
         <DrawnIcon icon={icon} play="off" />
         {title}
       </h3>
       <div className="devGroup__buttons">{children}</div>
-    </section>
+    </div>
   );
 }
 
@@ -61,6 +61,8 @@ export default function DevTools() {
   const session = useStore((s) => s.session);
   const servers = useSyncExternalStore(dev.subscribe, dev.servers);
   const { fail, slow } = useSyncExternalStore(dev.subscribe, dev.answers);
+  // Kept here, so it survives closing the panel.
+  const [tab, setTab] = useState("events");
   // The open server, until another one is picked.
   const [picked, setPicked] = useState(opened);
   const [seen, setSeen] = useState(opened);
@@ -88,9 +90,10 @@ export default function DevTools() {
     go(to);
   };
 
-  /** A page that needs someone who is signed in. */
-  const visit = (to: string) => {
-    if (dev.session().status === "signedIn") go(to);
+  /** A page that needs someone who is signed in, and who may see its server. */
+  const visit = (to: string, id?: string) => {
+    const now = dev.session();
+    if (now.status === "signedIn" && (!id || can(now.account, id, "answer"))) go(to);
     else enter(dev.lookAs("owner"), to);
   };
 
@@ -140,11 +143,11 @@ export default function DevTools() {
           <Switch checked={fail} onCheckedChange={(fail) => dev.setAnswers({ fail })} />
         </Field>
       </div>
-      <Tabs className="devTabs" defaultValue="events" panelShift={0}>
+      <Tabs className="devTabs" value={tab} onValueChange={setTab} panelShift={0}>
         <Tabs.List label={t("dev.title")}>
-          {(["events", "pages", "data"] as const).map((tab) => (
-            <Tabs.Tab key={tab} value={tab}>
-              {t(`dev.tab.${tab}`)}
+          {(["events", "pages", "data"] as const).map((name) => (
+            <Tabs.Tab key={name} value={name}>
+              {t(`dev.tab.${name}`)}
             </Tabs.Tab>
           ))}
         </Tabs.List>
@@ -190,7 +193,7 @@ export default function DevTools() {
           ))}
           <Group icon={eyeOff} title={t("dev.group.missing")}>
             <Press onClick={() => visit(NOWHERE)}>{t("dev.missing")}</Press>
-            <Press disabled={!server} onClick={() => server && visit(playerPath(server.id, "Nobody"))}>
+            <Press disabled={!server} onClick={() => server && visit(playerPath(server.id, "Nobody"), server.id)}>
               {t("dev.noPlayer")}
             </Press>
           </Group>

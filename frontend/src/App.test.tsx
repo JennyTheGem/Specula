@@ -134,7 +134,7 @@ test("the dev tools switch the role, open pages the nav has not and stay there o
   await screen.findByLabelText("Password");
   // A page behind the sign in, from the sign in page.
   tab("Pages");
-  fireEvent.click(within(panel.getByRole("region", { name: "Not found" })).getByRole("button", { name: "Player" }));
+  fireEvent.click(within(panel.getByRole("group", { name: "Not found" })).getByRole("button", { name: "Player" }));
   await screen.findByRole("heading", { name: "Nobody by that name was here" });
   tab("Data");
   const again = panel.getByRole("button", { name: "Ask password again" });

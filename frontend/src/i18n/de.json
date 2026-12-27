@@ -418,7 +418,7 @@
   },
   "backingUp": {
     "label": "Backup läuft",
-    "beside": "Backup läuft",
+    "beside": "Backup\u00a0läuft",
     "again": "Es läuft schon ein Backup",
     "remove": "{{name}} lässt sich während eines Backups nicht entfernen"
   },
@@ -594,7 +594,7 @@
       "accent": "Nächster Akzent",
       "countdown": "Countdown 12 s",
       "countdownLong": "Countdown 10 min",
-      "countdownCancel": "Abbrechen",
+      "countdownCancel": "Countdown stoppen",
       "backup": "Backup startet",
       "job": "Job in 20 Sek.",
       "jobMissed": "Job fällt aus",
@@ -638,13 +638,13 @@
       "alone": "Auf keinem Server",
       "none": "Kein Token"
     },
-    "expirePassword": "Passwort fragen",
+    "expirePassword": "Passwort abfragen",
     "addSession": "Woanders anmelden",
     "endSession": "Sitzung beenden",
     "moveOwner": "Owner wechseln",
     "lose": "Verbindung weg",
     "addActivity": "Jemand ist aktiv",
-    "reset": "Beispieldaten zurücksetzen"
+    "reset": "Alles zurücksetzen"
   },
   "countdown": {
     "when": "Wann",
