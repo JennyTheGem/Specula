@@ -83,5 +83,13 @@ export function pageTokens(own: string | null, server: string | null): CustomThe
   ]);
 }
 
+/** Whether it reads as red, which then cannot stand next to a red with a meaning. */
+export function isRed(accent: string | null) {
+  if (!isAccent(accent)) return false;
+  const [r, g, b] = channels(accent);
+  const [high, low] = [Math.max(r, g, b), Math.min(r, g, b)];
+  return high === r && high - low > 0.35 * high && Math.abs(g - b) < 0.5 * (high - low);
+}
+
 /** For the browser's own bar around the page: the ground with a little of the accent. Plain hex, not every browser takes color-mix() there. */
 export const barColor = (accent: string | null, theme: Theme) => mix(GROUNDS[theme], solidOf(accent, theme), theme === "light" ? 0.05 : 0.14);

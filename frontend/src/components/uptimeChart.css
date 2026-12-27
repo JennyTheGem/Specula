@@ -1,8 +1,8 @@
-/* A bar per day. Online is the accent, offline the colour of text, which every accent stands apart from. No red: strangers do not learn that something crashed. */
+/* A bar per day. Online is the accent, offline red, a crash or not. */
 .uptime {
   --uptime-on: var(--accent-mark);
-  --uptime-off: var(--color-foreground);
-  --uptime-maintenance: repeating-linear-gradient(to top, var(--accent-mark) 0 2px, transparent 2px 5px);
+  --uptime-off: light-dark(#c62828, #ef4444);
+  --uptime-maintenance: repeating-linear-gradient(to top, var(--uptime-on) 0 2px, transparent 2px 5px);
   --uptime-unknown: linear-gradient(to top, var(--color-border-subtle) 3px, transparent 0);
   --uptime-height: 4.5rem;
 
@@ -10,6 +10,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-md);
   min-inline-size: 0;
+}
+
+/* A red accent would look like offline. */
+.uptime[data-green] {
+  --uptime-on: light-dark(#046c46, #2bb075);
 }
 
 :root .uptime .beyBarChart {
@@ -66,7 +71,7 @@
 }
 
 @media (forced-colors: active) {
-  .uptime {
+  .uptime.uptime {
     --uptime-on: CanvasText;
     --uptime-off: GrayText;
     --uptime-maintenance: repeating-linear-gradient(to top, CanvasText 0 2px, transparent 2px 5px);

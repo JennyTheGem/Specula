@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
 import { api } from "../api";
 import i18n from "../i18n";
+import { setLook } from "../look";
 import { usePublicAccent } from "../publicAccent";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
@@ -24,6 +25,19 @@ afterEach(() => {
 });
 
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+
+test("offline stays apart from online when the server or whoever looks has a red accent", async () => {
+  const status = (await api.status("survival"))!;
+  for (const [accent, mine, green] of [[null, null, false], [null, "#c62828", true], ["#2b7fd6", "#c62828", false], ["#c62828", null, true]] as const) {
+    vi.spyOn(api, "status").mockResolvedValue({ ...status, accent });
+    setLook({ accent: mine });
+    open("/status/survival");
+    const chart = (await screen.findByRole("heading", { name: /online in the last/ })).closest("section")!;
+    expect(chart.hasAttribute("data-green")).toBe(green);
+    cleanup();
+  }
+  setLook({ accent: null });
+});
 
 test("anyone opens the status page, and an unknown server looks like one that is off", async () => {
   as("");

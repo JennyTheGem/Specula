@@ -7,7 +7,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { barColor, CHARTS, drawnAccent, GREEN, pageTokens, solidOf, type Theme } from "./accent";
+import { barColor, CHARTS, drawnAccent, GREEN, isRed, pageTokens, solidOf, type Theme } from "./accent";
 import { api, type ServerEvent } from "./api";
 import { createSampleApi } from "./api/sample";
 import { createSampleDev } from "./api/sampleDev";
@@ -149,6 +149,11 @@ test("the dev trigger goes through other colours and back to none", () => {
     seen.push(survival().accent);
   } while (survival().accent !== null && seen.length < 20);
   expect(seen).toEqual([null, "#ffee00", "#ffffff", "#000000", "#0000ff", null]);
+});
+
+test("only accents that read as red count as red", () => {
+  expect(["#ff0000", "#c62828", "#EF4444", "#8b1a1a", "#e0483a"].filter((accent) => !isRed(accent))).toEqual([]);
+  expect([null, GREEN, "#cc1aec", "#2b7fd6", "#d28e05", "#ffee00", "#ffffff", "#000000", "#8a8080"].filter(isRed)).toEqual([]);
 });
 
 test("a server's field can take the very colour someone has already, and give it up without losing focus", async () => {

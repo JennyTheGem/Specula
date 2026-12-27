@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isRed } from "../accent";
+import { useLook } from "../look";
 import { UPTIME_DAYS_NARROW, uptimeShare, type UptimeDay } from "../uptime";
 import BarChart from "./beyond/primitives/barChart";
 import "./uptimeChart.css";
@@ -22,9 +24,11 @@ function paint({ on, off, maintenance }: UptimeDay) {
 }
 
 /** How much of the last 90 days the server was online, a bar for each. A phone shows 30 of them. */
-export default function UptimeChart({ days: all }: { days: UptimeDay[] }) {
+export default function UptimeChart({ days: all, accent }: { days: UptimeDay[]; accent: string | null }) {
   const { t, i18n } = useTranslation();
   const own = useRef<HTMLElement>(null);
+  // A server without a colour shows in the one of whoever looks at it.
+  const mine = useLook((look) => look.accent);
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
     const measure = () => {
@@ -61,7 +65,7 @@ export default function UptimeChart({ days: all }: { days: UptimeDay[] }) {
   const has = (is: (day: UptimeDay) => boolean) => days.some(is);
 
   return (
-    <section ref={own} className="uptime" aria-labelledby="uptime-words">
+    <section ref={own} className="uptime" data-green={isRed(accent ?? mine) || undefined} aria-labelledby="uptime-words">
       <h2 id="uptime-words">{words}</h2>
       <BarChart
         label={t("uptime.title")}

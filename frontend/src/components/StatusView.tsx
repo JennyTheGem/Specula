@@ -19,7 +19,7 @@ import "./statusView.css";
 /** Its parts go by what is in the status. In the order a player needs them on a phone. */
 export default function StatusView({ id, status, preview }: { id: string; status: PublicStatus; preview?: boolean }) {
   const { t, i18n } = useTranslation();
-  const { name, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join } = status;
+  const { name, accent, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join } = status;
   const own = texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
   const fill = (text: string) => text.replaceAll("{server}", () => name);
   const named = t(maintenance ? "maintenance.isOn" : online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
@@ -95,7 +95,7 @@ export default function StatusView({ id, status, preview }: { id: string; status
           {names.length === 0 && <p className="pane__empty">{t("players.noneOnline")}</p>}
         </Pane>
       )}
-      {uptime && <UptimeChart days={uptime} />}
+      {uptime && <UptimeChart days={uptime} accent={accent} />}
       {(map !== undefined || mapPage) && (
         <Pane
           className="statusMap"

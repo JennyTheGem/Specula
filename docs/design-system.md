@@ -149,7 +149,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Status page** (`StatusView.tsx`, `statusView.css`, `PublicPage` with `full`). As wide as the window, no gap above. It leads with the name, the state and who is on, the way in stands beside it, then the uptime, the map with the rest of the height, and the players in a column of their own that scrolls. Each part is its own sheet of glass, never one on another: where they end, the light or the server's background has the rest. On a phone one column in the order a player needs. A change of state keeps every part in its place, an answer that fails says so in a bar over the foot.
 
-**Uptime** (`UptimeChart.tsx`). BeyondUI's bar chart with one full bar per day, 30 instead of 90 where it is narrow. The sentence above it is the answer. Online is `--accent-mark`, offline the colour of text and never red, maintenance is striped, a day that was not measured is only a mark on the ground line. A short stop is drawn taller than it was so that it shows, the words have the real number.
+**Uptime** (`UptimeChart.tsx`). BeyondUI's bar chart with one full bar per day, 30 instead of 90 where it is narrow. The sentence above it is the answer. Online is `--accent-mark`, offline red (with a red accent online turns green), maintenance is striped, a day that was not measured is only a mark on the ground line. A short stop is drawn taller than it was so that it shows, the words have the real number.
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 
