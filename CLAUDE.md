@@ -19,6 +19,15 @@ This repo is public. Nothing private goes into a tracked file, a commit message 
 - Run `npm run check:public` before every commit, the pre-commit hook does too. Fix what it finds, never bypass it with `--no-verify`.
 - The app itself loads nothing from other hosts: fonts, icons and logos ship with it.
 
+## Done means proven
+
+No proof, no commit and no push (decided 2026-12-27). It holds for every point of a task, small ones too.
+
+- Each point is shown by a test, a command or a picture, and the report says what was really seen. Reading the code is no proof, a green build is none for a button: click it.
+- A test counts once it failed without the change. The bad cases count too: wrong input, no right, server off, empty, slow, failed, reload.
+- Changed after the proof: prove that point again. Not seen working: say "not checked" and why, never "should work".
+- Every change except docs and goals gets a code review with fresh eyes before its commit (`/coderev`). One that touches security gets a security review too (`/security-review`): sign in, roles, rights, passwords, tokens, uploads, commands, addresses from outside, public pages, deleting, backups.
+
 ## Commit messages
 
 `[fe] feat: search in all player lists`: where, what kind, then what users get, in plain words. One topic per commit.
@@ -44,6 +53,15 @@ npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
 Backend and bot run as TypeScript directly in Node (22.18+), so no enums or other syntax that needs compiling, and imports end in `.ts`. Their `build` is only the type check.
 
 Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
+
+## Every action answers at once
+
+Nobody clicks and wonders (decided 2026-12-27). The dev tools have "slow answers" and "fail", try every new action with both.
+
+- Small things that can be taken back and whose result is known show it at once and wait in the background: join requests, whitelist, unban, switches, saved commands. When it fails, the old state comes back in its place and a message says so. An answer that comes late or in another order never brings back an old state.
+- What the server has to do first, or what is dangerous, shows that it runs: start, stop, backup, kick, ban, restore, removing a server, account or backup, everything with a password or token. Its button shows loading, cannot be pressed twice, and nothing says done before it is.
+- Everything that loads has four looks: loading, empty, failed with a way to try again, and filled. Loading keeps the space, so nothing jumps.
+- The keyboard focus stays where it was, also when a row leaves, and a screen reader hears the result.
 
 ## Linux and Windows
 
