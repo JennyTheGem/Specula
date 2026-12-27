@@ -25,7 +25,7 @@ type Row = { name: string; discord?: string; showDiscord?: boolean; description?
 const plain = (text: string) => text.trim().replace(/^@/, "").toLowerCase();
 
 /** A pane with players and a search over their Minecraft and Discord names. */
-function PlayersPane({ rows, empty, ...pane }: { rows: Row[]; empty: string } & Omit<ComponentProps<typeof Pane>, "list" | "tools">) {
+function PlayersPane({ rows, empty, ...pane }: { rows: Row[]; empty: string } & Omit<ComponentProps<typeof Pane>, "list" | "action">) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const wanted = plain(query);
@@ -37,10 +37,12 @@ function PlayersPane({ rows, empty, ...pane }: { rows: Row[]; empty: string } & 
   return (
     <Pane
       {...pane}
-      tools={
+      action={
         // With text in it the field stays, also when the last player of the list leaves.
         (rows.length > 0 || query !== "") && (
           <Input
+            className="paneSearch"
+            data-filled={query !== "" || undefined}
             label={t("players.search", { list: pane.title })}
             placeholder={t("players.searchHint")}
             icon={<DrawnIcon icon={searchIcon} play="off" size="1em" />}
@@ -53,6 +55,8 @@ function PlayersPane({ rows, empty, ...pane }: { rows: Row[]; empty: string } & 
             spellCheck={false}
             enterKeyHint="search"
             onChange={(e) => setQuery(e.target.value)}
+            // With text in it, Escape empties it first.
+            onKeyDown={(e) => e.key === "Escape" && query === "" && e.currentTarget.blur()}
           />
         )
       }

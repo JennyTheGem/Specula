@@ -383,9 +383,49 @@ dt {
   min-inline-size: 0;
 }
 
-.pane__tools {
+/* Only its icon until it is used: focus opens the field, text in it keeps it open. */
+.pane__head .paneSearch {
   flex: none;
-  padding: 0 var(--padding-md) var(--padding-sm);
+  inline-size: min(12rem, 60%);
+  transition: inline-size var(--duration-default) var(--ease-out-strong), margin var(--duration-default) var(--ease-out-strong);
+}
+
+.pane__head .paneSearch:not(:focus-within, :has([data-filled])) {
+  inline-size: calc(2 * var(--padding-md) + var(--text-control) + 2px);
+  /* In line with the buttons of the rows. */
+  margin-inline-end: calc(-1 * var(--padding-md));
+  border-color: transparent;
+
+  &:not(:hover) {
+    background: none;
+  }
+
+  & .beyInput__control {
+    padding-inline-end: 0;
+    cursor: pointer;
+  }
+
+  & .beyInput__control::placeholder {
+    color: transparent;
+  }
+
+  & .beyInput__end {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .pane__head .paneSearch {
+    min-inline-size: 2.875rem;
+    block-size: 2.875rem;
+  }
+}
+
+/* One line each beside the search, so the list never jumps when it opens. */
+.pane__head:has(.paneSearch) .pane__title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pane__scroll {
