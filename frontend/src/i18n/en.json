@@ -167,6 +167,7 @@
     "noRequests": "Nobody is waiting.",
     "acceptName": "Accept {{name}}",
     "declineName": "Decline {{name}}",
+    "noteFrom": "Note from {{name}}",
     "kickName": "Kick {{name}}",
     "banName": "Ban {{name}}",
     "removeName": "Remove {{name}}"

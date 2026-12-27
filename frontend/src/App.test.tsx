@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -14,6 +14,7 @@ beforeEach(async () => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   await i18n.changeLanguage("en");
   localStorage.setItem("specula-sample-session", "admin");
+  useStore.setState({ session: null });
 });
 afterEach(() => {
   cleanup();
@@ -46,6 +47,19 @@ test("the nav folds from six servers on and keeps the open one in sight", async 
   expect(screen.queryByRole("link", { name: "Extra 7" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "2 more" }));
   expect(screen.queryByRole("link", { name: "Extra 7" })).not.toBeNull();
+});
+
+test("the note of a request opens on a click", async () => {
+  render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Survival" });
+  fireEvent.click(await screen.findByRole("button", { name: /^Mossfox knows me/ }));
+  within(await screen.findByRole("dialog", { name: "Note from redstone_rike" })).getByText(/storage room at spawn/);
+  // Answered by someone else meanwhile.
+  await act(async () => {
+    applyEvent({ type: "server", server: { ...useStore.getState().servers[0], requests: [] } });
+    await new Promise((done) => setTimeout(done, 100));
+  });
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Whitelist" }));
 });
 
 test("focus stays on the board when the pressed row, or its whole pane, goes away", async () => {

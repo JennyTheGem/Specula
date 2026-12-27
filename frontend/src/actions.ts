@@ -18,14 +18,19 @@ export async function attempt(work: () => Promise<unknown>, { done, failed = i18
   }
 }
 
-/** attempt() from a row that may leave: focus goes to its pane's title, to the pane beside it when that is gone too, or to the page's title. */
-export async function attemptInRow(from: Element, work: () => Promise<unknown>, messages?: Messages) {
+/** For a row that may leave. Call what it returns once it did: lost focus goes to its pane's title, to the pane beside it when that is gone too, or to the page's title. */
+export function holdFocus(from: Element) {
   const title = from.closest(".pane")?.querySelector<HTMLElement>("h2");
   const column = from.closest(".column");
-  const worked = await attempt(work, messages);
-  requestAnimationFrame(() => {
+  return () => {
     if (document.activeElement === document.body) (title?.isConnected ? title : (column ?? document).querySelector<HTMLElement>(column ? "h2" : "h1"))?.focus();
-  });
+  };
+}
+
+export async function attemptInRow(from: Element, work: () => Promise<unknown>, messages?: Messages) {
+  const refocus = holdFocus(from);
+  const worked = await attempt(work, messages);
+  requestAnimationFrame(refocus);
   return worked;
 }
 

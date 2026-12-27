@@ -1,7 +1,7 @@
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt, attemptInRow, copy } from "../actions";
+import { attempt, attemptInRow, copy, holdFocus } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { isPlayerName } from "../playerName";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -13,6 +13,7 @@ import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import ListRow from "./beyond/primitives/listRow";
+import Popover from "./beyond/primitives/popover";
 import RelativeTime from "./beyond/primitives/relativeTime";
 import { toast } from "./beyond/primitives/toast";
 import Pane from "./Pane";
@@ -89,6 +90,34 @@ function usePlayer({ id, state, online, whitelist, banned }: Server) {
   return { kick, ban, unban, remove, menu };
 }
 
+/** One line in the row, all of it on a click. */
+function RequestNote({ name, note }: { name: string; note: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const line = useRef<HTMLButtonElement>(null);
+
+  // Someone else can answer the request while the note is open.
+  useEffect(() => {
+    const button = line.current;
+    if (!open || !button) return;
+    const refocus = holdFocus(button);
+    return () => void requestAnimationFrame(() => button.isConnected || refocus());
+  }, [open]);
+
+  return (
+    <Popover side="bottom" align="start" open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button ref={line} type="button" className="requestNote">
+          <span>{note}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Content title={t("players.noteFrom", { name })}>
+        <p className="requestNote__all">{note}</p>
+      </Popover.Content>
+    </Popover>
+  );
+}
+
 export function RequestsPane({ server: { id, requests } }: { server: Server }) {
   const { t } = useTranslation();
   const answer = ({ id: request, name }: JoinRequest, accept: boolean) => (from: Element) =>
@@ -108,7 +137,7 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
             description: (
               <>
                 @{request.discord}, <RelativeTime date={request.at} />
-                {request.note && <span className="requestNote">{request.note}</span>}
+                {request.note && <RequestNote name={request.name} note={request.note} />}
               </>
             ),
             actions: (

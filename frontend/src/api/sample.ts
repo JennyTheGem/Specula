@@ -52,7 +52,7 @@ function samples(now: number): Server[] {
       banned: ["xX_griefer_Xx"],
       requests: [
         { id: "r1", name: "Haselmaus", discord: "haselmaus", at: now - 18 * MINUTE },
-        { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school" },
+        { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
       ],
       backups: nightly(now, 7, 2.4),
       map: mapOf("survival"),

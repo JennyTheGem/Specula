@@ -167,6 +167,7 @@
     "noRequests": "Niemand wartet.",
     "acceptName": "{{name}} annehmen",
     "declineName": "{{name}} ablehnen",
+    "noteFrom": "Nachricht von {{name}}",
     "kickName": "{{name}} kicken",
     "banName": "{{name}} bannen",
     "removeName": "{{name}} entfernen"

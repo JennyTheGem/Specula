@@ -121,7 +121,7 @@ textarea,
 .selectable,
 .bad,
 .playerRow .beyListRow__title,
-.requestNote,
+.requestNote__all,
 .beyLogViewer__view,
 .beyAlert,
 .beyField__error {
@@ -408,14 +408,56 @@ dt {
   padding-inline-end: 0;
 }
 
-/* What a player wrote with the request, in full. */
+/* What a player wrote with the request: one line, a click opens all of it. */
 .playerRow:has(.requestNote) .beyListRow__description {
+  overflow: visible;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .requestNote {
+  position: relative;
   display: block;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.requestNote > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.requestNote[aria-expanded="true"] > span {
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .requestNote:hover > span {
+    text-decoration: underline;
+  }
+}
+
+/* Room for a finger without a taller row. */
+@media (pointer: coarse) {
+  .requestNote::after {
+    content: "";
+    position: absolute;
+    inset-block: calc((100% - 2.75rem) / 2);
+    inset-inline-start: 0;
+    inline-size: max(100%, 2.75rem);
+  }
+}
+
+.requestNote__all {
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 

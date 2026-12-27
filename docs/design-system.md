@@ -85,7 +85,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for four equal lists, `board--one` for a pane that fills the window.
 
-**Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. An empty list says so in one plain line.
+**Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. An empty list says so in one plain line. A note from a player stays on one line in its row, a click opens all of it in a popover.
 
 **Row** (`ListRow`, `.playerRow`). Avatar, name, a Meta line, its actions at the end. The actions always show.
 
