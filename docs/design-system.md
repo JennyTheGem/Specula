@@ -111,7 +111,9 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Shell.** The nav is docked and starts as an icon rail, a drawer on a phone. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
 
-**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for a pane that fills the window.
+**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for one thing that fills the window: the console, or the map with `fullMap`.
+
+**World map** (`ServerMap.tsx`). The map from the nav and the top bar to the edges, without a head of its own: the nav says where you are, the heading is there for screen readers. Without a map one plain line stands in the middle.
 
 **Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. A list of players has a search beside its title, by Minecraft and Discord name: only the icon at rest, focus grows it into the field, text in it keeps it open. An empty list says so in one plain line. A note from a player stays on one line in its row, a click opens all of it in a popover.
 
@@ -141,7 +143,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page. The setup starts with a small page of its own for its code (`SetupCode.tsx`), the wide wizard follows.
 
-**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate, with the server's accent. One that is off and one that never was are both `NoPage`. The map page is one bar with the map filling the rest. A server's own background replaces the light, under a darker panel, at the side or as a box in the middle, as tall as what is in it. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
+**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate, with the server's accent. One that is off and one that never was are both `NoPage`. The public map page is one bar with the map filling the rest. A server's own background replaces the light, under a darker panel, at the side or as a box in the middle, as tall as what is in it. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 

@@ -582,7 +582,7 @@
       "map": "Öffentliche Karte mit Spielern",
       "mapNoPlayers": "Öffentliche Karte ohne Spieler",
       "mapPrivate": "Private Karte, abgemeldet",
-      "mapMember": "Karte, angemeldet"
+      "mapMember": "Kartenlink, angemeldet"
     },
     "expirePassword": "Passwort wieder nötig",
     "setup": {
@@ -828,7 +828,6 @@
     "title": "Kartenseite",
     "loading": "Karte wird geladen",
     "off": "Die Karte erscheint, sobald der Server läuft.",
-    "back": "Zurück zum Dashboard",
     "signInHint": "Hast du hier ein Konto? Melde dich an, um die Karten deiner Server zu sehen.",
     "publicHint": "Alle können die Karte ohne Anmeldung öffnen. Die Statusseite verlinkt sie dann.",
     "players": "Spieler auf der Karte",

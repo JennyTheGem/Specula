@@ -122,7 +122,7 @@ test("a server that is removed and a new setup leave no page and no file", async
 test("the map is for people who can see the server, until it is public", async () => {
   const { api, save } = setup();
   as("jonas");
-  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival&players", member: true });
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival&players" });
   // jonas has no role there, so for him it is like a server that does not exist.
   for (const id of ["creative", "no-such-server"]) expect(await api.map(id)).toBeNull();
   as("");
@@ -131,7 +131,7 @@ test("the map is for people who can see the server, until it is public", async (
   expect(await api.map("no-such-server")).toBeNull();
   await save("survival", { map: { public: true } });
   as("");
-  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival", member: false });
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival" });
 });
 
 test("strangers see players on a map only when that is switched on, on both pages", async () => {

@@ -145,8 +145,8 @@ export default function Shell() {
           <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={inPlayers} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>
-          <Sidebar.Item value={`/map/${server.id}`} icon={<DrawnIcon icon={mapPin} />} asChild>
-            <Link to={`/map/${server.id}`}>{t("map.title")}</Link>
+          <Sidebar.Item value={`${base}/map`} icon={<DrawnIcon icon={mapPin} filled={pathname === `${base}/map`} />} asChild>
+            <Link to={`${base}/map`}>{t("map.title")}</Link>
           </Sidebar.Item>
           {manage && (
             <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>

@@ -4,8 +4,8 @@ import type { Server } from "./types";
 export type MapPage = { public: boolean; players: boolean };
 export const DEFAULT_MAP_PAGE: MapPage = { public: false, players: false };
 
-/** map is null while there is none. member: the visitor can see the server in the app. */
-export type PublicMap = { name: string; accent: string | null; map: string | null; member: boolean };
+/** map is null while there is none. */
+export type PublicMap = { name: string; accent: string | null; map: string | null };
 
 export function checkMapPage(page: MapPage): MapPage {
   if (typeof page.public !== "boolean" || typeof page.players !== "boolean") throw new Error("A switch is on or off");

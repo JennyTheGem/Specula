@@ -18,7 +18,7 @@ export default function MapPane({ server: { id, name, map } }: { server: Server 
       action={
         map ? (
           <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={fullscreen} />} label={t("map.open")} asChild>
-            <Link to={`/map/${id}`} />
+            <Link to={`/servers/${id}/map`} />
           </Button>
         ) : (
           <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={fullscreen} dashed />} label={t("map.open")} disabled />

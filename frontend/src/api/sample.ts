@@ -1132,7 +1132,7 @@ export function createSample(changed = () => {}) {
       const page = pages.of(id).map;
       const member = can(signedIn(), id, "answer");
       if (!server || !(member || page.public)) return null;
-      return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page), member };
+      return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page) };
     },
     async invite(token) {
       await wait(300);

@@ -22,6 +22,7 @@ import Overview from "./screens/Overview";
 import Player from "./screens/Player";
 import Players from "./screens/Players";
 import Servers from "./screens/Servers";
+import ServerMap from "./screens/ServerMap";
 import ServerSettings from "./screens/ServerSettings";
 import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
@@ -61,6 +62,7 @@ function Pages() {
         <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/players" element={<Players />} />
         <Route path="/servers/:id/players/:name" element={<Player />} />
+        <Route path="/servers/:id/map" element={<ServerMap />} />
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         {manage && <Route path="/accounts" element={<Accounts />} />}
         {manage && <Route path="/activity" element={<Activity />} />}

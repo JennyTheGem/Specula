@@ -582,7 +582,7 @@
       "map": "Public map with players",
       "mapNoPlayers": "Public map without players",
       "mapPrivate": "Private map, signed out",
-      "mapMember": "Map, signed in"
+      "mapMember": "Map link, signed in"
     },
     "expirePassword": "Password needed again",
     "setup": {
@@ -828,7 +828,6 @@
     "title": "Map page",
     "loading": "Loading the map",
     "off": "The map shows once the server runs.",
-    "back": "Back to the dashboard",
     "signInHint": "Do you have an account here? Sign in to see your servers' maps.",
     "publicHint": "Anyone can open the map without signing in. The status page then links to it.",
     "players": "Players on the map",

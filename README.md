@@ -36,7 +36,7 @@ Click a name anywhere to see when that person first joined, how long they played
 
 ## Pages for everyone
 
-An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It can have its own background and texts too. The map also has a page of its own, for the people with access to the server or for everyone. Both are private until you make them public.
+An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It can have its own background and texts too. In the dashboard the map opens beside the menu, and it can have a public page as well. Both pages stay private until you make them public.
 
 ## Who may do what
 
