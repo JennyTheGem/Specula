@@ -720,6 +720,12 @@ dt {
   margin-block: var(--padding-2xs) var(--padding-md);
 }
 
+.settings__remove {
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  font-weight: var(--weight-body);
+}
+
 /* A server's settings: saved together, by the bar at the foot. */
 .settingsPage,
 .settingsForm {

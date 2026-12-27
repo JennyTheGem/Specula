@@ -13,6 +13,7 @@ import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
+import RemoveSection from "../components/settings/RemoveSection";
 import RulesSection from "../components/settings/RulesSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
 import { differing, isAddress, nameProblem } from "../serverRules";
@@ -129,6 +130,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <SettingsTabs base={base} current={tab.path} tabs={TABS.map((one) => ({ path: one.path, label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
         <GeneralSettings {...part("general")} />
+        <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>
         <GameSection {...part("game")} />

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -254,4 +254,36 @@ test("a running server says that it needs a restart, a stopped one does not", as
   expect(notice()).not.toBeNull();
   show({ restartNeeded: true, state: "offline" });
   await vi.waitFor(() => expect(notice()).toBeNull());
+});
+
+test("removing asks first, ignores what was changed and lands on the servers page", async () => {
+  const { type, path } = await open("modded");
+  type("Modded 2");
+  press("Remove server");
+  press("Cancel");
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(path()).toBe("/servers/modded/settings");
+  press("Remove server");
+  const dialog = await screen.findByRole("alertdialog", { name: "Remove Modded?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Remove server" }));
+  const heading = await screen.findByRole("heading", { name: "Servers" });
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+  expect([path(), question(), closing()]).toEqual(["/servers", null, false]);
+});
+
+test("a running server cannot be removed, and the page says why", async () => {
+  await open("survival");
+  const button = screen.getByRole("button", { name: "Remove server" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByText("Stop Survival to remove it")).not.toBeNull();
+  fireEvent.click(button);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a server is not removed during a backup", async () => {
+  await open("creative");
+  const creative = useStore.getState().servers.find((s) => s.id === "creative")!;
+  act(() => applyEvent({ type: "server", server: { ...creative, backingUp: true } }));
+  await screen.findByText(`${creative.name} cannot be removed during a backup`);
+  expect(screen.getByRole("button", { name: "Remove server" }).getAttribute("aria-disabled")).toBe("true");
 });

@@ -54,5 +54,5 @@ export async function removeServer(from: Element, { id, name }: Server) {
     cancelLabel: i18n.t("power.cancel"),
     destructive: true,
   });
-  if (sure) await attemptInRow(from, () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }) });
+  return sure && attemptInRow(from, () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }) });
 }
