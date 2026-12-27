@@ -12,6 +12,8 @@ import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
 import { publicStatus } from "./statusPage";
 import { createSchedules } from "./sampleSchedule";
+import { createSampleSetup } from "./sampleSetup";
+import { stored } from "./sampleStore";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
@@ -282,15 +284,11 @@ export function createSample(changed = () => {}) {
     return expiresIn > 0 ? { status: "open", server: server.name, accent: server.accent, discord: invite.discord, expiresIn, page: { ...joinPage(server.id), look: publicLook(joinPage(server.id).look) } } : { status: "expired" };
   };
 
-  let kept: string | null = null;
+  const setup = createSampleSetup();
+  const store = stored(SESSION_KEY);
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
   const saved = (): { name: string | null; access: Access; typedAt: number } => {
-    let text = kept;
-    try {
-      text = localStorage.getItem(SESSION_KEY);
-    } catch {
-      // Storage is blocked.
-    }
+    const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
       if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, typedAt: Number(value.typedAt) || 0 };
@@ -302,13 +300,7 @@ export function createSample(changed = () => {}) {
   const savedName = () => saved().name;
   const saveSession = (name: string | null, typedAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    kept = account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt }) : name;
-    try {
-      if (kept === null) localStorage.removeItem(SESSION_KEY);
-      else localStorage.setItem(SESSION_KEY, kept);
-    } catch {
-      // Storage is blocked: the session lasts until a reload.
-    }
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt }) : name);
   };
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
@@ -606,10 +598,12 @@ export function createSample(changed = () => {}) {
     const account = signedIn();
     return account ? enter(account) : { status: "signedOut" };
   };
-  // Open until there is an admin.
-  const needSetup = () => void (savedName() === null || need("manage"));
   const needNoAdmin = () => {
     if (savedName() !== null) throw new Error("Already set up");
+  };
+  const needSetup = () => {
+    needNoAdmin();
+    setup.need();
   };
 
   const api: Api = {
@@ -618,7 +612,8 @@ export function createSample(changed = () => {}) {
       const before = savedName();
       await wait(400);
       if (savedName() !== before) throw new Error("Another session started");
-      const account = isRightPassword(password) ? accountFor(name) : null;
+      // Before the setup there is no account.
+      const account = before !== null && isRightPassword(password) ? accountFor(name) : null;
       if (!account) return null;
       saveSession(account.name);
       return enter(account);
@@ -633,8 +628,18 @@ export function createSample(changed = () => {}) {
       return confirmedFor();
     },
     signOut: async () => saveSession(""),
+    async setupAccess() {
+      needNoAdmin();
+      return setup.access();
+    },
+    async sendSetupCode(code) {
+      await wait(400);
+      needNoAdmin();
+      return setup.send(code);
+    },
     async setupInfo(): Promise<SetupInfo> {
-      needSetup();
+      if (savedName() === null) setup.need();
+      else need("manage");
       return {
         hostMemory: HOST_MEMORY,
         hostCores: HOST_CORES,
@@ -644,13 +649,14 @@ export function createSample(changed = () => {}) {
       };
     },
     async finishSetup(values) {
-      needNoAdmin();
+      needSetup();
       await wait(600);
-      needNoAdmin();
+      needSetup();
       // The dev tools open the setup with servers there.
       removeServers();
       await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);
-      needNoAdmin();
+      needSetup();
+      setup.forget();
       folders.clear();
       cores.clear();
       waiting.clear();
@@ -884,6 +890,7 @@ export function createSample(changed = () => {}) {
     servers: () => servers,
     session: readSession,
     saveSession,
+    setup,
     /** As if the 10 minutes were over. */
     expirePassword: () => saveSession(savedName(), 0),
     /** Puts one of the first accounts back as it was. */

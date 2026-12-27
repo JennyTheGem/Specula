@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DAILY_BACKUP, type Job } from "../schedule";
 import { createSampleApi } from "./sample";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { createSampleDev } from "./sampleDev";
 import type { Server } from "./types";
 
@@ -262,6 +263,9 @@ test("the timers end with a removed server and with the sample, the first server
   expect(vi.getTimerCount()).toBe(before - 1);
 
   localStorage.removeItem("specula-sample-session");
+  const code = api.sendSetupCode(SAMPLE_SETUP_CODE);
+  await pass(600);
+  await code;
   const done = api.finishSetup({ user: "admin", password: "", discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } });
   await pass(600);
   await done;

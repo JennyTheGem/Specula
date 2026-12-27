@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { Server, ServerEvent, SettingsChanges } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
@@ -83,6 +84,7 @@ test("the setup leaves one stopped server, and works once", async () => {
   const { api, hands } = createSample();
   api.start("creative").catch(() => {});
   hands.saveSession(null);
+  hands.setup.send(SAMPLE_SETUP_CODE);
   const values = { user: "admin", password: "", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
   const done = api.finishSetup(values);
   await vi.advanceTimersByTimeAsync(10_000);
@@ -95,6 +97,7 @@ test("the setup leaves one stopped server, and works once", async () => {
 test("a session that started in the meantime beats a setup and a sign in", async () => {
   const { api, hands } = createSample();
   hands.saveSession(null);
+  hands.setup.send(SAMPLE_SETUP_CODE);
   const setupDone = api.finishSetup({ user: "owner", password: "", discordToken: "", server: { name: "New", type: "Fabric", version: "26.4.1", memory: 2 } }).catch((error: Error) => error.message);
   hands.saveSession("admin");
   await vi.advanceTimersByTimeAsync(5000);

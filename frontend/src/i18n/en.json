@@ -289,7 +289,17 @@
     "later": "Not yet",
     "laterHint": "Open it by IP address for now",
     "laterDo": "Without HTTPS your password is sent unencrypted. Add a proxy before you use Specula over the internet.",
-    "copied": "Copied"
+    "copied": "Copied",
+    "codeIntro": "Enter the setup code first, so nobody else can take over this install.",
+    "codeWhere": "The backend writes it to its log when it starts. This command shows it on your server:",
+    "code": "Setup code",
+    "codeHint": "Eight letters and numbers",
+    "codeShort": "The code has eight letters and numbers",
+    "codeWrong": "This code is wrong. Compare it with the one in the log.",
+    "codeWait": "Five wrong codes. Wait a moment before you try again.",
+    "codeLeft": "Next try in {{time}}",
+    "codeAgain": "You can try again now",
+    "codeSample": "The code here is"
   },
   "backups": {
     "title": "Backups",
@@ -497,7 +507,12 @@
       "mapPrivate": "Private map, signed out",
       "mapMember": "Map, signed in"
     },
-    "expirePassword": "Password needed again"
+    "expirePassword": "Password needed again",
+    "setup": {
+      "code": "Setup, asks for the code",
+      "wait": "Setup, five wrong codes",
+      "open": "Setup, code accepted"
+    }
   },
   "countdown": {
     "when": "When",

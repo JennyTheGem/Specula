@@ -1103,6 +1103,19 @@ html:has(.saveBar) {
   max-inline-size: 60ch;
 }
 
+/* Eight cells need the whole width of a small phone, and no status mark shows here. */
+.codeInput .beyOtp__cells {
+  gap: min(var(--gap-sm), 1.6vw);
+}
+
+.codeInput .beyOtp__status {
+  display: none;
+}
+
+.sampleNote .beyBadge {
+  margin-inline-end: var(--gap-xs);
+}
+
 .joinHead,
 .outcome {
   display: grid;

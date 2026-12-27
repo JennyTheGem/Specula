@@ -95,6 +95,8 @@ export type Session = { status: "setup" | "signedOut" } | SignedIn;
 
 /** timeZone is a name like Europe/Berlin. */
 export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
+/** Whether this browser has typed the setup code (the backend knows it by a cookie), and how many ms until the next try. */
+export type SetupAccess = { accepted: boolean; waitFor: number };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
 export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
@@ -112,9 +114,13 @@ export type Api = {
   /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count together with those of signIn. */
   confirmPassword(password: string): Promise<number | null>;
   signOut(): Promise<void>;
-  /** For the setup, and for the form that adds a server. */
+  /** These two and finishSetup fail once there is an admin. */
+  setupAccess(): Promise<SetupAccess>;
+  /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones no code counts until the wait is over. */
+  sendSetupCode(code: string): Promise<SetupAccess>;
+  /** For the setup, once its code was accepted, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
-  /** Creates the first admin and the first server, with one daily backup planned. Fails once there is an admin. */
+  /** Creates the first admin and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. Asks for a new admin. */

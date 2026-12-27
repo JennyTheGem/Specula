@@ -132,7 +132,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 
 Guided web wizard, not a hand-edited `.env` file. Matches "anyone without knowledge can do it." The Discord step shows/explains the bot's required invite-link permission scope (e.g. Manage Channels, for the auto-created status/notification channels) before asking for the token, not just a bare token field.
 
-The wizard starts with a one-time setup code that the backend prints into its log at first boot (decided 2026-12-27), or whoever opens a fresh install first would own it.
+The wizard starts with a one-time setup code that the backend prints into its log at every start until the setup is done (decided 2026-12-27), or whoever opens a fresh install first would own it. Nothing of the setup is sent before it (contract: `setupAccess` and `sendSetupCode` in `src/api/types.ts`, page: `components/SetupCode.tsx`). The code: eight characters from a cryptographic source without ones that are easily confused, a new one at each start that ends the old one (a recreated container has lost its log), stored only as a hash, compared in constant time. Attempts are limited per address and in total, a right one is remembered by a cookie, and code and cookie are gone after the setup.
 
 Boundary between install-time and the browser wizard:
 - Host-side, in `.env`/compose before first boot (can't be done from a browser): the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (no proxy) so a default install boots without hand-editing.

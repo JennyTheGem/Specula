@@ -4,7 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Account, type Session } from "../api";
-import { lookOf, type InviteKind, type Look, type PublicKind } from "../api/sampleDev";
+import { lookOf, type InviteKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { close as closeIcon } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
@@ -23,6 +23,7 @@ const dev = tools!;
 
 const LOOKS: Look[] = ["admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
+const SETUPS: SetupKind[] = ["code", "wait", "open"];
 const TRIGGERS = Object.keys(dev.triggers) as (keyof typeof dev.triggers)[];
 const NOWHERE = "/servers/no-such-server";
 
@@ -143,7 +144,7 @@ export default function DevTools() {
           {page(t("accounts.title"), "/accounts", () => visit("/accounts", (a) => a.admin))}
           {page(t("settings.title"), "/settings", () => visit("/settings"))}
           {page(t("login.title"), "/login", () => enter(dev.lookAs("signedOut"), "/login"))}
-          {page(t("setup.title"), "/setup", () => enter(dev.lookAs("setup"), "/setup"))}
+          {SETUPS.map((kind) => page(t(`dev.setup.${kind}`), kind, () => enter(dev.setup(kind), "/setup"), false))}
           {INVITES.map((kind) => page(t(`dev.invite.${kind}`), kind, () => visitInvite(kind), pathname.startsWith(`/join/${kind}-`)))}
           {server && (["side", "center"] as const).map((form) => page(t(`dev.joinLook.${form}`), form, () => visitOwnLook(form), false))}
         </Buttons>

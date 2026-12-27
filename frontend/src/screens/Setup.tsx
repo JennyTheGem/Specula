@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName } from "../access";
-import { api, type SetupInfo } from "../api";
+import { api, type SetupAccess, type SetupInfo } from "../api";
 import Alert from "../components/beyond/primitives/alert";
 import Field from "../components/beyond/primitives/field";
 import Input from "../components/beyond/primitives/input";
@@ -13,6 +13,7 @@ import CopyText from "../components/beyond/text/copyText";
 import Gate from "../components/Gate";
 import NewPassword from "../components/NewPassword";
 import ServerFields from "../components/ServerFields";
+import SetupCode from "../components/SetupCode";
 import { firstValues } from "../newServer";
 import { setSession } from "../store";
 import { useTitle } from "../useTitle";
@@ -151,19 +152,31 @@ function Steps({ info }: { info: SetupInfo }) {
 
 export default function Setup() {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [access, setAccess] = useState<SetupAccess | null>(null);
   const [info, setInfo] = useState<SetupInfo | null>(null);
   const [failed, setFailed] = useState(false);
   useTitle(t("setup.title"));
 
   useEffect(() => {
-    api.setupInfo().then(setInfo, () => setFailed(true));
+    const load = async () => {
+      const found = await api.setupAccess();
+      if (found.accepted) setInfo(await api.setupInfo());
+      else setAccess(found);
+    };
+    load().catch(() => setFailed(true));
   }, []);
 
+  const enter = async () => {
+    setInfo(await api.setupInfo());
+    heading.current?.focus();
+  };
+
   return (
-    <Gate wide>
-      <h1>{t("setup.title")}</h1>
+    <Gate wide={info !== null}>
+      <h1 ref={heading} tabIndex={-1}>{t("setup.title")}</h1>
       {failed && <Alert tone="danger">{t("login.failed")}</Alert>}
-      {info && <Steps info={info} />}
+      {info ? <Steps info={info} /> : access && <SetupCode waitFor={access.waitFor} onAccepted={enter} />}
     </Gate>
   );
 }

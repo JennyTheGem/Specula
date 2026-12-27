@@ -4,6 +4,7 @@ import { DEFAULT_JOIN_PAGE } from "./joinPage";
 import { DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createSample } from "./sample";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { createSampleDev } from "./sampleDev";
 import { DEFAULT_STATUS_PAGE, type StatusPage } from "./statusPage";
 import type { SettingsChanges } from "./types";
@@ -111,6 +112,7 @@ test("a server that is removed and a new setup leave no page and no file", async
   await api.removeServer("survival");
   expect(revoked).toEqual([background.url]);
   hands.saveSession(null);
+  hands.setup.send(SAMPLE_SETUP_CODE);
   await settle(api.finishSetup({ user: "admin", password: "", discordToken: "", server: { name: "Survival", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(hands.servers()[0].id).toBe("survival");
   expect(await api.status("survival")).toBeNull();

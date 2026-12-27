@@ -1,9 +1,11 @@
 import type { JoinPage } from "./joinPage";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
 import type { Api, Server, Session } from "./types";
 
 export type Look = "admin" | "moderator" | "helper" | "signedOut" | "setup";
+export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
@@ -118,9 +120,17 @@ export function createSampleDev() {
       const name = NAMES[look];
       turn++;
       sample.hands.saveSession(name);
+      sample.hands.setup.forget();
       // Someone may have changed or removed that account.
       if (name && lookOf(sample.hands.session()) !== look) sample.hands.restoreAccount(name);
       return sample.hands.session();
+    },
+    /** A new setup: before its code, after five wrong ones or after the right one. */
+    setup(kind: SetupKind): Session {
+      const session = dev.lookAs("setup");
+      if (kind === "wait") for (let i = 0; i < 5; i++) sample.hands.setup.send("wrong");
+      if (kind === "open") sample.hands.setup.send(SAMPLE_SETUP_CODE);
+      return session;
     },
     /** As if the 10 minutes were over. */
     expirePassword(): Session {

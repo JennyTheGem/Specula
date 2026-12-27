@@ -289,7 +289,17 @@
     "later": "Noch nicht",
     "laterHint": "Erst einmal über die IP-Adresse",
     "laterDo": "Ohne HTTPS wird dein Passwort unverschlüsselt übertragen. Richte einen Proxy ein, bevor du Specula übers Internet nutzt.",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "codeIntro": "Gib zuerst den Einrichtungscode ein, damit niemand sonst diese Installation übernehmen kann.",
+    "codeWhere": "Das Backend schreibt ihn beim Start in sein Log. Dieser Befehl zeigt ihn dir auf deinem Server:",
+    "code": "Einrichtungscode",
+    "codeHint": "Acht Buchstaben und Zahlen",
+    "codeShort": "Der Code hat acht Buchstaben und Zahlen",
+    "codeWrong": "Dieser Code stimmt nicht. Vergleich ihn mit dem im Log.",
+    "codeWait": "Fünf falsche Codes. Warte kurz, bevor du es noch einmal versuchst.",
+    "codeLeft": "Nächster Versuch in {{time}}",
+    "codeAgain": "Du kannst es jetzt wieder versuchen",
+    "codeSample": "Hier lautet der Code"
   },
   "backups": {
     "title": "Backups",
@@ -497,7 +507,12 @@
       "mapPrivate": "Private Karte, abgemeldet",
       "mapMember": "Karte, angemeldet"
     },
-    "expirePassword": "Passwort wieder nötig"
+    "expirePassword": "Passwort wieder nötig",
+    "setup": {
+      "code": "Einrichtung, fragt nach dem Code",
+      "wait": "Einrichtung, fünf falsche Codes",
+      "open": "Einrichtung, Code angenommen"
+    }
   },
   "countdown": {
     "when": "Wann",
