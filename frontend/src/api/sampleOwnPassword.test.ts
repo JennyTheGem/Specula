@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { NotOwnPasswordError, SamePasswordError } from "./confirm";
+import { MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { createSample } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { ServerEvent } from "./types";
@@ -66,6 +66,10 @@ test("only a change by the person takes the mark off, a wrong or short one does 
   expect(await isOwn("lotte")).toBe(false);
   expect(await settle(api.changePassword("old password", NEW))).toBe(10 * MINUTE);
   expect(await isOwn("lotte")).toBe(true);
+  as("admin");
+  await settle(api.changeAccount("a3", { admin: false, servers: {}, password: NEW }));
+  as("lotte");
+  await settle(api.changePassword(NEW, "another long one"));
   expect(await isOwn("jonas")).toBe(false);
   as("admin");
   await settle(api.changeAccount("a5", { admin: true, servers: {}, password: NEW }));
@@ -132,12 +136,12 @@ test("a password or removal still under way when the hand over goes through does
   const over = api.handOver("a4", NEW);
   await vi.advanceTimersByTimeAsync(200);
   // Sent while admin was only an admin.
-  as("lotte");
+  as("lotte", { ownPassword: true });
   const late = [api.changeAccount("a4", { admin: true, servers: {}, password: NEW }), api.removeAccount("a4")].map((work) => work.catch((error: Error) => error.message));
   as("owner");
   await vi.advanceTimersByTimeAsync(200);
   expect(await over).toBe(10 * MINUTE);
-  as("lotte");
+  as("lotte", { ownPassword: true });
   expect(await settle(Promise.all(late))).toEqual(["Not the owner's account", "Not the owner's account"]);
   expect(await owner()).toEqual(["admin"]);
   expect(await isOwn("admin")).toBe(true);
@@ -145,6 +149,7 @@ test("a password or removal still under way when the hand over goes through does
 
 test("only the person and those who manage accounts get the mark", async () => {
   const { api, settle, listen } = setup();
+  await settle(api.changeAccount("a3", { admin: false, servers: { survival: "helper" }, password: NEW }));
   const pages = { owner: listen("owner"), admin: listen("admin"), mira: listen("mira"), jonas: listen("jonas") };
   const told = () => Object.fromEntries(Object.entries(pages).map(([name, events]) => [name, events.splice(0).filter((e) => e.type === "accounts" || e.type === "password")]));
   // Each start says it again, so a page that was away knows it too.
@@ -153,17 +158,17 @@ test("only the person and those who manage accounts get the mark", async () => {
 
   as("jonas");
   expect(await api.session()).toMatchObject({ account: { ownPassword: false } });
-  await expect(api.accounts()).rejects.toThrow("Not allowed");
+  await expect(api.accounts()).rejects.toBeInstanceOf(MustChangePasswordError);
   as("mira");
   expect(await api.session()).toMatchObject({ account: { ownPassword: true } });
   await expect(api.accounts()).rejects.toThrow("Not allowed");
   as("admin");
   expect((await api.accounts()).filter((a) => !a.ownPassword).map((a) => a.name)).toEqual(["jonas", "lotte"]);
 
-  // The list says who, the event does not.
+  // The list says who, the event does not. The person hears it with the answer.
   as("jonas");
   await settle(api.changePassword("old password", NEW));
-  expect(told()).toEqual({ owner: [{ type: "accounts" }], admin: [{ type: "accounts" }], mira: [], jonas: mine(true) });
+  expect(told()).toEqual({ owner: [{ type: "accounts" }], admin: [{ type: "accounts" }], mira: [], jonas: [] });
   // Nothing about it changed.
   await settle(api.changePassword(NEW, "another long one"));
   expect(told()).toEqual({ owner: [], admin: [], mira: [], jonas: [] });
@@ -193,7 +198,7 @@ test("a session keeps it over a reload, and one saved before it existed counts a
   expect(await session()).toBe(false);
   await settle(api.changePassword(NEW, "another long one"));
   expect(await session()).toBe(true);
-  await settle(api.signIn("jonas", NEW));
+  await settle(api.signIn("lotte", NEW));
   expect(await session()).toBe(false);
   await settle(api.changePassword(NEW, "another long one"));
   expect(await session()).toBe(true);
@@ -208,13 +213,53 @@ test("a session keeps it over a reload, and one saved before it existed counts a
 test("the same password again is refused and clears nothing, a wrong current one is only wrong", async () => {
   const { api, settle, isOwn } = setup();
   as("lotte");
-  const sessions = (await api.sessions()).length;
   expect(await settle(api.changePassword(NEW, NEW))).toBeInstanceOf(SamePasswordError);
   expect(await settle(api.changePassword(NEW, NEW))).toMatchObject({ code: "same" });
   expect(await isOwn("lotte")).toBe(false);
-  expect(await api.sessions()).toHaveLength(sessions);
   // Else it would tell that a guess was right.
   expect(await settle(api.changePassword("wrong", "wrong but long"))).toBeNull();
   as("owner");
   expect(await settle(api.handOver("a5", NEW))).toMatchObject({ code: "notOwnPassword" });
+});
+
+test("with a password from someone else every call is refused, except session, the change and the sign out", async () => {
+  const { api, settle } = setup();
+  await settle(api.signIn("lotte", NEW));
+  // For everyone, or over once there is an admin.
+  const open = ["session", "signIn", "signOut", "changePassword", "connect", "face", "status", "map", "invite", "requestJoin", "setupAccess", "sendSetupCode", "finishSetup"];
+  const closed = (Object.keys(api) as (keyof typeof api)[]).filter((key) => !open.includes(key));
+  expect(closed.length).toBeGreaterThan(40);
+  for (const key of closed) {
+    const call = api[key] as (...args: unknown[]) => Promise<unknown>;
+    const answer = await settle(key === "addAccount" ? call({}) : call("survival", key === "saveSettings" || key === "startMaintenance" || key === "changeAccount" ? {} : "a"));
+    expect(answer, key).toBeInstanceOf(MustChangePasswordError);
+    expect(answer, key).toMatchObject({ code: "mustChangePassword" });
+  }
+  const events: ServerEvent[] = [];
+  api.connect((event) => events.push(event));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(events).toEqual([{ type: "password", own: false }]);
+  // A private map stays private, a public status page open.
+  expect(await api.map("survival")).toBeNull();
+  expect(await api.status("survival")).not.toBeNull();
+
+  expect(await settle(api.changePassword(NEW, "another long one"))).toBe(10 * MINUTE);
+  expect(await api.accounts()).toHaveLength(5);
+  expect(await api.map("survival")).not.toBeNull();
+  api.connect((event) => events.push(event));
+  expect(events.at(-1)).toEqual({ type: "ready" });
+  await settle(api.signIn("mira", NEW));
+  as("lotte", { ownPassword: false });
+  await api.signOut();
+  expect(await api.session()).toEqual({ status: "signedOut" });
+});
+
+test("another tab with its own sample follows a change of the password", async () => {
+  const { api, settle } = setup();
+  const other = createSample().api;
+  await settle(api.signIn("lotte", NEW));
+  await expect(other.accounts()).rejects.toBeInstanceOf(MustChangePasswordError);
+  await settle(api.changePassword(NEW, "another long one"));
+  expect(await other.session()).toMatchObject({ account: { ownPassword: true } });
+  expect(await other.accounts()).toHaveLength(5);
 });

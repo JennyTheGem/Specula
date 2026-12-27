@@ -9,7 +9,7 @@ import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../sched
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import { changedParts, type By, type Deed } from "./activity";
-import { ConfirmError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { isBotToken, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
@@ -187,7 +187,7 @@ const OWNER = "a1";
 const people = (): Kept[] => [
   { id: "a1", name: "owner", admin: true, servers: {}, ownPassword: true, minecraftName: "Kupferkessel" },
   { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" }, ownPassword: true },
-  { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" }, ownPassword: false },
+  { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" }, ownPassword: true },
   { id: "a4", name: "admin", admin: true, servers: {}, ownPassword: true, minecraftName: "Nachtfalter" },
   { id: "a5", name: "lotte", admin: true, servers: {}, ownPassword: false },
 ];
@@ -331,11 +331,11 @@ export function createSample(changed = () => {}) {
   const store = stored(SESSION_KEY);
   const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; ownPassword: boolean; typedAt: number; signedInAt?: number } => {
+  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; ownPassword: boolean; saysOwn?: boolean; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, ownPassword: value.ownPassword !== false, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, ownPassword: value.ownPassword !== false, saysOwn: typeof value.ownPassword === "boolean", typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
@@ -367,13 +367,24 @@ export function createSample(changed = () => {}) {
     accounts = accounts.map((a) => (names.includes(a.name) || !taken.some((player) => same(player)(a.minecraftName ?? "")) ? a : { ...a, minecraftName: undefined }));
   };
   const signedIn = () => {
-    const { name, access, owns, ownPassword } = saved();
-    return name ? accountFor(name, access, owns, ownPassword) : null;
+    const { name, access, owns, ownPassword, saysOwn } = saved();
+    const account = name ? accountFor(name, access, owns, ownPassword) : null;
+    if (!account || !saysOwn || account.ownPassword === ownPassword) return account;
+    // Changed in another tab, which has a sample of its own.
+    const now = { ...account, ownPassword };
+    accounts = accounts.map((a) => (a === account ? now : a));
+    return now;
+  };
+  /** For every call but session, changePassword and signOut. */
+  const withOwnPassword = () => {
+    const account = signedIn();
+    if (account && !account.ownPassword) throw new MustChangePasswordError();
+    return account;
   };
 
   /** Throws unless the signed-in account has the right. */
   const need = (right: Right, id?: string) => {
-    const account = signedIn();
+    const account = withOwnPassword();
     if (can(account, id, right)) return account!;
     throw new Error(id !== undefined && !can(account, id, "answer") ? `No server called ${id}` : "Not allowed");
   };
@@ -406,7 +417,9 @@ export function createSample(changed = () => {}) {
     for (const stream of streams) if (stream.account === account) tell(stream, event);
   };
   const passwordIsOwn = (id: string, own: boolean) => {
+    const mine = signedIn()?.id === id;
     accounts = accounts.map((a) => (a.id === id ? { ...a, ownPassword: own } : a));
+    if (mine) typedAgain(saved().typedAt);
     tellAccount(id, { type: "password", own });
     send({ type: "accounts" });
   };
@@ -424,11 +437,11 @@ export function createSample(changed = () => {}) {
     }
   };
 
-  const me = () => {
-    const account = signedIn();
+  const someone = (account: Kept | null) => {
     if (!account) throw new Error("Not signed in");
     return account;
   };
+  const me = () => someone(withOwnPassword());
   const own = () => me().id;
   /** Names end up in commands, files and the log. As a name, @a would be everyone. */
   const realName = (name: unknown) => {
@@ -778,9 +791,9 @@ export function createSample(changed = () => {}) {
       return enter(account);
     },
     async confirmPassword(password) {
-      const before = signedIn();
+      const before = withOwnPassword();
       await wait(400);
-      const account = signedIn();
+      const account = withOwnPassword();
       if (!account || account.id !== before?.id) throw new Error("Another session started");
       if (!isRightPassword(password)) return null;
       typedAgain();
@@ -808,9 +821,9 @@ export function createSample(changed = () => {}) {
       if (some) activity.add(account, { kind: "otherSessionsEnded" });
     },
     async changePassword(current, next) {
-      const before = own();
+      const before = someone(signedIn()).id;
       await wait(400);
-      const account = me();
+      const account = someone(signedIn());
       if (account.id !== before) throw new Error("Another session started");
       if (!isPassword(next, account.name)) throw new Error("The password is too short");
       if (!isRightPassword(current)) return null;
@@ -975,6 +988,10 @@ export function createSample(changed = () => {}) {
     connect(onEvent) {
       const account = signedIn();
       if (!account) return () => {};
+      if (!account.ownPassword) {
+        onEvent({ type: "password", own: false });
+        return () => {};
+      }
       const stream = { account: account.id, onEvent };
       streams.add(stream);
       for (const server of servers) {
@@ -1251,7 +1268,8 @@ export function createSample(changed = () => {}) {
     async map(id) {
       const server = servers.find((s) => s.id === id);
       const page = pages.of(id).map;
-      const member = can(signedIn(), id, "answer");
+      const account = signedIn();
+      const member = account?.ownPassword === true && can(account, id, "answer");
       if (!server || !(member || page.public)) return null;
       return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page) };
     },
@@ -1289,13 +1307,13 @@ export function createSample(changed = () => {}) {
     expirePassword: () => typedAgain(0),
     /** As if this account signed in on another device. */
     addSession() {
-      const account = own();
+      const account = someone(signedIn()).id;
       sessions.add(account);
       tellAccount(account, { type: "sessions" });
     },
     /** As if this session was ended on another device. */
     endSession() {
-      const account = own();
+      const account = someone(signedIn()).id;
       saveSession("");
       tellAccount(account, { type: "ended" });
       closeStreams(account);

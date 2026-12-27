@@ -21,6 +21,8 @@ export function lookOf(session: Session): Look {
   return Object.values(servers).includes("moderator") ? "moderator" : "helper";
 }
 
+export const hasOwnPassword = (session: Session) => session.status === "signedIn" && session.account.ownPassword;
+
 // The hard ones for contrast, and back to none.
 const ACCENTS = [null, "#ffee00", "#ffffff", "#000000", "#0000ff"];
 
@@ -146,8 +148,16 @@ export function createSampleDev() {
       turn++;
       sample.hands.saveSession(name);
       sample.hands.setup.forget();
-      // Someone may have changed or removed that account.
-      if (name && lookOf(sample.hands.session()) !== look) sample.hands.restoreAccount(name);
+      // Someone may have changed or removed that account, or set its password.
+      const session = sample.hands.session();
+      if (name && (lookOf(session) !== look || !hasOwnPassword(session))) sample.hands.restoreAccount(name);
+      return sample.hands.session();
+    },
+    /** lotte, who still has the password an admin gave her. */
+    givenPassword(): Session {
+      turn++;
+      sample.hands.setup.forget();
+      sample.hands.restoreAccount("lotte");
       return sample.hands.session();
     },
     /** A new setup: before its code, after five wrong ones or after the right one. */

@@ -67,7 +67,8 @@ export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
 
 const accountOf = ({ session }: State) => (session?.status === "signedIn" ? session.account : null);
 export const useAccount = () => useStore(accountOf);
-export const accountId = () => accountOf(useStore.getState())?.id;
+export const accountNow = () => accountOf(useStore.getState());
+export const accountId = () => accountNow()?.id;
 /** What the signed-in account may do on a server, or without one on the whole install. */
 export function useCan(serverId?: string) {
   const account = useAccount();
@@ -115,7 +116,8 @@ export function connect() {
   fedFor = account;
   if (!early) useStore.setState(EMPTY);
   return api.connect((event) => {
-    if (!early || event.type === "lost" || event.type === "ended") return applyEvent(event);
+    // With someone else's password nothing more comes, ready neither.
+    if (!early || event.type === "lost" || event.type === "ended" || (event.type === "password" && !event.own)) return applyEvent(event);
     early.push(event);
     if (event.type !== "ready") return;
     const all = early;
@@ -159,6 +161,13 @@ function sessionEnded() {
 
 /** What the backend says when the pages open. One that was signed in a moment ago was ended meanwhile. */
 export const checkSession = (session: Session) => (session.status === "signedOut" && accountId() !== undefined ? sessionEnded() : setSession(session));
+
+/** For a page without live data: what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count. */
+export async function readAgain() {
+  const { session } = useStore.getState();
+  const now = await api.session();
+  if (useStore.getState().session === session) checkSession(now);
+}
 
 export async function signOut() {
   await api.signOut();

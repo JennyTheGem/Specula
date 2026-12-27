@@ -4,7 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Session } from "../api";
-import { lookOf, type InviteKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
+import { hasOwnPassword, lookOf, type InviteKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { clock, close as closeIcon, eyeOff, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
@@ -16,7 +16,7 @@ import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
 import Tabs from "../components/beyond/primitives/tabs";
 import { playerPath } from "../playerName";
-import { passwordNeeded, setSession, startSession, useStore } from "../store";
+import { accountId, passwordNeeded, readAgain, setSession, startSession, useStore } from "../store";
 import { EVENTS, PUBLIC } from "./groups";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
@@ -93,7 +93,7 @@ export default function DevTools() {
   /** A page that needs someone who is signed in, and who may see its server. */
   const visit = (to: string, id?: string) => {
     const now = dev.session();
-    if (now.status === "signedIn" && (!id || can(now.account, id, "answer"))) go(to);
+    if (now.status === "signedIn" && hasOwnPassword(now) && (!id || can(now.account, id, "answer"))) go(to);
     else enter(dev.lookAs("owner"), to);
   };
 
@@ -121,6 +121,9 @@ export default function DevTools() {
   };
 
   const on = session?.status === "signedIn";
+  const live = session !== null && hasOwnPassword(session);
+  /** The page for a new password has no live data that would tell it. */
+  const tell = () => void (accountId() && readAgain());
   const look = lookOf(session ?? dev.session());
 
   const content = (
@@ -169,6 +172,9 @@ export default function DevTools() {
                 {t(`dev.setup.${kind}`)}
               </Press>
             ))}
+          </Group>
+          <Group icon={user} title={t("dev.group.firstSignIn")}>
+            <Press onClick={() => enter(dev.givenPassword(), "/new-password")}>{t("dev.givenPassword")}</Press>
           </Group>
           <Group icon={link} title={t("dev.group.invite")}>
             {INVITES.map((kind) => (
@@ -225,14 +231,27 @@ export default function DevTools() {
             <Press disabled={!on} onClick={dev.addSession}>
               {t("dev.addSession")}
             </Press>
-            <Press disabled={!on} onClick={dev.endSession}>
+            <Press
+              disabled={!on}
+              onClick={() => {
+                dev.endSession();
+                tell();
+              }}
+            >
               {t("dev.endSession")}
             </Press>
             <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
-            <Press onClick={dev.swapPassword}>{t("dev.swapPassword")}</Press>
+            <Press
+              onClick={() => {
+                dev.swapPassword();
+                tell();
+              }}
+            >
+              {t("dev.swapPassword")}
+            </Press>
           </Group>
           <Group icon={timeline} title={t("dev.group.live")}>
-            <Press disabled={!on} onClick={dev.lose}>
+            <Press disabled={!live} onClick={dev.lose}>
               {t("dev.lose")}
             </Press>
             <Press onClick={dev.addActivity}>{t("dev.addActivity")}</Press>

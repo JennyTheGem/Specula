@@ -39,10 +39,9 @@ export default function Account() {
         <div className="settings__row settings__remove">
           <div>
             <div className="settings__name">{t("account.password")}</div>
-            {!account.ownPassword && <p id="not-own-password">{t("account.notOwnPassword")}</p>}
             <p className="meta">{t("account.passwordHint")}</p>
           </div>
-          <Button tone="secondary" aria-describedby={account.ownPassword ? undefined : "not-own-password"} onClick={() => setChanging(true)}>
+          <Button tone="secondary" onClick={() => setChanging(true)}>
             {t("account.change")}
           </Button>
         </div>

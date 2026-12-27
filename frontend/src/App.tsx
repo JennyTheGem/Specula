@@ -20,6 +20,7 @@ import Discord from "./screens/Discord";
 import Join from "./screens/Join";
 import Login from "./screens/Login";
 import MapPage from "./screens/MapPage";
+import OwnPassword from "./screens/OwnPassword";
 import Overview from "./screens/Overview";
 import Player from "./screens/Player";
 import Players from "./screens/Players";
@@ -42,21 +43,37 @@ const AGAIN = 15_000;
 
 const readSession = () => api.session().then(checkSession);
 
+const NEW_PASSWORD = "/new-password";
+
+function ToNewPassword() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={NEW_PASSWORD} state={{ from: pathname + search + hash }} replace />;
+}
+
+/** To the page that was asked for before the password. */
+function Onward() {
+  const from: unknown = useLocation().state?.from;
+  // Two slashes would lead to another host.
+  return <Navigate to={typeof from === "string" && /^\/(?!\/)/.test(from) ? from : "/servers"} replace />;
+}
+
 function Pages() {
   const status = useStore((s) => s.session?.status);
-  const account = useAccount()?.id;
+  const account = useAccount();
+  // Nothing of the servers before the person has a password of their own.
+  const live = account?.ownPassword ? account.id : undefined;
   const manage = useCan()("manage");
   const connects = useStore((s) => s.connects);
   const { failed, again, trying } = useLive(readSession, undefined, null);
 
   const down = useStore((s) => s.lost && !s.connecting);
 
-  useEffect(() => (account ? connect() : undefined), [account, connects]);
+  useEffect(() => (live ? connect() : undefined), [live, connects]);
   useEffect(() => {
-    if (!down || !account) return;
+    if (!down || !live) return;
     const timer = setTimeout(reconnect, AGAIN);
     return () => clearTimeout(timer);
-  }, [down, account]);
+  }, [down, live]);
 
   if (!status) return <Starting failed={failed} again={again} trying={trying} />;
   if (status !== "signedIn") {
@@ -68,8 +85,17 @@ function Pages() {
       </Routes>
     );
   }
+  if (!live) {
+    return (
+      <Routes>
+        <Route path={NEW_PASSWORD} element={<OwnPassword />} />
+        <Route path="*" element={<ToNewPassword />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
+      <Route path={NEW_PASSWORD} element={<Onward />} />
       <Route element={<Shell />}>
         <Route path="/servers" element={<Servers />} />
         <Route path="/servers/:id" element={<Overview />} />

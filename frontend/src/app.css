@@ -1473,6 +1473,14 @@ html:has(.saveBar) {
   gap: var(--gap-sm);
 }
 
+.signedInAs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-sm);
+  overflow-wrap: anywhere;
+}
+
 .joinHead .beyAvatar,
 .outcome__icon {
   margin-block-end: var(--padding-sm);

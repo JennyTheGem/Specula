@@ -1,0 +1,249 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import App from "../App";
+import { api, dev } from "../api";
+import { toast } from "../components/beyond/primitives/toast";
+import { showDev } from "../dev/open";
+import i18n from "../i18n";
+import { reconnect, useStore } from "../store";
+
+const KEY = "specula-sample-session";
+const save = (more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name: "lotte", admin: true, ownPassword: false, typedAt: Date.now(), ...more }));
+
+beforeEach(async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  await i18n.changeLanguage("en");
+  save();
+  dev!.reset();
+  toast.clear();
+  useStore.setState({ session: null, servers: [], real: [], loaded: false, lost: false, ended: false });
+});
+afterEach(() => {
+  cleanup();
+  showDev(false);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function open(...entries: ({ pathname: string; state?: unknown } | string)[]) {
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: entries });
+  render(<RouterProvider router={router} useTransitions={false} />);
+  return { router, path: () => router.state.location.pathname + router.state.location.search };
+}
+const page = () => screen.findByRole("heading", { name: "Choose your own password" });
+const current = () => screen.getByLabelText<HTMLInputElement>("Current password");
+const next = () => screen.getByLabelText<HTMLInputElement>("New password");
+const button = () => screen.getByRole("button", { name: "Change password" });
+const send = (now: string, then: string) => {
+  fireEvent.change(current(), { target: { value: now } });
+  fireEvent.change(next(), { target: { value: then } });
+  fireEvent.click(button());
+};
+const gone = () => vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Choose your own password" })).toBeNull());
+
+test.each(["/", "/servers", "/servers/survival/console", "/account", "/accounts", "/settings", "/login", "/setup", "/new-password", "/nowhere"])("%s leads to the page for an own password, and nothing of the servers loads", async (address) => {
+  const connect = vi.spyOn(api, "connect");
+  const { path } = open(address);
+  await page();
+  expect(path()).toBe("/new-password");
+  screen.getByText(/^Someone else set your current password/, { selector: "p" });
+  expect(document.activeElement).toBe(current());
+  await vi.waitFor(() => expect(document.title).toBe("Choose your own password - Specula"));
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(connect).not.toHaveBeenCalled();
+  expect(useStore.getState().servers).toEqual([]);
+});
+
+test.each([["/servers/survival/players?a=1", "/servers/survival/players?a=1"], ["/new-password", "/servers"], ["/nowhere", "/servers"]])("after the change %s opens %s, live data starts once, and back does not lead to the page", async (address, wanted) => {
+  const connect = vi.spyOn(api, "connect");
+  const { router, path } = open("/settings", address);
+  await page();
+  send("old password", "long enough");
+  await gone();
+  await vi.waitFor(() => expect(path()).toBe(wanted));
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  expect(connect).toHaveBeenCalledOnce();
+  await screen.findByText("Your password is changed. You are signed out everywhere else.");
+  await act(() => router.navigate(-1));
+  expect(path()).toBe("/settings");
+  await act(() => router.navigate("/new-password"));
+  expect(path()).toBe("/servers");
+});
+
+test("a reload keeps the wanted page, and one on another host is not opened", async () => {
+  const first = open("/accounts");
+  await page();
+  const { pathname, state } = first.router.state.location;
+  cleanup();
+  useStore.setState({ session: null });
+  const again = open({ pathname, state });
+  await page();
+  send("old password", "long enough");
+  await vi.waitFor(() => expect(again.path()).toBe("/accounts"));
+  cleanup();
+  expect(open({ pathname: "/new-password", state: { from: "//example.org" } }).path()).toBe("/servers");
+});
+
+test("signed out it leads to the sign in, and someone with an own password to the servers", async () => {
+  localStorage.setItem(KEY, "");
+  const out = open("/new-password");
+  await screen.findByLabelText("User name");
+  expect(out.path()).toBe("/login");
+  cleanup();
+  useStore.setState({ session: null });
+  localStorage.setItem(KEY, "mira");
+  const mira = open("/new-password");
+  await screen.findByRole("link", { name: "Survival" });
+  expect(mira.path()).toBe("/servers");
+});
+
+test("signing in leads there, a public page stays open", async () => {
+  localStorage.setItem(KEY, "");
+  const { router } = open("/login");
+  fireEvent.change(await screen.findByLabelText("User name"), { target: { value: "lotte" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await page();
+  expect(document.activeElement).toBe(current());
+  for (const [address, text] of [["/status/survival", "Survival"], ["/join/demo", /Survival/]] as const) {
+    await act(() => router.navigate(address));
+    await screen.findAllByText(text);
+    expect(router.state.location.pathname).toBe(address);
+  }
+});
+
+test("each mistake says so in its field and moves the focus there", async () => {
+  open("/servers");
+  await page();
+  const change = vi.spyOn(api, "changePassword");
+  fireEvent.click(button());
+  screen.getByText("Enter your password");
+  expect(document.activeElement).toBe(current());
+  send("old password", "short");
+  screen.getByText(/^Use 10 to 200 characters/);
+  expect(document.activeElement).toBe(next());
+  expect(change).not.toHaveBeenCalled();
+  send("wrong", "long enough");
+  await screen.findByText("This password is wrong");
+  expect([document.activeElement, current().value, next().value]).toEqual([current(), "", "long enough"]);
+  send("long enough", "long enough");
+  await screen.findByText("This is your current password. Choose another one.");
+  expect(document.activeElement).toBe(next());
+  change.mockRejectedValueOnce(new Error("no"));
+  send("old password", "another long one");
+  await screen.findByText("Your password was not changed. Try again.");
+  expect([current().value, next().value, button().getAttribute("aria-busy")]).toEqual(["old password", "another long one", null]);
+  expect(document.querySelector<HTMLInputElement>("input[autocomplete=username]")!.value).toBe("lotte");
+  expect([current().autocomplete, next().autocomplete]).toEqual(["current-password", "new-password"]);
+});
+
+test("signing out works, cannot be pressed twice, and says when it did not", async () => {
+  const { path } = open("/servers");
+  await page();
+  let answer = (_error?: Error) => {};
+  const real = api.signOut;
+  const out = vi.spyOn(api, "signOut").mockImplementation(() => new Promise((resolve, reject) => (answer = (error) => (error ? reject(error) : resolve(real())))));
+  const leave = screen.getByRole("button", { name: "Sign out" });
+  fireEvent.click(leave);
+  fireEvent.click(leave);
+  expect(out).toHaveBeenCalledOnce();
+  await act(async () => answer(new Error("no")));
+  await screen.findByText("That did not work. Try again.", { selector: ".beyToast__message" });
+  await page();
+  fireEvent.click(leave);
+  await act(async () => answer());
+  await screen.findByLabelText("User name");
+  expect(path()).toBe("/login");
+  expect(screen.queryByText(/^Your session was ended/)).toBeNull();
+});
+
+test("a password changed in another tab leads on with the next try, without a word about a wrong one", async () => {
+  const connect = vi.spyOn(api, "connect");
+  const { path } = open("/settings");
+  await page();
+  save({ ownPassword: true });
+  send("wrong", "long enough");
+  await gone();
+  expect(path()).toBe("/settings");
+  expect(connect).toHaveBeenCalledOnce();
+  expect(screen.queryByText("This password is wrong")).toBeNull();
+});
+
+test("coming back to the tab leads on too, or to the sign in when the session is over", async () => {
+  const back = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  open("/settings");
+  await page();
+  save({ ownPassword: true });
+  await back();
+  await gone();
+  cleanup();
+  save();
+  useStore.setState({ session: null });
+  open("/settings");
+  await page();
+  localStorage.setItem(KEY, "");
+  await back();
+  await screen.findByText(/^Your session was ended/, { selector: "p" });
+});
+
+test("an account removed meanwhile ends at the sign in with the next try", async () => {
+  open("/settings");
+  await page();
+  localStorage.setItem(KEY, "");
+  send("old password", "long enough");
+  await screen.findByText(/^Your session was ended/, { selector: "p" });
+  expect(screen.queryByText("Your password was not changed. Try again.")).toBeNull();
+});
+
+test("an answer from before the change does not bring the page back", async () => {
+  open("/settings");
+  await page();
+  const old = await api.session();
+  let late = () => {};
+  vi.spyOn(api, "session").mockImplementationOnce(() => new Promise((resolve) => (late = () => resolve(old))));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  send("old password", "long enough");
+  await gone();
+  const seen: unknown[] = [];
+  const stop = useStore.subscribe(({ session }) => seen.push(session?.status === "signedIn" && session.account.ownPassword));
+  await act(async () => late());
+  stop();
+  expect(seen).not.toContain(false);
+});
+
+test("an open app that connects again after an admin set the password gives way to the page", async () => {
+  save({ ownPassword: true });
+  const { path } = open("/settings");
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  save();
+  act(reconnect);
+  await page();
+  expect(path()).toBe("/new-password");
+});
+
+test("the dev tools open the page and leave it", async () => {
+  localStorage.setItem(KEY, "admin");
+  showDev(true);
+  const { path } = open("/servers");
+  fireEvent.click(await screen.findByRole("tab", { name: "Pages" }));
+  const panel = within(screen.getByRole("complementary", { name: "Dev tools" }));
+  fireEvent.click(panel.getByRole("button", { name: "Given password" }));
+  await page();
+  screen.getByRole("button", { name: "Dev tools" });
+  fireEvent.click(panel.getByRole("button", { name: "Player" }));
+  await screen.findByRole("heading", { name: "Nobody by that name was here" });
+  fireEvent.click(panel.getByRole("button", { name: "Given password" }));
+  await page();
+  fireEvent.click(panel.getByRole("button", { name: "Helper" }));
+  await gone();
+  await vi.waitFor(() => expect(path()).toBe("/servers"));
+  fireEvent.click(panel.getByRole("button", { name: "Given password" }));
+  await page();
+  fireEvent.click(panel.getByRole("tab", { name: "Data" }));
+  fireEvent.click(panel.getByRole("button", { name: "lotte's password" }));
+  await gone();
+});

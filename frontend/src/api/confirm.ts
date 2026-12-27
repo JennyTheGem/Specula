@@ -14,6 +14,14 @@ export class NotOwnPasswordError extends Error {
   }
 }
 
+/** Someone else knows the password of the signed-in account, see Account.ownPassword: nothing works before the person chose their own. */
+export class MustChangePasswordError extends Error {
+  readonly code = "mustChangePassword";
+  constructor() {
+    super("The password has to be changed first");
+  }
+}
+
 /** The new password is the old one. */
 export class SamePasswordError extends Error {
   readonly code = "same";

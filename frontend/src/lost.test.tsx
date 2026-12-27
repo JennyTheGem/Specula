@@ -88,7 +88,7 @@ test("it connects again by itself after a while, and keeps trying", async () => 
 test("another account never sees what the last one had", async () => {
   await open("/settings");
   const { session } = useStore.getState();
-  act(() => useStore.setState({ session: { ...session, status: "signedIn", account: { id: "a9", name: "nils", admin: true, servers: {} } } as typeof session }));
+  act(() => useStore.setState({ session: { ...session, status: "signedIn", account: { id: "a9", name: "nils", admin: true, servers: {}, ownPassword: true } } as typeof session }));
   expect(sends).toHaveLength(2);
   expect(useStore.getState().servers).toEqual([]);
   expect(useStore.getState().loaded).toBe(false);

@@ -339,53 +339,6 @@ test("a second Enter does not send the password change twice", async () => {
   expect(form.getByRole("button", { name: "Change password" }).getAttribute("aria-busy")).not.toBe("true");
 });
 
-const LINE = "Someone else set this password and knows it. Choose your own.";
-const fill = async (current: string, next: string) => {
-  press("Change password");
-  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
-  fireEvent.change(form.getByLabelText("Current password"), { target: { value: current } });
-  fireEvent.change(form.getByLabelText("New password"), { target: { value: next } });
-  fireEvent.click(form.getByRole("button", { name: "Change password" }));
-  return form;
-};
-const GIVEN = '{"name":"jonas","ownPassword":false}';
-
-test("someone whose password someone else set reads it beside the password until they change it", async () => {
-  await open(GIVEN);
-  await screen.findByText(LINE);
-  const button = screen.getByRole("button", { name: "Change password" });
-  expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(LINE);
-  const form = await fill("long enough", "long enough");
-  await form.findByText("This is your current password. Choose another one.");
-  expect(document.activeElement).toBe(form.getByLabelText("New password"));
-  expect(screen.getByText(LINE)).toBeTruthy();
-  fireEvent.change(form.getByLabelText("New password"), { target: { value: "another long one" } });
-  fireEvent.click(form.getByRole("button", { name: "Change password" }));
-  await vi.waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
-  expect(button.getAttribute("aria-describedby")).toBeNull();
-});
-
-test("the line goes with the answer when no live data comes, and stays when the change fails", async () => {
-  await open(GIVEN);
-  await screen.findByText(LINE);
-  const change = vi.spyOn(api, "changePassword").mockRejectedValueOnce(new Error("no"));
-  const form = await fill("old password", "long enough");
-  await screen.findByText("Your password was not changed. Try again.");
-  expect(screen.getByText(LINE)).toBeTruthy();
-  change.mockResolvedValueOnce(600_000);
-  fireEvent.click(form.getByRole("button", { name: "Change password" }));
-  await vi.waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
-});
-
-test("who chose their own password sees no such line, and another open page of the same person follows", async () => {
-  await open("mira");
-  expect(screen.queryByText(LINE)).toBeNull();
-  act(() => applyEvent({ type: "password", own: false }));
-  screen.getByText(LINE);
-  act(() => applyEvent({ type: "password", own: true }));
-  expect(screen.queryByText(LINE)).toBeNull();
-});
-
 const nameField = () => screen.getByRole("textbox", { name: "Minecraft name" });
 const typeName = (value: string) => {
   fireEvent.change(nameField(), { target: { value } });

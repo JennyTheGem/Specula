@@ -1,9 +1,9 @@
-import { useState, type SubmitEvent } from "react";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPassword } from "../../access";
 import { api, SamePasswordError } from "../../api";
-import { accountId, applyEvent, passwordConfirmed, useAccount } from "../../store";
+import { accountId, accountNow, applyEvent, passwordConfirmed, readAgain, useAccount } from "../../store";
 import Button from "../beyond/primitives/button";
 import Dialog from "../beyond/primitives/dialog";
 import Field from "../beyond/primitives/field";
@@ -12,10 +12,16 @@ import { toast } from "../beyond/primitives/toast";
 import NewPassword from "../NewPassword";
 
 type Props = { onClose: () => void };
+/** children: its buttons. currentHint: which password is meant. */
+type FormProps = { busy: boolean; onBusy: (busy: boolean) => void; onDone?: () => void; currentHint?: string; children: ReactNode };
 
-function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy: boolean) => void }) {
+/** It can also have failed because another tab changed the password, or because the session is over. */
+const meanwhile = () => readAgain().catch(() => {});
+
+export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children }: FormProps) {
   const { t } = useTranslation();
-  const name = useAccount()?.name;
+  const account = useAccount();
+  const name = account?.name;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
@@ -36,6 +42,7 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
     try {
       const left = await api.changePassword(current, next);
       if (left === null) {
+        await meanwhile();
         setCurrent("");
         show({ current: t("confirm.wrong") });
       } else {
@@ -46,11 +53,12 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
           applyEvent({ type: "password", own: true });
           toast.success(t("account.changed"));
         }
-        onClose();
+        onDone?.();
       }
     } catch (error) {
+      await meanwhile();
       if (error instanceof SamePasswordError) show({ next: t("account.same") });
-      else if (accountId() === from) toast.error(t("account.changeFailed"));
+      else if (accountId() === from && accountNow()?.ownPassword === account?.ownPassword) toast.error(t("account.changeFailed"));
     }
     onBusy(false);
   };
@@ -59,7 +67,7 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
     <form className="stack" onSubmit={save} noValidate>
       {/* Tells a password manager whose password it is. */}
       <input hidden readOnly name="username" autoComplete="username" value={name ?? ""} />
-      <Field label={t("account.current")} error={errors.current}>
+      <Field label={t("account.current")} hint={errors.current ? undefined : currentHint} error={errors.current}>
         <PasswordInput
           autoFocus
           name="password"
@@ -83,14 +91,7 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
           setErrors((now) => ({ ...now, next: undefined }));
         }}
       />
-      <Dialog.Actions>
-        <Button tone="secondary" disabled={busy} onClick={onClose}>
-          {t("power.cancel")}
-        </Button>
-        <Button type="submit" tone="primary" status={busy ? "loading" : "idle"}>
-          {t("account.change")}
-        </Button>
-      </Dialog.Actions>
+      {children}
     </form>
   );
 }
@@ -101,7 +102,16 @@ export default function ChangePassword({ open, onClose }: Props & { open: boolea
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onClose={onClose} dismissible={!busy} title={t("account.change")} description={t("account.passwordHint")}>
-      <Form onClose={onClose} busy={busy} onBusy={setBusy} />
+      <ChangePasswordForm busy={busy} onBusy={setBusy} onDone={onClose}>
+        <Dialog.Actions>
+          <Button tone="secondary" disabled={busy} onClick={onClose}>
+            {t("power.cancel")}
+          </Button>
+          <Button type="submit" tone="primary" status={busy ? "loading" : "idle"}>
+            {t("account.change")}
+          </Button>
+        </Dialog.Actions>
+      </ChangePasswordForm>
     </Dialog>
   );
 }

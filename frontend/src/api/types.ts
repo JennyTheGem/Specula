@@ -155,7 +155,7 @@ export type PublicPageName = "join" | "status";
 /** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
 export type Invite = { status: "open"; server: string; accent: string | null; discord: string; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
 
-/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. */
+/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */
@@ -198,7 +198,7 @@ export type Api = {
   removeDiscordToken(): Promise<void>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;
-  /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. Returns the way to stop. */
+  /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. While Account.ownPassword is false only `password` comes, and nothing after it. Returns the way to stop. */
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */
   addServer(values: NewServer): Promise<void>;
@@ -249,7 +249,7 @@ export type Api = {
   uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;
   /** Needs no session. Null for a page that is off, exactly as for a server that is not there. */
   status(id: string): Promise<PublicStatus | null>;
-  /** For everyone who can see the server, with the players on it. For the rest as status. */
+  /** For everyone who can see the server, with the players on it. For the rest as status, also while Account.ownPassword is false. */
   map(id: string): Promise<PublicMap | null>;
   /** These two need no session, the token is the key. Looking at an invite does not use it up. It counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
   invite(token: string): Promise<Invite>;

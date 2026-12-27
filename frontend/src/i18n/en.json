@@ -57,7 +57,8 @@
     "addFailed": "The account was not added. Try again.",
     "nameTaken": "Another account has this name",
     "newPassword": "New password",
-    "newPasswordHint": "10 to 200 characters. Leave it empty to keep the old one.",
+    "passwordHint": "10 to 200 characters. They have to change it at their first sign in.",
+    "newPasswordHint": "10 to 200 characters. Leave it empty to keep the old one. A new one has to be changed at the next sign in.",
     "save": "Save",
     "changed": "{{name}}'s account was changed",
     "changeFailed": "The changes were not saved. Try again.",
@@ -80,7 +81,7 @@
     "handedOver": "{{name}} is the owner now",
     "removeFailed": "{{name}} was not removed",
     "handOverFailed": "{{name}} did not become the owner. Try again.",
-    "notOwnPassword": "{{name}} has to change their password first, on their account page: someone else set it."
+    "notOwnPassword": "{{name}} has to sign in and choose their own password first."
   },
   "state": {
     "online": "Online",
@@ -603,6 +604,7 @@
       "time": "Countdown and backup",
       "console": "Console",
       "setup": "First setup",
+      "firstSignIn": "First sign in",
       "invite": "Whitelist link",
       "status": "Status page",
       "map": "Public map",
@@ -658,6 +660,7 @@
       "mapPrivate": "Private",
       "mapMember": "Private, signed in"
     },
+    "givenPassword": "Given password",
     "missing": "Server",
     "noPlayer": "Player",
     "addServers": "Add five",
@@ -1071,12 +1074,17 @@
     "noReason": "No reason given",
     "lifted": "Lifted"
   },
+  "ownPassword": {
+    "title": "Choose your own password",
+    "why": "Someone else set your current password and knows it. Choose one that only you know.",
+    "currentHint": "The one you just signed in with",
+    "signedInAs": "Signed in as {{name}}"
+  },
   "account": {
     "title": "Your account",
     "role": "Role",
     "password": "Password",
     "passwordHint": "A new one signs you out on all other devices.",
-    "notOwnPassword": "Someone else set this password and knows it. Choose your own.",
     "change": "Change password",
     "current": "Current password",
     "new": "New password",

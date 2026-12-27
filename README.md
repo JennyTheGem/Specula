@@ -99,7 +99,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5700. The first visit asks for a setup code, which the page shows you as long as it runs on sample data, and walks you through the setup. After that, any name and password sign you in as an admin. `owner` is the owner, `mira` is a moderator and `jonas` a helper, so you can see what they see. The password `wrong` shows what a failed sign-in looks like.
+Open http://localhost:5700. The first visit asks for a setup code, which the page shows you as long as it runs on sample data, and walks you through the setup. After that, any name and password sign you in as an admin. `owner` is the owner, `mira` is a moderator and `jonas` a helper, so you can see what they see. `lotte` got her password from an admin and has to choose her own first. The password `wrong` shows what a failed sign-in looks like.
 
 To see the page a player gets from Discord, open http://localhost:5700/join/demo. The sample's status page is at http://localhost:5700/status/survival.
 

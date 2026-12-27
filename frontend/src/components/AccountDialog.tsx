@@ -82,7 +82,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       <NewPassword
         value={password}
         label={t(account ? "accounts.newPassword" : "login.password")}
-        hint={t(account ? "accounts.newPasswordHint" : "setup.passwordHint")}
+        hint={t(account ? "accounts.newPasswordHint" : "accounts.passwordHint")}
         error={errors.password}
         onChange={(value) => {
           setPassword(value);

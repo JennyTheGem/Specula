@@ -57,7 +57,8 @@
     "addFailed": "Das Konto wurde nicht hinzugefügt. Versuch es noch einmal.",
     "nameTaken": "So heißt schon ein anderes Konto",
     "newPassword": "Neues Passwort",
-    "newPasswordHint": "10 bis 200 Zeichen. Leer lassen, um das alte zu behalten.",
+    "passwordHint": "10 bis 200 Zeichen. Muss bei der ersten Anmeldung geändert werden.",
+    "newPasswordHint": "10 bis 200 Zeichen. Leer lassen, um das alte zu behalten. Ein neues muss bei der nächsten Anmeldung geändert werden.",
     "save": "Speichern",
     "changed": "Konto von {{name}} geändert",
     "changeFailed": "Die Änderungen wurden nicht gespeichert. Versuch es noch einmal.",
@@ -80,7 +81,7 @@
     "handedOver": "{{name}} ist jetzt Owner",
     "removeFailed": "{{name}} wurde nicht entfernt",
     "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal.",
-    "notOwnPassword": "{{name}} muss erst auf der eigenen Kontoseite das Passwort ändern, weil jemand anders es gesetzt hat."
+    "notOwnPassword": "{{name}} muss sich erst anmelden und ein eigenes Passwort wählen."
   },
   "state": {
     "online": "Online",
@@ -603,6 +604,7 @@
       "time": "Countdown und Backup",
       "console": "Konsole",
       "setup": "Erste Einrichtung",
+      "firstSignIn": "Erste Anmeldung",
       "invite": "Whitelist-Link",
       "status": "Statusseite",
       "map": "Öffentliche Karte",
@@ -658,6 +660,7 @@
       "mapPrivate": "Privat",
       "mapMember": "Privat, angemeldet"
     },
+    "givenPassword": "Fremdes Passwort",
     "missing": "Server",
     "noPlayer": "Spieler",
     "addServers": "Fünf dazu",
@@ -1071,12 +1074,17 @@
     "noReason": "Kein Grund angegeben",
     "lifted": "Aufgehoben"
   },
+  "ownPassword": {
+    "title": "Wähl ein eigenes Passwort",
+    "why": "Dein jetziges Passwort hat jemand anders gesetzt und kennt es. Wähl eins, das nur du kennst.",
+    "currentHint": "Das, mit dem du dich gerade angemeldet hast",
+    "signedInAs": "Angemeldet als {{name}}"
+  },
   "account": {
     "title": "Dein Konto",
     "role": "Rolle",
     "password": "Passwort",
     "passwordHint": "Ein neues meldet dich auf allen anderen Geräten ab.",
-    "notOwnPassword": "Jemand anders hat dieses Passwort gesetzt und kennt es. Wähl ein eigenes.",
     "change": "Passwort ändern",
     "current": "Aktuelles Passwort",
     "new": "Neues Passwort",

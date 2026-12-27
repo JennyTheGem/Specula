@@ -292,7 +292,7 @@ test("nobody else hears of a hand over that ends after its owner signed out", as
   expect(screen.queryAllByText("admin is the owner now")).toHaveLength(said);
 });
 
-const WHY = "lotte has to change their password first, on their account page: someone else set it.";
+const WHY = "lotte has to sign in and choose their own password first.";
 const crownOf = (name: string) => screen.getByRole("button", { name: `Make ${name} the owner` });
 
 test("an admin whose password someone else set cannot be picked, and the page says why", async () => {
@@ -304,7 +304,7 @@ test("an admin whose password someone else set cannot be picked, and the page sa
   expect(crown.hasAttribute("disabled")).toBe(false);
   expect(document.getElementById(crown.getAttribute("aria-describedby")!)?.textContent).toBe(WHY);
   expect(row("lotte").textContent).toContain(WHY);
-  expect(row("admin").textContent).not.toContain("someone else");
+  expect(row("admin").textContent).not.toContain("choose their own password");
   expect(crownOf("admin").getAttribute("aria-disabled")).toBeNull();
   crown.focus();
   expect(document.activeElement).toBe(crown);
@@ -325,7 +325,7 @@ test("an admin whose password someone else set cannot be picked, and the page sa
 test("only the owner reads it in the list", async () => {
   as("admin");
   await open();
-  expect(row("lotte").textContent).not.toContain("someone else");
+  expect(row("lotte").textContent).not.toContain("choose their own password");
 });
 
 test("the open page follows when the password changes, in both ways, and the focus stays", async () => {
@@ -335,7 +335,7 @@ test("the open page follows when the password changes, in both ways, and the foc
   as("lotte");
   await act(() => api.changePassword("old password", "long enough"));
   await vi.waitFor(() => expect(crownOf("lotte").getAttribute("aria-disabled")).toBeNull());
-  expect(row("lotte").textContent).not.toContain("someone else");
+  expect(row("lotte").textContent).not.toContain("choose their own password");
   expect(document.activeElement).toBe(crownOf("lotte"));
   as("admin");
   await act(() => api.changeAccount("a5", { admin: true, servers: {}, password: "long enough" }));
@@ -348,12 +348,12 @@ test("a password set while the question is open is told in it, and is not a wron
   await open();
   fireEvent.click(crownOf("admin"));
   const dialog = within(await screen.findByRole("alertdialog", { name: "Make admin the owner?" }));
-  as("lotte");
+  localStorage.setItem("specula-sample-session", JSON.stringify({ name: "lotte", admin: true, ownPassword: true, typedAt: Date.now() }));
   await act(() => api.changeAccount("a4", { admin: true, servers: {}, password: "long enough" }));
   as("owner");
   fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "wrong" } });
   fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
-  await dialog.findByText("admin has to change their password first, on their account page: someone else set it.");
+  await dialog.findByText("admin has to sign in and choose their own password first.");
   expect(dialog.queryByText("This password is wrong")).toBeNull();
   fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
