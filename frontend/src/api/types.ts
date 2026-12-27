@@ -1,5 +1,6 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { PlayHours } from "../playHours";
+import type { CommandValues } from "../savedCommands";
 import type { Job, NextJob, Skipped } from "../schedule";
 import type { ActivityFilter, ActivityPage } from "./activity";
 import type { Game } from "./game";
@@ -47,6 +48,8 @@ export type Backup = { id: string; at: number; size: number; automatic: boolean 
 /** until is when it ends by itself, null for forever. */
 export type Ban = { player: string; until: number | null; reason: string };
 export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
+/** A command for a button above the command line. */
+export type SavedCommand = { id: string; name: string; command: string };
 export type ServerType = "Fabric" | "NeoForge" | "Forge" | "Vanilla";
 
 export type Server = {
@@ -82,6 +85,8 @@ export type Server = {
   map: string | null;
   /** One at a time, only on a running server. Everyone who sees the server sees it. */
   countdown: Countdown | null;
+  /** Shared by everyone with the console. Always empty without the right to manage. */
+  commands: SavedCommand[];
   /** The first of the planned jobs. Always null without the right to manage. */
   nextJob: NextJob | null;
 };
@@ -201,6 +206,9 @@ export type Api = {
   /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   command(id: string, text: string): Promise<void>;
+  /** With an id it changes that one, else it is new. commandProblem has the limits. */
+  saveCommand(id: string, values: CommandValues): Promise<void>;
+  removeCommand(id: string, commandId: string): Promise<void>;
   /** Names compare without case. Null when nobody by that name was there or asked to join. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
   /** For the chart of when people play. Needs the right for players. */

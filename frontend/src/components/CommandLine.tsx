@@ -3,28 +3,43 @@ import { useTranslation } from "react-i18next";
 
 import { attempt } from "../actions";
 import { api, type Server } from "../api";
+import { asTyped, MAX_LINE, tidyCommand } from "../savedCommands";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { chevronRight } from "./beyond/icons/plain";
+import { chevronRight, plus } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import Input from "./beyond/primitives/input";
+import { CommandsDialog, SavedRow, type CommandsView } from "./SavedCommands";
 
 export default function CommandLine({ server }: { server: Server }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const past = useRef<string[]>([]);
   const at = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const off = server.state !== "online";
+  // For one server: another one's page starts closed.
+  const [dialog, setDialog] = useState<{ on: string; open: boolean; view: CommandsView }>({ on: "", open: false, view: { at: "list" } });
+
+  const open = (view: CommandsView, from = document.activeElement as HTMLElement | null) => {
+    if (!(dialog.open && dialog.on === server.id)) opener.current = from;
+    setDialog({ on: server.id, open: true, view });
+  };
+
+  /** A typed command and a saved one take the same way. False when it was not sent. */
+  const run = (command: string) => {
+    if (past.current.at(-1) !== command) past.current = [...past.current.slice(-49), command];
+    at.current = past.current.length;
+    return attempt(() => api.command(server.id, command), { failed: t("console.failed") });
+  };
 
   const send = async (event: SubmitEvent) => {
     event.preventDefault();
-    const command = text.trim().replace(/^\//, "");
+    const command = tidyCommand(text);
     if (!command || off) return;
-    if (past.current.at(-1) !== command) past.current = [...past.current.slice(-49), command];
-    at.current = past.current.length;
     setText("");
-    const sent = await attempt(() => api.command(server.id, command), { failed: t("console.failed") });
     // Gives the command back, unless something new was typed meanwhile.
-    if (!sent) setText((now) => now || command);
+    if (!(await run(command))) setText((now) => now || asTyped(command));
   };
 
   const recall = (event: KeyboardEvent) => {
@@ -32,28 +47,46 @@ export default function CommandLine({ server }: { server: Server }) {
     if (off || !step || !past.current.length) return;
     event.preventDefault();
     at.current = Math.min(past.current.length, Math.max(0, at.current + step));
-    setText(past.current[at.current] ?? "");
+    setText(asTyped(past.current[at.current] ?? ""));
+  };
+
+  const lost = () => {
+    if (document.activeElement === document.body) input.current?.focus();
   };
 
   return (
-    <form className="inlineForm commandLine" onSubmit={send}>
-      <Input
-        label={t("console.command")}
-        icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={recall}
-        placeholder={t(off ? "console.stopped" : "console.placeholder")}
-        // Not disabled: a typed stop would lose focus.
-        readOnly={off}
-        maxLength={1000}
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
+    <>
+      <SavedRow server={server} off={off} run={(command) => void (off || run(command))} open={open} lost={lost} />
+      <form className="inlineForm commandLine" onSubmit={send}>
+        <Input
+          ref={input}
+          label={t("console.command")}
+          icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={recall}
+          placeholder={t(off ? "console.stopped" : "console.placeholder")}
+          // Not disabled: a typed stop would lose focus.
+          readOnly={off}
+          maxLength={MAX_LINE}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+        />
+        {!server.commands.length && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={plus} />} label={t("commands.first")} onClick={() => open({ at: "form", draft: text.trim() })} />}
+        <Button type="submit" tone="secondary" disabled={off || !text.trim()} focusableWhenDisabled>
+          {t("console.send")}
+        </Button>
+      </form>
+      {/* Beside the form: a portal's submit would still bubble into it. */}
+      <CommandsDialog
+        server={server}
+        open={dialog.open && dialog.on === server.id}
+        view={dialog.view}
+        show={open}
+        close={() => setDialog((now) => ({ ...now, open: false }))}
+        restoreFocus={() => (opener.current?.isConnected && opener.current !== document.body ? opener.current : input.current)}
       />
-      <Button type="submit" tone="secondary" disabled={off || !text.trim()} focusableWhenDisabled>
-        {t("console.send")}
-      </Button>
-    </form>
+    </>
   );
 }

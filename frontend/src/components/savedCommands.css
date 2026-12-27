@@ -1,0 +1,33 @@
+/* Wraps in its own row and scrolls there, so the log keeps its height. */
+.savedCommands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-xs);
+  max-block-size: 9.5rem;
+  overflow-y: auto;
+  /* Room for the focus ring, taken back outside. */
+  margin: calc(-1 * var(--padding-2xs));
+  margin-block-end: var(--padding-sm);
+  padding: var(--padding-2xs);
+}
+
+/* A name without spaces must not widen the dialog. */
+.savedList {
+  min-inline-size: 0;
+}
+
+.savedList code,
+.savedCommand__line input {
+  font-family: var(--font-mono);
+}
+
+.savedList code {
+  overflow-wrap: anywhere;
+}
+
+/* A long command breaks, it does not end in dots. */
+.savedList .beyListRow__description {
+  overflow: visible;
+  white-space: normal;
+}

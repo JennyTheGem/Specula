@@ -131,6 +131,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list.
 
+**Saved commands** (`SavedCommands.tsx`). Small secondary buttons in their own row above the command line, wrapping, scrolling inside past three rows, with one ghost button at the end that opens the list to add, edit and remove. With none saved there is no row, only a ghost plus beside Send.
+
 **Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit and Add open the fields in a popover at their button (`JobPopover.tsx`), a sheet on a phone. An edit shows in the row at once, as long as it makes a whole job, a new job joins the list with Add. Why a run was skipped is a quiet line with a warning sign.
 
 **Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.

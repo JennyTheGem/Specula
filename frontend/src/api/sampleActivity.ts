@@ -120,7 +120,7 @@ export function createActivity(servers: Server[], now: number, { knows, changed 
   return {
     add(by: By, deed: Deed, server?: Place) {
       const who = typeof by === "string" ? by : { name: by.name };
-      const what = deed.kind === "command" ? { ...deed, text: commandText(deed.text) } : deed.kind === "kicked" || deed.kind === "banned" ? { ...deed, reason: unlinked(deed.reason) } : deed;
+      const what = deed.kind === "command" ? { ...deed, text: commandText(deed.text) } : "name" in deed ? { ...deed, name: unlinked(deed.name) } : deed.kind === "kicked" || deed.kind === "banned" ? { ...deed, reason: unlinked(deed.reason) } : deed;
       kept.push({ ...what, id: ++count, at: Date.now(), by: who, server: placed(server) });
       changed();
     },

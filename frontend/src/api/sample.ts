@@ -3,6 +3,7 @@ import { can, isPassword, isUserName, type Right } from "../access";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { MAX_REASON } from "../playerName";
+import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { TABS } from "../settingsTabs";
@@ -100,6 +101,11 @@ function samples(now: number): Server[] {
       map: mapOf("survival"),
       countdown: null,
       nextJob: null,
+      commands: [
+        { id: "c1", name: "Who is on", command: "list" },
+        { id: "c2", name: "Say hello", command: "say Welcome to Survival" },
+        { id: "c3", name: "Tidy spawn", command: "say Please keep spawn tidy" },
+      ],
     },
     {
       id: "creative",
@@ -125,6 +131,7 @@ function samples(now: number): Server[] {
       map: null,
       countdown: null,
       nextJob: null,
+      commands: [],
     },
     {
       id: "modded",
@@ -150,6 +157,7 @@ function samples(now: number): Server[] {
       map: null,
       countdown: null,
       nextJob: null,
+      commands: [],
     },
   ];
 }
@@ -240,7 +248,7 @@ const firstGames = () =>
 /** What an account gets of a server it can see. */
 const partOf = (account: Account, server: Server): Server => ({
   ...server,
-  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null }),
+  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
   ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
 });
 
@@ -264,6 +272,7 @@ export function createSample(changed = () => {}) {
   let nextAccount = accounts.length + 1;
   const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
+  let lastCommand = 3;
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
@@ -634,6 +643,7 @@ export function createSample(changed = () => {}) {
       map: null,
       countdown: null,
       nextJob: null,
+      commands: [],
     };
     servers = [...servers, server];
     hours.follow(server);
@@ -923,6 +933,25 @@ export function createSample(changed = () => {}) {
       const by = need("manage", id);
       await command(id, text);
       activity.add(by, { kind: "command", text }, get(id));
+    },
+    async saveCommand(id, values) {
+      const by = need("manage", id);
+      const { commands } = get(id);
+      const problem = commandProblem(commands, values);
+      if (problem) throw new Error(`Not saved: ${problem}`);
+      const old = commands.find((c) => c.id === values.id);
+      const saved = { id: old?.id ?? `c${++lastCommand}`, name: values.name.trim(), command: tidyCommand(values.command) };
+      if (old?.name === saved.name && old.command === saved.command) return;
+      change(id, { commands: old ? commands.map((c) => (c === old ? saved : c)) : [...commands, saved] });
+      activity.add(by, { kind: old ? "commandChanged" : "commandSaved", name: saved.name }, get(id));
+    },
+    async removeCommand(id, commandId) {
+      const by = need("manage", id);
+      const { commands } = get(id);
+      const gone = commands.find((c) => c.id === commandId);
+      if (!gone) return;
+      change(id, { commands: commands.filter((c) => c !== gone) });
+      activity.add(by, { kind: "commandRemoved", name: gone.name }, get(id));
     },
     async player(id, name) {
       const account = need("answer", id);

@@ -19,6 +19,7 @@ export type Deed =
   | { kind: "settingsSaved"; tabs: Tab["label"][] }
   /** Without the arguments of a command that can carry secrets. */
   | { kind: "command"; text: string }
+  | { kind: "commandSaved" | "commandChanged" | "commandRemoved"; name: string }
   /** The reason can be empty. */
   | { kind: "kicked"; player: string; reason: string }
   /** lasts in ms, left out for forever. */
@@ -51,6 +52,9 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   countdownPlanned: "server",
   countdownCancelled: "server",
   command: "server",
+  commandSaved: "server",
+  commandChanged: "server",
+  commandRemoved: "server",
   kicked: "players",
   banned: "players",
   unbanned: "players",

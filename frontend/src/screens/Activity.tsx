@@ -52,6 +52,10 @@ function useWords() {
         return { text: t(entry.on ? "activity.did.crashRestartOn" : "activity.did.crashRestartOff") };
       case "settingsSaved":
         return { text: t("activity.did.settingsSaved"), more: list(entry.tabs.map((tab) => t(`settings.server.${tab}`))) };
+      case "commandSaved":
+      case "commandChanged":
+      case "commandRemoved":
+        return { text: t(`activity.did.${entry.kind}`, { name: entry.name }) };
       case "command":
         return { text: t("activity.did.command"), more: <code>{entry.text}</code> };
       case "banned":
