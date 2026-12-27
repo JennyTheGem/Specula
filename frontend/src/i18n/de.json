@@ -404,7 +404,8 @@
       "keepHint": "Nach jedem neuen Backup werden ältere gelöscht.",
       "keepGone_one": "Beim nächsten erfolgreichen Backup wird dein ältestes Backup gelöscht.",
       "keepGone_other": "Beim nächsten erfolgreichen Backup werden deine {{count}} ältesten Backups gelöscht.",
-      "backups": "Backups"
+      "backups": "Backups",
+      "countdown": "Countdown"
     }
   },
   "serverAccent": {

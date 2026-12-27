@@ -371,15 +371,15 @@
       "title": "Announce restart, stop and backup in the game",
       "body": "When players are online, Restart, Stop and Back up now ask: right away or in 1, 5, 10, 15 or 30 minutes, with an own message for the chat. Standard countdown, asked for by the owner: 30 min, 15 min, 1 min, 10 seconds, then 3, 2, 1. Steps longer than the chosen wait are left out, and the chosen wait itself is always announced. The steps can be changed per server in the settings. The dashboard shows the countdown with a Cancel button, and cancelling is announced too. Nobody online: it just runs. If the last player leaves during the countdown it still waits, so nobody who comes back is surprised. Texts per server in the settings, one language per server since players read it, with {action} and {time} filled in, the last three are only the number. One countdown per server at a time. Admins only. Backend later: messages go over RCON say or tellraw as plain text, never as a command, line breaks removed.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:07:31.423Z",
+      "status": "done",
       "size": "M",
       "related": [
         "specula:scheduled-backups-restarts",
         "specula:server-settings-page"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Countdown with own steps and texts per server, 0.5.0 and 0.6.5"
     },
     {
       "id": "optional-two-factor-sign-in",
@@ -500,12 +500,28 @@
       "title": "Minecraft settings on the server settings page",
       "body": "The Minecraft server's own settings per server, as switches, choices and numbers instead of a text file. Join and play: max players, whitelist on or off, message in the server list, resource pack address and whether it is required, kick after being idle. World: difficulty, game mode (also forced), PvP, monsters, Nether allowed, spawn protection, world border, seed and hardcore only shown. Performance: view and simulation distance. World rules: keep inventory, mobs change blocks, fire spreads, day and night, weather, phantoms, how many must sleep. World rules work at once, everything else needs a restart and says so. Not offered, with the reason in the app only where someone would look for it: online mode (stays on, or anyone could join under someone else's name and the whitelist would be worthless), ports, RCON. Admins only. Backend later: a fixed allowlist of keys, each validated, line breaks refused, rule names per Minecraft version.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:30:00.852Z",
+      "status": "done",
       "size": "M",
       "related": [
         "specula:server-settings-page"
       ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Tab with server.properties values and world rules, 0.6.0 and 0.6.1"
+    },
+    {
+      "id": "newer-minecraft-versions-which-settings-became",
+      "section": 1,
+      "title": "Newer Minecraft versions: which settings became world rules",
+      "body": "PvP, monsters and the Nether may be game rules and no longer server.properties in newer versions (from about 1.21.9, not looked up yet). Look it up before the backend writes them: there they would work at once and not after a restart.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/api/game.ts"
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },

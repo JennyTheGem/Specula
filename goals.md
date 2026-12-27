@@ -37,7 +37,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `public-status-page-per-server` Public status page per server (now, working on)
 - `world-map-as-its-own-page-public-if-wanted` World map as its own page, public if wanted (now, working on)
 - `server-settings-page` Server settings page (now, working on)
-- `announce-restart-stop-and-backup-in-the-game` Announce restart, stop and backup in the game (now, working on)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
 - `setup-code-from-the-server-s-log` Setup code from the server's log (next)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
@@ -48,7 +47,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
-- `minecraft-settings-on-the-server-settings-page` Minecraft settings on the server settings page (now, working on)
+- `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
 
 ## 2. Phase 2: Hosting panel expansion
 

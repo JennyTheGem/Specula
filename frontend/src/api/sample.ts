@@ -1,6 +1,6 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
-import type { PlannedAction } from "../countdown";
+import { checkAnnounce, type PlannedAction } from "../countdown";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { createCountdowns } from "./sampleCountdown";
@@ -345,7 +345,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP } };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, announce: countdowns.announce(id) };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -660,10 +660,6 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return countdowns.announce(get(id).id);
     },
-    async saveAnnounce(id, values) {
-      need("manage", id);
-      countdowns.saveAnnounce(get(id).id, values);
-    },
     async setRestartAfterCrash(id, on) {
       need("manage", id);
       change(id, { restartAfterCrash: on });
@@ -673,12 +669,13 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {} }) {
+    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {} }) {
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
       const wrong = Object.entries({ general, game, rules, backups }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
+      const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
@@ -689,6 +686,7 @@ export function createSample(changed = () => {}) {
       waiting.set(id, later);
       games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
+      countdowns.saveAnnounce(id, texts);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       send({ type: "settings", serverId: id });
       return settingsOf(id);

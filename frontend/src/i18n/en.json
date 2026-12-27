@@ -404,7 +404,8 @@
       "keepHint": "After each new backup, older ones are deleted.",
       "keepGone_one": "The next successful backup deletes the oldest backup you have now.",
       "keepGone_other": "The next successful backup deletes the {{count}} oldest backups you have now.",
-      "backups": "Backups"
+      "backups": "Backups",
+      "countdown": "Countdown"
     }
   },
   "serverAccent": {

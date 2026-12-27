@@ -50,6 +50,8 @@ export type ServerSettings = Game & {
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
   /** After a new backup only the newest this many stay. */
   backups: { keep: number };
+  /** What the chat says in a countdown. A running one keeps what it started with. */
+  announce: Announce;
 };
 /** Only the fields that change. */
 export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };
@@ -110,9 +112,8 @@ export type Api = {
   plan(id: string, action: PlannedAction, inSeconds: number, message: string): Promise<void>;
   /** Players are told. */
   cancelPlan(id: string): Promise<void>;
-  /** What the chat says in a countdown. A running one keeps what it started with. */
+  /** For the preview of a countdown. */
   announce(id: string): Promise<Announce>;
-  saveAnnounce(id: string, values: Announce): Promise<void>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
   /** Checks every field again, saves all of them or none, and returns what is saved now. */

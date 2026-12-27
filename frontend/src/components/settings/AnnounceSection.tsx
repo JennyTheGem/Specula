@@ -10,6 +10,7 @@ import Field from "../beyond/primitives/field";
 import FilterChips from "../beyond/primitives/filterChips";
 import Input from "../beyond/primitives/input";
 import Select from "../beyond/primitives/select";
+import type { SectionProps } from "../GeneralSettings";
 
 const CHOICES = [1800, 1200, 900, 600, 300, 180, 120, 60, 30, 20, 15, 10, 5, 4, 3, 2, 1];
 const LANGUAGES = [
@@ -24,11 +25,10 @@ const TEXTS = [
 ] as const;
 
 /** What the chat says before a restart, a stop or a backup. */
-export default function AnnounceSection({ value, onChange }: { value: Announce; onChange: (value: Announce) => void }) {
+export default function AnnounceSection({ values, onChange }: Pick<SectionProps<"announce">, "values" | "onChange">) {
   const { t, i18n } = useTranslation();
   const id = useId();
-  const { steps, language } = value;
-  const edit = (patch: Partial<Announce>) => onChange({ ...value, ...patch });
+  const { steps, language } = values;
   const name = (seconds: number) => timeText(seconds, i18n.resolvedLanguage);
   const free = CHOICES.filter((seconds) => !steps.includes(seconds));
   const standard = steps.join() === STANDARD_STEPS.join();
@@ -37,7 +37,7 @@ export default function AnnounceSection({ value, onChange }: { value: Announce; 
     <section className="settings" aria-labelledby={`${id}title`}>
       <h2 id={`${id}title`}>{t("countdown.settings.title")}</h2>
       <Field label={t("countdown.settings.language")} hint={t("countdown.settings.languageHint")} layout="inline">
-        <Select value={language} options={LANGUAGES} onValueChange={(next) => edit({ language: next as Announce["language"] })} />
+        <Select value={language} options={LANGUAGES} onValueChange={(next) => onChange({ language: next as Announce["language"] })} />
       </Field>
       <div className="settings__row announceSteps" role="group" aria-labelledby={`${id}steps`} aria-describedby={`${id}stepsHint`}>
         <div>
@@ -50,17 +50,17 @@ export default function AnnounceSection({ value, onChange }: { value: Announce; 
           aria-labelledby={`${id}steps`}
           options={steps.map((seconds) => ({ value: String(seconds), label: name(seconds) }))}
           value={steps.map(String)}
-          onValueChange={(left) => edit({ steps: left.map(Number) })}
+          onValueChange={(left) => onChange({ steps: left.map(Number) })}
           removeLabel={(step) => t("countdown.settings.removeStep", { step })}
           removedLabel={(step) => t("countdown.settings.removedStep", { step })}
         />
         <div className="announceSteps__actions">
-          <DropdownMenu items={free.map((seconds) => ({ id: String(seconds), label: name(seconds), onSelect: () => edit({ steps: [...steps, seconds].sort((a, b) => b - a) }) }))}>
+          <DropdownMenu items={free.map((seconds) => ({ id: String(seconds), label: name(seconds), onSelect: () => onChange({ steps: [...steps, seconds].sort((a, b) => b - a) }) }))}>
             <Button size="sm" tone="secondary" icon={<DrawnIcon icon={plus} dashed={!free.length} />} disabled={!free.length} focusableWhenDisabled>
               {t("countdown.settings.addStep")}
             </Button>
           </DropdownMenu>
-          <Button size="sm" tone="ghost" disabled={standard} focusableWhenDisabled onClick={() => edit({ steps: STANDARD_STEPS })}>
+          <Button size="sm" tone="ghost" disabled={standard} focusableWhenDisabled onClick={() => onChange({ steps: STANDARD_STEPS })}>
             {t("countdown.settings.reset")}
           </Button>
         </div>
@@ -73,11 +73,11 @@ export default function AnnounceSection({ value, onChange }: { value: Announce; 
             label={t(`countdown.settings.${text}`)}
             hint={
               <>
-                {t("countdown.settings.reads")} <span lang={language}>{gameText(value, text, "restart", seconds)}</span>
+                {t("countdown.settings.reads")} <span lang={language}>{gameText(values, text, "restart", seconds)}</span>
               </>
             }
           >
-            <Input value={value[text]} placeholder={standardText(language, text)} maxLength={MAX_TEXT} autoComplete="off" lang={language} onChange={(e) => edit({ [text]: e.target.value })} />
+            <Input value={values[text]} placeholder={standardText(language, text)} maxLength={MAX_TEXT} autoComplete="off" lang={language} onChange={(e) => onChange({ [text]: e.target.value })} />
           </Field>
         ))}
       </div>

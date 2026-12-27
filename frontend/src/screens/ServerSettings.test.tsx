@@ -341,3 +341,19 @@ test("a lower number says how many backups go, and a wrong one is not sent", asy
   expect(save.mock.calls).toEqual([["survival", { backups: { keep: 5 } }]]);
   expect(useStore.getState().servers[0].backups).toHaveLength(7);
 });
+
+test("a countdown time that is taken out and put back is no change, and only what changed is sent", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  await open("survival", "settings/countdown");
+  const bar = () => screen.queryByRole("button", { name: "Save" });
+  press("Remove 15 minutes");
+  expect(bar()).not.toBeNull();
+  press("Add a time");
+  fireEvent.click(screen.getByRole("menuitem", { name: "15 minutes" }));
+  expect(bar()).toBeNull();
+  press("Remove 15 minutes");
+  fireEvent.change(screen.getByLabelText("At the start"), { target: { value: " Heads up: {action} " } });
+  press("Save");
+  await vi.waitFor(() => expect(bar()).toBeNull());
+  expect(save.mock.calls).toEqual([["survival", { announce: { steps: [1800, 60, 10, 3, 2, 1], start: "Heads up: {action}" } }]]);
+});

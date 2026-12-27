@@ -1,4 +1,4 @@
-import { ACTIONS, chatLines, checkAnnounce, gameText, isWait, MAX_MESSAGE, plain, STANDARD, type Announce, type Countdown, type PlannedAction } from "../countdown";
+import { ACTIONS, chatLines, gameText, isWait, MAX_MESSAGE, plain, STANDARD, type Announce, type Countdown, type PlannedAction } from "../countdown";
 import type { Server } from "./types";
 
 type Hands = {
@@ -22,7 +22,7 @@ export function createCountdowns({ set, say, run }: Hands) {
 
   return {
     announce,
-    saveAnnounce: (id: string, values: Announce) => void settings.set(id, checkAnnounce(values)),
+    saveAnnounce: (id: string, values: Announce) => void settings.set(id, values),
     plan({ id, name, state, countdown }: Server, action: PlannedAction, seconds: number, message: string) {
       if (!ACTIONS.includes(action) || !isWait(seconds)) throw new Error("A countdown takes 1 second to 30 minutes");
       if (state !== "online") throw new Error(`${name} is not running`);

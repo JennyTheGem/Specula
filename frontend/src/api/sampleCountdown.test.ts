@@ -29,6 +29,12 @@ function setup() {
   return { api, get: () => servers.get("survival")!, chat };
 }
 
+const save = async (api: ReturnType<typeof setup>["api"], announce: Announce) => {
+  const work = api.saveSettings("survival", { announce }).then(() => "saved", (error: Error) => error.message);
+  await vi.advanceTimersByTimeAsync(400);
+  return work;
+};
+
 test("a countdown says the standard steps on time, then restarts", async () => {
   const { api, get, chat } = setup();
   await api.plan("survival", "restart", 1800, "New spawn!");
@@ -109,7 +115,7 @@ test("only admins plan, cancel and change the texts, everyone sees the countdown
     await expect(api.plan("survival", "stop", 60, "")).rejects.toThrow("Not allowed");
     await expect(api.cancelPlan("survival")).rejects.toThrow("Not allowed");
     await expect(api.announce("survival")).rejects.toThrow("Not allowed");
-    await expect(api.saveAnnounce("survival", STANDARD)).rejects.toThrow("Not allowed");
+    expect(await save(api, STANDARD)).toBe("Not allowed");
     let seen: Server | undefined;
     api.connect((e) => void (e.type === "server" && e.server.id === "survival" && (seen = e.server)));
     expect(seen?.countdown?.action).toBe("restart");
@@ -119,7 +125,7 @@ test("only admins plan, cancel and change the texts, everyone sees the countdown
 test("own texts and steps are plain text on one line, checked and used as they are", async () => {
   const { api, chat } = setup();
   const own: Announce = { language: "de", steps: [5, 30, 5], start: "Achtung:\n{action} in {time} {{time}} $t(power.stop) $&", countdown: "", cancelled: "x".repeat(150) };
-  await api.saveAnnounce("survival", own);
+  expect(await save(api, own)).toBe("saved");
   expect((await api.announce("survival")).steps).toEqual([30, 5]);
   await api.plan("survival", "restart", 60, `/stop\r\nop me ${"y".repeat(300)}`);
   expect(chat[0]).toBe("Achtung: Neustart in 1 Minute {1 Minute} $t(power.stop) $&");
@@ -129,20 +135,20 @@ test("own texts and steps are plain text on one line, checked and used as they a
   expect(chat.slice(2)).toEqual(["Server-Neustart in 30 Sekunden", "Server-Neustart in 5 Sekunden"]);
   await api.cancelPlan("survival");
   expect(chat.at(-1)).toBe("x".repeat(100));
-  for (const wrong of [{ steps: [0] }, { steps: [1801] }, { steps: ["1"] }, { language: "constructor" }]) await expect(api.saveAnnounce("survival", { ...own, ...wrong } as Announce)).rejects.toThrow();
+  for (const wrong of [{ steps: [0] }, { steps: [1801] }, { steps: ["1"] }, { language: "constructor" }]) expect(await save(api, { ...own, ...wrong } as Announce)).not.toBe("saved");
 });
 
 test("each server has its own texts, a running countdown keeps what it started with, and 20 steps are the most", async () => {
   const { api, chat } = setup();
   await api.plan("survival", "stop", 60, "");
-  await api.saveAnnounce("survival", { ...STANDARD, language: "de" });
+  expect(await save(api, { ...STANDARD, language: "de" })).toBe("saved");
   expect((await api.announce("creative")).language).toBe("en");
   await vi.advanceTimersByTimeAsync(50_000);
   expect(chat.at(-1)).toBe("Server shutdown in 10 seconds");
   await api.cancelPlan("survival");
   expect(chat.at(-1)).toBe("Server shutdown cancelled");
   const steps = Array.from({ length: 21 }, (_, i) => i + 1);
-  await expect(api.saveAnnounce("survival", { ...STANDARD, steps })).rejects.toThrow();
+  expect(await save(api, { ...STANDARD, steps })).not.toBe("saved");
 });
 
 test("a new sample in the dev tools leaves no countdown behind", () => {

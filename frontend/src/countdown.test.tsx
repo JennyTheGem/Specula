@@ -157,7 +157,7 @@ test("the settings add and remove steps, and go back to the standard", () => {
   function Page() {
     const [value, setValue] = useState(STANDARD);
     last = value;
-    return <AnnounceSection value={value} onChange={setValue} />;
+    return <AnnounceSection values={value} onChange={(patch) => setValue({ ...value, ...patch })} />;
   }
   render(<Page />);
   press("Remove 15 minutes");

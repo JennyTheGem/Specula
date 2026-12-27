@@ -11,6 +11,7 @@ import GeneralSettings from "../components/GeneralSettings";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
+import AnnounceSection from "../components/settings/AnnounceSection";
 import BackupsSection from "../components/settings/BackupsSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
@@ -26,6 +27,7 @@ const TABS = [
   { path: "", label: "general", sections: ["general"] },
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
   { path: "backups", label: "backups", sections: ["backups"] },
+  { path: "countdown", label: "countdown", sections: ["announce"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
 type Tab = (typeof TABS)[number];
 
@@ -80,6 +82,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     game: gameErrors(t, "game", changes.game),
     rules: gameErrors(t, "rules", changes.rules),
     backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
+    announce: {},
   };
   const isWrong = ({ sections }: Tab) => sections.some((section) => Object.values(errors[section]).some(Boolean));
 
@@ -141,6 +144,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       </div>
       <div {...at("backups")}>
         <BackupsSection {...part("backups")} />
+      </div>
+      <div {...at("countdown")}>
+        <AnnounceSection {...part("announce")} />
       </div>
       <SaveBar
         changed={changed}
