@@ -676,6 +676,61 @@
       "note": "0.14.8: frosted, readable over white and black pictures"
     },
     {
+      "id": "temporary-bans",
+      "section": 1,
+      "title": "Temporary bans",
+      "body": "Pick 1 hour, 1 day, 7 days or forever when banning, with the reason. The list of banned players shows how long is left and lets you unban. Minecraft has no bans that end by themselves: the backend lifts it when the time is up.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "maintenance-mode-for-a-server",
+      "section": 1,
+      "title": "Maintenance mode for a server",
+      "body": "One switch: only admins and chosen players can join, everyone else reads an own text. The status page says it too.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "saved-console-commands",
+      "section": 1,
+      "title": "Saved console commands",
+      "body": "Own buttons above the command line for commands used often, such as time set day. Per server, only for roles with the console.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "when-people-play-a-chart-for-the-last-7-days",
+      "section": 1,
+      "title": "When people play: a chart for the last 7 days",
+      "body": "Players online by weekday and hour on the server's dashboard, so it is easy to see when a restart or backup bothers nobody. The schedule can suggest that time.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "discord-page-set-change-and-check-the-bot-and",
+      "section": 1,
+      "title": "Discord page: set, change and check the bot, and tie each server to a Discord server",
+      "body": "Decided 2026-12-27: whoever skips the token in the setup has no place to set it later. One bot for the whole install. Main settings (admins only): token set or not, never shown again, change and remove ask for the password, state of the bot (online, wrong token, offline), its invite link with the permissions it needs, the Discord servers it is in. Server settings get a Discord tab: which Discord server this one belongs to, /whitelist on or off, which events are posted, the status voice channel on or off.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",

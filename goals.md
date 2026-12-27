@@ -40,6 +40,11 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
+- `temporary-bans` Temporary bans (now)
+- `maintenance-mode-for-a-server` Maintenance mode for a server (now)
+- `saved-console-commands` Saved console commands (now)
+- `when-people-play-a-chart-for-the-last-7-days` When people play: a chart for the last 7 days (now)
+- `discord-page-set-change-and-check-the-bot-and` Discord page: set, change and check the bot, and tie each server to a Discord server (now)
 
 ## 2. Phase 2: Hosting panel expansion
 
