@@ -7,6 +7,8 @@ type Props = {
   /** The quiet line under the title: a count or a state. */
   note?: ReactNode;
   action?: ReactNode;
+  /** Stands above the list, such as a search. */
+  tools?: ReactNode;
   /** Scrolls inside the pane. */
   list?: ReactNode;
   /** Stands under the list, such as a form. */
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** One part of the board: a head, then its content. */
-export default function Pane({ title, note, action, list, foot, children, as: Heading = "h2", fill = true, className }: Props) {
+export default function Pane({ title, note, action, tools, list, foot, children, as: Heading = "h2", fill = true, className }: Props) {
   const id = useId();
   return (
     <section className={["pane", fill && "pane--fill", className].filter(Boolean).join(" ")} aria-labelledby={id}>
@@ -31,6 +33,7 @@ export default function Pane({ title, note, action, list, foot, children, as: He
         </div>
         {action}
       </header>
+      {tools && <div className="pane__tools">{tools}</div>}
       {list && (
         <ScrollArea className="pane__scroll" aria-labelledby={id}>
           {list}

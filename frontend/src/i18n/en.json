@@ -212,7 +212,13 @@
     "noteFrom": "Note from {{name}}",
     "kickName": "Kick {{name}}",
     "banName": "Ban {{name}}",
-    "removeName": "Remove {{name}}"
+    "removeName": "Remove {{name}}",
+    "search": "Search in {{list}}",
+    "searchHint": "Search",
+    "searchClear": "Clear the search",
+    "noMatch": "Nobody matches \"{{query}}\"",
+    "found_one": "{{count}} player found",
+    "found_other": "{{count}} players found"
   },
   "login": {
     "title": "Sign in",

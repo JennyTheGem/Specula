@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { attempt, attemptInRow, copy, holdFocus } from "../actions";
@@ -6,7 +6,7 @@ import { api, type JoinRequest, type Server } from "../api";
 import { isPlayerName } from "../playerName";
 import { useCan } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { block, check, close, copy as copyIcon, undo, userAdd, userRemove } from "./beyond/icons/plain";
+import { block, check, close, copy as copyIcon, search as searchIcon, undo, userAdd, userRemove } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import ContextMenu from "./beyond/primitives/contextMenu";
 import { confirm, prompt } from "./beyond/primitives/dialog";
@@ -20,14 +20,61 @@ import { toast } from "./beyond/primitives/toast";
 import Pane from "./Pane";
 import PlayerFace from "./PlayerFace";
 
-type Row = { name: string; description?: ReactNode; actions?: ReactNode; menu?: (row: Element) => MenuEntry[]; id?: string };
+type Row = { name: string; discord?: string; showDiscord?: boolean; description?: ReactNode; actions?: ReactNode; menu?: (row: Element) => MenuEntry[]; id?: string };
+
+const plain = (text: string) => text.trim().replace(/^@/, "").toLowerCase();
+
+/** A pane with players and a search over their Minecraft and Discord names. */
+function PlayersPane({ rows, empty, ...pane }: { rows: Row[]; empty: string } & Omit<ComponentProps<typeof Pane>, "list" | "tools">) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const wanted = plain(query);
+  const has = (text = "") => text.toLowerCase().includes(wanted);
+  const found = rows
+    .filter(({ name, discord }) => has(name) || has(discord))
+    // Found by the Discord name only: it shows, so the row explains itself.
+    .map((row) => ({ ...row, showDiscord: row.showDiscord || !has(row.name) }));
+  return (
+    <Pane
+      {...pane}
+      tools={
+        // With text in it the field stays, also when the last player of the list leaves.
+        (rows.length > 0 || query !== "") && (
+          <Input
+            label={t("players.search", { list: pane.title })}
+            placeholder={t("players.searchHint")}
+            icon={<DrawnIcon icon={searchIcon} play="off" size="1em" />}
+            clearable
+            clearLabel={t("players.searchClear")}
+            value={query}
+            maxLength={40}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )
+      }
+      list={
+        <>
+          <Rows rows={found} empty={rows.length > 0 ? t("players.noMatch", { query: query.trim() }) : empty} />
+          <span role="status" className="sr-only">
+            {wanted && rows.length > 0 && t("players.found", { count: found.length })}
+          </span>
+        </>
+      }
+    />
+  );
+}
 
 function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
   if (rows.length === 0) return <p className="pane__empty">{empty}</p>;
   return (
     <ListRow.Group>
-      {rows.map(({ id, name, description, actions, menu }) => {
+      {rows.map(({ id, name, discord, showDiscord, description: more, actions, menu }) => {
         const key = id ?? name;
+        const description = discord && showDiscord ? <>@{discord}{more && <>, {more}</>}</> : more;
         const row = <ListRow className="playerRow" title={name} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />;
         return menu ? <ContextMenu key={key} items={menu} label={name}>{row}</ContextMenu> : <Fragment key={key}>{row}</Fragment>;
       })}
@@ -73,11 +120,13 @@ function usePlayer({ id, state, online, whitelist, banned, discordNames }: Serve
     toast.success(t("players.removed", { name }), { actionLabel: t("players.undo"), action: () => void attempt(() => api.allow(id, name)) });
   };
 
+  // Unknown for a player who was added by hand.
+  const discordOf = (name: string) => discordNames.find((d) => same(d.player, name))?.discord;
+
   const menu = (name: string) => (row: Element): MenuEntry[] => {
     const off = state !== "online" || !online.some((p) => same(p.name, name));
     const out = banned.some((other) => same(other, name));
-    // Unknown for a player who was added by hand.
-    const discord = discordNames.find((d) => same(d.player, name))?.discord;
+    const discord = discordOf(name);
     return [
       { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(name) },
       { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} dashed={!discord} />, disabled: !discord, onSelect: () => discord && copy(discord) },
@@ -92,7 +141,7 @@ function usePlayer({ id, state, online, whitelist, banned, discordNames }: Serve
     ];
   };
 
-  return { allowed, kick, ban, unban, remove, menu };
+  return { allowed, kick, ban, unban, remove, menu, discordOf };
 }
 
 /** One line in the row, all of it on a click. */
@@ -129,38 +178,36 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
     void attemptInRow(from, () => api.answerRequest(id, request, accept), { done: t(accept ? "players.accepted" : "players.declined", { name }) });
 
   return (
-    <Pane
+    <PlayersPane
       className="pane--requests"
       title={t("players.requests")}
       note={t("players.waiting", { count: requests.length })}
-      list={
-        <Rows
-          empty={t("players.noRequests")}
-          rows={requests.map((request) => ({
-            id: request.id,
-            name: request.name,
-            description: (
-              <>
-                @{request.discord}, <RelativeTime date={request.at} />
-                {request.note && <RequestNote name={request.name} note={request.note} />}
-              </>
-            ),
-            actions: (
-              <>
-                <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} />} label={t("players.declineName", { name: request.name })} onClick={(event) => answer(request, false)(event.currentTarget)} />
-                <Button shape="square" size="sm" tone="primary" icon={<DrawnIcon icon={check} />} label={t("players.acceptName", { name: request.name })} onClick={(event) => answer(request, true)(event.currentTarget)} />
-              </>
-            ),
-            menu: (row) => [
-              { id: "accept", label: t("menu.accept"), icon: <DrawnIcon icon={check} />, onSelect: () => answer(request, true)(row) },
-              { id: "decline", label: t("menu.decline"), icon: <DrawnIcon icon={close} />, onSelect: () => answer(request, false)(row) },
-              { type: "divider", id: "copies" },
-              { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.name) },
-              { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.discord) },
-            ],
-          }))}
-        />
-      }
+      empty={t("players.noRequests")}
+      rows={requests.map((request) => ({
+        id: request.id,
+        name: request.name,
+        discord: request.discord,
+        showDiscord: true,
+        description: (
+          <>
+            <RelativeTime date={request.at} />
+            {request.note && <RequestNote name={request.name} note={request.note} />}
+          </>
+        ),
+        actions: (
+          <>
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} />} label={t("players.declineName", { name: request.name })} onClick={(event) => answer(request, false)(event.currentTarget)} />
+            <Button shape="square" size="sm" tone="primary" icon={<DrawnIcon icon={check} />} label={t("players.acceptName", { name: request.name })} onClick={(event) => answer(request, true)(event.currentTarget)} />
+          </>
+        ),
+        menu: (row) => [
+          { id: "accept", label: t("menu.accept"), icon: <DrawnIcon icon={check} />, onSelect: () => answer(request, true)(row) },
+          { id: "decline", label: t("menu.decline"), icon: <DrawnIcon icon={close} />, onSelect: () => answer(request, false)(row) },
+          { type: "divider", id: "copies" },
+          { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.name) },
+          { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.discord) },
+        ],
+      }))}
     />
   );
 }
@@ -168,30 +215,27 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
 export function OnlinePane({ server }: { server: Server }) {
   const { state, online, maxPlayers } = server;
   const { t } = useTranslation();
-  const { allowed, kick, ban, menu } = usePlayer(server);
+  const { allowed, kick, ban, menu, discordOf } = usePlayer(server);
   // While it stops the players are still listed, but nothing reaches them.
   const off = state !== "online";
 
   return (
-    <Pane
+    <PlayersPane
       title={t("players.online")}
       note={t("servers.players", { online: online.length, max: maxPlayers })}
-      list={
-        <Rows
-          empty={t("players.noneOnline")}
-          rows={online.map(({ name, joinedAt }) => ({
-            name,
-            menu: allowed ? menu(name) : undefined,
-            description: <RelativeTime date={joinedAt} />,
-            actions: allowed && (
-              <>
-                <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={userRemove} dashed={off} />} label={t("players.kickName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void kick(event.currentTarget, name)} />
-                <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={block} dashed={off} />} label={t("players.banName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void ban(event.currentTarget, name)} />
-              </>
-            ),
-          }))}
-        />
-      }
+      empty={t("players.noneOnline")}
+      rows={online.map(({ name, joinedAt }) => ({
+        name,
+        discord: discordOf(name),
+        menu: allowed ? menu(name) : undefined,
+        description: <RelativeTime date={joinedAt} />,
+        actions: allowed && (
+          <>
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={userRemove} dashed={off} />} label={t("players.kickName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void kick(event.currentTarget, name)} />
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={block} dashed={off} />} label={t("players.banName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void ban(event.currentTarget, name)} />
+          </>
+        ),
+      }))}
     />
   );
 }
@@ -235,22 +279,19 @@ function AddPlayer({ server }: { server: Server }) {
 export function WhitelistPane({ server }: { server: Server }) {
   const { t } = useTranslation();
   const { whitelist } = server;
-  const { remove, menu } = usePlayer(server);
+  const { remove, menu, discordOf } = usePlayer(server);
 
   return (
-    <Pane
+    <PlayersPane
       title={t("players.whitelist")}
       note={t("players.count", { count: whitelist.length })}
-      list={
-        <Rows
-          empty={t("players.noneListed")}
-          rows={whitelist.map((name) => ({
-            name,
-            menu: menu(name),
-            actions: <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} />} label={t("players.removeName", { name })} onClick={(event) => void remove(event.currentTarget, name)} />,
-          }))}
-        />
-      }
+      empty={t("players.noneListed")}
+      rows={whitelist.map((name) => ({
+        name,
+        discord: discordOf(name),
+        menu: menu(name),
+        actions: <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} />} label={t("players.removeName", { name })} onClick={(event) => void remove(event.currentTarget, name)} />,
+      }))}
       foot={<AddPlayer server={server} />}
     />
   );
@@ -259,25 +300,22 @@ export function WhitelistPane({ server }: { server: Server }) {
 export function BannedPane({ server }: { server: Server }) {
   const { banned } = server;
   const { t } = useTranslation();
-  const { unban, menu } = usePlayer(server);
+  const { unban, menu, discordOf } = usePlayer(server);
   return (
-    <Pane
+    <PlayersPane
       title={t("players.banned")}
       note={t("players.count", { count: banned.length })}
-      list={
-        <Rows
-          empty={t("players.noneBanned")}
-          rows={banned.map((name) => ({
-            name,
-            menu: menu(name),
-            actions: (
-              <Button size="sm" tone="ghost" onClick={(event) => void unban(event.currentTarget, name)}>
-                {t("players.unban")}
-              </Button>
-            ),
-          }))}
-        />
-      }
+      empty={t("players.noneBanned")}
+      rows={banned.map((name) => ({
+        name,
+        discord: discordOf(name),
+        menu: menu(name),
+        actions: (
+          <Button size="sm" tone="ghost" onClick={(event) => void unban(event.currentTarget, name)}>
+            {t("players.unban")}
+          </Button>
+        ),
+      }))}
     />
   );
 }

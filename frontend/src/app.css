@@ -383,6 +383,11 @@ dt {
   min-inline-size: 0;
 }
 
+.pane__tools {
+  flex: none;
+  padding: 0 var(--padding-md) var(--padding-sm);
+}
+
 .pane__scroll {
   flex: 1;
 }

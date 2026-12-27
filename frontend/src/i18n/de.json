@@ -212,7 +212,13 @@
     "noteFrom": "Nachricht von {{name}}",
     "kickName": "{{name}} kicken",
     "banName": "{{name}} bannen",
-    "removeName": "{{name}} entfernen"
+    "removeName": "{{name}} entfernen",
+    "search": "In {{list}} suchen",
+    "searchHint": "Suchen",
+    "searchClear": "Suche leeren",
+    "noMatch": "Niemand passt zu „{{query}}“",
+    "found_one": "{{count}} Spieler gefunden",
+    "found_other": "{{count}} Spieler gefunden"
   },
   "login": {
     "title": "Anmelden",
