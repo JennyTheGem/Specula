@@ -43,7 +43,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `specula-runs-on-linux-and-windows` Specula runs on Linux and Windows (now, working on)
 - `every-action-answers-at-once-everywhere` Every action answers at once, everywhere (now, working on)
 - `backend-checks-every-player-name-before-a` Backend checks every player name before a command, file or log (next)
-- `status-page-uses-the-whole-page-and-shows-uptime` Status page uses the whole page and shows uptime (now, working on)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend (next)
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)
 - `the-new-owner-has-a-password-only-they-know` The new owner has a password only they know (next)
@@ -52,6 +51,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-map-runs-shut-off-from-specula` The map runs shut off from Specula (next)
 - `a-session-that-ends-closes-everything-it-has` A session that ends closes everything it has open (next)
 - `backend-writes-server-properties-and-stores` Backend writes server.properties and stores uploads safely (next)
+- `turn-on-github-s-secret-scanning-when-the-repo` Turn on GitHub's secret scanning when the repo goes public (later)
+- `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
 
 ## 2. Phase 2: Hosting panel expansion
 

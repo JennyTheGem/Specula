@@ -845,11 +845,11 @@
       "title": "Status page uses the whole page and shows uptime",
       "body": "Decided 2026-12-27: the public status page is a narrow panel at the side, everything overflows and has to be scrolled, with a lot of empty space on top. It gets the whole width, looks better, fits on one screen where it can, and gets an uptime chart that can be turned off per server like every other part.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T17:26:15.575Z",
+      "status": "done",
       "size": "L",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Full width with a 90 day uptime chart. The look changes again right after, see the floating window goal."
     },
     {
       "id": "the-bot-proves-who-it-is-to-the-backend",
@@ -1002,6 +1002,71 @@
       },
       "created": "2026-12-27",
       "updated": "2026-12-27"
+    },
+    {
+      "id": "turn-on-github-s-secret-scanning-when-the-repo",
+      "section": 1,
+      "title": "Turn on GitHub's secret scanning when the repo goes public",
+      "body": "Secret scanning and push protection in the repo's settings under Advanced Security. It stops tokens and passwords that get pushed by accident, on top of our own check.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "a-backup-by-hand-never-pushes-out-one-that-is",
+      "section": 1,
+      "title": "A backup by hand never pushes out one that is older than a day",
+      "body": "Pressing Back up ten times pushed out every old backup, without the password that deleting one needs. Decided 2026-12-27: a backup made by hand never pushes out one older than a day.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "By hand: at most one older backup goes per day, never the last. New or changed backup times ask for the password."
+    },
+    {
+      "id": "raising-how-many-backups-are-kept-asks-for-the",
+      "section": 1,
+      "title": "Raising how many backups are kept asks for the password too",
+      "body": "Raising the number needs no password today. Someone at an open admin session could set it to 100 and fill the list, and when it is set back later only the newest stay, which are theirs. The warning names how many go, but it is easy to click through.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "needPassword() in saveSettings for any change of backups.keep, with its own words in the question."
+        ],
+        "check": [
+          "Raise it with an old sign in: it asks. The test that raising does not ask changes."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "status-page-a-calm-floating-window",
+      "section": 1,
+      "title": "Status page: a calm floating window",
+      "body": "Decided 2026-12-27: the page is a floating window in the middle, with the light or the server's own background around it, and quieter than now. The parts and what they show stay the same.",
+      "phase": "now",
+      "status": "dropped",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "Same parts and data as today, only frame, sizes and weight change. No scrolling at common computer sizes with everything on."
+        ],
+        "check": [
+          "Pictures at 1920, 1440, 1280, 390 and 320 in both themes, own background, preview in the settings."
+        ]
+      },
+      "related": [
+        "specula:status-page-uses-the-whole-page-and-shows-uptime"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Decided 2026-12-27: the wide page stays as it is."
     },
     {
       "id": "server-properties-editor",
