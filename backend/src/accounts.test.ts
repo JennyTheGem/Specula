@@ -205,6 +205,7 @@ test("what happens to the admin while scrypt runs counts for a new account", asy
 });
 
 const patch = (page: Page, id: string, values: object) => page.call("PATCH", `/api/accounts/${id}`, values);
+const remove = (page: Page, id: string) => page.call("DELETE", `/api/accounts/${id}`);
 /** All that is stored of an account, and how many sessions it has. */
 const stored = ({ parts }: Awaited<ReturnType<typeof filled>>, id: string) => ({
   account: parts.db.prepare("SELECT hash, admin, ownPassword FROM accounts WHERE id = ?").get(id),
@@ -354,7 +355,7 @@ test("an admin who loses the right while the call is on the way changes nothing"
   const all = await filled();
   const { as, ids, parts, late, lines } = all;
   const before = stored(all, ids.mira);
-  const calls: ((page: Page) => Promise<[number, never]>)[] = [(page) => patch(page, ids.mira, { servers: {} })];
+  const calls: ((page: Page) => Promise<[number, never]>)[] = [(page) => patch(page, ids.mira, { servers: {} }), (page) => remove(page, ids.mira)];
   for (const call of calls) {
     const page = await as("adam");
     late.act = () => void parts.db.prepare("UPDATE accounts SET admin = 0 WHERE id = ?").run(ids.adam);
@@ -363,4 +364,39 @@ test("an admin who loses the right while the call is on the way changes nothing"
     parts.db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(ids.adam);
   }
   expect([stored(all, ids.mira), lines]).toEqual([before, []]);
+});
+
+test("a removed account is out at once, and its id and name open nothing", async () => {
+  const all = await filled();
+  const { as, open, ids, parts, lines } = all;
+  const page = await as("adam");
+  const device = await as("mira");
+  const heard: string[][] = [];
+  parts.sessions.onEnd((gone) => heard.push(gone));
+  expect(await remove(page, ids.mira)).toEqual([204, ""]);
+  expect([heard.flat().length, await status(device), await status(page)]).toEqual([1, "signedOut", "signedIn"]);
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.adam }), { kind: "accountRemoved", account: "mira" }]]);
+  expect(stored(all, ids.mira)).toEqual({ account: undefined, roles: [], sessions: 0 });
+  expect((await open().signIn("mira")).json()).toBeNull();
+  // The name is free again, the old id is nobody.
+  expect(await add(page, { name: "mira" })).toEqual([204, ""]);
+  expect([await remove(page, ids.mira), await patch(page, ids.mira, { password: NEXT })]).toEqual([[404, { error: "unknown" }], [404, { error: "unknown" }]]);
+  expect(await one(page, "mira")).toMatchObject({ admin: false, servers: {} });
+});
+
+test("nobody removes the owner or themselves, and an admin only right after the password", async () => {
+  const { as, ids, fill, time, lines } = await filled();
+  const second = await fill.account("second", { admin: true });
+  const page = await as("adam");
+  const names = async () => (await people(page)).map(({ name }) => name);
+  const before = await names();
+  time.now += 11 * MINUTE;
+  for (const [id, code, error] of [[ids.adam, 403, "forbidden"], [ids.olivia, 403, "forbidden"], ["nobody", 404, "unknown"], ["constructor", 404, "unknown"], [second, 403, "confirm"]] as const) {
+    expect([id, ...(await remove(page, id))]).toEqual([id, code, { error }]);
+  }
+  expect([await names(), lines]).toEqual([before, []]);
+  // Someone who is no admin goes without it.
+  expect(await remove(page, ids.jonas)).toEqual([204, ""]);
+  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  expect([await remove(page, second), await names()]).toEqual([[204, ""], ["olivia", "adam", "mira"]]);
 });

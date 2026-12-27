@@ -123,4 +123,17 @@ export function accounts(app: FastifyInstance, parts: Parts) {
     });
     return reply.code(204).send();
   });
+
+  app.delete<{ Params: { id: string } }>("/api/accounts/:id", { config: { access: "admin" } }, async (request, reply) => {
+    sessions.change(({ end }) => {
+      const { account: me } = askAgain(parts, request);
+      const { id, name, admin } = someoneElse(me, request.params.id);
+      if (admin) askAgain(parts, request, { confirmed: true });
+      // Before the account takes them along, or nobody hears of it.
+      end({ account: id });
+      db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+      log.add(me, { kind: "accountRemoved", account: name });
+    });
+    return reply.code(204).send();
+  });
 }
