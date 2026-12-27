@@ -19,6 +19,13 @@ This repo is public. Nothing private goes into a tracked file, a commit message 
 - Run `npm run check:public` before every commit, the pre-commit hook does too. Fix what it finds, never bypass it with `--no-verify`.
 - The app itself loads nothing from other hosts: fonts, icons and logos ship with it.
 
+## Commit messages
+
+`[fe] feat: search in all player lists`: where, what kind, then what users get, in plain words. One topic per commit.
+
+- Where: `[fe]` frontend, `[be]` backend, `[bot]` Discord bot. Two of them: `[fe][be]`. The whole repo, such as docs, goals or tooling: no handle.
+- Kind: `feat:`, `fix:`, `fix(security):`, `perf:`, `refactor:`, `docs:`, `chore:`.
+
 ## Commands
 
 npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
