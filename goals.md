@@ -33,7 +33,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next)
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
-- `server-settings-page` Server settings page (now, working on)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
 - `setup-code-from-the-server-s-log` Setup code from the server's log (next)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
@@ -44,7 +43,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
-- `player-page-with-stats` Player page with stats (now)
+- `player-page-with-stats` Player page with stats (now, working on)
+- `decorative-icons-are-no-tab-stops-the-whitelist` Decorative icons are no Tab stops, the whitelist preview is no second main part (now)
 
 ## 2. Phase 2: Hosting panel expansion
 

@@ -359,11 +359,11 @@
       "title": "Server settings page",
       "body": "One settings page per server, /servers/<id>/settings, admin only, in the nav under the server and in its right-click menu. Sections: General (name, accent colour, address shown to players, type, Minecraft version, memory and CPU cap, restart after a crash). Game (max players, difficulty, game mode, PvP, message in the server list, view distance, spawn protection, whitelist on or off, hardcore only shown, not changed). Backups (automatic on or off, time, how many to keep). Pages (whitelist page, status page, map page, see their goals). Danger (remove the server). Changes are saved together with one Save bar, leaving with unsaved ones asks. Whatever needs a restart says so and offers to restart, asking first when people play. A version change warns that a world cannot go back and offers a backup first. Frontend first on sample data. Backend later: only an allowlist of server.properties keys and template fields, each validated. Accent colour per server: same picker and presets as the personal one, or none. While that server is open its colour replaces the personal accent and tints the background light, its tile in the nav and lists has it too, and so do its public pages (whitelist, status, map). Without one the personal accent stays, public pages use the green. Text contrast has to hold for every colour.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:05:39.179Z",
+      "status": "done",
       "size": "L",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "All parts shipped: general, Minecraft, backups, schedule, countdown, pages, accent"
     },
     {
       "id": "announce-restart-stop-and-backup-in-the-game",
@@ -550,6 +550,7 @@
       "body": "click a player anywhere (playing now, whitelist, banned, requests) and see their info. Face, Minecraft and Discord name with copy, online or last seen, first seen, total playtime, playtime per day for the last weeks, number of visits, deaths, mobs and blocks, on the whitelist since and who accepted them, bans and kicks with reason. Actions there by role: kick, ban, whitelist. Own address: /servers/:id/players/:name.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T03:44:46.591Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -557,6 +558,22 @@
         ],
         "check": [
           "Click a player in each list, reload the address, try as admin, moderator, helper, phone size."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "decorative-icons-are-no-tab-stops-the-whitelist",
+      "section": 1,
+      "title": "Decorative icons are no Tab stops, the whitelist preview is no second main part",
+      "body": "BeyondUI's DrawnIcon makes an icon that stands alone a Tab stop in Chromium: set play=off on decorative ones. The preview of the whitelist page draws a second main element inside the settings page (Gate.tsx).",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/components/Gate.tsx"
         ]
       },
       "created": "2026-12-27",
