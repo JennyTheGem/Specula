@@ -41,7 +41,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
-- `light-and-dark-mode-in-the-settings-dark-is-the` Light and dark mode in the settings, dark is the default (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 

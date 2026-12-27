@@ -589,8 +589,7 @@
       "title": "Light and dark mode in the settings, dark is the default",
       "body": "User wish 2026-12-27: the display settings get light and dark mode. Dark is the default, the system setting is not used.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T13:28:34.592Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
@@ -601,7 +600,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Dark or Light in the settings, dark is the default, the system is never read. Own light colours, palette 3 of 3, can still be swapped"
     },
     {
       "id": "optional-reason-when-banning-a-player",
