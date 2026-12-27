@@ -1840,7 +1840,6 @@
       "body": "Decided 2026-12-28: no one-time link. An admin makes the account with a first password, and whoever signs in with a password somebody else set is asked to choose their own before anything else. The same after an admin sets a new password for someone.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-27T23:27:05.416Z",
       "size": "M",
       "pointers": {
         "how": [
