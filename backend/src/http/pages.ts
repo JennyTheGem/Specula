@@ -7,7 +7,7 @@ import type { Parts } from "../parts.ts";
 import { Refusal } from "./errors.ts";
 import { FRAMED_CSP } from "./shield.ts";
 
-const BUILT = fileURLToPath(new URL("../../../frontend/dist/", import.meta.url));
+export const BUILT = fileURLToPath(new URL("../../../frontend/dist/", import.meta.url));
 const INDEX = "index.html";
 
 /** The built frontend. Every address outside /api that is no file of it opens the app, which has its own pages. Without a build there is nothing to open. */

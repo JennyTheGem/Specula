@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
 import { buildApp } from "../app.ts";
+import { BUILT } from "../http/pages.ts";
 import { browser, filledApp, openLimits } from "../testAccounts.ts";
 import { testParts } from "../testParts.ts";
 import { askAgain, type RouteAccess } from "./gate.ts";
@@ -13,7 +15,7 @@ const LINES: Record<string, string> = {
   "DELETE /api/session": "in in in in in - in",
   "POST /api/session/confirm": "signedOut in in in in - signedOut",
   "POST /api/session/password": "signedOut in in in in - signedOut",
-  "GET /*": "in in in in in - in",
+  "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
   "GET /api/*": "unknown unknown unknown unknown unknown - unknown",
 };
