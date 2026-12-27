@@ -34,7 +34,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
-- `setup-code-from-the-server-s-log` Setup code from the server's log (next, working on)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
 - `protection-against-password-guessing` Protection against password guessing (next)
 - `see-your-open-sessions-and-end-them` See your open sessions and end them (next)

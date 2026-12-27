@@ -401,11 +401,11 @@
       "title": "Setup code from the server's log",
       "body": "The setup wizard is open to whoever reaches it first, and before a proxy is set up that is plain HTTP on the public IP. The backend prints a random one-time code at first boot, the wizard asks for it before anything else, attempts are limited. Without it a stranger could create the first admin.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-27T03:56:27.346Z",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Asked before anything of the setup, limited attempts, sample backend and rules for the real one"
     },
     {
       "id": "no-passwords-over-plain-http",
