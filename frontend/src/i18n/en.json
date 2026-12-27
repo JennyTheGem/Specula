@@ -400,6 +400,11 @@
       "stay": "Stay"
     }
   },
+  "serverAccent": {
+    "hint": "Everyone sees it on this server's pages.",
+    "noneHint": "No colour picked, everyone sees their own.",
+    "none": "None, use my own"
+  },
   "dev": {
     "title": "Dev tools",
     "close": "Close dev tools",
@@ -432,6 +437,7 @@
       "lines": "200 log lines",
       "load": "High memory and CPU",
       "restartNeeded": "Restart needed",
+      "accent": "Next accent colour",
       "crash": "Crash",
       "online": "Back online",
       "backup": "Backup starts"

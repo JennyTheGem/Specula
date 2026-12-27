@@ -33,6 +33,8 @@ Where it lives:
 
 Green is the logo's and the default. People can pick another accent, so never write a green: use the tokens. The accent marks what is live or what to press, never decoration.
 
+A server can have an accent of its own (`Server.accent`, `#rrggbb` or null). On its pages it replaces the personal one, the light and the browser's bar included, mixed in `accent.ts`. The chart colours stay personal, they tint the tiles without a colour, so draw charts on a server's page with `--color-accent-solid`. There is no colour fade on a switch, the old colour would flash.
+
 ## Glass and light
 
 - One light for the whole app, `Backdrop.tsx`, coming from below. Its colours `--light-1` to `--light-4` follow the accent at a fixed lightness. Never add a second canvas.
@@ -89,7 +91,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Row** (`ListRow`, `.playerRow`). Avatar, name, a Meta line, its actions at the end. The actions always show.
 
-**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters.
+**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters. A server with an accent has its tile filled with it, wherever it is listed (`ServerTile`).
 
 **List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each.
 

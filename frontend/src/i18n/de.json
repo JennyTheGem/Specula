@@ -400,6 +400,11 @@
       "stay": "Bleiben"
     }
   },
+  "serverAccent": {
+    "hint": "Alle sehen sie auf den Seiten dieses Servers.",
+    "noneHint": "Keine ausgewählt, alle sehen ihre eigene.",
+    "none": "Keine, meine eigene nehmen"
+  },
   "dev": {
     "title": "Dev-Tools",
     "close": "Dev-Tools schließen",
@@ -432,6 +437,7 @@
       "lines": "200 Log-Zeilen",
       "load": "Speicher und CPU hoch",
       "restartNeeded": "Neustart nötig",
+      "accent": "Nächste Akzentfarbe",
       "crash": "Absturz",
       "online": "Wieder online",
       "backup": "Backup startet"

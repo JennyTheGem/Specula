@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+import { isAccent } from "./accent";
+
 /** How Specula looks in this browser. */
 export type Look = {
   /** #rrggbb, or null for Specula's own green. */
@@ -16,7 +18,7 @@ const KEY = "specula-look";
 export function cleanLook(raw: unknown): Look {
   const { accent, light, glass } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
-    accent: typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : DEFAULT_LOOK.accent,
+    accent: isAccent(accent) ? accent : DEFAULT_LOOK.accent,
     light: typeof light === "boolean" ? light : DEFAULT_LOOK.light,
     glass: typeof glass === "number" && glass >= 0 && glass <= 1 ? glass : DEFAULT_LOOK.glass,
   };

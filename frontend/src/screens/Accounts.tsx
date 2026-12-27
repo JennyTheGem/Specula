@@ -113,7 +113,7 @@ export default function Accounts() {
       {!ready && !failed && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("accounts.loading")} />}
       {ready && (
         <>
-          <ListRow.Group className="serverList accountList">
+          <ListRow.Group className="serverList">
             {accounts.map((account) => (
               <AccountRow key={account.id} account={account} access={accessText(account)} onEdit={() => setDialog({ open: true, account })} onRemove={(from) => void remove(from, account)} />
             ))}

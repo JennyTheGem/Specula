@@ -13,6 +13,9 @@ export function lookOf(session: Session): Look {
   return Object.values(servers).includes("moderator") ? "moderator" : "helper";
 }
 
+// The hard ones for contrast, and back to none.
+const ACCENTS = [null, "#ffee00", "#ffffff", "#000000", "#0000ff"];
+
 const running = ({ state }: Server) => state === "online";
 const busy = (server: Server) => running(server) && server.online.length > 0;
 
@@ -70,6 +73,7 @@ export function createSampleDev() {
       when: ({ backingUp }: Server) => !backingUp,
       run: ({ id }: Server) => void sample.hands.backUp(id).catch(() => {}),
     },
+    accent: { when: () => true, run: ({ id, accent }: Server) => sample.hands.change(id, { accent: ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length] }) },
     crash: {
       when: running,
       run({ id, memory }: Server) {

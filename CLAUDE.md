@@ -43,6 +43,7 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - The app runs in `createBrowserRouter` because only that one has `useBlocker` for unsaved changes. The routes stay in `App.tsx`. A test that opens the server settings needs `createMemoryRouter`.
 - Design: read `docs/design-system.md` before styling. Docked nav, one board per server in edge to edge columns of dark glass over one slow light, Outfit, tokens only. Nothing floats. People can change the accent, so never hardcode a green.
 - Icons: only BeyondUI's animated plain pack, `<DrawnIcon icon={trash} />` from `components/beyond/icons`. `filled` for the current page, `dashed` for anything disabled or not there. If the pack lacks an icon, do not take one from elsewhere: ask the maintainer to add it to BeyondUI.
+- A server's accent (`Server.accent`) goes through `src/accent.ts`: `isAccent` checks it, `ServerTile` draws its tile. Never draw a server's letters with a bare `Avatar`.
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
 
 ## What it is

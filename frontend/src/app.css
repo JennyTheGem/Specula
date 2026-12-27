@@ -80,6 +80,10 @@
   --leading-tight: 1.25;
   --leading-snug: 1.4;
   --leading-body: 1.5;
+
+  /* Another server's accent is there at once, and native controls take it too. */
+  transition: none;
+  accent-color: var(--color-accent-solid);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -266,6 +270,12 @@ dt {
 /* The open server in the nav. */
 .navServer[data-open] {
   font-weight: var(--weight-heading);
+}
+
+/* A colour someone picked fills the tile. The tones of the others only tint it. */
+:root .serverTile.beyAvatar .beyAvatar__face {
+  background-color: color-mix(in srgb, var(--bey-avatar-tone) 78%, var(--color-pure-black));
+  color: var(--color-pure-white);
 }
 
 /* Edge to edge, but clear of the notch and the home bar. Beside the rail the shell keeps the sides clear itself. */
@@ -610,8 +620,8 @@ dt {
   gap: var(--gap-lg);
 }
 
-/* What someone may do is read in full. */
-.accountList .beyListRow__description {
+/* What someone may do, and how a server is, is read in full. */
+.serverList .beyListRow__description {
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -641,6 +651,12 @@ dt {
   align-items: center;
   justify-content: space-between;
   font-weight: var(--weight-heading);
+}
+
+.accentField {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
 }
 
 .settings .beySlider {

@@ -13,6 +13,7 @@ import EmptyState from "../components/beyond/primitives/emptyState";
 import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import PowerSwitch from "../components/PowerSwitch";
+import ServerTile from "../components/ServerTile";
 import StateText from "../components/StateText";
 import { useCan, useStore } from "../store";
 import { useTitle } from "../useTitle";
@@ -55,6 +56,7 @@ function ServerRow({ server }: { server: Server }) {
     <ContextMenu items={menu} label={name}>
       <ListRow
         title={name}
+        leading={<ServerTile server={server} />}
         description={running ? t("servers.players", { online: online.length, max: maxPlayers }) : <StateText server={server} />}
         href={page}
         onSelect={(event) => {

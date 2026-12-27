@@ -1,3 +1,4 @@
+import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { isAddress, nameProblem } from "../serverRules";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
@@ -46,6 +47,7 @@ function samples(now: number): Server[] {
       type: "Fabric",
       version: "26.4.1",
       address: "survival.example.org",
+      accent: null,
       state: "online",
       since: now - 3 * DAY - 4 * HOUR,
       restartAfterCrash: true,
@@ -79,6 +81,7 @@ function samples(now: number): Server[] {
       type: "Fabric",
       version: "26.4.1",
       address: "creative.example.org",
+      accent: "#8b5ef4",
       state: "offline",
       since: now - 19 * HOUR,
       restartAfterCrash: true,
@@ -101,6 +104,7 @@ function samples(now: number): Server[] {
       type: "Fabric",
       version: "1.20.1",
       address: "modded.example.org",
+      accent: null,
       state: "crashed",
       since: now - 12 * MINUTE,
       restartAfterCrash: false,
@@ -142,6 +146,7 @@ const isWhole = (value: unknown, max: number) => Number.isInteger(value) && Numb
 /** One question per field that can be saved. A name is also compared with the other servers. */
 const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolean> = {
   name: (value) => typeof value === "string",
+  accent: (value) => value === null || isAccent(value),
   address: (value) => typeof value === "string" && isAddress(value),
   type: (value) => TYPES.includes(value as ServerType),
   version: (value) => VERSIONS.includes(value as string),
@@ -287,8 +292,8 @@ export function createSample(changed = () => {}) {
     return { type, version, memory: memory.limit, cpu: cores.get(id) ?? null };
   };
   const settingsOf = (id: string): ServerSettings => {
-    const { name, address, restartAfterCrash } = get(id);
-    return { general: { name, address, restartAfterCrash, ...running(id), ...waiting.get(id) } };
+    const { name, accent, address, restartAfterCrash } = get(id);
+    return { general: { name, accent, address, restartAfterCrash, ...running(id), ...waiting.get(id) } };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { cpu, memory: limit, ...rest } = waiting.get(id) ?? {};
@@ -426,6 +431,7 @@ export function createSample(changed = () => {}) {
       type,
       version,
       address: `${id}.example.org`,
+      accent: null,
       state: "offline",
       since: Date.now(),
       restartAfterCrash: true,
@@ -586,9 +592,9 @@ export function createSample(changed = () => {}) {
       const stopped = ["offline", "crashed"].includes(get(id).state);
       const wrong = Object.entries(general).find(([key, value]) => !Object.hasOwn(CHECKS, key) || !CHECKS[key as keyof typeof CHECKS](value));
       if (wrong) throw new Error(`${wrong[0]} is not valid`);
-      const { name, address, restartAfterCrash, ...rest } = general;
+      const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
-      const now = { ...(name !== undefined && { name: name.trim() }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
+      const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
       // Back at what runs is nothing to wait for.
       const runs = running(id);
       const later = Object.entries({ ...waiting.get(id), ...rest }).filter(([key, value]) => value !== runs[key as keyof typeof runs]);

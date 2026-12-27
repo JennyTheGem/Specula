@@ -42,7 +42,7 @@ Every page has a phone layout, down to 320 pixels wide. A long press opens the s
 
 ## Your colour
 
-Pick any accent colour and the whole app follows, including the light behind the glass. A colour that would be hard to read is adjusted until text on it reaches a contrast of 4.5 to 1. You can also change text size and spacing, or turn the light and the motion off.
+Pick any accent colour and the whole app follows, including the light behind the glass. A colour that would be hard to read is adjusted until text on it reaches a contrast of 4.5 to 1. A server can have its own colour, for its pages and its tile. You can also change text size and spacing, or turn the light and the motion off.
 
 ![The dashboard in violet, blue, amber and rose](docs/images/accents.webp)
 

@@ -9,6 +9,7 @@ import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import Select from "./beyond/primitives/select";
 import { MemoryField } from "./ServerFields";
+import AccentField from "./settings/AccentField";
 
 export type SectionProps<Section extends keyof ServerSettings> = {
   server: Server;
@@ -33,6 +34,7 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
       <Field label={t("setup.serverName")} error={errors.name} layout="inline">
         <Input value={values.name} maxLength={32} autoComplete="off" onChange={(e) => onChange({ name: e.target.value })} />
       </Field>
+      <AccentField value={values.accent} onChange={(accent) => onChange({ accent })} />
       <Field label={t("overview.address")} hint={t("settings.server.addressHint")} error={errors.address} layout="inline">
         <Input value={values.address} maxLength={255} inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange({ address: e.target.value })} />
       </Field>

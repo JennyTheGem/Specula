@@ -12,6 +12,8 @@ export type Server = {
   type: ServerType;
   version: string;
   address: string;
+  /** #rrggbb, in place of everyone's own accent while this server is open. Null keeps theirs. */
+  accent: string | null;
   state: ServerState;
   /** When it entered this state. */
   since: number;
@@ -40,7 +42,7 @@ export type Server = {
 /** Only admins load and change them. One key per section of the page. */
 export type ServerSettings = {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
-  general: Pick<Server, "name" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
+  general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
 };
 /** Only the fields that change. */
 export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };

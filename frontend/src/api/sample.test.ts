@@ -323,7 +323,7 @@ test("settings: admins only, and every field is checked again", async () => {
     await vi.advanceTimersByTimeAsync(500);
     return work;
   };
-  expect((await api.settings("creative")).general).toEqual({ name: "Creative", address: "creative.example.org", type: "Fabric", version: "26.4.1", memory: 3, cpu: null, restartAfterCrash: true });
+  expect((await api.settings("creative")).general).toEqual({ name: "Creative", accent: "#8b5ef4", address: "creative.example.org", type: "Fabric", version: "26.4.1", memory: 3, cpu: null, restartAfterCrash: true });
   const wrong: object[] = [
     { name: "  " }, { name: "SURVIVAL" }, { name: "x".repeat(33) }, { name: 5 },
     { address: "" }, { address: "https://a.example.org" }, { address: "a b" }, { address: "a.example.org:0" }, { address: "a.example.org:70000" },
@@ -331,7 +331,7 @@ test("settings: admins only, and every field is checked again", async () => {
     { restartAfterCrash: "yes" }, { image: "x" }, { constructor: "x" },
   ];
   for (const fields of wrong) expect([fields, await save("creative", { address: "new.example.org", ...fields })]).not.toContain("saved");
-  expect(get("creative")).toMatchObject({ name: "Creative", address: "creative.example.org" });
+  expect(get("creative")).toMatchObject({ name: "Creative", accent: "#8b5ef4", address: "creative.example.org" });
   for (const address of ["203.0.113.5:25570", "[2001:db8::1]:25565", "münchen.example.org"]) expect([address, await save("creative", { address })]).toEqual([address, "saved"]);
   expect(await save("creative", { name: " creative ", cpu: 8 })).toBe("saved");
   expect((await api.settings("creative")).general).toMatchObject({ name: "creative", cpu: 8 });

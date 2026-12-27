@@ -1,11 +1,11 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useMatch } from "react-router";
 
+import { barColor, pageTokens } from "./accent";
 import { api } from "./api";
 import Backdrop from "./components/Backdrop";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
-import { customTheme } from "./components/beyond/themes";
 import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
 import Accounts from "./screens/Accounts";
@@ -63,7 +63,10 @@ function Pages() {
 export default function App() {
   const { t, i18n } = useTranslation();
   const { accent, glass } = useLook();
-  const tokens = useMemo(() => ({ ...(accent && customTheme({ accent })), "--see-through": String(glass) }), [accent, glass]);
+  const opened = useMatch("/servers/:id/*")?.params.id;
+  const serverAccent = useStore((s) => s.servers.find((server) => server.id === opened)?.accent ?? null);
+  const tokens = useMemo(() => ({ ...pageTokens(accent, serverAccent), "--see-through": String(glass) }), [accent, serverAccent, glass]);
+  useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent)), [accent, serverAccent]);
   return (
     <BeyondProvider persist="specula-settings" tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
       <Backdrop />

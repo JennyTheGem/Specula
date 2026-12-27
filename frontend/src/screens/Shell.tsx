@@ -7,11 +7,11 @@ import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, shieldUser, sliders, terminal, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
-import Avatar from "../components/beyond/primitives/avatar";
 import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
+import ServerTile from "../components/ServerTile";
 import { DevNavItem } from "../dev/DevParts";
 import { signOut, useCan, useServer, useStore } from "../store";
 
@@ -84,13 +84,13 @@ export default function Shell() {
         <Sidebar.Item value="/servers" icon={<DrawnIcon icon={serverIcon} filled={pathname === "/servers"} />} asChild>
           <Link to="/servers">{t("nav.servers")}</Link>
         </Sidebar.Item>
-        {listed.map(({ id: other, name, state }) => (
+        {listed.map(({ id: other, name, state, accent }) => (
           <Sidebar.Item
             key={other}
             className="navServer"
             value={`server:${other}`}
             data-open={other === server?.id || undefined}
-            icon={<Avatar name={name} shape="rounded" size="sm" status={state === "online" ? "online" : undefined} decorative />}
+            icon={<ServerTile server={{ name, accent }} size="sm" status={state === "online" ? "online" : undefined} />}
             asChild
           >
             <Link to={`/servers/${other}`}>{name}</Link>
@@ -136,7 +136,7 @@ export default function Shell() {
             <Select
               label={t("nav.pickServer")}
               value={server.id}
-              options={servers.map(({ id: value, name, state }) => ({ value, label: name, hint: t(`state.${state}`) }))}
+              options={servers.map(({ id: value, name, state, accent }) => ({ value, label: name, hint: t(`state.${state}`), leading: <ServerTile server={{ name, accent }} size="sm" /> }))}
               // The same page of the other server.
               onValueChange={(next) => void navigate(pathname.replace(base, `/servers/${next}`))}
             />
