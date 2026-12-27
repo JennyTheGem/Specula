@@ -246,14 +246,15 @@ test("invented names push out no address, or it would count as fresh again", () 
   expect(attempt(from("192.0.2.1"))).toBe(1000);
 });
 
-test("a long name does not stay in memory", () => {
+test("neither a long name nor what was sent before a forwarded address stays in memory", () => {
   setFlagsFromString("--expose-gc");
   const collect = runInNewContext("gc") as () => void;
   const used = () => (collect(), process.memoryUsage().heapUsed);
   const { attempt } = limits();
   const before = used();
-  for (let i = 0; i < 500; i++) attempt(from(v4(i), `${i}-`.padEnd(60_000, "ab")));
-  // They would be 30 MB.
+  const long = (i: number) => `${i}-`.padEnd(60_000, "ab");
+  for (let i = 0; i < 500; i++) attempt(from(`${long(i)},${v4(i)}`.split(",")[1], long(i)));
+  // Each of the two would be 30 MB.
   expect(used() - before).toBeLessThan(5_000_000);
   // Used until here, else nothing of it is left to measure.
   expect(attempt(from(v4(499), "499-".padEnd(60_000, "ab")))).toBe("wrong");

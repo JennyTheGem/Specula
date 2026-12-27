@@ -39,8 +39,10 @@ const ACCOUNT: Rule = { free: 10, longest: 30 * SECOND };
 /** last: when the last wrong one was. running: the try that has no answer yet. */
 type Counter = { wrong: number; last: number; running: { since: number } | null };
 
-/** The name as it is counted. A copy, because V8 keeps the whole text in memory behind a piece of it. */
-const shortOf = (name: string) => Buffer.from(name.slice(0, 100).toLowerCase()).toString();
+/** For every key that is kept: V8 keeps the whole text in memory behind a piece of it. */
+const copyOf = (piece: string) => Buffer.from(piece).toString();
+/** The name as it is counted. */
+const shortOf = (name: string) => copyOf(name.slice(0, 100).toLowerCase());
 
 /** Counts in memory. steady is the monotonic clock. */
 export function createLimits(steady: Clock): Limits {
@@ -126,7 +128,7 @@ export function addressForm(address: string): string {
 /** What counts as one place. A home gets a whole /64 of IPv6, some get a /48. */
 function placesOf(address: string): { one: string; net: string | null } {
   const form = addressForm(address);
-  if (!form.includes(":")) return { one: form, net: null };
+  if (!form.includes(":")) return { one: copyOf(form), net: null };
   const [start, end] = form.split("::").map((side) => (side ? side.split(":") : []));
   const parts = end ? [...start, ...Array<string>(8 - start.length - end.length).fill("0"), ...end] : start;
   return { one: parts.slice(0, 4).join(":"), net: parts.slice(0, 3).join(":") };
