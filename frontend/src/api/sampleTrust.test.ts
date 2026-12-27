@@ -140,3 +140,15 @@ test("no account name looks like another one", async () => {
   // In the log these stand where a name does.
   expect([en, de].flatMap(({ activity: { schedule, server, unknown } }) => [schedule, server, unknown]).filter(isUserName)).toEqual([]);
 });
+
+test("a removed server takes its roles along, and those who had one still hear of it", async () => {
+  const { api } = createSample();
+  const hear = vi.fn<(event: ServerEvent) => void>();
+  const stop = api.connect(hear);
+  as("admin");
+  await api.confirmPassword("long enough");
+  await api.removeServer("creative");
+  stop();
+  expect(hear).toHaveBeenCalledWith({ type: "removed", serverId: "creative" });
+  expect((await api.accounts()).map(({ servers }) => servers)).toEqual([{}, { survival: "moderator" }, { survival: "helper" }, {}]);
+});

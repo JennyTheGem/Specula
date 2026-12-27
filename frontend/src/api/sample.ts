@@ -690,6 +690,11 @@ export function createSample(changed = () => {}) {
     return id;
   };
 
+  const removed = (id: string) => {
+    send({ type: "removed", serverId: id });
+    // After the event, only those with a role hear it. A role must not wait for the next server with this id.
+    accounts = accounts.map(({ servers: { [id]: _gone, ...roles }, ...rest }) => ({ ...rest, servers: roles }));
+  };
   const removeServers = () => {
     const gone = servers;
     servers = [];
@@ -703,7 +708,7 @@ export function createSample(changed = () => {}) {
       hours.forget(id);
       discord.forget(id);
       maintenances.forget(id);
-      send({ type: "removed", serverId: id });
+      removed(id);
     }
   };
 
@@ -948,7 +953,7 @@ export function createSample(changed = () => {}) {
       hours.forget(id);
       discord.forget(id);
       maintenances.forget(id);
-      send({ type: "removed", serverId: id });
+      removed(id);
       activity.add(by, { kind: "serverRemoved" }, server);
     },
     async start(id) {
