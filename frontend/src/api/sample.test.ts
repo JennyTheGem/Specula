@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { createSampleApi } from "./sample";
+import type { Server } from "./types";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function setup() {
+  const api = createSampleApi();
+  const servers = new Map<string, Server>();
+  const log: string[] = [];
+  api.connect((e) => {
+    if (e.type === "server") servers.set(e.server.id, e.server);
+    else if (e.type === "log") log.push(...e.lines.map((l) => l.message));
+    else if (e.type === "removed") servers.delete(e.serverId);
+  });
+  // Keeps players from coming and going on their own.
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
+  return { api, get: (id: string) => servers.get(id)!, log };
+}
+
+test("two starts are one start, and it settles once the server is online", async () => {
+  const { api, get, log } = setup();
+  const both = Promise.all([api.start("creative"), api.start("creative")]);
+  expect(get("creative").state).toBe("starting");
+  await vi.advanceTimersByTimeAsync(5000);
+  await both;
+  expect(get("creative").state).toBe("online");
+  expect(log.filter((l) => l.startsWith("Done")).length).toBe(1);
+});
+
+test("a stop during a start waits for it, then stops", async () => {
+  const { api, get } = setup();
+  void api.start("creative");
+  const stopped = api.stop("creative");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await stopped;
+  expect(get("creative").state).toBe("offline");
+});
+
+test("a ban removes the player everywhere, an accepted request lands on the whitelist", async () => {
+  const { api, get } = setup();
+  await api.ban("survival", "Mossfox");
+  expect(get("survival").online.map((p) => p.name)).not.toContain("Mossfox");
+  expect(get("survival").whitelist).not.toContain("Mossfox");
+  expect(get("survival").banned[0]).toBe("Mossfox");
+  await api.answerRequest("survival", "r1", true);
+  expect(get("survival").whitelist[0]).toBe("Haselmaus");
+  expect(get("survival").requests.map((r) => r.id)).toEqual(["r2"]);
+  await expect(api.answerRequest("survival", "r1", false)).rejects.toThrow("already");
+  await expect(api.kick("survival", "Mossfox", "")).rejects.toThrow("not online");
+});
+
+test("a name in other letter case is the same player", async () => {
+  const { api, get } = setup();
+  await api.allow("survival", "haselmaus");
+  await api.answerRequest("survival", "r1", true);
+  expect(get("survival").whitelist.filter((name) => name.toLowerCase() === "haselmaus")).toEqual(["Haselmaus"]);
+});
+
+test("a limit changed during a start is kept", async () => {
+  const { api, get } = setup();
+  const started = api.start("creative");
+  const saved = api.finishSetup({ user: "admin", password: "", discordToken: "", servers: [{ id: "creative", name: "Creative", version: "1.20.1", memory: 5 }] });
+  await vi.advanceTimersByTimeAsync(5000);
+  await Promise.all([started, saved]);
+  expect(get("creative").memory.limit).toBe(5);
+});
+
+test("a command to a stopped server fails", async () => {
+  const { api } = setup();
+  await expect(api.command("creative", "list")).rejects.toThrow("not running");
+});
+
+test("two presses make one backup, and it can be deleted", async () => {
+  const { api, get } = setup();
+  const both = Promise.all([api.createBackup("modded"), api.createBackup("modded")]);
+  await vi.advanceTimersByTimeAsync(5000);
+  await both;
+  expect(get("modded").backups).toHaveLength(1);
+  await api.deleteBackup("modded", get("modded").backups[0].id);
+  expect(get("modded").backups).toEqual([]);
+});
+
+test("a backup stops a running server, and a start waits for the copy", async () => {
+  const { api, get } = setup();
+  const saved = api.createBackup("survival");
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(get("survival").state).toBe("offline");
+  const started = api.start("survival");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(get("survival").state).toBe("offline");
+  await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await Promise.all([saved, started]);
+  expect(get("survival").state).toBe("online");
+  expect(get("survival").backups).toHaveLength(8);
+});
+
+test("a backup copies only once a queued start is through as well", async () => {
+  const { api } = setup();
+  let copied: string | undefined;
+  api.connect((e) => {
+    if (e.type === "server" && e.server.id === "survival" && e.server.backups.length === 8) copied ??= e.server.state;
+  });
+  const all = Promise.all([api.stop("survival"), api.start("survival"), api.createBackup("survival")]);
+  await vi.advanceTimersByTimeAsync(20_000);
+  await all;
+  expect(copied).toBe("offline");
+});
+
+test("a new server gets its own id, and only a stopped one can be removed", async () => {
+  const { api, get } = setup();
+  const added = Promise.all([1, 2].map(() => api.addServer({ name: "Süd Pol!", type: "Fabric", version: "26.4.1", memory: 2 })));
+  await vi.advanceTimersByTimeAsync(1000);
+  await added;
+  expect(get("sud-pol").state).toBe("offline");
+  expect(get("sud-pol-2").name).toBe("Süd Pol!");
+  await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
+  await api.removeServer("sud-pol");
+  expect(get("sud-pol")).toBeUndefined();
+  // Its old folder is still there.
+  const again = api.addServer({ name: "Süd Pol", type: "Fabric", version: "26.4.1", memory: 2 });
+  await vi.advanceTimersByTimeAsync(1000);
+  await again;
+  expect(get("sud-pol")).toBeUndefined();
+  expect(get("sud-pol-3").state).toBe("offline");
+});
+
+test("a sign-up link works once and for five minutes", async () => {
+  const { api, get } = setup();
+  const settle = async <T,>(work: Promise<T>) => (await vi.advanceTimersByTimeAsync(1000), work);
+  expect(await settle(api.invite("nope"))).toEqual({ status: "expired" });
+  expect(await settle(api.invite("demo"))).toMatchObject({ status: "open", server: "Survival", discord: "wanda.w" });
+  expect(await settle(api.requestJoin("demo", "mossfox", ""))).toBe("listed");
+  expect(await settle(api.requestJoin("demo", "Wandervogel", "Hi"))).toBe("sent");
+  expect(get("survival").requests[0]).toMatchObject({ name: "Wandervogel", discord: "wanda.w", note: "Hi" });
+  expect(await settle(api.requestJoin("demo", "Wandervogel", ""))).toBe("used");
+
+  const late = setup().api;
+  await settle(late.invite("demo"));
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  expect(await settle(late.requestJoin("demo", "Wandervogel", ""))).toBe("expired");
+});

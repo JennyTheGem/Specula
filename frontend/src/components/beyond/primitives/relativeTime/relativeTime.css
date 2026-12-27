@@ -1,0 +1,5 @@
+/* Even digit widths, so a ticking label does not shift the text after it. */
+.beyRelativeTime {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

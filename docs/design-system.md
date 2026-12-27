@@ -1,0 +1,123 @@
+# Design system
+
+Specula is one screen per server, split into columns that run edge to edge. Hairlines part them. The columns are dark glass over a slow light. Nothing floats: no outer frame, no gaps between panels, no cards. Before you style anything, find the pattern below and copy it.
+
+Where it lives:
+- `frontend/src/components/beyond/`: BeyondUI, copied in. Its `index.css` holds the spacing, radius, motion and z-index tokens.
+- `frontend/src/app.css`: Specula's colours, the type scale and the layout.
+- `frontend/src/components/Pane.tsx`: the building block of every board.
+- `frontend/src/components/Backdrop.tsx`: the light. `frontend/src/look.ts`: what a person changed in the settings.
+- `frontend/src/designSystem.test.ts`: fails on a raw font size, weight, tracking or line height.
+
+## Rules
+
+1. Tokens only. Never a raw size, colour, spacing or radius. If no token fits, the design is off, not the scale.
+2. BeyondUI components first. Missing one, or an icon: ask the maintainer to add it there.
+3. Same job, same look. Copy the nearest pattern before you invent one.
+4. BeyondUI's CSS loads after `app.css`, so an override starts with `:root` or has one class more.
+5. Every string in English and German. Nothing overflows from 320px up.
+
+## Colour
+
+| Token | Used for |
+| --- | --- |
+| `--color-background` | the ground, near-black and neutral |
+| `--color-foreground` | names, titles, controls |
+| `--color-fg-secondary` | notes, counts, times. Never opacity for text |
+| `--surface-border` | every hairline |
+| `--fill-subtle`, `--fill-subtle-hover` | hover, then pressed and current |
+| `--color-accent-solid` | what runs: power, meters, focus |
+| `--color-accent-strong` | the main action, under white text |
+| `--color-danger` | a crash, an error, something that deletes |
+| `--color-warning` | a warning, in the log and in alerts |
+
+Green is the logo's and the default. People can pick another accent, so never write a green: use the tokens. The accent marks what is live or what to press, never decoration.
+
+## Glass and light
+
+- One light for the whole app, `Backdrop.tsx`, coming from below. Its colours `--light-1` to `--light-4` follow the accent at a fixed lightness. Never add a second canvas.
+- `--glass` is the sheet everything lies on, once per page: on the shell or the gate, not again on a pane. `--glass-deep` goes on top for small, dense text such as the log.
+- No blur on the glass: the light is soft already, and a blur over a moving canvas costs a lot. Menus, dialogs and popovers do blur, they have text behind them.
+- Text over the glass keeps 4.5:1 even where the light is at its hottest. Measured with `--light-4` over the whole window: raise the glass before you raise the light.
+- The settings can turn the light off or make the glass solid, and reduced transparency does it too. Every page has to work without the light.
+
+## Type
+
+Outfit, self-hosted. The log and the command line use `--font-mono`.
+
+| Role | Size | Weight | Tracking | Used for |
+| --- | --- | --- | --- | --- |
+| Display | `--type-display` | `--weight-title` | `--tracking-display` | sign in and setup titles |
+| Title | `--type-title` | `--weight-title` | `--tracking-title` | a page's heading, the server's name |
+| Bar title | `--type-bar-title` | `--weight-heading` | `--tracking-bar-title` | names in the server list, dialogs, the brand |
+| Section | `--type-body` | `--weight-heading` | 0 | pane titles, names in rows |
+| Body | `--type-body` | `--weight-body` | 0 | text and controls |
+| Meta | `--type-meta` | `--weight-body` | 0 | notes, counts, times (`.meta`) |
+
+Line height: `--leading-tight` for titles, `--leading-snug` for rows and notes, `--leading-body` for the rest. Numbers that change or line up are `tabular-nums`.
+
+## Spacing and shape
+
+- Padding `--padding-2xs` to `--padding-xl`, gaps `--gap-2xs` to `--gap-xl`. A pane's text starts at `--padding-lg`.
+- Radius only on controls and small bits: `--radius-sm` for buttons, inputs and rows. Panes, the nav and the bar have none.
+- Scrollbars are BeyondUI's, or the browser's own in the same look where a part scrolls by itself (log, nav, dialogs, the page). They never grow.
+- No shadows, except what BeyondUI puts under menus, dialogs and toasts.
+
+## Icons
+
+Only BeyondUI's plain pack: `<DrawnIcon icon={trash} />`.
+
+| Look | When |
+| --- | --- |
+| line | the default, it plays when its control is hovered or focused |
+| `filled` | the current page in the nav |
+| `dashed` | its control is disabled, or the thing is not there. It holds still |
+
+An icon-only button is `shape="square"` with a `label`, which is also its tooltip.
+
+## Text selection
+
+The interface cannot be selected. What someone may want to copy can: the log, player names, addresses, versions, commands, error messages and everything typed. A new value like that gets the `selectable` class.
+
+## Patterns
+
+**Shell.** The nav is docked and starts as an icon rail, a drawer on a phone. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
+
+**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for four equal lists, `board--one` for a pane that fills the window.
+
+**Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. An empty list says so in one plain line.
+
+**Row** (`ListRow`, `.playerRow`). Avatar, name, a Meta line, its actions at the end. The actions always show.
+
+**Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.
+
+**Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page.
+
+**Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
+
+**Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows.
+
+**Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
+
+**Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
+
+**Feedback.** The power switch moves once the server really changed, until then it spins. A finished action says so in a toast, a mistake in a field says so under it.
+
+**Motion.** BeyondUI's springs and icon animations only. No entrance effects. All of it respects reduced motion.
+
+## Widths
+
+| Window | Layout |
+| --- | --- |
+| above 75rem | the board fills the window, only panes scroll |
+| 45 to 75rem | two columns, the page scrolls |
+| below 45rem | one column: controls, console, then the lists |
+
+## Before you finish
+
+- `npx vitest run frontend/src/designSystem.test.ts` passes.
+- Your page next to the dashboard: same titles, same rows, same hairlines.
+- As a phone with touch: 320px and 390px wide, and held sideways, in German: nothing overflows, controls are 44px, typed text is 16px or more (else the phone zooms in), and nothing sits under the notch or the home bar (`--safe-*`).
+- With the largest text size: nothing overflows.
+- With a yellow and a blue accent: still readable.
+- With the keyboard only: focus is visible and never lost.

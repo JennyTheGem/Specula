@@ -1,0 +1,62 @@
+import { useTranslation } from "react-i18next";
+
+import { attempt, restart } from "../actions";
+import { api, type Server } from "../api";
+import DrawnIcon from "./beyond/icons/DrawnIcon";
+import { restart as restartIcon } from "./beyond/icons/plain";
+import Alert from "./beyond/primitives/alert";
+import Button, { Switch } from "./beyond/primitives/button";
+import Field from "./beyond/primitives/field";
+import Meter from "./beyond/primitives/meter";
+import CopyText from "./beyond/text/copyText";
+import PowerSwitch from "./PowerSwitch";
+import StateText from "./StateText";
+
+export default function ControlsPane({ server }: { server: Server }) {
+  const { t, i18n } = useTranslation();
+  const { id, name, state, memory, cpu } = server;
+  const running = state === "online";
+
+  const gb = (value: number) => value.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
+  const zones = { highLabel: t("overview.high"), criticalLabel: t("overview.critical"), lowLabel: t("overview.low"), low: 0, optimum: 0, marks: false, showValue: true };
+
+  return (
+    <section className="pane controls" aria-label={t("overview.controls")}>
+      <div className="controls__power">
+        <PowerSwitch server={server} className="power--big" />
+        <div>
+          <h1>{name}</h1>
+          <p className="meta">
+            <StateText server={server} />
+          </p>
+        </div>
+        <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => void restart(server)} />
+      </div>
+      <span role="status" className="sr-only">
+        {t(`overview.${state}`, { name })}
+      </span>
+
+      {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t("overview.staysDown", { name })}</Alert>}
+
+      {running && (
+        <>
+          <Meter {...zones} label={t("overview.memory")} value={memory.used} max={memory.limit} high={memory.limit * 0.85} valueText={t("overview.memoryValue", { used: gb(memory.used), limit: gb(memory.limit) })} />
+          <Meter {...zones} label={t("overview.cpu")} value={cpu} max={100} high={80} valueText={(cpu / 100).toLocaleString(i18n.resolvedLanguage, { style: "percent" })} />
+        </>
+      )}
+
+      <dl>
+        <dt>{t("overview.address")}</dt>
+        <dd>
+          <CopyText value={server.address} mono={false} copyLabel={t("overview.copyAddress")} successLabel={t("overview.copied")} errorLabel={t("overview.copyFailed")} />
+        </dd>
+        <dt>{t("overview.version")}</dt>
+        <dd className="selectable">{`${server.type} ${server.version}`}</dd>
+      </dl>
+
+      <Field label={t("overview.autoRestart")} layout="inline">
+        <Switch checked={server.restartAfterCrash} onCheckedChange={(on) => void attempt(() => api.setRestartAfterCrash(id, on))} />
+      </Field>
+    </section>
+  );
+}

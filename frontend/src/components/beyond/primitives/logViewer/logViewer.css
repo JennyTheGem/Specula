@@ -1,0 +1,215 @@
+/* The ground and ink are the --code-* tokens, so a theme restyles the log with its code blocks.
+   Columns are sized in ch of the monospace face, set from the longest time, source and message. */
+.beyLogViewer {
+    --bey-log-height: 20rem;
+    --bey-log-gap: var(--gap-sm);
+    --bey-log-pad: var(--padding-md);
+    --bey-log-error-ground: var(--diff-del-bg);
+    --bey-log-ansi-black: var(--code-comment);
+    --bey-log-ansi-red: var(--code-tag);
+    --bey-log-ansi-green: var(--code-string);
+    --bey-log-ansi-yellow: var(--code-attr);
+    --bey-log-ansi-blue: var(--code-function);
+    --bey-log-ansi-magenta: var(--code-keyword);
+    --bey-log-ansi-cyan: color-mix(in srgb, var(--code-function) 55%, var(--code-string));
+    --bey-log-ansi-white: var(--code-plain);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-sm);
+    min-width: 0;
+}
+
+.beyLogViewer__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-sm);
+}
+
+.beyLogViewer__find {
+    display: flex;
+    flex: 1 1 16rem;
+    gap: var(--gap-2xs);
+    min-width: 0;
+    max-inline-size: 26rem;
+}
+
+.beyLogViewer__search {
+    flex: 1;
+}
+
+.beyLogViewer__find > .beyBtn {
+    align-self: stretch;
+    height: auto;
+}
+
+.beyLogViewer__previous svg {
+    rotate: 180deg;
+}
+
+.beyLogViewer__body {
+    position: relative;
+    min-width: 0;
+}
+
+.beyLogViewer__view {
+    box-sizing: border-box;
+    block-size: var(--bey-log-height);
+    overflow: auto;
+    /* Sideways too: scroll-contain only watches up and down. */
+    overscroll-behavior-x: contain;
+    border: var(--surface-border-width) solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--code-bg);
+    color: var(--code-plain);
+    font-size: var(--text-control);
+    line-height: 1.6;
+    tab-size: 4;
+}
+
+.beyLogViewer__view:where(:not(:has(> .beyLogViewer__empty))) {
+    font-family: var(--font-mono), monospace;
+}
+
+.beyLogViewer__view:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.beyLogViewer__content {
+    position: relative;
+    min-inline-size: 100%;
+    inline-size: calc(var(--bey-log-time) + 1em + var(--bey-log-source) + var(--bey-log-message) + var(--bey-log-gaps) * var(--bey-log-gap) + 2 * var(--bey-log-pad));
+}
+
+.beyLogViewer__row {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--bey-log-gap);
+    padding-inline: var(--bey-log-pad);
+    white-space: pre;
+}
+
+.beyLogViewer__row[data-level="error"] {
+    background: var(--bey-log-error-ground);
+}
+
+.beyLogViewer__row[data-level="debug"] .beyLogViewer__message {
+    color: var(--code-comment);
+}
+
+.beyLogViewer__time {
+    flex: none;
+    inline-size: var(--bey-log-time);
+    color: var(--code-comment);
+    font-variant-numeric: tabular-nums;
+}
+
+.beyLogViewer__level {
+    display: grid;
+    flex: none;
+    place-items: center;
+    align-self: center;
+    inline-size: 1em;
+    block-size: 1em;
+    color: var(--code-function);
+
+    > svg {
+        width: 100%;
+        height: 100%;
+    }
+}
+
+[data-level="debug"] > .beyLogViewer__level {
+    color: var(--code-comment);
+}
+
+[data-level="warn"] > .beyLogViewer__level {
+    color: var(--color-warning);
+}
+
+[data-level="error"] > .beyLogViewer__level {
+    color: var(--color-danger);
+}
+
+.beyLogViewer__source {
+    flex: none;
+    inline-size: var(--bey-log-source);
+    overflow: hidden;
+    color: var(--code-comment);
+    text-overflow: ellipsis;
+}
+
+.beyLogViewer__message {
+    flex: none;
+}
+
+.beyLogViewer__ansi--black { color: var(--bey-log-ansi-black); }
+.beyLogViewer__ansi--red { color: var(--bey-log-ansi-red); }
+.beyLogViewer__ansi--green { color: var(--bey-log-ansi-green); }
+.beyLogViewer__ansi--yellow { color: var(--bey-log-ansi-yellow); }
+.beyLogViewer__ansi--blue { color: var(--bey-log-ansi-blue); }
+.beyLogViewer__ansi--magenta { color: var(--bey-log-ansi-magenta); }
+.beyLogViewer__ansi--cyan { color: var(--bey-log-ansi-cyan); }
+.beyLogViewer__ansi--white { color: var(--bey-log-ansi-white); }
+.beyLogViewer__ansi--bold { font-weight: 700; }
+.beyLogViewer__ansi--dim { color: var(--code-comment); }
+.beyLogViewer__ansi--italic { font-style: italic; }
+.beyLogViewer__ansi--underline { text-decoration: underline; }
+
+.beyLogViewer__mark {
+    border-radius: var(--radius-2xs);
+    background: var(--code-mark);
+    color: inherit;
+}
+
+/* The match stepped to: an edge as well as the fill, so it never rests on colour alone. */
+.beyLogViewer__mark[data-current] {
+    outline: 1px solid var(--color-focus-ring);
+}
+
+.beyLogViewer__empty {
+    display: grid;
+    place-items: center;
+    block-size: 100%;
+    padding: var(--padding-md);
+    font-family: inherit;
+}
+
+.beyLogViewer__jump {
+    position: absolute;
+    inset-block-end: var(--padding-md);
+    inset-inline-start: 50%;
+    translate: -50% 0;
+
+    &:dir(rtl) {
+        translate: 50% 0;
+    }
+}
+
+/* Forced colours drop the fills: matches take the system mark colours, the current one the highlight. */
+@media (forced-colors: active) {
+    .beyLogViewer__mark {
+        forced-color-adjust: none;
+        background: Mark !important;
+        color: MarkText !important;
+    }
+
+    .beyLogViewer__mark[data-current] {
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    /* ANSI colours inside a match would sit on the system pair. */
+    .beyLogViewer__mark * {
+        color: inherit !important;
+    }
+
+    .beyLogViewer__row[data-level="error"] {
+        background: Canvas !important;
+    }
+}

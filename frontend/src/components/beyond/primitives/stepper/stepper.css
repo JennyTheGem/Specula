@@ -1,0 +1,547 @@
+/* Stepper. Each step draws the line to the next one from its own box, so nothing is
+   measured: steps share the row evenly, and a stacked step's line runs to its bottom. */
+
+.beyStepper {
+    --bey-stepper-marker: 2rem;
+    --bey-stepper-line: 2px;
+    --bey-stepper-pad: var(--padding-xs);
+    /* Space between a marker and the line touching it. */
+    --bey-stepper-clear: var(--gap-xs);
+    --bey-stepper-idle: var(--color-divider);
+    --bey-stepper-lit: var(--color-accent-solid);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-sm);
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+.beyStepper__list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.beyStepper__step {
+    /* 0 to 1, how much of the line to the next step is filled. */
+    --bey-stepper-fill: 0;
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+}
+
+.beyStepper__step[data-line="lit"] {
+    --bey-stepper-fill: 1;
+}
+
+/* The line to the next step: a track, and a fill that grows along it once this step is done. */
+.beyStepper__step:not(:last-child)::before,
+.beyStepper__step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--bey-stepper-pad) + var(--bey-stepper-marker) / 2 - var(--bey-stepper-line) / 2);
+    inset-inline: calc(50% + var(--bey-stepper-marker) / 2 + var(--bey-stepper-clear)) calc(var(--bey-stepper-marker) / 2 + var(--bey-stepper-clear) - 50%);
+    height: var(--bey-stepper-line);
+    border-radius: var(--radius-pill);
+    background: var(--bey-stepper-idle);
+    pointer-events: none;
+}
+
+.beyStepper__step:not(:last-child)::after {
+    background: var(--bey-stepper-lit);
+    scale: var(--bey-stepper-fill) 1;
+    transform-origin: left;
+    transition: scale var(--duration-slow) var(--ease-out-strong);
+}
+
+/* A swipe or slide in a Wizard writes the fill of the line it crosses. */
+.beyStepper__step[data-live]:not(:last-child)::after {
+    transition: none;
+}
+
+.beyStepper__step:not(:last-child):dir(rtl)::after {
+    transform-origin: right;
+}
+
+.beyStepper__target {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-xs);
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: var(--bey-stepper-pad);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-fg-secondary);
+    /* Not the font shorthand, which would undo .ui-text's family on a button. */
+    font-size: var(--text-control);
+    line-height: 1.3;
+    text-align: center;
+    transition:
+        background-color var(--duration-fast) var(--ease-default),
+        color var(--duration-fast) var(--ease-default),
+        scale var(--duration-medium) var(--ease-out-strong);
+}
+
+button.beyStepper__target {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* The current step is a button only to keep focus: no pointer, hover or press. */
+button.beyStepper__target:not([aria-current]) {
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    button.beyStepper__target:hover:not(:disabled, [aria-current]) {
+        background: var(--fill-subtle-hover);
+        color: var(--color-foreground);
+    }
+}
+
+/* Feedback on press, not on release. */
+button.beyStepper__target:active:not(:disabled, [aria-current]) {
+    scale: 0.97;
+    transition-duration: var(--duration-instant);
+}
+
+button.beyStepper__target:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.beyStepper__marker {
+    box-sizing: border-box;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--bey-stepper-marker);
+    height: var(--bey-stepper-marker);
+    border: var(--bey-stepper-line) solid var(--bey-stepper-idle);
+    border-radius: var(--radius-circle);
+    color: var(--color-fg-secondary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition:
+        background-color var(--duration-medium) var(--ease-default),
+        border-color var(--duration-medium) var(--ease-default),
+        color var(--duration-medium) var(--ease-default),
+        box-shadow var(--duration-medium) var(--ease-default);
+}
+
+.beyStepper__marker > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+/* Current: a tint, a lit edge and a halo, whatever else it is. */
+.beyStepper__step[data-current] .beyStepper__marker {
+    border-color: var(--bey-stepper-lit);
+    background: var(--color-accent);
+    box-shadow: 0 0 0 var(--gap-2xs) var(--color-accent);
+    color: var(--color-foreground);
+}
+
+.beyStepper__step[data-state="complete"] .beyStepper__marker {
+    border-color: var(--color-accent-strong);
+    background: var(--color-accent-strong);
+    color: var(--color-on-accent);
+}
+
+.beyStepper__step[data-state="invalid"] .beyStepper__marker {
+    border-color: var(--color-danger);
+    background: none;
+    color: var(--color-danger);
+}
+
+.beyStepper__text {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    gap: var(--gap-2xs);
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* One line in the row, so auto can tell a cut title and go compact. */
+.beyStepper__title {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.beyStepper__step:is([data-current], [data-state="complete"]) .beyStepper__title {
+    color: var(--color-foreground);
+}
+
+.beyStepper__detail {
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+}
+
+/* Compact: numbers only, the current title and position under the row. */
+.beyStepper[data-layout="compact"] .beyStepper__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.beyStepper__caption {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-2xs);
+    margin: 0;
+    text-align: center;
+}
+
+.beyStepper[data-layout="compact"] .beyStepper__caption {
+    display: flex;
+}
+
+/* Before script has measured: a hidden row where every column is as wide as the longest title. It scrolls
+   only when a title would be cut, and only then its scroll timeline runs and makes the row compact. */
+.beyStepper[data-early] {
+    timeline-scope: --bey-stepper;
+}
+
+.beyStepper__probe {
+    flex: none;
+    width: 0;
+    min-width: 100%;
+    height: 0;
+    margin-block-end: calc(-1 * var(--gap-sm));
+    overflow: hidden;
+    visibility: hidden;
+    font-size: var(--text-control);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+    scroll-timeline: --bey-stepper inline;
+}
+
+/* A button drops these, so the copies of its title do too. */
+.beyStepper:has(button.beyStepper__target) > .beyStepper__probe {
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-transform: none;
+}
+
+.beyStepper__probeRow {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: max-content;
+}
+
+/* The pixel a title may be over, as when script measures. */
+.beyStepper__probeRow > * {
+    margin-inline: calc(var(--bey-stepper-pad) - 0.5px);
+}
+
+@supports (animation-timeline: view()) {
+    .beyStepper[data-early] .beyStepper__text {
+        animation-name: beyStepperText;
+        animation-fill-mode: both;
+        animation-timeline: --bey-stepper;
+    }
+
+    .beyStepper[data-early] .beyStepper__caption {
+        display: flex;
+        height: 0;
+        margin-block-start: calc(-1 * var(--gap-sm));
+        overflow: hidden;
+        visibility: hidden;
+        animation-name: beyStepperCaption;
+        animation-fill-mode: both;
+        animation-timeline: --bey-stepper;
+    }
+}
+
+@keyframes beyStepperText {
+    from, to {
+        width: 0;
+        height: 0;
+        margin-block-start: calc(-1 * var(--gap-xs));
+        overflow: hidden;
+    }
+}
+
+@keyframes beyStepperCaption {
+    from, to {
+        height: auto;
+        margin-block-start: 0;
+        visibility: inherit;
+    }
+}
+
+.beyStepper__captionTitle {
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    font-weight: 500;
+}
+
+.beyStepper__captionPosition {
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+}
+
+/* Column: the marker leads each row, the line runs down to the next marker. */
+.beyStepper[data-layout="column"] .beyStepper__list {
+    flex-direction: column;
+}
+
+.beyStepper[data-layout="column"] .beyStepper__step {
+    display: block;
+    flex: none;
+    padding-block-end: var(--gap-lg);
+}
+
+.beyStepper[data-layout="column"] .beyStepper__step:last-child {
+    padding-block-end: 0;
+}
+
+/* Marker at the top, so a wrapped title or a detail never pushes it onto the line. */
+.beyStepper[data-layout="column"] .beyStepper__target {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--gap-md);
+    width: 100%;
+    text-align: start;
+}
+
+/* The first title line centres on the marker. */
+.beyStepper[data-layout="column"] .beyStepper__text {
+    align-items: flex-start;
+    padding-block-start: calc((var(--bey-stepper-marker) - 1lh) / 2);
+}
+
+.beyStepper[data-layout="column"] .beyStepper__title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.beyStepper[data-layout="column"] .beyStepper__step:not(:last-child)::before,
+.beyStepper[data-layout="column"] .beyStepper__step:not(:last-child)::after {
+    inset-block: calc(var(--bey-stepper-pad) + var(--bey-stepper-marker) + var(--bey-stepper-clear)) calc(var(--bey-stepper-clear) - var(--bey-stepper-pad));
+    inset-inline: calc(var(--bey-stepper-pad) + var(--bey-stepper-marker) / 2 - var(--bey-stepper-line) / 2) auto;
+    width: var(--bey-stepper-line);
+    height: auto;
+}
+
+.beyStepper[data-layout="column"] .beyStepper__step:not(:last-child)::after {
+    scale: 1 var(--bey-stepper-fill);
+    transform-origin: top;
+}
+
+@media (pointer: coarse) {
+    .beyStepper__target {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+/* Wizard: the stepper, the current panel, then the buttons. */
+
+.beyWizard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-lg);
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+/* Stepper beside the panel while both fit, stacked when they do not. */
+.beyWizard[data-orientation="vertical"] {
+    flex-flow: row wrap;
+    align-items: flex-start;
+    gap: var(--gap-xl);
+}
+
+.beyWizard[data-orientation="vertical"] .beyWizard__steps {
+    flex: 0 1 14rem;
+}
+
+.beyWizard[data-orientation="vertical"] .beyWizard__body {
+    flex: 1 1 20rem;
+}
+
+.beyWizard__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-lg);
+    min-width: 0;
+}
+
+.beyWizard__panel {
+    min-width: 0;
+}
+
+/* Focus lands here only to say where the step starts, it is not a control. */
+.beyWizard__panel:focus-visible {
+    outline: none;
+}
+
+.beyWizard__panel[hidden]:not([data-beside]) {
+    display: none;
+}
+
+/* With swipe: the panels side by side while one moves. The box is cut a little outside itself, so a focus
+   ring stays whole, and the panels fade over that edge. */
+.beyWizard__body[data-swipe] {
+    touch-action: pan-y pinch-zoom;
+}
+
+.beyWizard__stage {
+    /* How far past its box a sliding panel still shows. */
+    --bey-wizard-bleed: var(--gap-sm);
+    position: relative;
+    min-width: 0;
+}
+
+/* Holds the margins of what is in it, so its height is the one the slide measures. */
+.beyWizard__stage > .beyWizard__panel:not([hidden]) {
+    display: flow-root;
+}
+
+.beyWizard__stage[data-sliding] {
+    box-sizing: content-box;
+    margin: calc(-1 * var(--bey-wizard-bleed));
+    padding: var(--bey-wizard-bleed);
+    overflow: clip;
+    mask-image: linear-gradient(to right, transparent, var(--color-pure-black) var(--bey-wizard-bleed), var(--color-pure-black) calc(100% - var(--bey-wizard-bleed)), transparent);
+}
+
+.beyWizard__panel[data-beside] {
+    position: absolute;
+    inset-block-start: var(--bey-wizard-bleed);
+    inset-inline: var(--bey-wizard-bleed);
+    display: flow-root;
+}
+
+/* The glyph keeps the message readable without its colour. */
+.beyWizard__error {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-xs);
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--text-control);
+    line-height: 1.4;
+}
+
+.beyWizard__error > svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+}
+
+.beyWizard__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-sm);
+}
+
+.beyWizard__nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--gap-sm);
+    margin-inline-start: auto;
+}
+
+/* Reduce motion: the line fills at once and the press does not scale, colours still fade. */
+html[data-reduce-motion] .beyStepper .beyStepper__step:not(:last-child)::after {
+    transition: none;
+}
+
+html[data-reduce-motion] .beyStepper button.beyStepper__target {
+    scale: none;
+    transition:
+        background-color var(--duration-reduced) var(--ease-default),
+        color var(--duration-reduced) var(--ease-default);
+}
+
+html[data-reduce-motion] .beyStepper .beyStepper__marker {
+    transition:
+        background-color var(--duration-reduced) var(--ease-default),
+        border-color var(--duration-reduced) var(--ease-default),
+        color var(--duration-reduced) var(--ease-default),
+        box-shadow var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyStepper .beyStepper__step:not(:last-child)::after {
+        transition: none;
+    }
+
+    html:not([data-full-motion]) .beyStepper button.beyStepper__target {
+        scale: none;
+        transition:
+            background-color var(--duration-reduced) var(--ease-default),
+            color var(--duration-reduced) var(--ease-default);
+    }
+
+    html:not([data-full-motion]) .beyStepper .beyStepper__marker {
+        transition:
+            background-color var(--duration-reduced) var(--ease-default),
+            border-color var(--duration-reduced) var(--ease-default),
+            color var(--duration-reduced) var(--ease-default),
+            box-shadow var(--duration-reduced) var(--ease-default);
+    }
+}
+
+/* Forced colours strip the fills and the halo: system colours draw the lines and
+   the done markers, the current marker keeps a highlight edge. */
+@media (forced-colors: active) {
+    .beyStepper__step:not(:last-child)::before {
+        forced-color-adjust: none;
+        background: GrayText !important;
+    }
+
+    .beyStepper__step:not(:last-child)::after {
+        forced-color-adjust: none;
+        background: Highlight !important;
+    }
+
+    .beyStepper__marker {
+        border-color: CanvasText !important;
+    }
+
+    .beyStepper__step[data-current] .beyStepper__marker {
+        border-color: Highlight !important;
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    .beyStepper__step[data-state="complete"] .beyStepper__marker {
+        forced-color-adjust: none;
+        border-color: Highlight !important;
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    @media (hover: hover) {
+        button.beyStepper__target:hover:not(:disabled, [aria-current]) {
+            outline: 2px solid Highlight;
+        }
+    }
+}

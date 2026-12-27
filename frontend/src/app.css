@@ -1,0 +1,835 @@
+/* Look and rules: docs/design-system.md. Outfit, see public/fonts/OFL.txt. */
+/* Typed as colours, so the canvas reads them worked out. */
+@property --light-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0a3b3a;
+}
+
+@property --light-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #157a4d;
+}
+
+@property --light-3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2fae72;
+}
+
+@property --light-4 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6fce9b;
+}
+
+@font-face {
+  font-family: "Outfit";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/outfit-variable.woff2) format("woff2");
+}
+
+:root {
+  --color-background: #110f13;
+  --color-ui: rgba(25, 23, 28, 0.82);
+  --color-ui-solid: #18161a;
+  --color-foreground: #ecebef;
+  --color-accent-solid: #1f9d65;
+  --color-accent-secondary: #69b673;
+  --color-accent: color-mix(in srgb, var(--color-accent-solid) 26%, transparent);
+  --color-accent-strong: color-mix(in srgb, var(--color-accent-solid) 78%, var(--color-pure-black));
+  --color-switch-on: var(--color-accent-solid);
+  --color-success: #4fb87a;
+
+  /* The light in Backdrop.tsx, from its far end to its hottest part. Any accent gets the same lightness, so text stays readable over it. */
+  --light-1: oklch(from var(--color-accent-solid) 0.32 calc(c * 0.6) calc(h + 25));
+  --light-2: oklch(from var(--color-accent-solid) 0.5 c h);
+  --light-3: oklch(from var(--color-accent-solid) 0.64 c h);
+  --light-4: oklch(from var(--color-accent-solid) 0.76 c calc(h - 12));
+
+  /* Glass over that light. 1 is as clear as small text allows. */
+  --see-through: 1;
+  --glass: color-mix(in srgb, var(--color-background) calc(100% - 26% * var(--see-through)), transparent);
+  --glass-deep: color-mix(in srgb, var(--color-background) calc(100% - 14% * var(--see-through)), transparent);
+  --glass-edge: inset 0 1px 0 color-mix(in srgb, var(--color-foreground) 7%, transparent);
+
+  --surface-bg: transparent;
+  --surface-border: color-mix(in srgb, var(--color-foreground) 12%, transparent);
+  --surface-filter: none;
+  --code-bg: transparent;
+
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+
+  --type-display: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem);
+  --type-title: 1.25rem;
+  --type-bar-title: 1.0625rem;
+  --type-body: var(--text-control);
+  --type-meta: 0.8125rem;
+
+  --weight-body: 400;
+  --weight-heading: 600;
+  --weight-title: 650;
+
+  --tracking-display: -0.02em;
+  --tracking-title: -0.01em;
+  --tracking-bar-title: -0.005em;
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-body: 1.5;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--color-background);
+    --glass-deep: var(--color-background);
+  }
+}
+
+:root[data-reduce-transparency] {
+  --glass: var(--color-background);
+  --glass-deep: var(--color-background);
+}
+
+/* Its hottest line is nearly white, so that stays below the window. */
+.backdrop {
+  position: fixed;
+  inset: 0 0 -14%;
+  z-index: -1;
+}
+
+/* The ground is the window's, or it would cover the light. */
+html {
+  background: var(--color-background);
+}
+
+:root body {
+  background: none;
+}
+
+/* The interface is not text. What someone may want to copy is. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+.selectable,
+.bad,
+.playerRow .beyListRow__title,
+.requestNote,
+.beyLogViewer__view,
+.beyAlert,
+.beyField__error {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* One scrollbar everywhere, and it never grows. */
+:root .beyScrollArea {
+  --bey-scroll-thumb-grown: var(--bey-scroll-thumb);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-track) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  inline-size: calc(6px + 2 * var(--padding-2xs));
+  block-size: calc(6px + 2 * var(--padding-2xs));
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: var(--padding-2xs) solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-track) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-fg-secondary);
+}
+
+/* The nav asks for a thin one, which would bring back the browser's own. */
+@supports selector(::-webkit-scrollbar) {
+  :root .beySidebar:not([data-collapsed]) * {
+    scrollbar-width: auto;
+  }
+}
+
+body {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  letter-spacing: 0;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-size: var(--type-body);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-tight);
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+  letter-spacing: var(--tracking-title);
+  overflow-wrap: anywhere;
+}
+
+p,
+dt {
+  color: var(--color-fg-secondary);
+}
+
+/* BeyondUI's titles on this scale. Its CSS loads after this file, so :root lifts these above it. */
+:root :is(.beyDialog__title, .beySheet__title, .beyEmpty__title) {
+  font-size: var(--type-bar-title);
+}
+
+:root :is(.beyDialog__description, .beyAlert__text) {
+  font-size: var(--type-body);
+}
+
+.bad {
+  color: color-mix(in srgb, var(--color-danger) 50%, var(--color-foreground));
+}
+
+.meta {
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  font-size: var(--type-bar-title);
+  font-weight: var(--weight-title);
+  letter-spacing: var(--tracking-title);
+}
+
+/* Shell: one sheet of glass on the window's edges, hairlines part it. */
+:root .beyAppShell {
+  --bey-app-shell-gap: 0px;
+
+  background: var(--glass);
+}
+
+:root .beyAppShell__side {
+  padding-inline-end: 0;
+}
+
+:root .beySidebar.ui-content-container {
+  --bey-sidebar-radius: 0px;
+  --bey-sidebar-pad: var(--padding-sm);
+
+  border-width: 0;
+  border-inline-end: 1px solid var(--surface-border);
+  background: none;
+  box-shadow: none;
+}
+
+/* On a phone the drawer keeps its own surface, only its corners go. */
+:root .beySheet--left .beySheet__panel {
+  border-radius: 0;
+}
+
+:root .beyAppShell__bar {
+  min-block-size: 3.25rem;
+  border-block-end: 1px solid var(--surface-border);
+  box-shadow: var(--glass-edge);
+}
+
+/* The open server in the nav. */
+.navServer[data-open] {
+  font-weight: var(--weight-heading);
+}
+
+/* Edge to edge, but clear of the notch and the home bar. Beside the rail the shell keeps the sides clear itself. */
+:root .beyAppShell__main {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--safe-bottom);
+}
+
+:root .beyAppShell[data-drawer] .beyAppShell__main {
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.barLogo {
+  display: none;
+  margin-inline-end: var(--gap-xs);
+}
+
+/* The rail has no room for the brand, so the bar shows the logo. */
+.beyAppShell:has(.beySidebar[data-collapsed]) .barLogo {
+  display: block;
+}
+
+.headerEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  margin-inline-start: auto;
+}
+
+.loadingPage {
+  margin: var(--padding-xl);
+}
+
+/* Board: columns of panes. On a wide window only the panes scroll, never the page. */
+.board {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr);
+  min-block-size: 0;
+}
+
+.board--even {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.board--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.column + .column {
+  border-inline-start: 1px solid var(--surface-border);
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.pane--fill {
+  flex: 1;
+}
+
+/* The most small text, so the darkest glass. */
+.pane--console {
+  background: var(--glass-deep);
+}
+
+.pane + .pane {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.pane__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-block-size: 2.25rem;
+  padding: var(--padding-md) var(--padding-lg) var(--padding-sm);
+}
+
+.pane__title {
+  flex: 1;
+  align-self: start;
+  min-inline-size: 0;
+}
+
+.pane__scroll {
+  flex: 1;
+}
+
+.pane__scroll .beyListRowGroup {
+  padding: 0 var(--padding-xs) var(--padding-sm);
+}
+
+.pane__empty {
+  padding: 0 var(--padding-lg) var(--padding-lg);
+}
+
+.pane__foot {
+  flex: none;
+  padding: var(--padding-md);
+}
+
+/* Join requests on top of the whitelist take at most half of the column. */
+.column > .pane--requests:not(:only-child) {
+  flex: 0 1 auto;
+  max-block-size: 50%;
+}
+
+.playerRow .beyListRow__text {
+  gap: 0;
+}
+
+.playerRow .beyListRow__title {
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-snug);
+}
+
+.playerRow .beyListRow__description {
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+}
+
+.playerRow .beyListRow__main {
+  padding-inline-end: 0;
+}
+
+/* What a player wrote with the request, in full. */
+.playerRow:has(.requestNote) .beyListRow__description {
+  white-space: normal;
+}
+
+.requestNote {
+  display: block;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* Controls */
+.controls {
+  display: grid;
+  gap: var(--gap-lg);
+  padding: var(--padding-lg);
+}
+
+.controls__power {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.controls__power > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The logo's switch. zoom, so its thumb and drag scale along. Two classes, since the switch resets everything. */
+.beySwitch.power--big {
+  zoom: 1.6;
+}
+
+.controls dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--gap-xs) var(--gap-lg);
+}
+
+.controls dd {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Console */
+.pane--console .beyLogViewer,
+.pane--console .beyLogViewer__body {
+  flex: 1;
+  min-block-size: 0;
+}
+
+:root .pane--console .beyLogViewer {
+  --bey-log-height: 100%;
+  --bey-log-pad: var(--padding-lg);
+}
+
+:root .pane--console .beyLogViewer__bar {
+  padding: 0 var(--padding-lg) var(--padding-xs);
+}
+
+:root .pane--console .beyLogViewer__view {
+  border-width: 1px 0;
+  border-color: var(--surface-border);
+  border-radius: 0;
+  font-size: var(--type-meta);
+  font-weight: var(--weight-body);
+}
+
+:root .pane--console .beyLogViewer__view:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.inlineForm {
+  display: flex;
+  align-items: start;
+  gap: var(--gap-sm);
+}
+
+.inlineForm > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.commandLine input {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-body);
+}
+
+/* The placeholder says it on screen, the label stays for screen readers. */
+.addPlayer .beyField {
+  gap: 0;
+}
+
+.addPlayer .beyField__label {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+/* Map */
+.map {
+  flex: 0 1 auto;
+  inline-size: 100%;
+  min-block-size: 9rem;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
+/* Servers */
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  padding: var(--padding-xl) var(--padding-xl) var(--padding-lg);
+}
+
+.serverList.beyListRowGroup {
+  gap: 0;
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.serverList .beyListRow {
+  gap: var(--gap-lg);
+  padding-inline-end: var(--padding-xl);
+  border-block-end: 1px solid var(--surface-border);
+  border-radius: 0;
+}
+
+.serverList .beyListRow__main {
+  padding: var(--padding-lg) 0 var(--padding-lg) var(--padding-xl);
+}
+
+.serverList .beyListRow__title {
+  font-size: var(--type-bar-title);
+  font-weight: var(--weight-heading);
+  letter-spacing: var(--tracking-bar-title);
+}
+
+.serverList .beyListRow__actions {
+  gap: var(--gap-lg);
+}
+
+/* Settings: a label, its control, a hairline. */
+.settings {
+  padding: 0 var(--padding-xl) var(--padding-xl);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.settings > h2 {
+  padding: var(--padding-lg) 0 var(--padding-sm);
+}
+
+.settings > :is(.beyField, .settings__row) {
+  max-inline-size: 44rem;
+  min-block-size: 2.25rem;
+  padding: var(--padding-md) 0;
+}
+
+.settings > * + :is(.beyField, .settings__row):not(h2 + *) {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--weight-heading);
+}
+
+.settings .beySlider {
+  gap: var(--gap-md);
+  inline-size: 14rem;
+}
+
+/* Before the app: sign in, setup and the whitelist link. A panel docked to the side, the light has the rest. */
+.gate {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  min-block-size: 100dvh;
+  padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
+  border-inline-end: 1px solid var(--surface-border);
+  background: var(--glass);
+}
+
+.gate:has(.gateMain--wide) {
+  max-inline-size: 50rem;
+}
+
+.gate > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 3.25rem;
+  padding-inline: var(--padding-lg) var(--padding-md);
+  border-block-end: 1px solid var(--surface-border);
+}
+
+.gateMain {
+  display: grid;
+  gap: var(--gap-xl);
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 27rem;
+  margin: clamp(1rem, 14vh, 9rem) auto auto;
+  padding: 0 var(--padding-xl) var(--padding-xl);
+}
+
+.gateMain--wide {
+  max-inline-size: 44rem;
+  margin-block-start: clamp(1rem, 6vh, 4rem);
+}
+
+.gateMain h1 {
+  font-size: var(--type-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.stack {
+  display: grid;
+  gap: var(--gap-lg);
+}
+
+.stack p {
+  max-inline-size: 60ch;
+}
+
+.joinHead,
+.outcome {
+  display: grid;
+  gap: var(--gap-sm);
+}
+
+.joinHead .beyAvatar,
+.outcome__icon {
+  margin-block-end: var(--padding-sm);
+}
+
+.outcome__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg-secondary);
+  font-size: 1.6em;
+}
+
+.outcome[data-end="sent"] .outcome__icon {
+  border-color: transparent;
+  background: var(--color-accent-strong);
+  color: var(--color-pure-white);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap-lg);
+}
+
+.plainList {
+  display: grid;
+  gap: var(--gap-xs);
+  margin: var(--padding-sm) 0 0;
+  padding-inline-start: var(--padding-xl);
+}
+
+.setupServer {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 0 var(--padding-xl);
+  border: 0;
+  border-block-end: 1px solid var(--surface-border);
+}
+
+.setupServer legend {
+  padding: 0 0 var(--padding-md);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-heading);
+}
+
+.setupServer__memory {
+  grid-column: 1 / -1;
+}
+
+/* Wide: the board fills the window. */
+@media (min-width: 75.01rem) {
+  .beyAppShell:has(.board) .beyAppShell__column {
+    block-size: 100dvh;
+  }
+
+  .beyAppShell:has(.board) .beyAppShell__main {
+    min-block-size: 0;
+  }
+}
+
+/* The console alone fills the window at every size. */
+.beyAppShell:has(.board--one) .beyAppShell__column {
+  block-size: 100dvh;
+}
+
+.beyAppShell:has(.board--one) .beyAppShell__main {
+  min-block-size: 0;
+}
+
+/* Two columns, and the page scrolls. The console moves up beside the controls. */
+@media (max-width: 75rem) {
+  .board:not(.board--one) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    flex: none;
+  }
+
+  .column--console {
+    grid-area: 1 / 2;
+  }
+
+  .board:not(.board--one) > .column:nth-child(n + 2):not(.column--console) {
+    border-block-start: 1px solid var(--surface-border);
+  }
+
+  .board--even:not(.board--one) > .column:nth-child(2):not(.column--console) {
+    border-block-start: 0;
+  }
+
+  .board:not(.board--one) > .column--lead,
+  .board:not(.board--even) > .column:nth-child(2) {
+    border-inline-start: 0;
+  }
+
+  .board--even > .column:nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  .column--console .pane--console {
+    min-block-size: 22rem;
+  }
+
+  .column > .pane--requests:not(:only-child) {
+    max-block-size: none;
+  }
+}
+
+@media (max-width: 45rem) {
+  .board:not(.board--one) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .column--console {
+    grid-area: auto;
+    order: 1;
+  }
+
+  .board:not(.board--one) > .column:not(.column--lead, .column--console) {
+    order: 2;
+  }
+
+  .board:not(.board--one) > .column.column {
+    border-inline-start: 0;
+  }
+
+  .board:not(.board--one) > .column.column:not(.column--lead) {
+    border-block-start: 1px solid var(--surface-border);
+  }
+
+  .setupServer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gate {
+    border-inline-end: 0;
+  }
+
+  .headerEnd .beyBadge {
+    display: none;
+  }
+
+  .pageHead {
+    padding: var(--padding-lg);
+  }
+
+  .settings {
+    padding-inline: var(--padding-lg);
+  }
+
+  .settings .beySlider {
+    inline-size: 9rem;
+  }
+
+  /* The thread's name takes a third of a phone's line. */
+  .beyLogViewer__source {
+    display: none;
+  }
+
+  .serverList .beyListRow {
+    padding-inline-end: var(--padding-lg);
+  }
+
+  .serverList .beyListRow__main {
+    padding-inline-start: var(--padding-lg);
+  }
+}
+
+@media (pointer: coarse) {
+  /* Below 16px a phone zooms in on focus. */
+  .beyColorPicker .beyColorPicker__hex {
+    --touch-text: max(16px, var(--text-control));
+
+    font-size: var(--touch-text);
+  }
+}
+
+/* The smallest phones: a server's name gets its own line. */
+@media (max-width: 22.5rem) {
+  .serverList .beyListRow {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-block-end: var(--padding-md);
+  }
+
+  .serverList .beyListRow__main {
+    box-sizing: border-box;
+    flex: 1 1 100%;
+    padding-block-end: 0;
+  }
+}

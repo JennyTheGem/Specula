@@ -1,0 +1,127 @@
+@goals.md
+
+# Specula
+
+## Status
+
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, settings, whitelist sign-up). `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
+
+Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
+
+The final logo is in `logos/` (`bare/` without a box, `box/` with one, SVG and PNG sizes).
+
+## Public repo
+
+This repo is public. Nothing private goes into a tracked file, a commit message or sample data:
+
+- No local paths, real names, email addresses, private project names, server addresses, IPs, tokens or passwords. Samples use invented players and `example.org`.
+- Private notes and paths live in `CLAUDE.local.md`, private terms in `internal-terms.local`, secrets in `.env`. All three are gitignored, never force-add them.
+- Run `npm run check:public` before every commit, the pre-commit hook does too. Fix what it finds, never bypass it with `--no-verify`.
+- The app itself loads nothing from other hosts: fonts, icons and logos ship with it.
+
+## Commands
+
+npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
+
+- `npm run dev`: backend on 8080 and frontend on http://localhost:5700 (proxies `/api`). `npm run dev:bot`: the bot, needs `DISCORD_TOKEN` in `.env` (see `.env.example`).
+- `npm run build`, `npm run lint`, `npm test` (one file: `npx vitest run backend/src/db.test.ts`).
+
+Backend and bot run as TypeScript directly in Node (22.18+), so no enums or other syntax that needs compiling, and imports end in `.ts`. Their `build` is only the type check.
+
+Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
+
+## Frontend rules
+
+- The UI is built with **BeyondUI**. Before writing any component, search its `registry.json` and use what is there (where it lives: `CLAUDE.local.md`).
+- Components are **copied** into `frontend/src/components/beyond` with the CLI, never linked: no hardlinks, symlinks, path aliases or imports into the BeyondUI repo. Add one from `frontend/` with `beyondui add <name>`.
+- Commit `frontend/.beyondui/base.json`, `update` merges from it. Style through the CSS variables in `src/app.css` before editing a copy.
+- German and English from the start: every visible text goes through `t()`, with the key in both `src/i18n/en.json` and `de.json` (a test compares them).
+- Pages get data only through `src/api`: `types.ts` is the contract, `sample.ts` the stand-in, `index.ts` picks one. `connect()` feeds `src/store.ts`, pages read from there.
+- Design: read `docs/design-system.md` before styling. Docked nav, one board per server in edge to edge columns of dark glass over one slow light, Outfit, tokens only. Nothing floats. People can change the accent, so never hardcode a green.
+- Icons: only BeyondUI's animated plain pack, `<DrawnIcon icon={trash} />` from `components/beyond/icons`. `filled` for the current page, `dashed` for anything disabled or not there. If the pack lacks an icon, do not take one from elsewhere: ask the maintainer to add it to BeyondUI.
+- The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
+
+## What it is
+
+Discord-integrated dashboard and Minecraft server management platform. Self-hosted and privacy-first: data stays on the user's own VPS. Third-party API calls (Mojang skins, future Modrinth/CurseForge) and any analytics/telemetry are togglable settings, not hardcoded; an admin can disable either independently. Long-term goal is a hosting-style admin panel for the MC server, full control, not just the basics, built in buildable phases (the goal sections).
+
+## Stack (decided)
+
+- Frontend: React + TypeScript
+- Backend: Node + Fastify + SQLite (better-sqlite3, plain SQL, hand-rolled migrations, no ORM)
+- Discord bot: discord.js, runs as its own process/container, not in-process with the backend
+- MC server control: RCON for commands/status polling; container start/stop/restart, recreate-from-template, and live console. The backend reaches the Docker daemon only through a `docker-socket-proxy` sidecar, never the raw socket. Allowed ops: list/inspect/start/stop/restart/logs, plus create, recreate and remove of Minecraft server containers from one fixed template (see Multi-server for the constraints and trust boundary)
+- Live updates: one WebSocket per open console view carries both log lines out and typed commands in; other live feeds (whitelist requests, status) stay on one-way SSE
+- Repo shape: monorepo (frontend + backend + bot together)
+- Deployment: Docker / docker-compose
+
+## Deployment (decided)
+
+Goal: self-hosted equivalent of a paid MC server provider, not just a dashboard. Setup on a new VPS should be "stand up the Docker stack, done." No manual MC server install/config.
+
+- `docker-compose` brings up the whole stack: dashboard (frontend+backend), bot, and the MC server(s).
+- MC server runs in its own container using `itzg/docker-minecraft-server` as the base image; server type is **Fabric** by default (decided 2026-12-26), version and other types stay selectable via its env vars, rather than hand-rolling MC install/version-switching logic.
+- This Docker story is a dependency for the rest of Phase 1, not a separate phase. Server start/stop/RCON/console all assume the MC server is the Docker-managed one.
+- Target host: VPS, not home/behind-router. No port-forwarding problem to design around.
+- Reverse proxy/HTTPS is opt-in, not forced. The core compose file exposes Specula on a plain internal port (e.g. `127.0.0.1:8080`). A Caddy service for automatic HTTPS is included as an optional Compose profile, activated by setting `COMPOSE_PROFILES=proxy` plus a `DOMAIN` value in `.env` (no CLI flags to remember). Users who already run their own reverse proxy on the VPS (Caddy, nginx, Traefik, common on a shared box) leave that profile unset and instead point their existing proxy at Specula's internal port; docs ship a copy-paste config snippet for at least Caddy.
+- Before any proxy is configured, the dashboard (and first-run setup wizard) is reachable over plain HTTP at the VPS's IP:port directly. The wizard's reverse-proxy question is informational only: it tailors the HTTPS guidance/nagging shown, it does NOT start or stop the Caddy container. A Compose profile can't be toggled from inside the running stack, so proxy mode is chosen at install time in `.env` (`COMPOSE_PROFILES`), not by the wizard. Tradeoff to accept: in no-proxy mode the JWT cookie can't be `Secure`, so first-run/plain-HTTP access is genuinely less safe; the dashboard surfaces a warning until a proxy/HTTPS is in front.
+- Per-server data (worlds, configs) lives on host bind mounts under `data/servers/<id>/`, not anonymous volumes, so worlds are browsable on the host and the backend (which mounts `data/` read-write) handles backups/restore and the Phase 2 file manager by reading files directly, no MC-container round-trip.
+
+## Multi-server (decided)
+
+Specula manages multiple MC server instances from one dashboard, not just one. A real hosting-panel experience, not a single-server admin tool. Every server-management feature is per-server: pick the target server in the dashboard, or name it in the bot command, before acting.
+
+- Provisioning: servers are added and removed in the dashboard (decided 2026-12-27, replaces "fixed at deploy"). A default install starts with the ones in docker-compose. The backend reaches Docker only through a `docker-socket-proxy` sidecar (no raw socket mount) and creates every container from one fixed template. The client sends only a display name, server type, Minecraft version, memory and CPU caps and an env allowlist, all validated. The backend alone decides image, container name, id, network, host port (next free one of a range set in `.env`) and mount path (`data/servers/<id>/`), and touches only containers that carry its own label.
+- Adding: the id comes from the name and is never one that exists, or whose folder is still there, so a new server cannot pick up an old world by accident. It starts stopped. Changes to an existing server recreate its container and apply on the next start, not live.
+- Removing: only a stopped or crashed server with no backup running, after a confirm. It removes the container and hides the server. World and backups stay in `data/`, deleting those is not part of it.
+- Trust boundary: the socket proxy gates by endpoint and method, not by request body, so with create allowed the backend itself is the security boundary: whoever takes it over can start any container on the VPS. Containment is "prevent backend RCE" (validate all RCON and file-manager inputs) and one code path that builds the template. Acceptable for a single-tenant self-hosted box, and adding or removing needs the admin role.
+- Roles: per-server. A user's role (admin/mod/viewer) can differ per server (e.g. admin on survival, no access on modded). Needs a per-server ACL table (user × server × role), not a single global role column.
+- Discord: per-server guild. Each MC server can be tied to a different Discord guild, not one bot/guild for the whole install. Bot needs per-server guild config (which guild's `/whitelist` commands map to which server) and command routing.
+
+## Operational decisions
+
+- Backups: local disk only, stored on the VPS, downloadable via the dashboard. No off-site/S3 storage, consistent with the self-hosted/privacy-first stance. Backup flow stops the server, copies the world, restarts it (Phase 1), and asks first when players are online; no live/hot-backup mode yet. World data is on a host bind mount (see Deployment), so the backend copies files directly rather than through the MC container.
+- Resource limits: per-server memory/CPU caps are Phase 1, not deferred. Needed as soon as more than one server shares the VPS. Wizard/dashboard warns if the sum of configured per-server caps exceeds host RAM, so an admin can't silently overcommit the box. Changing a cap recreates that server's container (see Multi-server), so it applies on the next start, not live.
+- Crash handling: auto-restart by default, toggleable per server in the dashboard. Some servers may want crashes left alone rather than restart-looped. MC containers run with Docker `restart: "no"`; the backend is the sole restart authority so Docker's own restart policy can't fight the logic. The backend distinguishes an admin-initiated stop from an unexpected exit (via the same scoped Docker control path) so auto-restart doesn't fight a deliberate stop.
+- Secrets at rest: the JWT signing secret and the encryption key are generated at install into a permission-restricted `.env` (gitignored), not typed by the admin. Each server's RCON password is generated when the server is created. RCON passwords and the Discord bot token (entered in the wizard) are stored encrypted in SQLite with the key from `.env`, so a DB leak alone doesn't expose them.
+- Accounts: admin-created only, no public self-registration. Password recovery is a CLI script run against the backend container (e.g. `docker compose exec backend npm run reset-password <user>`), not an email flow, since there's no SMTP assumption.
+- Live map: one BlueMap instance per server (separate container each), not a shared map view. BlueMap is NOT published on its own host port; it's reachable only via the backend, which forward-auths each request against that server's ACL and live-map feature toggle. So a server's map can't be hit directly by users without access, and it works the same in proxy and no-proxy modes.
+- Status/player-count detection: RCON polling (`list` command), not the separate Minecraft query protocol. A container reporting "running" isn't the same as the MC server being ready: status flips to online, and the "started" Discord notification fires, only once RCON actually connects.
+- Skin cache: downloaded Mojang skins are cached to disk (e.g. `data/skin-cache/`) and refreshed weekly, not re-fetched on every page load.
+
+## First-run setup (decided)
+
+Guided web wizard, not a hand-edited `.env` file. Matches "anyone without knowledge can do it." The Discord step shows/explains the bot's required invite-link permission scope (e.g. Manage Channels, for the auto-created status/notification channels) before asking for the token, not just a bare token field.
+
+Boundary between install-time and the browser wizard:
+- Host-side, in `.env`/compose before first boot (can't be done from a browser): the servers of the default install, the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (one server, no proxy) so a default install boots without hand-editing.
+- Browser wizard (first boot): admin account creation; Discord bot token + per-server guild mapping; and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
+
+## Discord bot (decided)
+
+- Process: runs as its own docker-compose service/process, not in-process with the Fastify backend; talks to the backend over its internal API only, never by writing the SQLite file directly, so SQLite stays single-writer.
+- Whitelist flow (decided 2026-12-27, replaces `/whitelist <username>`; page: `frontend/src/screens/Join.tsx`, contract: `invite` and `requestJoin` in `src/api/types.ts`):
+  1. A player types `/whitelist` in Discord, no arguments. The guild decides the server, with several the bot offers a choice.
+  2. The bot sends Discord user id, user name and server to the backend over the internal API and gets a link back. It answers with an ephemeral reply only that player sees, and says not to pass the link on: whoever has it can use it.
+  3. The link is `<public address>/join/<token>`. The token is random (at least 128 bits) and stored only as a hash, with Discord id, server and expiry beside it. The Discord id is never in the link, or anyone could sign up as someone else by editing it.
+  4. It lives 5 minutes and works once. A new `/whitelist` ends the player's older link for that server.
+  5. The page needs no login. It shows server and Discord name, asks for the Minecraft name and an optional note (200 characters), and counts down. The countdown is only for show, the backend checks token, expiry and name again on send.
+  6. Opening the page must not use the link up, since chat apps fetch links for previews. Only a request that went through does, a refused name leaves it open. An unknown token gets the same answer as an expired one. Both endpoints are rate limited, and the page is served with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
+  7. The backend looks the name up at Mojang (if that is on) and stores the UUID. One open request per Discord user and server, the newest counts. A name already on the whitelist is refused.
+  8. The request shows in the dashboard. Accept or decline, and the bot tells the player by direct message, or not at all if they block those.
+  - Note and names are written by strangers: always render them as text.
+- Channel setup: bot auto-creates whatever Discord channels/category it needs (status voice channel, notification channel) when a server is registered to a guild; admin doesn't manually create channels or paste IDs.
+- Status notifications: bot posts server crashed / backup finished / started / stopped events to a channel in that server's guild (per-server guild mapping, see Multi-server above).
+- Live status display: a voice channel's name is renamed on a poll timer (e.g. every 5-10 min) to show online/offline and player count (e.g. "🟢 survival: 5/20"), one such channel per server in that server's guild. Polled rather than event-driven because Discord rate-limits channel renames to 2 per 10 minutes.
+
+## Customization & extensibility (decided)
+
+- Feature toggles: each server can have individual features (e.g. whitelist flow, live map) enabled/disabled in its config; the dashboard only shows what's turned on for that server.
+- Dashboard layout: widgets/panels are rearrangeable/addable, not a single fixed layout.
+
+## Architecture seams to apply from the start
+
+- Map provider (BlueMap, replaces the old repo's unused Dynmap) behind a small adapter, swappable later.
+- MC server control (RCON + Docker via the socket-proxy) behind a service abstraction, not scattered call sites. The recreate-from-template logic lives here too, so the whitelist of mutable fields has one enforcement point.
+- Player identity: whitelist/ban/player records keyed by Mojang UUID, not username, since usernames change.
+- File manager (phase 2) must validate/scope paths server-side, path traversal is a real risk once it ships.

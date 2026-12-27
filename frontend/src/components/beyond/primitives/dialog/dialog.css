@@ -1,0 +1,206 @@
+/* Dialog. The layer covers the viewport and centres the card over a scrim. */
+
+.beyDialog {
+    position: fixed;
+    /* Above an on-screen keyboard: useKeyboardInset writes both. */
+    inset: var(--bey-viewport-top, 0px) 0 var(--bey-keyboard, 0px);
+    z-index: var(--z-modal);
+    display: grid;
+    place-items: center;
+    padding:
+        max(var(--padding-lg), var(--safe-top))
+        max(var(--padding-lg), var(--safe-right))
+        max(var(--padding-lg), var(--safe-bottom))
+        max(var(--padding-lg), var(--safe-left));
+    box-sizing: border-box;
+}
+
+/* In an OverlayFrame the card fits the frame, not the screen. */
+.beyOverlayFrame .beyDialog .beyDialog__card {
+    max-height: 100%;
+}
+
+/* Fading out: the page underneath takes clicks again at once. */
+.beyDialog--closing {
+    pointer-events: none;
+}
+
+.beyDialog__backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--color-scrim);
+}
+
+/* A travelling `animation` goes the whole way: the card is big. */
+.beyDialog__card[data-bey-enter] {
+    --bey-enter-distance: var(--reveal-distance);
+}
+
+/* Two classes, so these win over .ui-content-container whichever stylesheet loads first. */
+.beyDialog .beyDialog__card {
+    /* Opaque enough to read over anything the scrim dims. */
+    --surface-paint: var(--color-ui);
+    --surface-filter: var(--panel-filter);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-lg);
+    width: min(100%, var(--bey-dialog-width, 440px));
+    max-height: calc(100dvh - var(--bey-viewport-top, 0px) - var(--bey-keyboard, 0px) - 2 * var(--padding-lg));
+    padding: var(--padding-lg);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    /* Long content scrolls inside the card instead of pushing the buttons off screen. */
+    overflow-y: auto;
+    overscroll-behavior: contain; /* overlay: the page behind stays put */
+    color: var(--color-foreground);
+}
+
+/* Takes focus when nothing inside does. Not a control, so no ring. */
+.beyDialog__card:focus-visible {
+    outline: none;
+}
+
+.beyDialog__card--sm {
+    --bey-dialog-width: 360px;
+}
+
+.beyDialog__card--lg {
+    --bey-dialog-width: 640px;
+}
+
+/* The X stays in the top end corner while the card scrolls: a row with no height, sticky, drawn first.
+   The margin takes back the gap it would add. Dialog writes the card's own padding and gap as --bey-dialog-*. */
+.beyDialog__pin {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    order: -1;
+    flex-shrink: 0;
+    height: 0;
+    margin-bottom: calc(-1 * var(--bey-dialog-gap, var(--gap-lg)));
+}
+
+.beyDialog__pinned {
+    position: absolute;
+    inset-block-start: calc(var(--padding-sm) - var(--bey-dialog-top, var(--padding-lg)));
+    inset-inline-end: calc(var(--padding-sm) - var(--bey-dialog-end, var(--padding-lg)));
+    display: flex;
+    border-radius: var(--radius-pill);
+}
+
+/* Solid, with a rim, once text passes under it, so the two never mix.
+   no-forced-state: forced colours paint the disc Canvas, still solid under the glyph. */
+[data-scrolled] > .beyDialog__pin > .beyDialog__pinned {
+    background: var(--color-ui-solid);
+    box-shadow: 0 0 0 var(--padding-2xs) var(--color-ui-solid);
+}
+
+/* Focus moved by the keyboard stops below the X, never under it. */
+.beyDialog .beyDialog__card--closable {
+    scroll-padding-block-start: calc(var(--padding-sm) + 1.75rem + var(--gap-sm));
+}
+
+/* The first child: the head, or the app's own heading when there is no title. */
+.beyDialog__card--closable > :first-child:not(.beyDialog__pin) {
+    padding-inline-end: max(0px, calc(var(--padding-sm) + 1.75rem + var(--gap-sm) - var(--bey-dialog-end, var(--padding-lg))));
+}
+
+@media (pointer: coarse) {
+    .beyDialog .beyDialog__card--closable {
+        scroll-padding-block-start: calc(var(--padding-sm) + 2.75rem + var(--gap-sm));
+    }
+
+    .beyDialog__card--closable > :first-child:not(.beyDialog__pin) {
+        padding-inline-end: max(0px, calc(var(--padding-sm) + 2.75rem + var(--gap-sm) - var(--bey-dialog-end, var(--padding-lg))));
+    }
+}
+
+.beyDialog__card--danger {
+    --bey-dialog-accent: var(--color-danger);
+}
+
+.beyDialog__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-md);
+    min-width: 0;
+}
+
+.beyDialog__icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    font-size: 1.15rem;
+    color: var(--bey-dialog-accent, var(--color-accent-solid));
+    background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.beyDialog__icon svg {
+    width: 1em;
+    height: 1em;
+}
+
+.beyDialog__heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    min-width: 0;
+    /* Lines up with the middle of the icon tile when the title is one line. */
+    padding-top: var(--padding-2xs);
+}
+
+/* A pasted name or a path has no spaces to break on. */
+.beyDialog__title {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+
+.beyDialog__description {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--color-fg-secondary);
+    overflow-wrap: anywhere;
+}
+
+.beyDialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--gap-sm);
+}
+
+/* Phone: the card sits at the bottom, in thumb reach, and grows up out of it.
+   The actions become two full thumb targets instead of two small ones in the corner. */
+@media (max-width: 479px) {
+    .beyDialog {
+        place-items: end center;
+    }
+
+    .beyDialog .beyDialog__card {
+        transform-origin: bottom center;
+    }
+
+    .beyDialog__actions > * {
+        flex: 1 1 0;
+    }
+
+    /* Three answers do not fit side by side, so they stack, each a full thumb target. */
+    .beyDialog__actions.beyDialog__actions--stack {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .beyDialog__actions.beyDialog__actions--stack > * {
+        flex: none;
+    }
+}

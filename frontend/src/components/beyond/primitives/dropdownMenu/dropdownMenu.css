@@ -1,0 +1,296 @@
+/* Dropdown menu. Portaled to the portal target and placed in viewport coordinates by DropdownMenu.tsx. */
+
+.beyMenu {
+    position: fixed;
+    top: 0;
+    left: 0; /* physical: placeSpace writes x and y */
+    z-index: var(--z-overlay);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    min-width: 180px;
+    max-width: min(20rem, calc(100vw - 2 * var(--padding-sm)));
+    /* Concentric corners: an item's radius is the menu's minus its padding and edge. */
+    --bey-menu-inner: max(var(--radius-xs), calc(var(--radius-sm) - var(--padding-2xs) - var(--surface-border-width)));
+    --bey-menu-icon: 16px;
+    padding: var(--padding-2xs);
+    overflow: hidden auto;
+    overscroll-behavior: contain; /* overlay: the page behind stays put */
+    background: var(--color-ui);
+    backdrop-filter: var(--panel-filter);
+    border: var(--surface-border-width) solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    line-height: 1.5;
+}
+
+/* Focused itself by a mouse open, which shows no ring, or when it has no enabled row. */
+.beyMenu:focus-visible:not([data-bey-pointer]) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}
+
+/* A browser can take the first focus a script sets on a page for a keyboard one, also when the mouse asked for it. */
+.beyMenu[data-bey-pointer]:focus-visible {
+    outline: none;
+}
+
+.beyMenu__item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    padding: var(--padding-xs) var(--padding-sm);
+    border-radius: var(--bey-menu-inner, var(--radius-xs));
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background var(--duration-fast) var(--ease-default);
+}
+
+.beyMenu__item[data-pressed],
+.beyMenu__item[aria-expanded="true"] {
+    background: var(--fill-subtle-hover);
+}
+
+@media (hover: hover) {
+    .beyMenu__item:hover {
+        background: var(--fill-subtle-hover);
+    }
+}
+
+.beyMenu__item:focus-visible {
+    outline: none;
+    background: var(--fill-subtle-hover);
+    box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+.beyMenu[data-bey-pointer] .beyMenu__item:focus-visible {
+    box-shadow: none;
+}
+
+.beyMenu__item[aria-busy="true"] {
+    cursor: progress;
+}
+
+.beyMenu__item--danger {
+    color: var(--color-danger);
+}
+
+/* Red ink on the neutral highlight falls under 4.5:1, so a highlighted danger row turns solid. */
+.beyMenu__item--danger[data-pressed],
+.beyMenu__item--danger:focus-visible {
+    background: var(--color-danger-solid);
+    color: var(--color-foreground);
+}
+
+@media (hover: hover) {
+    .beyMenu__item--danger:hover {
+        background: var(--color-danger-solid);
+        color: var(--color-foreground);
+    }
+}
+
+/* Crossing toward an open submenu, or the keys moved the highlight under a still pointer: rows under it stay unlit. */
+@media (hover: hover) {
+    .beyMenu:is([data-bey-grace], [data-bey-keys]) .beyMenu__item:hover:not([aria-expanded="true"], [data-pressed], :focus-visible) {
+        background: none;
+    }
+
+    .beyMenu:is([data-bey-grace], [data-bey-keys]) .beyMenu__item--danger:hover:not([data-pressed], :focus-visible) {
+        color: var(--color-danger);
+    }
+
+    .beyMenu:is([data-bey-grace], [data-bey-keys]) .beyMenu__item--danger:hover:not([data-pressed], :focus-visible) :is(.beyMenu__trailing, .beyMenu__kbd) {
+        color: var(--color-fg-secondary);
+    }
+}
+
+.beyMenu__item--empty {
+    cursor: default;
+    color: var(--color-fg-secondary);
+}
+
+@media (hover: hover) {
+    .beyMenu__item--empty:hover {
+        background: none;
+    }
+}
+
+.beyMenu__icon,
+.beyMenu__check,
+.beyMenu__chevron {
+    display: grid;
+    place-items: center;
+    width: var(--bey-menu-icon);
+    height: var(--bey-menu-icon);
+    flex-shrink: 0;
+}
+
+.beyMenu__icon > svg,
+.beyMenu__icon img,
+.beyMenu__icon .icon-mask,
+.beyMenu__check > svg,
+.beyMenu__chevron > svg {
+    width: 100%;
+    height: 100%;
+}
+
+.beyMenu__icon > svg,
+.beyMenu__check > svg {
+    fill: currentColor;
+}
+
+/* What a row's action is doing, in place of its icon. */
+.beyMenu__mark {
+    color: var(--bey-status);
+}
+
+/* Its colours do not read on the solid red highlight. */
+.beyMenu__item--danger:is([data-pressed], :focus-visible) .beyMenu__mark {
+    color: inherit;
+}
+
+/* In a menu without icons it sits at the end of the row, over a hint, or in room kept for it, so no label is cut and nothing moves. */
+.beyMenu__mark--end {
+    position: absolute;
+    inset-inline-end: var(--padding-sm);
+}
+
+.beyMenu__item--room {
+    padding-inline-end: calc(var(--padding-sm) + var(--bey-menu-icon) + var(--gap-xs));
+}
+
+.beyMenu__item--marked > :is(.beyMenu__trailing, .beyMenu__kbd) {
+    visibility: hidden;
+}
+
+.beyMenu__mark > .beySpinner {
+    width: 100%;
+    height: 100%;
+}
+
+.beyMenu__chevron {
+    margin-inline-start: auto;
+    color: var(--color-fg-secondary);
+    transform: rotate(-90deg);
+}
+
+.beyMenu__chevron:dir(rtl) {
+    transform: rotate(90deg);
+}
+
+.beyMenu__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A badge or a count at the trailing edge, before any shortcut. */
+.beyMenu__trailing {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    padding-inline-start: var(--padding-md);
+    color: var(--color-fg-secondary);
+}
+
+.beyMenu__trailing + .beyMenu__kbd {
+    margin-inline-start: 0;
+}
+
+.beyMenu__kbd {
+    margin-inline-start: auto;
+    padding-inline-start: var(--padding-md);
+    color: var(--color-fg-secondary);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.85em;
+}
+
+/* Grey on the solid red highlight is unreadable, so the hints take the row's ink. */
+.beyMenu__item--danger:is([data-pressed], :focus-visible) :is(.beyMenu__trailing, .beyMenu__kbd) {
+    color: inherit;
+}
+
+@media (hover: hover) {
+    .beyMenu__item--danger:hover :is(.beyMenu__trailing, .beyMenu__kbd, .beyMenu__mark) {
+        color: inherit;
+    }
+}
+
+.beyMenu__heading {
+    padding: var(--padding-xs) var(--padding-sm) var(--padding-2xs);
+    color: var(--color-fg-secondary);
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+/* A border rather than a fill, so forced colours keep it. */
+.beyMenu__divider {
+    margin: var(--padding-2xs) 0;
+    border-top: 1px solid var(--color-border-subtle);
+}
+
+html[data-reduce-transparency] .beyMenu {
+    backdrop-filter: none;
+}
+
+@media (pointer: coarse) {
+    .beyMenu__item {
+        min-height: 44px;
+    }
+
+    /* Its hint is hidden here. */
+    .beyMenu__item--touchRoom {
+        padding-inline-end: calc(var(--padding-sm) + var(--bey-menu-icon) + var(--gap-xs));
+    }
+
+    /* A pointer that cannot hover has no keyboard either. */
+    .beyMenu__kbd {
+        display: none;
+    }
+}
+
+/* Only a colour changes here, so it keeps a short fade. */
+html[data-reduce-motion] .beyMenu__item {
+    transition: background var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyMenu__item {
+        transition: background var(--duration-reduced);
+    }
+}
+
+/* The highlight is a fill and a shadow, both stripped here, so it becomes an outline. */
+@media (forced-colors: active) {
+    .beyMenu {
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+        backdrop-filter: none !important;
+    }
+
+    .beyMenu__item:hover,
+    .beyMenu__item[data-pressed],
+    .beyMenu__item:focus-visible,
+    .beyMenu__item[aria-expanded="true"] {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px !important;
+    }
+
+    .beyMenu__item--empty:hover,
+    .beyMenu:is([data-bey-grace], [data-bey-keys]) .beyMenu__item:hover:not([aria-expanded="true"], [data-pressed], :focus-visible) {
+        outline: none !important;
+    }
+
+    .beyMenu__divider {
+        border-top-color: CanvasText !important;
+    }
+}

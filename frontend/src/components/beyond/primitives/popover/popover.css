@@ -1,0 +1,31 @@
+/* Popover. The anchored panel with room for a short form. On a phone it is a Sheet, styled there. */
+
+/* Three classes, so these win over the panel's own rule whichever stylesheet loads first. */
+.ui-content-container.beyAnchoredPanel.beyPopover {
+    gap: var(--gap-sm);
+    max-width: min(22rem, calc(100vw - 2 * var(--bey-panel-margin)));
+    padding: var(--padding-md);
+}
+
+.beyPopover__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The title with its actions at the end, centred on one line. */
+.beyPopover__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-sm);
+    min-width: 0;
+}
+
+.beyPopover__head > .beyPopover__title {
+    flex: 1;
+    min-width: 0;
+}

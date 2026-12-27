@@ -1,0 +1,352 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JennyTheGem/upgo/main/goals.schema.json",
+  "version": 1,
+  "project": "specula",
+  "purpose": "Self-hosted, Discord-integrated dashboard to run Minecraft servers, a hosting panel on your own VPS",
+  "sections": [
+    {
+      "n": 1,
+      "title": "Phase 1: MVP (parity + agreed v1 changes)"
+    },
+    {
+      "n": 2,
+      "title": "Phase 2: Hosting panel expansion"
+    },
+    {
+      "n": 3,
+      "title": "Phase 3: Stretch"
+    }
+  ],
+  "traps": [],
+  "items": [
+    {
+      "id": "scaffold-the-monorepo",
+      "section": 1,
+      "title": "Scaffold the monorepo (frontend, backend, bot) with build, lint and test commands",
+      "body": "Nothing is scaffolded yet, every other goal needs this first. Add the real commands to CLAUDE.md when done.",
+      "phase": "now",
+      "status": "done",
+      "size": "M",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "note": "npm workspaces frontend (Vite, React, BeyondUI), backend (Fastify, better-sqlite3, migrations), bot (discord.js), with build, lint and tests"
+    },
+    {
+      "id": "frontend-on-sample-data",
+      "section": 1,
+      "title": "Build the frontend on sample data",
+      "body": "Frontend first, before Docker and login (decided 2026-12-26). Screens from BeyondUI components, data behind one API module so the real backend can replace the samples.",
+      "phase": "now",
+      "status": "done",
+      "size": "L",
+      "created": "2026-12-26",
+      "updated": "2026-12-27",
+      "note": "Sign in, setup, servers, overview, console and players in German and English, on sample data behind src/api"
+    },
+    {
+      "id": "guided-first-run-web-setup-wizard-discord-bot",
+      "section": 1,
+      "title": "Guided first-run web setup wizard (Discord bot token, first server config, admin account)",
+      "body": "Reachable over plain HTTP on the VPS's IP:port before any proxy exists. Asks whether the admin already has a reverse proxy, only to tailor the HTTPS guidance: proxy mode is set in .env at install, the wizard never starts or stops Caddy. The Discord step shows the bot's required invite-link permission scope before asking for the token.",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "dockerized-setup-docker-compose-bundles",
+      "section": 1,
+      "title": "Dockerized setup: docker-compose bundles dashboard + bot + MC server(s) + a `docker-socket-proxy` sidecar on a VPS",
+      "body": "docker-compose bundles dashboard, bot, the first MC server and a docker-socket-proxy sidecar on a VPS, with itzg/docker-minecraft-server as the MC image and data on host bind mounts under data/servers/<id>/. More servers are created from the dashboard, see the goal for that. Reverse proxy/HTTPS is an optional Compose profile (bundled Caddy) chosen at install in .env, never toggled by the wizard.",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
+      "section": 1,
+      "title": "Auth (JWT cookie, bcrypt, per-server roles: admin/mod/viewer ACL)",
+      "body": "Auth (JWT cookie, bcrypt, per-server roles: admin/mod/viewer ACL), admin-created accounts only, no public self-registration; password recovery via CLI script, no email flow",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "server-start-stop-restart-with-live-console-rcon",
+      "section": 1,
+      "title": "Server start/stop/restart with live console + RCON",
+      "body": "Server start/stop/restart with live console + RCON (console view over a single WebSocket carrying both the log stream and typed commands)",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "online-offline-player-count-via-rcon-polling",
+      "section": 1,
+      "title": "Online/offline + player count via RCON polling (`list` command)",
+      "body": "Online/offline + player count via RCON polling (`list` command), no separate query protocol; \"started\" status/notification waits for RCON to actually connect, not just container state",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "per-server-resource-limits-memory-cpu-caps-so",
+      "section": 1,
+      "title": "Per-server resource limits (memory/CPU caps) so servers can't starve each other",
+      "body": "Per-server resource limits (memory/CPU caps) so servers can't starve each other, with a warning if configured caps exceed host RAM (a cap change recreates that server's container, so it applies on next start)",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "crash-handling-auto-restart-by-default",
+      "section": 1,
+      "title": "Crash handling: auto-restart by default",
+      "body": "Crash handling: auto-restart by default, toggleable per server; distinguishes admin-initiated stop from unexpected exit so auto-restart doesn't fight a deliberate stop",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "whitelist-flow",
+      "section": 1,
+      "title": "Whitelist flow",
+      "body": "Whitelist flow: /whitelist in Discord gives the player a private link that lives 5 minutes and works once, they fill in the form (page exists, runs on sample data), an admin accepts or declines, the bot tells the player. Full rules in CLAUDE.md, Discord integration. Still to build: bot command, link endpoints, public address setting, Mojang lookup, rate limit, skin caching to disk refreshed weekly and keyed by UUID, per-server guild mapping.",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "bot-auto-creates-needed-discord-channels",
+      "section": 1,
+      "title": "Bot auto-creates needed Discord channels/category per server, no manual channel-ID setup",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "discord-status-notifications-crash-backup-start",
+      "section": 1,
+      "title": "Discord status notifications (crash/backup/start/stop) posted to a channel per server's guild",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "live-status-voice-channel-per-server",
+      "section": 1,
+      "title": "Live status voice channel per server",
+      "body": "Live status voice channel per server, renamed on a poll timer (every 5-10 min) to show online/offline + player count, respecting Discord's 2-renames/10min limit",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "backups-create-list-download-delete-zip-tar",
+      "section": 1,
+      "title": "Backups: create/list/download/delete (zip/tar), local disk only",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "player-list-kick-ban-teleport-gamemode-toggle",
+      "section": 1,
+      "title": "Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "live-minimap-via-bluemap-replaces-dynmap",
+      "section": 1,
+      "title": "Live minimap via BlueMap (replaces Dynmap)",
+      "body": "Live minimap via BlueMap (replaces Dynmap), one instance per server, reached only via the backend with per-server ACL + feature-toggle forward-auth (not published on its own host port)",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "settings-third-party-api-calls-skins-etc-and",
+      "section": 1,
+      "title": "Settings: third-party API calls (skins, etc.) and analytics/telemetry are togglable independently, never hardcoded",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "per-server-feature-toggles-e-g-disable",
+      "section": 1,
+      "title": "Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them)",
+      "phase": "next",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "connect-frontend-to-backend",
+      "section": 1,
+      "title": "Connect the frontend to the real backend",
+      "body": "Write a real Api next to frontend/src/api/sample.ts (HTTP, SSE for state, WebSocket for the console) and pick it in index.ts. Drop the Sample data badge.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "files": [
+          "frontend/src/api/types.ts",
+          "frontend/src/api/index.ts"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "redesign-panel-layout",
+      "section": 1,
+      "title": "Redesign on the old panel layout with nest's design system",
+      "body": "One screen per server in edge to edge columns: controls and players, whitelist, backups, console over map. No floating window, docked nav. Outfit, type and spacing tokens.",
+      "phase": "now",
+      "status": "done",
+      "size": "L",
+      "pointers": {
+        "files": [
+          "frontend/src/app.css"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Old panel layout on nest's design tokens: docked nav, controls, players, whitelist, backups, console and map on one screen, on sample data"
+    },
+    {
+      "id": "backend-create-and-remove-server-containers",
+      "section": 1,
+      "title": "Backend: create and remove server containers from one fixed template",
+      "body": "The Add and Remove buttons run on sample data. The backend has to create, recreate and remove containers through the socket proxy, with validated fields only. Rules in CLAUDE.md, Multi-server.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "files": [
+          "frontend/src/api/types.ts,CLAUDE.md"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "accounts-with-roles-admin-moderator-helper",
+      "section": 1,
+      "title": "Accounts with roles: admin, moderator, helper",
+      "body": "Admin: everything. Moderator: kick, ban, whitelist, requests. Helper: only accept or decline requests. Set per server. Frontend first, on sample data.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "server-properties-editor",
+      "section": 2,
+      "title": "server.properties editor",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "scoped-file-manager-configs-mods-only-server",
+      "section": 2,
+      "title": "Scoped file manager (configs/mods only, server-side path scoping against traversal)",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "scheduled-backups-restarts",
+      "section": 2,
+      "title": "Scheduled backups/restarts",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "ops-management",
+      "section": 2,
+      "title": "Ops management",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "performance-monitoring-tps-ram-cpu",
+      "section": 2,
+      "title": "Performance monitoring (TPS/RAM/CPU)",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "customizable-dashboard-layout-widgets-rearrange",
+      "section": 2,
+      "title": "Customizable dashboard layout/widgets (rearrange/add/remove panels)",
+      "phase": "later",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "mod-manager-modrinth-curseforge-integration",
+      "section": 3,
+      "title": "Mod manager (Modrinth/CurseForge integration)",
+      "phase": "wayLater",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "multi-world-support",
+      "section": 3,
+      "title": "Multi-world support",
+      "phase": "wayLater",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "player-inventory-viewer-editor",
+      "section": 3,
+      "title": "Player inventory viewer/editor",
+      "phase": "wayLater",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    },
+    {
+      "id": "admin-action-audit-log",
+      "section": 3,
+      "title": "Admin action audit log",
+      "phase": "wayLater",
+      "status": "planned",
+      "created": "2026-12-26",
+      "updated": "2026-12-26"
+    }
+  ]
+}

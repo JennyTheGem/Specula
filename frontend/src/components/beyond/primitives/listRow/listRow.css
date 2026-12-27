@@ -1,0 +1,231 @@
+.beyListRowGroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.beyListRow {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-xs);
+    border-radius: var(--radius-sm);
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.beyListRow__main {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--gap-md);
+    min-width: 0;
+    padding: var(--padding-sm) var(--padding-md);
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    outline: none;
+}
+
+.beyListRow__main:is(a[href], button:enabled) {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+@media (hover: hover) {
+    .beyListRow:has(> .beyListRow__main:is(a[href], button:enabled)):hover {
+        background-color: var(--fill-subtle);
+    }
+}
+
+.beyListRow__main:is(a[href], button:enabled)[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* Feedback on press down, before the release opens it. */
+.beyListRow:has(> .beyListRow__main:is(a[href], button:enabled):not([aria-busy="true"]):active) {
+    background-color: var(--fill-subtle-hover);
+    transition-duration: var(--duration-instant);
+}
+
+.beyListRow__main:focus-visible {
+    box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+/* The outcome is a glyph and a ring, never colour alone. */
+.beyListRow:is([data-bey-status="success"], [data-bey-status="error"]) {
+    box-shadow: inset 0 0 0 var(--status-ring-width) var(--bey-status);
+}
+
+/* Focus sits inside the status ring. An outline, since the button ends before the actions do. */
+.beyListRow:is([data-bey-status="success"], [data-bey-status="error"]) > .beyListRow__main:focus-visible {
+    box-shadow: none;
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * (var(--status-ring-width) + var(--focus-ring-width)));
+}
+
+.beyListRow__slot {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.beyListRow__leading {
+    display: grid;
+    place-items: center;
+}
+
+/* Out of flow over what it covers, so no state moves or resizes the row. */
+.beyListRow__mark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    color: var(--bey-status);
+}
+
+.beyListRow__mark > svg {
+    width: 18px;
+    height: 18px;
+}
+
+.beyListRow__mark > .beySpinner {
+    width: 14px;
+    height: 14px;
+}
+
+.beyListRow__slot:has(> .beyListRow__mark) > :is(.beyListRow__leading, .beyListRow__meta) {
+    opacity: 0;
+}
+
+.beyListRow__meta + .beyListRow__mark,
+.beyListRow__main > .beyListRow__mark {
+    justify-content: end;
+}
+
+/* With nothing to cover, the mark takes the row's end and a long title fades out before it. */
+.beyListRow__main > .beyListRow__mark {
+    inset-inline: var(--padding-md);
+}
+
+.beyListRow__main:has(> .beyListRow__mark) > .beyListRow__text {
+    --bey-list-row-fade: transparent 18px, var(--color-pure-black) calc(18px + var(--gap-xl));
+    mask-image: linear-gradient(to left, var(--bey-list-row-fade));
+
+    &:dir(rtl) {
+        mask-image: linear-gradient(to right, var(--bey-list-row-fade));
+    }
+}
+
+.beyListRow__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    min-width: 0;
+}
+
+.beyListRow__title,
+.beyListRow__description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.beyListRow__description,
+.beyListRow__meta {
+    color: var(--color-fg-secondary);
+    font-size: var(--text-control);
+}
+
+.beyListRow__meta {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Hidden by opacity only, so the actions keep their space (the title never rewraps) and their tab stops. */
+.beyListRow__actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--gap-2xs);
+    padding-inline-end: var(--padding-xs);
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-default);
+}
+
+.beyListRow:focus-within > .beyListRow__actions,
+.beyListRow:has([aria-expanded="true"]) > .beyListRow__actions,
+.beyListRow[data-show-actions="always"] > .beyListRow__actions {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .beyListRow:hover > .beyListRow__actions {
+        opacity: 1;
+    }
+}
+
+/* Without hover there is nothing to reveal them, so they always show. */
+@media (hover: none), (pointer: coarse) {
+    .beyListRow__actions {
+        opacity: 1;
+    }
+}
+
+@media (pointer: coarse) {
+    .beyListRow__main {
+        min-height: 44px;
+    }
+}
+
+/* Reduce motion: the tint and the actions still fade, over the reduced time. */
+html[data-reduce-motion] .beyListRow {
+    transition: background-color var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beyListRow__actions {
+    transition: opacity var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyListRow {
+        transition: background-color var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beyListRow__actions {
+        transition: opacity var(--duration-reduced);
+    }
+}
+
+/* Forced colours strip the tint and the rings: hover, focus and the outcome become outlines. */
+@media (forced-colors: active) {
+    .beyListRow:has(> .beyListRow__main:is(a[href], button:enabled)):hover {
+        outline: 1px solid Highlight;
+        outline-offset: -1px;
+    }
+
+    .beyListRow__main:focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px !important;
+    }
+
+    .beyListRow:is([data-bey-status="success"], [data-bey-status="error"]) {
+        outline: 2px solid CanvasText !important;
+        outline-offset: -2px !important;
+    }
+
+    .beyListRow:is([data-bey-status="success"], [data-bey-status="error"]) > .beyListRow__main:focus-visible {
+        outline-offset: -4px !important;
+    }
+
+    .beyListRow__mark {
+        color: CanvasText;
+    }
+}

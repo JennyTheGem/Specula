@@ -1,0 +1,30 @@
+/* Chips are Buttons: Button owns the box, the press, the pressed fill and forced colours. This sets the row. */
+
+.beyFilterChips {
+    /* A chip on its way out is lifted out of the row and placed against this. */
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-xs);
+}
+
+.beyFilterChips:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--gap-2xs);
+    border-radius: var(--radius-sm);
+}
+
+.beyFilterChips__slot {
+    display: inline-flex;
+}
+
+.beyFilterChips__chip {
+    --bey-btn-pad-x: var(--padding-sm);
+}
+
+/* An accent edge as well as the fill, so an active filter reads without telling colours apart. */
+.beyFilterChips__chip.beyBtn--active {
+    --bey-btn-border: 1px solid var(--color-accent-solid);
+    --bey-btn-border-hover: 1px solid var(--color-accent-solid);
+}

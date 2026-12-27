@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <title>Sample map</title>
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #110f13; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; outline: none; }
+    canvas:active { cursor: grabbing; }
+    canvas:focus-visible { outline: 2px solid #1f9d65; outline-offset: -2px; }
+  </style>
+  <canvas tabindex="0" role="img" aria-label="Sample map"></canvas>
+  <script>
+    // Stands in for the live map: made up terrain, a new world per name in the address.
+    const BLOCK = 2;
+    const canvas = document.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    const seed = [...location.hash].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) | 0, 7);
+    let x = 0, y = 0, queued = false, held = null;
+
+    const at = (ix, iy) => {
+      let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ seed;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    };
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const noise = (px, py) => {
+      const ix = Math.floor(px), iy = Math.floor(py), u = smooth(px - ix), v = smooth(py - iy);
+      const top = at(ix, iy) * (1 - u) + at(ix + 1, iy) * u;
+      return top * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v;
+    };
+    const height = (px, py) => noise(px / 72, py / 72) * 0.6 + noise(px / 26, py / 26) * 0.27 + noise(px / 9, py / 9) * 0.13;
+    const ground = (h, trees) => {
+      if (h < 0.36) return [38, 62, 120];
+      if (h < 0.42) return [52, 84, 150];
+      if (h < 0.45) return [196, 184, 132];
+      if (h < 0.66) return trees > 0.56 ? [44, 82, 38] : [92, 134, 60];
+      if (h < 0.74) return [112, 112, 112];
+      return [226, 230, 234];
+    };
+
+    function draw() {
+      queued = false;
+      const w = Math.max(1, Math.ceil(canvas.clientWidth / BLOCK)), h = Math.max(1, Math.ceil(canvas.clientHeight / BLOCK));
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+      const image = ctx.createImageData(w, h), left = Math.round(x), top = Math.round(y);
+      for (let i = 0; i < w; i++) {
+        let north = height(left + i, top - 1);
+        for (let j = 0; j < h; j++) {
+          const here = height(left + i, top + j);
+          // Like the game's maps: a block is darker when the one north of it is higher.
+          const light = here < 0.42 ? 0.86 : here < north ? 0.74 : 0.92;
+          const color = ground(here, noise((left + i) / 5 + 900, (top + j) / 5)), k = (j * w + i) * 4;
+          for (let c = 0; c < 3; c++) image.data[k + c] = color[c] * light;
+          image.data[k + 3] = 255;
+          north = here;
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+    }
+    const redraw = () => { if (!queued) queued = !!requestAnimationFrame(draw); };
+
+    canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); held = { px: e.clientX, py: e.clientY, x, y }; });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!held) return;
+      x = held.x - (e.clientX - held.px) / BLOCK;
+      y = held.y - (e.clientY - held.py) / BLOCK;
+      redraw();
+    });
+    for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, () => (held = null));
+    canvas.addEventListener("keydown", (e) => {
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!move) return;
+      e.preventDefault();
+      x += move[0] * 16;
+      y += move[1] * 16;
+      redraw();
+    });
+    new ResizeObserver(redraw).observe(canvas);
+  </script>
+</html>

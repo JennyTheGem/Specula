@@ -1,0 +1,62 @@
+/* The swatch fills the square field button, inside its padding and edge. */
+.beyColorPopover {
+    --bey-cpop-checker: repeating-conic-gradient(var(--color-neutral-300) 0 25%, var(--color-pure-white) 0 50%) 0 0 / 8px 8px;
+}
+
+.beyColorPopover__swatch {
+    display: block;
+    inline-size: 1lh;
+    block-size: 1lh;
+    box-sizing: border-box;
+    border-radius: max(var(--radius-xs), calc(var(--bey-btn-radius) - var(--bey-btn-pad-y) - 1px));
+    border: 1px solid var(--color-border-subtle-hover);
+    background: linear-gradient(var(--bey-cpop-fill), var(--bey-cpop-fill)), var(--bey-cpop-checker);
+    /* The user's colour, not theme paint. */
+    forced-color-adjust: none;
+}
+
+.beyBtn.beyColorPopover--invalid {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+.beyBtn.beyColorPopover--invalid:focus-visible {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger), 0 0 0 calc(var(--status-ring-width) + var(--focus-ring-width)) var(--color-focus-ring);
+}
+
+/* Read only, like the inputs: the dashed edge says it will not change. */
+.beyBtn.beyColorPopover--readonly {
+    --bey-btn-border: 1px dashed var(--color-fg-secondary);
+}
+
+/* Steps aside while the eyedropper samples, so the colour under it can be picked. Focus stays inside.
+   A filter, since the panel's open spring holds opacity inline. */
+.beyColorPopover__panel {
+    transition: filter var(--duration-fast) var(--ease-out);
+}
+
+.beyColorPopover__panel--sampling {
+    filter: opacity(0);
+    pointer-events: none;
+}
+
+html[data-reduce-motion] .beyColorPopover__panel {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyColorPopover__panel {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    /* box-shadow is dropped here, so the invalid ring becomes an outline. */
+    .beyBtn.beyColorPopover--invalid {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    .beyBtn.beyColorPopover--invalid:focus-visible {
+        outline-color: Highlight !important;
+    }
+}

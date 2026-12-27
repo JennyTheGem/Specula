@@ -1,0 +1,287 @@
+/* Geometry comes from these vars; the ring mask and inner square derive from them.
+   The colours themselves (--bey-cp-hue, -opaque, -fill, -spectrum) are written
+   inline by the component, since they are the user's value, not theme paint. */
+.beyColorPicker {
+    --bey-cp-size: 216px;
+    --bey-cp-ring: 20px;
+    --bey-cp-thumb: 14px;
+    --bey-cp-track: 12px;
+    --bey-cp-checker: repeating-conic-gradient(var(--color-neutral-300) 0 25%, var(--color-pure-white) 0 50%) 0 0 / 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md);
+    width: var(--bey-cp-size);
+    font-family: inherit;
+}
+
+/* The ring, square, track and swatch are the value space itself, so forced
+   colours must not strip them to Canvas. Same for the thumbs that mark it. */
+.beyColorPicker__ring,
+.beyColorPicker__area,
+.beyColorPicker__alpha,
+.beyColorPicker__swatch,
+.beyColorPicker__thumb {
+    forced-color-adjust: none;
+}
+
+.beyColorPicker__wheel {
+    position: relative;
+    width: var(--bey-cp-size);
+    height: var(--bey-cp-size);
+    touch-action: none;
+}
+
+.beyColorPicker__ringHit {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+}
+
+.beyColorPicker__ring {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-circle);
+    background: var(--bey-cp-spectrum);
+    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--bey-cp-ring) - 1px), var(--color-pure-black) calc(100% - var(--bey-cp-ring)));
+    mask: radial-gradient(closest-side, transparent calc(100% - var(--bey-cp-ring) - 1px), var(--color-pure-black) calc(100% - var(--bey-cp-ring)));
+}
+
+/* The largest square inside the ring, less an 8px breathing gap. */
+.beyColorPicker__area {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: calc((var(--bey-cp-size) / 2 - var(--bey-cp-ring) - 8px) * 1.414);
+    height: calc((var(--bey-cp-size) / 2 - var(--bey-cp-ring) - 8px) * 1.414);
+    border-radius: var(--radius-sm);
+    background:
+        linear-gradient(to top, var(--color-pure-black), transparent),
+        linear-gradient(to right, var(--color-pure-white), var(--bey-cp-hue));
+    cursor: crosshair;
+}
+
+.beyColorPicker__alpha {
+    position: relative;
+    height: var(--bey-cp-track);
+    border-radius: var(--radius-pill);
+    background: linear-gradient(to right, transparent, var(--bey-cp-opaque)), var(--bey-cp-checker);
+    touch-action: none;
+    cursor: pointer;
+}
+
+/* A white ring between two dark hairlines reads on any colour under it. */
+.beyColorPicker__thumb {
+    position: absolute;
+    width: var(--bey-cp-thumb);
+    height: var(--bey-cp-thumb);
+    box-sizing: border-box;
+    border-radius: var(--radius-circle);
+    border: 2px solid var(--color-pure-white);
+    box-shadow: 0 0 0 1px var(--color-scrim-media), inset 0 0 0 1px var(--color-scrim-media);
+    cursor: pointer;
+    /* Size, not transform: the hue thumb's transform carries its place on the ring. */
+    transition: width var(--duration-fast) var(--ease-out),
+                height var(--duration-fast) var(--ease-out);
+}
+
+/* A grabbed thumb grows, like the Slider's, so it reads as held. */
+.beyColorPicker__thumb[data-grabbed] {
+    width: calc(var(--bey-cp-thumb) * 1.2);
+    height: calc(var(--bey-cp-thumb) * 1.2);
+}
+
+/* Black and white, not the accent: the colour under it can be any, the accent too. */
+.beyColorPicker__thumb:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--color-scrim-media), 0 0 0 1px var(--color-pure-black), 0 0 0 calc(1px + var(--focus-ring-width)) var(--color-pure-white), 0 0 0 calc(2px + var(--focus-ring-width)) var(--color-pure-black);
+}
+
+/* The stronger focus setting keeps its accent, outside the two tones. */
+html[data-focus-indicators] .beyColorPicker__thumb:focus-visible {
+    outline-offset: calc(2px + var(--focus-ring-width)) !important;
+    box-shadow: inset 0 0 0 1px var(--color-scrim-media), 0 0 0 1px var(--color-pure-black), 0 0 0 calc(1px + var(--focus-ring-width)) var(--color-pure-white), 0 0 0 calc(2px + var(--focus-ring-width)) var(--color-pure-black) !important;
+}
+
+/* Rotated out from the centre to the middle of the ring. */
+.beyColorPicker__hueThumb {
+    left: 50%;
+    top: 50%;
+    background: var(--bey-cp-hue);
+    transform: translate(-50%, -50%) rotate(var(--bey-cp-angle)) translateY(calc(var(--bey-cp-ring) / 2 - var(--bey-cp-size) / 2));
+}
+
+.beyColorPicker__areaThumb {
+    left: var(--bey-cp-x); /* physical: placed by pointer x */
+    top: var(--bey-cp-y);
+    transform: translate(-50%, -50%);
+    background: var(--bey-cp-opaque);
+}
+
+.beyColorPicker__alphaThumb {
+    left: var(--bey-cp-x); /* physical: placed by pointer x */
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(var(--bey-cp-fill), var(--bey-cp-fill)), var(--bey-cp-checker);
+}
+
+.beyColorPicker__swatches {
+    flex-wrap: wrap;
+    gap: var(--gap-2xs);
+}
+
+.beyColorPicker__preset {
+    display: block;
+    inline-size: 1rem;
+    block-size: 1rem;
+    box-sizing: border-box;
+    border-radius: var(--radius-circle);
+    border: 1px solid var(--color-border-subtle-hover);
+    background: linear-gradient(var(--bey-cp-preset), var(--bey-cp-preset)), var(--bey-cp-checker);
+    forced-color-adjust: none;
+}
+
+/* Selected is a ring, so it reads on every colour. */
+.beyColorPicker__swatches .beyBtn--active .beyColorPicker__preset {
+    outline: var(--focus-ring-width) solid var(--color-foreground);
+    outline-offset: var(--focus-ring-width);
+}
+
+.beyColorPicker__footer {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+}
+
+/* A server page keeps the eyedropper's place where the browser will have one: a mouse, in the one engine that ships it. */
+@media not (pointer: fine) {
+    .beyColorPicker__dropper[data-early] {
+        display: none;
+    }
+}
+
+@supports not (app-region: drag) {
+    .beyColorPicker__dropper[data-early] {
+        display: none;
+    }
+}
+
+.beyColorPicker__swatch {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border-subtle-hover);
+    background: linear-gradient(var(--bey-cp-fill), var(--bey-cp-fill)), var(--bey-cp-checker);
+}
+
+.beyColorPicker__hex {
+    flex: 1;
+    min-width: 0;
+    height: 2rem;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 var(--padding-sm);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--fill-subtle);
+    color: var(--color-foreground);
+    font-family: var(--font-mono), monospace;
+    font-size: var(--text-control);
+    text-align: center;
+    outline: none;
+    transition: border-color var(--duration-fast) var(--ease-default),
+                box-shadow var(--duration-fast) var(--ease-default);
+}
+
+.beyColorPicker__hex:focus-visible {
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+.beyColorPicker__hex[aria-invalid="true"] {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+.beyColorPicker__hex[aria-invalid="true"]:focus-visible {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger), 0 0 0 calc(var(--status-ring-width) + var(--focus-ring-width)) var(--color-focus-ring);
+}
+
+/* Read only: still focusable and announced, the dashed edge says it will not change. */
+.beyColorPicker__hex:read-only:not(:disabled) {
+    border-style: dashed;
+    border-color: var(--color-fg-secondary);
+}
+
+.beyColorPicker--locked .beyColorPicker__ringHit,
+.beyColorPicker--locked .beyColorPicker__area,
+.beyColorPicker--locked .beyColorPicker__alpha,
+.beyColorPicker--locked .beyColorPicker__thumb {
+    cursor: inherit;
+}
+
+/* Touch: a thicker ring and track, and thumbs whose hit area reaches 44px. */
+@media (pointer: coarse) {
+    .beyColorPicker {
+        --bey-cp-size: 240px;
+        --bey-cp-ring: 28px;
+        --bey-cp-thumb: 22px;
+        --bey-cp-track: 22px;
+    }
+
+    .beyColorPicker__thumb::after {
+        content: "";
+        position: absolute;
+        inset: calc((var(--bey-cp-thumb) - 44px) / 2);
+        border-radius: var(--radius-circle);
+    }
+
+    .beyColorPicker__hex {
+        height: max(44px, 2rem);
+    }
+}
+
+/* Reduce motion: the grabbed thumb grows at once, the field's edge still fades. */
+html[data-reduce-motion] .beyColorPicker__thumb {
+    transition: none;
+}
+
+html[data-reduce-motion] .beyColorPicker__hex {
+    transition: border-color var(--duration-reduced), box-shadow var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyColorPicker__thumb {
+        transition: none;
+    }
+
+    html:not([data-full-motion]) .beyColorPicker__hex {
+        transition: border-color var(--duration-reduced), box-shadow var(--duration-reduced);
+    }
+}
+
+@media (forced-colors: active) {
+    .beyColorPicker__hex {
+        border: 1px solid CanvasText !important;
+    }
+
+    /* box-shadow is dropped here, so the invalid ring becomes an outline. */
+    .beyColorPicker__hex[aria-invalid="true"] {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    .beyColorPicker__hex[aria-invalid="true"]:focus-visible {
+        outline-color: Highlight !important;
+    }
+
+    .beyColorPicker__swatches .beyBtn--active .beyColorPicker__preset {
+        outline-color: Highlight;
+    }
+
+    /* The thumbs keep their own paint, so their focus ring is restated here. */
+    :is(html, html[data-focus-indicators]) .beyColorPicker__thumb:focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: 2px !important;
+    }
+}

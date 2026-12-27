@@ -1,0 +1,29 @@
+/* The way a travelling name of the `animation` prop takes (useEntrance). Motion springs the pair from 1 or -1, away, to 0,
+   there; the distance and the reading direction are CSS, so a theme reaches them. It moves with `translate`, which adds
+   to a drag or a layout move instead of replacing it. */
+[data-bey-enter] {
+    --bey-enter-distance: calc(var(--reveal-distance) / 2); /* a component sets one to its own size */
+    --bey-enter-way: 1;
+    --bey-enter-down: 1;
+    --bey-enter-across: 0; /* a panel beside its anchor turns the second of the pair sideways */
+    translate: calc((var(--bey-enter-x) * var(--bey-enter-way) + var(--bey-enter-y) * var(--bey-enter-across)) * var(--bey-enter-distance)) calc(var(--bey-enter-y) * var(--bey-enter-down) * var(--bey-enter-distance));
+}
+
+[data-bey-enter]:dir(rtl) { --bey-enter-way: -1; }
+
+/* At rest there is no translate at all: even one of 0 stacks above what follows and holds fixed children.
+   The last two are how a server writes it. */
+[data-bey-enter]:is([style*="--bey-enter-x: 0; --bey-enter-y: 0;"], [style*="--bey-enter-x:0;--bey-enter-y:0;"], [style$="--bey-enter-x:0;--bey-enter-y:0"]) {
+    translate: none;
+}
+
+/* Nothing travels: only the fade is left. */
+html[data-reduce-motion] [data-bey-enter] {
+    translate: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) [data-bey-enter] {
+        translate: none;
+    }
+}

@@ -1,0 +1,40 @@
+/* Anchored panel. Portaled to the portal target; AnchoredPanel.tsx writes left, top, the width,
+   max-height, transform origin and data-side. Motion is a spring in the component, none here. */
+
+/* Two classes, so these win over .ui-content-container whichever stylesheet loads first. */
+.ui-content-container.beyAnchoredPanel {
+    /* Opaque enough to read over whatever it floats above. */
+    --surface-paint: var(--color-ui);
+    --surface-filter: var(--panel-filter);
+
+    position: fixed;
+    top: 0;
+    left: 0; /* physical: placeSpace writes x and y */
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    /* The margin the placement keeps from each edge, written by the component. */
+    max-width: calc(100vw - 2 * var(--bey-panel-margin));
+    padding: var(--padding-xs);
+    overflow: hidden auto;
+    overscroll-behavior: contain; /* overlay: the page behind stays put */
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    line-height: 1.5;
+}
+
+/* A travelling `animation` comes out from the anchor's side, data-side is where the panel lies. As far as the gap it keeps
+   by default, so it never covers its anchor. */
+.beyAnchoredPanel[data-bey-enter] { --bey-enter-distance: calc(var(--reveal-distance) / 4); }
+.beyAnchoredPanel[data-bey-enter][data-side="bottom"] { --bey-enter-down: -1; }
+.beyAnchoredPanel[data-bey-enter][data-side="right"]  { --bey-enter-down: 0; --bey-enter-across: -1; }
+.beyAnchoredPanel[data-bey-enter][data-side="left"]   { --bey-enter-down: 0; --bey-enter-across: 1; }
+
+/* Focused itself only when it has nothing focusable inside. */
+.beyAnchoredPanel:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}

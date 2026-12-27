@@ -1,0 +1,60 @@
+/* The menu trigger is a quiet Select sized to its content: a globe, the language and the chevron.
+   Its edge only shows while the list is open, or for a status. */
+.beyLanguageSwitcher.beySelect {
+    min-width: 0;
+    padding-inline: var(--padding-sm);
+    background: none;
+}
+
+.beyLanguageSwitcher.beySelect:not(.beySelect--open) {
+    border-color: transparent;
+}
+
+@media (hover: hover) {
+    .beyLanguageSwitcher.beySelect:hover {
+        background: var(--fill-subtle-hover);
+    }
+}
+
+.beyLanguageSwitcher__value {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: top;
+    gap: var(--gap-xs);
+    font-weight: 500;
+}
+
+.beyLanguageSwitcher__value > svg,
+.beyLanguageSwitcher__icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    /* Taller than the text line, so it never grows the trigger. */
+    margin-block: -0.125rem;
+    color: var(--color-fg-secondary);
+}
+
+.beyLanguageSwitcher__icon {
+    display: inline-flex;
+}
+
+.beyLanguageSwitcher__icon > * {
+    width: 100%;
+    height: 100%;
+}
+
+.beyLanguageSwitcher__badge {
+    display: inline-flex;
+    margin-inline-start: var(--gap-xs);
+}
+
+@media (forced-colors: active) {
+    .beyLanguageSwitcher.beySelect:not(.beySelect--open) {
+        border-color: CanvasText !important;
+    }
+
+    .beyLanguageSwitcher__value > svg,
+    .beyLanguageSwitcher__icon {
+        color: CanvasText;
+    }
+}

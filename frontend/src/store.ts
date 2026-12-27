@@ -1,0 +1,49 @@
+import { create } from "zustand";
+
+import { api, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+
+type State = {
+  session: Session | null;
+  servers: Server[];
+  /** False until every server has arrived. */
+  loaded: boolean;
+  logs: Record<string, LogLine[]>;
+};
+
+export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {} }));
+
+const NONE: LogLine[] = [];
+export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
+// A server can be called "constructor".
+const logOf = (logs: State["logs"], id: string) => (Object.hasOwn(logs, id) ? logs[id] : NONE);
+export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
+
+// Trimmed in big steps, so a long log rarely shifts under someone reading it.
+const KEEP = 2000;
+const trim = (lines: LogLine[]) => (lines.length > KEEP * 1.5 ? lines.slice(-KEEP) : lines);
+
+export function applyEvent(event: ServerEvent) {
+  useStore.setState((s) => {
+    if (event.type === "log") return { logs: { ...s.logs, [event.serverId]: trim([...logOf(s.logs, event.serverId), ...event.lines]) } };
+    if (event.type === "ready") return { loaded: true };
+    if (event.type === "removed") {
+      const { [event.serverId]: _gone, ...logs } = s.logs;
+      return { servers: s.servers.filter((old) => old.id !== event.serverId), logs };
+    }
+    const { server } = event;
+    return { servers: s.servers.some((old) => old.id === server.id) ? s.servers.map((old) => (old.id === server.id ? server : old)) : [...s.servers, server] };
+  });
+}
+
+/** Live data while signed in. Starts clean, so a reconnect never doubles the log. */
+export function connect() {
+  useStore.setState({ servers: [], loaded: false, logs: {} });
+  return api.connect(applyEvent);
+}
+
+export const setSession = (session: Session) => useStore.setState({ session });
+
+export async function signOut() {
+  await api.signOut();
+  useStore.setState({ session: { status: "signedOut" }, servers: [], loaded: false, logs: {} });
+}

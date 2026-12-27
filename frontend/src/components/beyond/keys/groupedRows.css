@@ -1,0 +1,103 @@
+/* Group headings and the tick box shared by the lists that pick options. */
+
+.beyListGroup {
+    display: flex;
+    flex-direction: column;
+    /* The list's own row gap. */
+    gap: inherit;
+}
+
+.beyListGroup__heading {
+    padding: var(--padding-xs) var(--padding-sm) var(--padding-2xs);
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Space from the group above. Padding, so a virtual list measures it with the heading. */
+.beyListGroup__heading--apart {
+    padding-block-start: calc(var(--padding-xs) + var(--gap-sm));
+}
+
+/* An option without a group after one, such as a Create row, stands apart from it. */
+.beyListGroup + [role="option"] {
+    margin-block-start: var(--gap-sm);
+}
+
+.beyListGroup__heading[data-placed] {
+    position: absolute;
+}
+
+/* Keys that land on a group's first option bring its heading into view too. */
+.beyListGroup__heading + * {
+    scroll-margin-block-start: 2.5rem;
+}
+
+/* An empty box on every row says more than one can be picked, before any click. */
+.beyListBox {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    flex-shrink: 0;
+    border: 2px solid var(--color-fg-secondary);
+    border-radius: var(--radius-2xs);
+    color: var(--color-on-accent);
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default);
+}
+
+.beyListBox > svg {
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+[aria-selected="true"] .beyListBox {
+    background-color: var(--color-accent-solid);
+    border-color: var(--color-accent-solid);
+}
+
+[aria-selected="true"] .beyListBox > svg {
+    opacity: 1;
+    transform: none;
+}
+
+/* Reduce motion: the tick fades in without growing. */
+html[data-reduce-motion] .beyListBox,
+html[data-reduce-motion] .beyListBox > svg {
+    transform: none;
+    transition: opacity var(--duration-reduced), background-color var(--duration-reduced), border-color var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyListBox,
+    html:not([data-full-motion]) .beyListBox > svg {
+        transform: none;
+        transition: opacity var(--duration-reduced), background-color var(--duration-reduced), border-color var(--duration-reduced);
+    }
+}
+
+@media (forced-colors: active) {
+    .beyListGroup__heading {
+        color: CanvasText;
+    }
+
+    /* The tick carries it, in the row's own ink. */
+    .beyListBox,
+    [aria-selected="true"] .beyListBox {
+        background-color: transparent !important;
+        border-color: currentColor !important;
+        color: inherit !important;
+    }
+}

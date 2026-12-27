@@ -1,0 +1,13 @@
+/suggestions.json
+node_modules/
+dist/
+/data/
+.env
+.env.*
+!.env.example
+*.local
+.claude/
+.idea/
+CLAUDE.local.md
+*.db
+*.db-*

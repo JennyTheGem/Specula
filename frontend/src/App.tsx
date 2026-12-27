@@ -1,0 +1,66 @@
+import { useEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { Navigate, Route, Routes } from "react-router";
+
+import { api } from "./api";
+import Backdrop from "./components/Backdrop";
+import BeyondProvider from "./components/beyond/provider/BeyondProvider";
+import { customTheme } from "./components/beyond/themes";
+import { useLook } from "./look";
+import Console from "./screens/Console";
+import Join from "./screens/Join";
+import Login from "./screens/Login";
+import Overview from "./screens/Overview";
+import Players from "./screens/Players";
+import Servers from "./screens/Servers";
+import Settings from "./screens/Settings";
+import Setup from "./screens/Setup";
+import Shell from "./screens/Shell";
+import { connect, setSession, useStore } from "./store";
+
+function Pages() {
+  const status = useStore((s) => s.session?.status);
+
+  useEffect(() => {
+    api.session().then(setSession, () => setSession({ status: "signedOut" }));
+  }, []);
+  useEffect(() => (status === "signedIn" ? connect() : undefined), [status]);
+
+  if (!status) return null;
+  if (status !== "signedIn") {
+    const page = status === "setup" ? "/setup" : "/login";
+    return (
+      <Routes>
+        <Route path={page} element={status === "setup" ? <Setup /> : <Login />} />
+        <Route path="*" element={<Navigate to={page} replace />} />
+      </Routes>
+    );
+  }
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route path="/servers" element={<Servers />} />
+        <Route path="/servers/:id" element={<Overview />} />
+        <Route path="/servers/:id/console" element={<Console />} />
+        <Route path="/servers/:id/players" element={<Players />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/servers" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  const { t, i18n } = useTranslation();
+  const { accent, glass } = useLook();
+  const tokens = useMemo(() => ({ ...(accent && customTheme({ accent })), "--see-through": String(glass) }), [accent, glass]);
+  return (
+    <BeyondProvider persist="specula-settings" tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
+      <Backdrop />
+      <Routes>
+        <Route path="/join/:token" element={<Join />} />
+        <Route path="*" element={<Pages />} />
+      </Routes>
+    </BeyondProvider>
+  );
+}

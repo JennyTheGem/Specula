@@ -1,0 +1,101 @@
+<img src="logos/bare/specula.svg" alt="" width="88">
+
+# Specula
+
+Run your Minecraft servers from one page on your own VPS. Start and stop them, answer join requests, read the console and take backups, on a computer or a phone. Players ask to join from Discord.
+
+![The dashboard of a server: power switch, players, join requests, whitelist, backups, console and map side by side](docs/images/dashboard.webp)
+
+> **Early, and not ready to run a server yet.** Everything in the pictures works, but on made-up sample data. The backend that controls real servers and the Discord bot come next. [What works and what doesn't](#what-works-today) has the list.
+
+## One page per server
+
+The switch, the players, the whitelist, the backups, the console and the map share one screen, so you can see who is online while you type a command.
+
+If people are still playing, stopping the server asks you first. A backup stops the server, copies the world and starts it again, and it asks first too.
+
+Several servers run side by side. Right-click one for everything you can do with it.
+
+![The list of servers with the right-click menu of one of them](docs/images/servers.webp)
+
+## Joining from Discord
+
+A player types `/whitelist` in your Discord and gets a private link that works once, for five minutes. The page already knows who they are on Discord, so all they fill in is their Minecraft name. You see the request with their note and accept it with one click.
+
+![Left: the form a player fills in. Right: the same request waiting in the dashboard](docs/images/join.webp)
+
+## On your phone
+
+Every page has a phone layout, down to 320 pixels wide. A long press opens the same menu a right-click does.
+
+![Servers, dashboard, players and console on a phone](docs/images/phone.webp)
+
+## Your colour
+
+Pick any accent colour and the whole app follows, including the light behind the glass. A colour that would be hard to read is adjusted until text on it reaches a contrast of 4.5 to 1. You can also change text size and spacing, or turn the light and the motion off.
+
+![The dashboard in violet, blue, amber and rose](docs/images/accents.webp)
+
+The app speaks English and German.
+
+## What works today
+
+| Part | State |
+| --- | --- |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, whitelist link, settings |
+| Backend | Starts, answers a health check and has its database. It does not control servers yet |
+| Discord bot | Signs in. It has no commands yet |
+| Docker setup | Not started |
+
+[goals.md](goals.md) is the full list of what I plan to build.
+
+## Try it
+
+You need [Node](https://nodejs.org) 22.18 or newer.
+
+```bash
+git clone https://github.com/JennyTheGem/Specula.git
+cd Specula
+npm install
+npm run dev
+```
+
+Open http://localhost:5700. The first visit walks you through the setup. After that, any name and password sign you in, and the password `wrong` shows what a failed sign-in looks like.
+
+To see the page a player gets from Discord, open http://localhost:5700/join/demo.
+
+## How it will fit together
+
+```mermaid
+flowchart LR
+  You([You]) --> Web[Web app]
+  Player([Player]) -->|/whitelist| Bot[Discord bot]
+  Web --> Backend
+  Bot --> Backend
+  Backend --> DB[(SQLite)]
+  Backend --> Proxy[Docker socket proxy]
+  Proxy --> A[Survival]
+  Proxy --> B[Creative]
+```
+
+Each Minecraft server gets its own Docker container. The backend never touches Docker directly: a proxy in between only lets through the few calls it needs. The bot runs on its own, so a Discord outage does not take the dashboard down.
+
+Your worlds, backups and accounts stay on your VPS. The web app loads its fonts and icons from your own server and nothing from anyone else's.
+
+## Working on it
+
+| Folder | What is in it |
+| --- | --- |
+| `frontend` | React and TypeScript, built with BeyondUI components that are copied into the repo |
+| `backend` | Fastify and SQLite |
+| `bot` | discord.js |
+
+```bash
+npm run build
+npm run lint
+npm test
+```
+
+[docs/design-system.md](docs/design-system.md) has the design rules. [CLAUDE.md](CLAUDE.md) has the architecture and the reasons behind it.
+
+Specula is not affiliated with Mojang or Microsoft.

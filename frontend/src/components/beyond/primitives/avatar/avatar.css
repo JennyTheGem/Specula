@@ -1,0 +1,289 @@
+.beyAvatar {
+    --bey-avatar-size: 2.5rem;
+    --bey-avatar-radius: var(--radius-sm);
+    /* The ring that parts the status dot and grouped avatars from what is under them. */
+    --bey-avatar-ring: 2px;
+    --bey-avatar-ring-color: var(--color-background);
+
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--bey-avatar-size);
+    height: var(--bey-avatar-size);
+    border-radius: var(--radius-circle);
+    font-family: inherit;
+    vertical-align: middle;
+    user-select: none;
+}
+
+.beyAvatar--sm { --bey-avatar-size: 1.5rem; --bey-avatar-radius: var(--radius-xs); }
+.beyAvatar--lg { --bey-avatar-size: 3.5rem; --bey-avatar-radius: var(--radius-md); }
+.beyAvatar--xl { --bey-avatar-size: 5rem; --bey-avatar-radius: var(--radius-lg); }
+
+.beyAvatar--rounded {
+    border-radius: var(--bey-avatar-radius);
+}
+
+.beyAvatar__face {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background-color: var(--fill-subtle-hover);
+    color: var(--color-fg-secondary);
+}
+
+/* Initials take a tint of one of six tones, picked from the name, under the foreground colour. */
+.beyAvatar--tone1 { --bey-avatar-tone: var(--color-chart-1); }
+.beyAvatar--tone2 { --bey-avatar-tone: var(--color-chart-2); }
+.beyAvatar--tone3 { --bey-avatar-tone: var(--color-chart-3); }
+.beyAvatar--tone4 { --bey-avatar-tone: var(--color-chart-4); }
+.beyAvatar--tone5 { --bey-avatar-tone: var(--color-chart-5); }
+.beyAvatar--tone6 { --bey-avatar-tone: var(--color-chart-6); }
+
+.beyAvatar[class*="beyAvatar--tone"] .beyAvatar__face {
+    --bey-avatar-tint: color-mix(in srgb, var(--bey-avatar-tone) 30%, var(--color-background));
+    background-color: var(--bey-avatar-tint);
+    color: var(--color-foreground);
+}
+
+.beyAvatar--overflow {
+    width: auto;
+    min-width: var(--bey-avatar-size);
+}
+
+.beyAvatar--overflow .beyAvatar__face {
+    padding-inline: var(--padding-xs);
+    background-color: var(--fill-strong);
+    color: var(--color-foreground);
+}
+
+/* The "+N" is a button that lists the hidden people. */
+button.beyAvatar--overflow {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* A second fill over the first, a step stronger. */
+button.beyAvatar--overflow:is(:active, [aria-expanded="true"]) .beyAvatar__face {
+    background-image: linear-gradient(var(--fill-subtle-hover), var(--fill-subtle-hover));
+}
+
+@media (hover: hover) {
+    button.beyAvatar--overflow:hover .beyAvatar__face {
+        background-image: linear-gradient(var(--fill-subtle-hover), var(--fill-subtle-hover));
+    }
+}
+
+button.beyAvatar--overflow:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+.beyAvatar__initials {
+    font-size: calc(var(--bey-avatar-size) * 0.4);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* Whatever the placeholder is, it fills the face and takes its shape. */
+.beyAvatar__placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    border-radius: inherit;
+}
+
+.beyAvatar .beyAvatar__placeholder > * {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.beyAvatar__glyph {
+    width: 62%;
+    height: 62%;
+}
+
+/* Sized to the face whatever the skeleton's own circle size is. */
+.beyAvatar .beyAvatar__skeleton {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+/* Laid over the shimmer, it fades in once it has loaded. */
+.beyAvatar__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--duration-medium) var(--ease-out);
+}
+
+.beyAvatar:is([data-image="loaded"], [data-early]) .beyAvatar__image {
+    opacity: 1;
+}
+
+/* Each status has its own shape, so it never rests on colour: solid, crescent, bar, hollow. */
+.beyAvatar__status {
+    --bey-avatar-status: var(--color-success);
+
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: max(0.5rem, calc(var(--bey-avatar-size) * 0.3));
+    aspect-ratio: 1;
+    border-radius: var(--radius-circle);
+    background-color: var(--bey-avatar-status);
+    box-shadow: 0 0 0 var(--bey-avatar-ring) var(--bey-avatar-ring-color);
+}
+
+/* A rounded square has a real corner, so the dot sits on it. */
+.beyAvatar--rounded .beyAvatar__status {
+    translate: 25% 25%;
+}
+
+.beyAvatar--rounded .beyAvatar__status:dir(rtl) {
+    translate: -25% 25%;
+}
+
+.beyAvatar__status::after {
+    content: none;
+    position: absolute;
+    border-radius: var(--radius-circle);
+    background-color: var(--bey-avatar-ring-color);
+}
+
+.beyAvatar__status--away {
+    --bey-avatar-status: var(--color-caution);
+}
+
+.beyAvatar__status--away::after {
+    content: "";
+    top: -10%;
+    inset-inline-start: -10%;
+    width: 65%;
+    height: 65%;
+}
+
+.beyAvatar__status--busy {
+    --bey-avatar-status: var(--color-danger);
+}
+
+.beyAvatar__status--busy::after {
+    content: "";
+    top: 40%;
+    inset-inline-start: 20%;
+    width: 60%;
+    height: 20%;
+    border-radius: var(--radius-pill);
+}
+
+.beyAvatar__status--offline {
+    border: max(1.5px, calc(var(--bey-avatar-size) * 0.07)) solid var(--color-track);
+    background-color: var(--bey-avatar-ring-color);
+}
+
+.beyAvatarGroup {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+.beyAvatarGroup > .beyAvatar + .beyAvatar {
+    margin-inline-start: calc(var(--bey-avatar-size) * -0.25);
+}
+
+.beyAvatarGroup .beyAvatar__face {
+    box-shadow: 0 0 0 var(--bey-avatar-ring) var(--bey-avatar-ring-color);
+}
+
+.beyAvatarGroup__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.beyAvatarGroup__person {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    min-width: 0;
+}
+
+.beyAvatarGroup__name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--text-control);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The small "+N" still gets a 44px target on touch. */
+@media (pointer: coarse) {
+    button.beyAvatar--overflow::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((var(--bey-avatar-size) - 44px) / 2));
+    }
+}
+
+html[data-reduce-motion] .beyAvatar__image {
+    transition: opacity var(--duration-reduced) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyAvatar__image {
+        transition: opacity var(--duration-reduced) var(--ease-out);
+    }
+}
+
+/* Forced colours strip fills and shadows, so faces get an edge and the dot is repainted in system colours. */
+@media (forced-colors: active) {
+    .beyAvatar__face {
+        border: 1px solid CanvasText;
+    }
+
+    .beyAvatar__status {
+        forced-color-adjust: none;
+        border-color: CanvasText;
+        background-color: CanvasText;
+        box-shadow: 0 0 0 var(--bey-avatar-ring) Canvas;
+    }
+
+    .beyAvatar__status::after,
+    .beyAvatar__status--offline {
+        background-color: Canvas;
+    }
+
+    button.beyAvatar--overflow:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    button.beyAvatar--overflow:is(:hover, [aria-expanded="true"]) .beyAvatar__face {
+        border-color: Highlight;
+    }
+}

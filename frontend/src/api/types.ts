@@ -1,0 +1,87 @@
+export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
+
+export type Player = { name: string; joinedAt: number };
+/** Size in GB. The url downloads it. */
+export type Backup = { id: string; at: number; size: number; automatic: boolean; url: string };
+export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
+export type ServerType = "Fabric" | "NeoForge" | "Forge" | "Vanilla";
+
+export type Server = {
+  id: string;
+  name: string;
+  type: ServerType;
+  version: string;
+  address: string;
+  state: ServerState;
+  /** When it entered this state. */
+  since: number;
+  restartAfterCrash: boolean;
+  maxPlayers: number;
+  /** In GB. */
+  memory: { used: number; limit: number };
+  /** Percent of the server's CPU cap. */
+  cpu: number;
+  online: Player[];
+  whitelist: string[];
+  banned: string[];
+  requests: JoinRequest[];
+  /** Newest first. */
+  backups: Backup[];
+  /** The live map page, shown in a frame. Null while there is none. */
+  map: string | null;
+};
+
+export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
+
+export type ServerEvent =
+  | { type: "server"; server: Server }
+  | { type: "log"; serverId: string; lines: LogLine[] }
+  | { type: "removed"; serverId: string }
+  /** Everything there was at the start has been sent. */
+  | { type: "ready" };
+
+export type User = { name: string };
+export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; user: User };
+
+export type SetupServer = Pick<Server, "id" | "name" | "version"> & { memory: number };
+export type SetupInfo = { hostMemory: number; types: ServerType[]; versions: string[]; servers: SetupServer[] };
+export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
+export type SetupValues = { user: string; password: string; discordToken: string; servers: SetupServer[] };
+
+/** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. */
+export type Invite = { status: "open"; server: string; discord: string; expiresIn: number } | { status: "expired" | "used" };
+
+/** Everything the pages need from the backend. sample.ts fills it until the real one exists. */
+export type Api = {
+  session(): Promise<Session>;
+  /** Null when the name or password is wrong. */
+  signIn(name: string, password: string): Promise<User | null>;
+  signOut(): Promise<void>;
+  /** For the setup, and for the form that adds a server. */
+  setupInfo(): Promise<SetupInfo>;
+  finishSetup(values: SetupValues): Promise<User>;
+  /** Sends every server and its log once, then ready, then each change. Returns the way to stop. */
+  connect(onEvent: (event: ServerEvent) => void): () => void;
+  /** The new server is stopped. */
+  addServer(values: NewServer): Promise<void>;
+  /** Only a stopped server. Its world and backups stay on disk. */
+  removeServer(id: string): Promise<void>;
+  /** These three settle once the server got there. */
+  start(id: string): Promise<void>;
+  stop(id: string): Promise<void>;
+  restart(id: string): Promise<void>;
+  setRestartAfterCrash(id: string, on: boolean): Promise<void>;
+  command(id: string, text: string): Promise<void>;
+  kick(id: string, player: string, reason: string): Promise<void>;
+  ban(id: string, player: string): Promise<void>;
+  unban(id: string, player: string): Promise<void>;
+  allow(id: string, player: string): Promise<void>;
+  disallow(id: string, player: string): Promise<void>;
+  /** A running server stops for it and starts again. Settles once the backup is written. */
+  createBackup(id: string): Promise<void>;
+  deleteBackup(id: string, backupId: string): Promise<void>;
+  answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
+  /** These two need no session, the token is the key. Looking at an invite does not use it up. */
+  invite(token: string): Promise<Invite>;
+  requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "expired" | "used">;
+};

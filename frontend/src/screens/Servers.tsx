@@ -1,0 +1,106 @@
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
+
+import { copy, isStopped, removeServer, restart, start, stop } from "../actions";
+import type { Server } from "../api";
+import AddServer from "../components/AddServer";
+import DrawnIcon from "../components/beyond/icons/DrawnIcon";
+import { copy as copyIcon, grid, play, restart as restartIcon, server as serverIcon, stop as stopIcon, terminal, trash, users } from "../components/beyond/icons/plain";
+import Button from "../components/beyond/primitives/button";
+import ContextMenu from "../components/beyond/primitives/contextMenu";
+import type { MenuEntry } from "../components/beyond/primitives/dropdownMenu";
+import EmptyState from "../components/beyond/primitives/emptyState";
+import ListRow from "../components/beyond/primitives/listRow";
+import Skeleton from "../components/beyond/primitives/skeleton";
+import PowerSwitch from "../components/PowerSwitch";
+import StateText from "../components/StateText";
+import { useStore } from "../store";
+import { useTitle } from "../useTitle";
+
+function ServerRow({ server }: { server: Server }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { id, name, state, online, maxPlayers, requests, address } = server;
+  const page = `/servers/${id}`;
+  const running = state === "online";
+  const stopped = isStopped(server);
+
+  const menu = (row: Element): MenuEntry[] => [
+    { id: "open", label: t("nav.overview"), icon: <DrawnIcon icon={grid} />, onSelect: () => void navigate(page) },
+    { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) },
+    { id: "players", label: t("nav.players"), icon: <DrawnIcon icon={users} />, onSelect: () => void navigate(`${page}/players`) },
+    { type: "divider", id: "power" },
+    stopped
+      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} />, onSelect: () => void start(server) }
+      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={!running} />, disabled: !running, onSelect: () => void stop(server) },
+    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => void restart(server) },
+    { id: "copy", label: t("menu.copyAddress"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(address) },
+    { type: "divider", id: "end" },
+    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!stopped} />, tone: "danger", disabled: !stopped, onSelect: () => void removeServer(row, server) },
+  ];
+
+  return (
+    <ContextMenu items={menu} label={name}>
+      <ListRow
+        title={name}
+        description={running ? t("servers.players", { online: online.length, max: maxPlayers }) : <StateText server={server} />}
+        href={page}
+        onSelect={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          void navigate(page);
+        }}
+        showActions="always"
+        actionsLabel={name}
+        actions={
+          <>
+            {requests.length > 0 && (
+              <Button size="sm" tone="primary" onClick={() => void navigate(`${page}/players`)}>
+                {t("servers.requests", { count: requests.length })}
+              </Button>
+            )}
+            <PowerSwitch server={server} />
+            <Button
+              shape="square"
+              size="sm"
+              tone="ghost"
+              icon={<DrawnIcon icon={trash} dashed={!stopped} />}
+              label={t(stopped ? "servers.removeName" : "servers.removeStopFirst", { name })}
+              disabled={!stopped}
+              focusableWhenDisabled
+              onClick={(event) => void removeServer(event.currentTarget, server)}
+            />
+          </>
+        }
+      />
+    </ContextMenu>
+  );
+}
+
+export default function Servers() {
+  const { t } = useTranslation();
+  const servers = useStore((s) => s.servers);
+  const loaded = useStore((s) => s.loaded);
+  useTitle(t("servers.title"));
+
+  return (
+    <div>
+      <header className="pageHead">
+        <div>
+          <h1 tabIndex={-1}>{t("servers.title")}</h1>
+          {servers.length > 0 && <p>{t("servers.summary", { running: servers.filter((s) => s.state === "online").length, total: servers.length })}</p>}
+        </div>
+        <AddServer />
+      </header>
+      {!loaded && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("servers.loading")} />}
+      {loaded && servers.length === 0 && <EmptyState icon={<DrawnIcon icon={serverIcon} dashed />} title={t("servers.none")} description={t("servers.noneHint")} />}
+      {servers.length > 0 && (
+        <ListRow.Group className="serverList">
+          {servers.map((server) => (
+            <ServerRow key={server.id} server={server} />
+          ))}
+        </ListRow.Group>
+      )}
+    </div>
+  );
+}

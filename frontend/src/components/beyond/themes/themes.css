@@ -1,0 +1,81 @@
+/* Two more themes: put class="midnight" or class="monochrome" on <html>, or on any element to theme just its subtree.
+   Import it after index.css, whose theme block gives each of them every other token, worked out from these. */
+
+/* Plum black, violet and magenta. */
+.midnight {
+  --color-background: #110a17;
+  --color-ui: rgba(30, 20, 40, 0.82);
+  --color-ui-solid: #1b1225;
+  --color-foreground: #f5effb;
+  --color-muted: #574a63;
+  --color-border: #2e213b;
+  --color-accent: rgba(150, 100, 255, 0.32);
+  --color-accent-solid: #a375ff;
+  --color-accent-secondary: #ea62d0;
+  --color-danger: #f45c5c;
+  --color-hold-fill: color-mix(in srgb, var(--color-accent-solid) 65%, transparent);
+  --color-hold-fill-danger: color-mix(in srgb, var(--color-danger) 65%, transparent);
+  --color-chart-3: #dc55bd;
+  --color-chart-5: #4a8fe6;
+  --color-island: #110a17;
+  --code-plain: #e6dff0;
+  --code-comment: #a698b6;
+}
+
+/* Black, white and grey. No accent, so what is picked is brighter, not coloured. Success, warning and danger keep
+   their hue: there it carries the meaning. */
+.monochrome {
+  --color-background: #0a0a0a;
+  --color-ui: rgba(20, 20, 20, 0.82);
+  --color-ui-solid: #121212;
+  --color-foreground: #f5f5f5;
+  --color-muted: #525252;
+  --color-border: #2a2a2a;
+  --color-black: #171717;
+  --color-black-warm: #171717;
+  --color-danger: #f35c5c;
+  --color-accent: rgba(255, 255, 255, 0.2);
+  --color-accent-solid: #e6e6e6;
+  --color-accent-secondary: #a3a3a3;
+  --color-accent-strong: #ededed;
+  --color-on-accent: #000000;
+  --color-accent-hover: rgba(255, 255, 255, 0.3);
+  --color-accent-text: #ffffff;
+  --color-pressed-fill: var(--color-accent);
+  --color-pressed-fill-hover: var(--color-accent-hover);
+  --icon-on-accent: brightness(0);
+  --color-focus-ring: #ffffff;
+  --color-hold-fill: rgba(255, 255, 255, 0.36);
+  --color-hold-fill-danger: color-mix(in srgb, var(--color-danger) 65%, transparent);
+  --color-switch-on: #8a8a8a;
+  --color-switch-busy: #6b6b6b;
+  /* Light and dark in turn, so neighbours stay apart. */
+  --color-chart-1: #f0f0f0;
+  --color-chart-2: #929292;
+  --color-chart-3: #c8c8c8;
+  --color-chart-4: #787878;
+  --color-chart-5: #dcdcdc;
+  --color-chart-6: #a0a0a0;
+  --color-neutral-50: #fafafa;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-400: #a3a3a3;
+  --color-neutral-500: #737373;
+  --color-neutral-600: #525252;
+  --color-neutral-700: #404040;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+  --color-on-scrim: #f5f5f5;
+  --color-island: #0a0a0a;
+  --color-on-island: #f5f5f5;
+  --code-mark: color-mix(in srgb, var(--color-accent-solid) 12%, var(--code-bg));
+  --code-plain: #e5e5e5;
+  --code-comment: #9c9c9c;
+  --code-keyword: #ffffff;
+  --code-string: #b8b8b8;
+  --code-number: #cfcfcf;
+  --code-tag: #f0f0f0;
+  --code-attr: #a8a8a8;
+  --code-function: #dadada;
+}

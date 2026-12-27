@@ -1,0 +1,254 @@
+/* physical-file: the scale runs left to right and ticks sit at data positions. */
+/* Meter. --bey-meter is the value as a share of the range, 0 to 1, written each frame by a spring,
+   so it carries no transition. */
+
+.beyMeter {
+    --bey-meter-color: var(--color-accent-solid);
+    --bey-meter-height: 6px;
+    --bey-meter-dial: 8rem;
+    --bey-meter-stroke: 8;
+    --bey-meter-tick: var(--color-fg-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    min-width: 0;
+    font-family: inherit;
+    font-size: var(--text-control);
+    color: var(--color-foreground);
+}
+
+.beyMeter--bar { width: 100%; }
+
+.beyMeter--sm { --bey-meter-height: 4px; --bey-meter-dial: 6rem; --bey-meter-stroke: 7; }
+.beyMeter--lg { --bey-meter-height: 10px; --bey-meter-dial: 10rem; --bey-meter-stroke: 9; }
+
+.beyMeter--success { --bey-meter-color: var(--color-success); }
+.beyMeter--warning { --bey-meter-color: var(--color-warning); }
+.beyMeter--danger { --bey-meter-color: var(--color-danger); }
+
+.beyMeter__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--gap-sm);
+    line-height: 1.25;
+}
+
+.beyMeter__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.beyMeter__end {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: baseline;
+    gap: var(--gap-xs);
+    margin-inline-start: auto;
+}
+
+/* The zone's glyph. One slot, so a new zone fades in over the last. */
+.beyMeter__sign {
+    display: inline-grid;
+    flex-shrink: 0;
+    align-self: center;
+    width: 1em;
+    height: 1em;
+}
+
+.beyMeter__glyph {
+    display: grid;
+    grid-area: 1 / 1;
+    color: var(--bey-meter-color);
+}
+
+.beyMeter__glyph svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* No label and no value: the bar leaves the glyph room at its end instead. */
+.beyMeter--bare {
+    position: relative;
+}
+
+.beyMeter--bare .beyMeter__track {
+    margin-inline-end: calc(1em + var(--gap-sm));
+}
+
+.beyMeter--bare .beyMeter__sign {
+    position: absolute;
+    inset-block-start: calc(var(--bey-meter-height) / 2);
+    inset-inline-end: 0;
+    translate: 0 -50%;
+}
+
+.beyMeter__value {
+    flex-shrink: 0;
+    color: var(--color-fg-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Bar. The fill is clipped, not scaled, so its round end keeps its shape at any value. */
+.beyMeter__track {
+    position: relative;
+    height: var(--bey-meter-height);
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+}
+
+/* Room under the track for the ticks. */
+.beyMeter--marked .beyMeter__track {
+    margin-bottom: var(--gap-sm);
+}
+
+.beyMeter__fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--bey-meter-color);
+    clip-path: inset(0 calc((1 - var(--bey-meter)) * 100%) 0 0 round var(--radius-pill));
+    transition: background-color var(--duration-medium) var(--ease-default);
+}
+
+/* A threshold: a short mark under the track, outside the fill so it never needs to contrast with it. */
+.beyMeter__track .beyMeter__tick {
+    position: absolute;
+    top: calc(100% + var(--gap-2xs));
+    left: calc(var(--bey-meter-at) * 100%);
+    width: 2px;
+    height: var(--gap-xs);
+    border-radius: var(--radius-pill);
+    background: var(--bey-meter-tick);
+    translate: -50% 0;
+}
+
+/* Arc. The number sits on the dial's centre. */
+.beyMeter--arc {
+    align-items: center;
+    width: var(--bey-meter-dial);
+    max-width: 100%;
+    text-align: center;
+}
+
+.beyMeter__dial {
+    position: relative;
+    width: 100%;
+    container-type: inline-size;
+}
+
+.beyMeter__plot {
+    display: block;
+    width: 100%;
+    overflow: visible;
+}
+
+.beyMeter__rail,
+.beyMeter__arc {
+    fill: none;
+    stroke-width: calc(var(--bey-meter-stroke) * 1px);
+    stroke-linecap: round;
+}
+
+.beyMeter__rail {
+    stroke: var(--fill-strong);
+}
+
+.beyMeter__arc {
+    stroke: var(--bey-meter-color);
+    stroke-dashoffset: calc((1 - var(--bey-meter)) * 100px);
+    transition: stroke var(--duration-medium) var(--ease-default);
+}
+
+/* A round cap would still draw a dot at zero. */
+.beyMeter__arc[data-empty] {
+    opacity: 0;
+}
+
+.beyMeter__plot .beyMeter__tick {
+    stroke: var(--bey-meter-tick);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.beyMeter__dial .beyMeter__value {
+    position: absolute;
+    top: 65.8%;
+    left: 50%;
+    max-width: 60%;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-foreground);
+    font-size: clamp(var(--text-control), 22cqi, 2.5rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    translate: -50% -50%;
+}
+
+/* In the opening at the foot of the dial. */
+.beyMeter__dial .beyMeter__sign {
+    position: absolute;
+    top: 91%;
+    left: 50%;
+    width: 13cqi;
+    height: 13cqi;
+    translate: -50% -50%;
+}
+
+.beyMeter--arc .beyMeter__label {
+    max-width: 100%;
+    color: var(--color-fg-secondary);
+    line-height: 1.25;
+}
+
+/* Reduce motion: the value jumps, a zone change still fades its colour. */
+html[data-reduce-motion] .beyMeter__fill {
+    transition: background-color var(--duration-reduced) var(--ease-default);
+}
+
+html[data-reduce-motion] .beyMeter__arc {
+    transition: stroke var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyMeter__fill {
+        transition: background-color var(--duration-reduced) var(--ease-default);
+    }
+
+    html:not([data-full-motion]) .beyMeter__arc {
+        transition: stroke var(--duration-reduced) var(--ease-default);
+    }
+}
+
+@media (forced-colors: active) {
+    .beyMeter__track {
+        border: 1px solid CanvasText;
+    }
+
+    .beyMeter__fill {
+        background: Highlight !important;
+    }
+
+    .beyMeter__rail {
+        stroke: GrayText !important;
+    }
+
+    .beyMeter__arc {
+        stroke: Highlight !important;
+    }
+
+    .beyMeter__glyph {
+        color: CanvasText !important;
+    }
+
+    .beyMeter__track .beyMeter__tick {
+        background: CanvasText !important;
+    }
+
+    .beyMeter__plot .beyMeter__tick {
+        stroke: CanvasText !important;
+    }
+}

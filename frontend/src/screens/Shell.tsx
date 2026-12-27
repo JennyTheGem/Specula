@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
+
+import { attempt } from "../actions";
+import DrawnIcon from "../components/beyond/icons/DrawnIcon";
+import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, terminal, users } from "../components/beyond/icons/plain";
+import { useMedia } from "../components/beyond/media/useBreakpoint";
+import AppShell from "../components/beyond/primitives/appShell";
+import Avatar from "../components/beyond/primitives/avatar";
+import Badge from "../components/beyond/primitives/badge";
+import Select from "../components/beyond/primitives/select";
+import Sidebar from "../components/beyond/primitives/sidebar";
+import LanguagePicker from "../components/LanguagePicker";
+import { signOut, useServer, useStore } from "../store";
+
+const NAV_SERVERS = 5;
+
+export default function Shell() {
+  const { t } = useTranslation();
+  const { id } = useParams();
+  const { pathname } = useLocation();
+  // A phone held sideways has no height for the rail.
+  const flat = useMedia("(max-height: 31rem)");
+  const navigate = useNavigate();
+  const navigation = useNavigationType();
+  const servers = useStore((s) => s.servers);
+  const server = useServer(id);
+  const base = `/servers/${server?.id}`;
+  const [unfolded, setUnfolded] = useState(false);
+  // Folded, the open server stays in sight.
+  const folds = servers.length > NAV_SERVERS;
+  const head = servers.slice(0, NAV_SERVERS);
+  const listed = !folds || unfolded ? servers : server && !head.includes(server) ? [...head.slice(0, -1), server] : head;
+
+  // A new page starts at its top. Back and forward keep the browser's place.
+  useEffect(() => {
+    if (navigation === "POP") return;
+    window.scrollTo(0, 0);
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>("main")?.focus();
+  }, [pathname, navigation]);
+
+  const sidebar = (
+    <Sidebar
+      value={pathname}
+      drawerBelow={flat ? 1025 : 641}
+      label={t("nav.label")}
+      storageKey="specula-nav"
+      defaultCollapsed
+      labels={{
+        collapse: t("shell.collapse"),
+        expand: t("shell.expand"),
+        resize: t("shell.resize"),
+        open: t("shell.menu"),
+        drawer: t("shell.drawer"),
+        shortcut: t("shell.shortcut"),
+      }}
+      header={
+        <span className="brand">
+          <img src="/specula.svg" alt="" width={24} height={24} />
+          Specula
+        </span>
+      }
+      footer={
+        <Sidebar.Group>
+          <Sidebar.Item value="/settings" icon={<DrawnIcon icon={settings} filled={pathname === "/settings"} />} asChild>
+            <Link to="/settings">{t("settings.title")}</Link>
+          </Sidebar.Item>
+          <Sidebar.Item icon={<DrawnIcon icon={logout} />} onSelect={() => void attempt(signOut)}>
+            {t("nav.signOut")}
+          </Sidebar.Item>
+        </Sidebar.Group>
+      }
+    >
+      <Sidebar.Group>
+        <Sidebar.Item value="/servers" icon={<DrawnIcon icon={serverIcon} filled={pathname === "/servers"} />} asChild>
+          <Link to="/servers">{t("nav.servers")}</Link>
+        </Sidebar.Item>
+        {listed.map(({ id: other, name, state }) => (
+          <Sidebar.Item
+            key={other}
+            className="navServer"
+            value={`server:${other}`}
+            data-open={other === server?.id || undefined}
+            icon={<Avatar name={name} shape="rounded" size="sm" status={state === "online" ? "online" : undefined} decorative />}
+            asChild
+          >
+            <Link to={`/servers/${other}`}>{name}</Link>
+          </Sidebar.Item>
+        ))}
+        {folds && (
+          <Sidebar.Item icon={<DrawnIcon icon={unfolded ? chevronUp : chevronDown} />} onSelect={() => setUnfolded(!unfolded)}>
+            {unfolded ? t("nav.fewer") : t("nav.more", { count: servers.length - NAV_SERVERS })}
+          </Sidebar.Item>
+        )}
+      </Sidebar.Group>
+      {server && (
+        <Sidebar.Group label={server.name}>
+          <Sidebar.Item value={base} icon={<DrawnIcon icon={grid} filled={pathname === base} />} asChild>
+            <Link to={base}>{t("nav.overview")}</Link>
+          </Sidebar.Item>
+          <Sidebar.Item value={`${base}/console`} icon={<DrawnIcon icon={terminal} filled={pathname === `${base}/console`} />} asChild>
+            <Link to={`${base}/console`}>{t("nav.console")}</Link>
+          </Sidebar.Item>
+          <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={pathname === `${base}/players`} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
+            <Link to={`${base}/players`}>{t("nav.players")}</Link>
+          </Sidebar.Item>
+        </Sidebar.Group>
+      )}
+    </Sidebar>
+  );
+
+  return (
+    <AppShell
+      sidebar={sidebar}
+      labels={{ skip: t("shell.skip"), menu: t("shell.menu") }}
+      header={
+        <>
+          <img className="barLogo" src="/specula.svg" alt="" width={24} height={24} />
+          {server && (
+            <Select
+              label={t("nav.pickServer")}
+              value={server.id}
+              options={servers.map(({ id: value, name, state }) => ({ value, label: name, hint: t(`state.${state}`) }))}
+              // The same page of the other server.
+              onValueChange={(next) => void navigate(pathname.replace(base, `/servers/${next}`))}
+            />
+          )}
+          <span className="headerEnd">
+            <Badge variant="outline">{t("nav.sample")}</Badge>
+            <LanguagePicker />
+          </span>
+        </>
+      }
+    >
+      <Outlet />
+    </AppShell>
+  );
+}

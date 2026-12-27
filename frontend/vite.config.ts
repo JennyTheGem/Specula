@@ -1,0 +1,14 @@
+import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
+
+export default defineConfig(({ mode }) => {
+  const { PORT = "8080" } = loadEnv(mode, "..", "PORT");
+  return {
+    plugins: [react()],
+    // One chunk, served from the user's own machine.
+    build: { chunkSizeWarningLimit: 900 },
+    server: { port: 5700, proxy: { "/api": `http://127.0.0.1:${PORT}` } },
+    test: { name: "frontend", environment: "jsdom", exclude: [...configDefaults.exclude, "**/.claude/**"] },
+  };
+});

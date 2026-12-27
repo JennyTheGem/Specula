@@ -1,0 +1,210 @@
+.beyBadge {
+    /* The tone paints the dot, the edge and a light tint. The text stays the foreground.
+       The tint is mixed into the page colour, so it stays solid over glass or images. */
+    --bey-badge-tone: var(--color-fg-secondary);
+    --bey-badge-fill: color-mix(in srgb, var(--bey-badge-tone) 14%, var(--color-background));
+    --bey-badge-fg: var(--color-foreground);
+    --bey-badge-edge: color-mix(in srgb, var(--bey-badge-tone) 40%, transparent);
+    --bey-badge-dot: var(--bey-badge-tone);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-xs);
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: var(--padding-2xs) var(--padding-sm);
+    border: 1px solid var(--bey-badge-edge);
+    border-radius: var(--radius-pill);
+    background-color: var(--bey-badge-fill);
+    color: var(--bey-badge-fg);
+    font-size: var(--text-control);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.4;
+    white-space: nowrap;
+    vertical-align: middle;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default),
+                color var(--duration-fast) var(--ease-default);
+}
+
+.beyBadge--sm {
+    padding: 0 var(--padding-xs);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+.beyBadge--neutral { --bey-badge-fill: color-mix(in srgb, var(--color-foreground) 9%, var(--color-background)); }
+.beyBadge--success { --bey-badge-tone: var(--color-success); }
+.beyBadge--warning { --bey-badge-tone: var(--color-warning); }
+.beyBadge--danger  { --bey-badge-tone: var(--color-danger); }
+
+/* Solid, so it reads as the loud one. */
+.beyBadge--accent {
+    --bey-badge-tone: var(--color-accent-strong);
+    --bey-badge-fill: var(--color-accent-strong);
+    --bey-badge-fg: var(--color-on-accent);
+    --icon-brightness: var(--icon-on-accent);
+    --bey-badge-dot: var(--bey-badge-fg);
+}
+
+/* The tone fills the badge and the text takes the solid surface colour, near black or near white by theme. */
+.beyBadge--solid:not(.beyBadge--accent) {
+    --bey-badge-fill: var(--bey-badge-tone);
+    --bey-badge-fg: var(--color-ui-solid);
+    --bey-badge-edge: transparent;
+    --bey-badge-dot: var(--bey-badge-fg);
+}
+
+.beyBadge--solid.beyBadge--neutral { --bey-badge-fill: var(--color-foreground); }
+
+/* The danger button's own fill and text. */
+.beyBadge--solid.beyBadge--danger {
+    --bey-badge-fill: var(--color-danger-solid);
+    --bey-badge-fg: var(--color-foreground);
+}
+
+.beyBadge--outline {
+    --bey-badge-fill: transparent;
+    --bey-badge-fg: var(--color-foreground);
+    --bey-badge-edge: color-mix(in srgb, var(--bey-badge-tone) 75%, transparent);
+    --bey-badge-dot: var(--bey-badge-tone);
+}
+
+.beyBadge--outline.beyBadge--accent { --bey-badge-tone: var(--color-accent-solid); }
+
+/* One digit makes a circle: at least as wide as it is tall, a line plus the padding and the edge. */
+.beyBadge--count {
+    --bey-badge-pad: var(--padding-2xs);
+
+    /* Holds the screen reader text, which could stretch the page from inside a scroller. */
+    position: relative;
+    justify-content: center;
+    min-width: calc(1.4em + 2 * var(--bey-badge-pad) + 2px);
+    padding-inline: var(--padding-xs);
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.beyBadge--count.beyBadge--sm { --bey-badge-pad: 0px; }
+
+.beyBadge__dot {
+    width: 0.5em;
+    height: 0.5em;
+    flex-shrink: 0;
+    border-radius: var(--radius-circle);
+    background-color: var(--bey-badge-dot);
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.beyBadge__dot--pulse {
+    animation: beyBadgePulse calc(var(--duration-very-slow) * 4) var(--ease-default) infinite;
+}
+
+@keyframes beyBadgePulse {
+    50% { opacity: 0.35; }
+}
+
+.beyBadge__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.beyBadge__icon > * {
+    width: 1.1em;
+    height: 1.1em;
+}
+
+/* Hugs its child, so the badge's percentages follow the child's size and nothing around it moves. */
+.beyBadgeAnchor {
+    /* How far in from the box's corner the badge's centre sits. A square's corner is rounded a little. */
+    --bey-badge-inset: calc(var(--radius-sm) * 0.3);
+    /* Parts the badge from what it sits on. Set it to the surface behind the child, such as a card's. */
+    --bey-badge-ring-color: var(--color-background);
+
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: fit-content;
+    height: fit-content;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+/* Where a circle's edge crosses the diagonal: half of 1 minus the cosine of 45 degrees. */
+.beyBadgeAnchor[data-shape="circle"] {
+    --bey-badge-inset: 14.65%;
+}
+
+/* A point on the child's edge. The badge centres on it and spills out evenly, whatever its width. */
+.beyBadgeAnchor__spot {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.beyBadgeAnchor[data-corner^="top"] > .beyBadgeAnchor__spot { top: var(--bey-badge-inset); }
+.beyBadgeAnchor[data-corner^="bottom"] > .beyBadgeAnchor__spot { bottom: var(--bey-badge-inset); }
+.beyBadgeAnchor[data-corner$="end"] > .beyBadgeAnchor__spot { inset-inline-end: var(--bey-badge-inset); }
+.beyBadgeAnchor[data-corner$="start"] > .beyBadgeAnchor__spot { inset-inline-start: var(--bey-badge-inset); }
+
+/* The spot has no width, so the badge may not size itself against it. */
+.beyBadgeAnchor__spot > .beyBadge {
+    flex-shrink: 0;
+    max-width: none;
+    outline: 2px solid var(--bey-badge-ring-color);
+}
+
+/* Over a child an outline badge needs a ground of its own. */
+.beyBadgeAnchor__spot > .beyBadge--outline { --bey-badge-fill: var(--bey-badge-ring-color); }
+
+/* Only the dot. */
+.beyBadge--bare {
+    --bey-badge-dot: var(--bey-badge-tone);
+
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 1.25rem;
+}
+
+/* An endless pulse is never a short fade, so it stops outright. Tone changes still fade, briefly. */
+html[data-reduce-motion] .beyBadge__dot--pulse {
+    animation: none;
+}
+
+html[data-reduce-motion] .beyBadge,
+html[data-reduce-motion] .beyBadge__dot {
+    transition: background-color var(--duration-reduced) var(--ease-default),
+                border-color var(--duration-reduced) var(--ease-default),
+                color var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyBadge__dot--pulse {
+        animation: none;
+    }
+
+    html:not([data-full-motion]) .beyBadge,
+    html:not([data-full-motion]) .beyBadge__dot {
+        transition: background-color var(--duration-reduced) var(--ease-default),
+                    border-color var(--duration-reduced) var(--ease-default),
+                    color var(--duration-reduced) var(--ease-default);
+    }
+}
+
+/* Forced colours strip the fill, so the dot is painted in the text colour. Matches the accent dot's weight. */
+@media (forced-colors: active) {
+    .beyBadge .beyBadge__dot {
+        background-color: CanvasText;
+    }
+
+    .beyBadgeAnchor__spot > .beyBadge {
+        outline-color: Canvas;
+    }
+}

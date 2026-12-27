@@ -1,0 +1,1244 @@
+/* physical-file: the value axis is placed by pointer x and data position. */
+/* Geometry a theme can tune: the hit strip, the rail and fill lines, the thumb, and a vertical slider's length. Each look sets its own. */
+.beySlider {
+    --bey-slider-track: 18px;
+    --bey-slider-rail: 6px;
+    --bey-slider-fill: 8px;
+    --bey-slider-thumb-width: 12px;
+    --bey-slider-thumb-height: 12px;
+    --bey-slider-length: 160px;
+
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-inline: var(--padding-xs);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    user-select: none;
+}
+
+.beySlider__track {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: var(--bey-slider-track);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+    /* The page still scrolls across the track; the slider waits to see which way a touch goes. */
+    touch-action: pan-y pinch-zoom;
+}
+
+/* Fills the track and lays its parts out the same way. useStretch writes --bey-slider-band, the
+   scale along the track while a drag pulls past an end, and --bey-slider-anchor, the end held still. */
+.beySlider__band {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    scale: var(--bey-slider-band, 1) 1;
+    transform-origin: var(--bey-slider-anchor, center);
+}
+
+.beySlider__rail,
+.beySlider__fill {
+    position: absolute;
+    border-radius: var(--radius-pill);
+    transition: scale var(--duration-fast) var(--ease-out);
+}
+
+/* Drawn at the grown size and scaled down at rest, so growing never relays out. */
+.beySlider__rail {
+    inset-inline: 0;
+    height: var(--bey-slider-rail);
+    scale: 1 0.67;
+    background: var(--color-track);
+}
+
+.beySlider__fill {
+    left: var(--bey-slider-from, 0%);
+    width: calc(var(--bey-slider-at) - var(--bey-slider-from, 0%));
+    height: var(--bey-slider-fill);
+    scale: 1 0.75;
+    background: var(--color-foreground);
+    pointer-events: none;
+}
+
+.beySlider__thumb {
+    position: absolute;
+    width: var(--bey-slider-thumb-width);
+    height: var(--bey-slider-thumb-height);
+    left: var(--bey-slider-at);
+    border-radius: var(--radius-circle);
+    background: var(--color-foreground);
+    pointer-events: none;
+    translate: -50% 0;
+    scale: 0;
+    /* No overshoot: a hover throws nothing. */
+    transition: scale var(--duration-fast) var(--ease-out);
+}
+
+/* Hover, a press, a drag or keyboard focus grow the track and show the thumb. The :has() adds no weight, so the drag rules below still win. */
+.beySlider:is(:focus-visible, .beySlider--dragging, :where(:has(.beySlider__thumb:focus-visible))) :is(.beySlider__rail, .beySlider__fill),
+.beySlider:not(.deactive, .beySlider--readonly, .beySlider--busy) .beySlider__track:active :is(.beySlider__rail, .beySlider__fill) {
+    scale: none;
+}
+
+.beySlider:is(:focus-visible, .beySlider--dragging, :where(:has(.beySlider__thumb:focus-visible))) .beySlider__thumb,
+.beySlider:not(.deactive, .beySlider--readonly, .beySlider--busy) .beySlider__track:active .beySlider__thumb {
+    scale: 1;
+}
+
+@media (hover: hover) {
+    .beySlider:not(.deactive, .beySlider--readonly) .beySlider__track:hover :is(.beySlider__rail, .beySlider__fill) {
+        scale: none;
+    }
+
+    .beySlider:not(.deactive, .beySlider--readonly) .beySlider__track:hover .beySlider__thumb {
+        scale: 1;
+    }
+}
+
+/* Classic: a thicker track that never grows, and a thumb that always shows. */
+.beySlider--classic {
+    --bey-slider-fill: var(--bey-slider-rail);
+    --bey-slider-thumb-width: 16px;
+    --bey-slider-thumb-height: 16px;
+}
+
+.beySlider--classic :is(.beySlider__rail, .beySlider__fill) {
+    scale: none;
+}
+
+.beySlider--classic .beySlider__thumb {
+    box-shadow: var(--shadow-sm);
+    scale: 1;
+}
+
+.beySlider--classic:not(.deactive, .beySlider--readonly, .beySlider--busy) .beySlider__track:active .beySlider__thumb {
+    scale: 1.1;
+}
+
+@media (hover: hover) {
+    .beySlider--classic:not(.deactive, .beySlider--readonly) .beySlider__track:hover .beySlider__thumb {
+        scale: 1.1;
+    }
+}
+
+/* A drag outranks hover, which stays on the whole time a mouse drags. */
+.beySlider.beySlider--dragging:not(.deactive, .beySlider--readonly) .beySlider__track .beySlider__thumb {
+    scale: 1.2;
+}
+
+/* Timeline: a media scrubber. Rail and fill are one line that thickens under the pointer, and an upright oval thumb shows on hover, focus and drag. */
+.beySlider--timeline {
+    --bey-slider-rail: 8px;
+    --bey-slider-fill: 8px;
+    --bey-slider-thumb-width: 10px;
+    --bey-slider-thumb-height: 12px;
+}
+
+/* The rest scale is a :where() rule, so hover, focus and drag still grow it, vertical too. */
+:where(.beySlider--timeline) :is(.beySlider__rail, .beySlider__fill) {
+    scale: 1 0.75;
+}
+
+.beySlider--timeline.beySlider--dragging:not(.deactive, .beySlider--readonly) .beySlider__track .beySlider__thumb {
+    scale: 1.15;
+}
+
+/* Buffered: a copy of the rail clipped to the value, so it takes every look's shape and grows with it. */
+.beySlider .beySlider__rail.beySlider__buffer {
+    background: color-mix(in srgb, var(--color-foreground) 35%, transparent);
+    clip-path: inset(0 calc(100% - var(--bey-slider-buffer)) 0 0 round var(--radius-pill));
+    pointer-events: none;
+}
+
+.beySlider--vertical .beySlider__rail.beySlider__buffer {
+    clip-path: inset(calc(100% - var(--bey-slider-buffer)) 0 0 0 round var(--radius-pill));
+}
+
+:is(.beySlider--gradient, .beySlider--inset) .beySlider__buffer {
+    display: none;
+}
+
+/* Bar: a tall pill and no thumb. The fill is a full copy of the rail clipped to the value, so its ends stay round at any value. */
+.beySlider--bar {
+    --bey-slider-track: 28px;
+}
+
+.beySlider--bar :is(.beySlider__rail, .beySlider__fill) {
+    inset: 0;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    scale: none;
+}
+
+.beySlider--bar .beySlider__fill {
+    clip-path: inset(0 calc(100% - var(--bey-slider-at)) 0 var(--bey-slider-from, 0%));
+}
+
+/* Inset: one quiet pill, the track spans all of it with the label and the value on top, and a bright slim thumb.
+   The margin lines it up with the other looks' tracks. The track is out of flow, so the height is set here. */
+.beySlider--inset {
+    --bey-slider-pill: 32px;
+    --bey-slider-thumb-width: 4px;
+    --bey-slider-thumb-height: 60%;
+    position: relative;
+    min-height: calc(var(--bey-slider-pill) + var(--bey-slider-ticks, 0px));
+    isolation: isolate;
+    width: calc(100% - 2 * var(--padding-xs));
+    margin-inline: var(--padding-xs);
+    gap: var(--gap-md);
+    padding-inline: var(--padding-md);
+    border-radius: var(--radius-pill);
+}
+
+/* Drawn behind at the track's height, so tick labels below never stretch the pill or its rings.
+   The tint lies over the page colour, so nothing behind shows through. */
+.beySlider--inset::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: -1;
+    box-sizing: border-box;
+    height: var(--bey-slider-pill);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(var(--fill-subtle-hover), var(--fill-subtle-hover)), var(--color-background);
+    box-shadow: var(--bey-slider-ring, none);
+}
+
+/* The pill stretches as one, label and value with it, so the fill never leaves it. */
+.beySlider--inset {
+    scale: var(--bey-slider-band, 1) 1;
+    transform-origin: var(--bey-slider-anchor, center);
+}
+
+.beySlider--inset .beySlider__band {
+    scale: none;
+}
+
+.beySlider--inset .beySlider__track {
+    position: absolute;
+    inset-inline: var(--padding-xs);
+    top: 0;
+    height: var(--bey-slider-pill);
+}
+
+/* Cuts the fill and the thumb to the pill, which is wider than the track. */
+.beySlider__pill {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    clip-path: inset(0 calc(-1 * var(--padding-xs)) round var(--radius-pill));
+}
+
+/* The pill is the rail. The fill runs from the pill's start to the thumb, under the label and the value; the tint lies over the page colour. */
+.beySlider--inset .beySlider__rail {
+    display: none;
+}
+
+.beySlider--inset .beySlider__fill {
+    inset-block: 0;
+    left: calc(-1 * var(--padding-xs));
+    right: calc(100% - var(--bey-slider-at));
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: linear-gradient(var(--fill-strong), var(--fill-strong)), var(--color-background);
+    scale: none;
+}
+
+.beySlider--accent.beySlider--inset .beySlider__fill {
+    background: linear-gradient(var(--color-accent), var(--color-accent)), var(--color-background);
+}
+
+/* Above the fill that passes behind them; a press on them lands on the track. */
+.beySlider--inset :is(.beySlider__insetLabel, .beySlider__icon, .beySlider__value) {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.beySlider--inset .beySlider__thumb {
+    border-radius: var(--radius-pill);
+    scale: 1;
+}
+
+.beySlider--inset:not(.deactive, .beySlider--readonly, .beySlider--busy) .beySlider__track:active .beySlider__thumb,
+.beySlider--inset.beySlider--dragging:not(.deactive, .beySlider--readonly) .beySlider__track .beySlider__thumb {
+    scale: 1 1.15;
+}
+
+@media (hover: hover) {
+    .beySlider--inset:not(.deactive, .beySlider--readonly) .beySlider__track:hover .beySlider__thumb {
+        scale: 1 1.15;
+    }
+}
+
+.beySlider__insetLabel {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    color: var(--color-fg-secondary);
+    font-size: var(--text-control);
+    /* Tall enough that the clip keeps descenders. */
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.beySlider--inset .beySlider__value {
+    margin-inline-start: auto;
+    color: var(--color-foreground);
+    font-weight: 600;
+}
+
+/* The glyph sits on a disc of the page colour, the ground its colours are checked on. A spread, not padding, so a status never resizes the box. */
+.beySlider--inset .beySlider__mark {
+    border-radius: var(--radius-circle);
+    background: var(--color-background);
+    box-shadow: 0 0 0 var(--padding-2xs) var(--color-background);
+}
+
+/* Read only dashes the pill's edge. */
+.beySlider--inset.beySlider--readonly::before {
+    border-style: dashed;
+    border-color: var(--color-fg-secondary);
+}
+
+.beySlider__barIcon {
+    position: absolute;
+    inset-block: 0;
+    left: var(--padding-sm);
+    display: grid;
+    place-items: center;
+    color: var(--color-foreground);
+    font-size: var(--text-base);
+}
+
+.beySlider__fill > .beySlider__barIcon {
+    color: var(--color-background);
+}
+
+.beySlider__icon {
+    display: grid;
+    flex-shrink: 0;
+    color: var(--color-fg-secondary);
+    font-size: var(--text-base);
+}
+
+.beySlider--accent :is(.beySlider__fill, .beySlider__thumb) {
+    background: var(--color-accent-solid);
+}
+
+/* Accent and the grey rail are too close to sit side by side, so a gap parts them and each meets only the page. Past the thumb on the variants that have one. */
+.beySlider--accent {
+    --bey-slider-part: 9px;
+}
+
+.beySlider--accent.beySlider--classic {
+    --bey-slider-part: 11px;
+}
+
+.beySlider--accent.beySlider--bar {
+    --bey-slider-part: 3px;
+}
+
+.beySlider--accent .beySlider__rail {
+    clip-path: inset(0 0 0 calc(var(--bey-slider-at) + var(--bey-slider-part)) round var(--radius-pill));
+}
+
+.beySlider--accent .beySlider__fill > .beySlider__barIcon {
+    --icon-brightness: var(--icon-on-accent);
+    color: var(--color-on-accent);
+}
+
+/* Ticks hang under the track. Every child keeps the same room below, so the value stays level with the rail. */
+.beySlider--ticks,
+.beySliderEdit:has(> .beySlider--ticks) {
+    --bey-slider-ticks: 10px;
+}
+
+/* Ticks are guides, the fill and thumb carry the value, so their ink is mixed down. Labels keep full text contrast. */
+.beySlider--ticks {
+    --bey-slider-tick-ink: 45%;
+}
+
+.beySlider--labels,
+.beySliderEdit:has(> .beySlider--labels) {
+    --bey-slider-ticks: calc(14px + var(--text-control));
+}
+
+.beySlider--ticks > *,
+.beySliderEdit:has(> .beySlider--ticks) > .beySlider__valueBox {
+    margin-bottom: var(--bey-slider-ticks);
+}
+
+.beySlider__ticks {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% + 6px);
+    pointer-events: none;
+}
+
+.beySlider--classic .beySlider__ticks {
+    top: calc(50% + 10px);
+}
+
+:is(.beySlider--bar, .beySlider--inset) .beySlider__ticks {
+    top: calc(100% + 4px);
+}
+
+.beySlider__tick {
+    position: absolute;
+    top: 0;
+    left: var(--bey-slider-tick);
+    width: 2px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-track) var(--bey-slider-tick-ink), transparent);
+    translate: -50% 0;
+}
+
+.beySlider__tick--on {
+    background: color-mix(in srgb, var(--color-foreground) var(--bey-slider-tick-ink), transparent);
+}
+
+.beySlider--accent .beySlider__tick--on {
+    background: color-mix(in srgb, var(--color-accent-solid) var(--bey-slider-tick-ink), transparent);
+}
+
+.beySlider__tickLabel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    color: var(--color-fg-secondary);
+    font-size: var(--text-control);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    translate: -50% 0;
+}
+
+/* On the track: short lines across the rail's middle, only labels need room below. */
+.beySlider--ticks.beySlider--onTrack,
+.beySliderEdit:has(> .beySlider--ticks.beySlider--onTrack) {
+    --bey-slider-ticks: 0px;
+}
+
+.beySlider--labels.beySlider--onTrack,
+.beySliderEdit:has(> .beySlider--labels.beySlider--onTrack) {
+    --bey-slider-ticks: calc(6px + var(--text-control));
+}
+
+/* The line's height, its scale at rest (the minimal rail grows on hover) and the label's drop from the centre. */
+.beySlider--onTrack {
+    --bey-slider-line: 6px;
+    --bey-slider-rest: 0.67;
+    --bey-slider-label: 7px;
+}
+
+.beySlider--onTrack.beySlider--timeline {
+    --bey-slider-line: 8px;
+    --bey-slider-rest: 0.75;
+}
+
+.beySlider--onTrack.beySlider--classic {
+    --bey-slider-rest: 1;
+    --bey-slider-label: 11px;
+}
+
+/* About a third of the bar: a short guide in its middle, not a divider. */
+.beySlider--onTrack.beySlider--bar {
+    --bey-slider-line: 10px;
+    --bey-slider-rest: 1;
+    --bey-slider-label: 17px;
+}
+
+.beySlider--onTrack.beySlider--inset {
+    --bey-slider-line: 10px;
+    --bey-slider-rest: 1;
+    --bey-slider-label: 19px;
+}
+
+.beySlider--onTrack .beySlider__ticks {
+    top: 50%;
+}
+
+/* The tick is a point on the rail's centre line, its line a pseudo element, so scaling it never squashes the label. */
+.beySlider--onTrack .beySlider__tick {
+    width: 0;
+    height: 0;
+    background: none;
+    translate: none;
+}
+
+.beySlider--onTrack .beySlider__tick::before {
+    content: "";
+    position: absolute;
+    width: 2px;
+    height: var(--bey-slider-line);
+    background: color-mix(in srgb, var(--color-foreground) var(--bey-slider-tick-ink), transparent);
+    transform: translate(-50%, -50%) scaleY(var(--bey-slider-rest));
+    transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.beySlider--onTrack:is(:focus-visible, .beySlider--dragging, :where(:has(.beySlider__thumb:focus-visible))) .beySlider__tick::before,
+.beySlider--onTrack:not(.deactive, .beySlider--readonly, .beySlider--busy) .beySlider__track:active .beySlider__tick::before {
+    transform: translate(-50%, -50%);
+}
+
+@media (hover: hover) {
+    .beySlider--onTrack:not(.deactive, .beySlider--readonly) .beySlider__track:hover .beySlider__tick::before {
+        transform: translate(-50%, -50%);
+    }
+}
+
+/* A line at either end only cuts the rail's round cap; its label stays. */
+.beySlider--onTrack .beySlider__tick--end::before {
+    content: none;
+}
+
+/* Ticks the value has passed hide under the fill, so only the road ahead is marked. */
+.beySlider--onTrack .beySlider__tick--on::before {
+    content: none;
+}
+
+.beySlider--onTrack .beySlider__tickLabel {
+    top: var(--bey-slider-label);
+}
+
+/* Vertical: the track stands up, the icon above it, the value below and the ticks to its right. A height on the slider sets its length.
+   The rest scales are :where() rules, so classic, bar and the hover rules still override them. */
+.beySlider--vertical {
+    flex-direction: column;
+    width: auto;
+    height: var(--bey-slider-length);
+    padding: var(--padding-xs);
+}
+
+.beySlider.beySlider--vertical .beySlider__track {
+    touch-action: pan-x pinch-zoom;
+    flex-direction: column;
+    flex: 1;
+    width: var(--bey-slider-track);
+    height: auto;
+    min-height: 0;
+}
+
+.beySlider--vertical .beySlider__band {
+    flex-direction: column;
+    scale: 1 var(--bey-slider-band, 1);
+}
+
+.beySlider--vertical .beySlider__rail {
+    inset: 0 auto;
+    width: var(--bey-slider-rail);
+    height: auto;
+}
+
+.beySlider--vertical .beySlider__fill {
+    inset: auto;
+    bottom: var(--bey-slider-from, 0%);
+    width: var(--bey-slider-fill);
+    height: calc(var(--bey-slider-at) - var(--bey-slider-from, 0%));
+}
+
+:where(.beySlider--vertical) .beySlider__rail {
+    scale: 0.67 1;
+}
+
+:where(.beySlider--vertical) .beySlider__fill {
+    scale: 0.75 1;
+}
+
+:where(.beySlider--vertical.beySlider--timeline) :is(.beySlider__rail, .beySlider__fill) {
+    scale: 0.75 1;
+}
+
+.beySlider--vertical.beySlider--bar :is(.beySlider__rail, .beySlider__fill) {
+    inset: 0;
+    width: auto;
+    height: auto;
+}
+
+.beySlider--vertical.beySlider--bar .beySlider__fill {
+    clip-path: inset(calc(100% - var(--bey-slider-at)) 0 var(--bey-slider-from, 0%) 0);
+}
+
+.beySlider--vertical .beySlider__thumb {
+    left: auto;
+    bottom: var(--bey-slider-at);
+    translate: 0 50%;
+}
+
+.beySlider--vertical .beySlider__barIcon {
+    inset: auto 0 var(--padding-sm);
+}
+
+.beySlider--accent.beySlider--vertical .beySlider__rail {
+    clip-path: inset(0 0 calc(var(--bey-slider-at) + var(--bey-slider-part)) 0 round var(--radius-pill));
+}
+
+.beySlider--vertical .beySlider__text {
+    justify-self: center;
+    text-align: center;
+}
+
+/* Ticks hang to the right, so the room they need is padding on that side, sized to the longest label. */
+.beySlider--vertical.beySlider--ticks > * {
+    margin-bottom: 0;
+}
+
+/* The edit wrapper reads the same room, to centre the value over the track. */
+.beySlider--vertical.beySlider--ticks,
+.beySliderEdit:has(> .beySlider--vertical.beySlider--ticks) {
+    --bey-slider-side: 10px;
+}
+
+.beySlider--vertical.beySlider--ticks {
+    padding-right: calc(var(--padding-xs) + var(--bey-slider-side));
+}
+
+.beySlider--vertical.beySlider--labels,
+.beySliderEdit:has(> .beySlider--vertical.beySlider--labels) {
+    --bey-slider-side: calc(14px + var(--bey-slider-room, 0) * 1ch);
+}
+
+.beySlider--vertical.beySlider--onTrack,
+.beySliderEdit:has(> .beySlider--vertical.beySlider--onTrack) {
+    --bey-slider-side: 0px;
+}
+
+.beySlider--vertical.beySlider--labels.beySlider--onTrack,
+.beySliderEdit:has(> .beySlider--vertical.beySlider--labels.beySlider--onTrack) {
+    --bey-slider-side: calc(8px + var(--bey-slider-room, 0) * 1ch);
+}
+
+.beySlider--vertical .beySlider__ticks {
+    inset: 0 auto;
+    left: calc(50% + 6px);
+}
+
+.beySlider--vertical.beySlider--classic .beySlider__ticks {
+    left: calc(50% + 10px);
+}
+
+.beySlider--vertical.beySlider--bar .beySlider__ticks {
+    left: calc(100% + 4px);
+}
+
+.beySlider--vertical .beySlider__tick {
+    top: auto;
+    left: 0;
+    bottom: var(--bey-slider-tick);
+    width: 5px;
+    height: 2px;
+    translate: 0 50%;
+}
+
+.beySlider--vertical .beySlider__tickLabel {
+    top: 50%;
+    left: calc(100% + 4px);
+    translate: 0 -50%;
+}
+
+.beySlider--vertical.beySlider--onTrack .beySlider__ticks {
+    left: 50%;
+}
+
+.beySlider--vertical.beySlider--onTrack .beySlider__tick {
+    width: 0;
+    height: 0;
+    translate: none;
+}
+
+:where(.beySlider--vertical).beySlider--onTrack .beySlider__tick::before {
+    width: var(--bey-slider-line);
+    height: 2px;
+    transform: translate(-50%, -50%) scaleX(var(--bey-slider-rest));
+}
+
+.beySlider--vertical.beySlider--onTrack .beySlider__tickLabel {
+    top: 0;
+    left: var(--bey-slider-label);
+}
+
+/* The value and the status mark share one cell, so a status never resizes the box. */
+.beySlider__value {
+    display: grid;
+    flex-shrink: 0;
+    min-width: 1.2em;
+    color: var(--color-fg-secondary);
+    font-size: var(--text-control);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+/* Pushed along by a stretch at their end, so the track never covers them. */
+.beySlider:not(.beySlider--inset) > .beySlider__value,
+.beySliderEdit > .beySlider__valueBox {
+    translate: var(--bey-slider-push-max, 0px) 0;
+}
+
+.beySlider:not(.beySlider--inset) > .beySlider__icon {
+    translate: calc(-1 * var(--bey-slider-push-min, 0px)) 0;
+}
+
+/* Right to left the row turns round but the track does not, so the value sits at the min end and the icon at the max end. */
+.beySlider:not(.beySlider--inset, .beySlider--vertical):dir(rtl) > .beySlider__value,
+.beySliderEdit:dir(rtl):not(:has(> .beySlider--vertical)) > .beySlider__valueBox {
+    translate: calc(-1 * var(--bey-slider-push-min, 0px)) 0;
+}
+
+.beySlider:not(.beySlider--inset, .beySlider--vertical):dir(rtl) > .beySlider__icon {
+    translate: var(--bey-slider-push-max, 0px) 0;
+}
+
+.beySlider.beySlider--vertical > .beySlider__value,
+.beySliderEdit:has(> .beySlider--vertical) > .beySlider__valueBox {
+    translate: 0 var(--bey-slider-push-min, 0px);
+}
+
+.beySlider.beySlider--vertical > .beySlider__icon {
+    translate: 0 calc(-1 * var(--bey-slider-push-max, 0px));
+}
+
+.beySlider__value > * {
+    grid-area: 1 / 1;
+}
+
+/* Reserves the widest value, so a longer number never pushes the track. */
+.beySlider__widest {
+    visibility: hidden;
+    min-width: 3ch;
+    white-space: pre;
+}
+
+.beySlider__text {
+    justify-self: end;
+    min-width: 3ch;
+    text-align: end;
+    white-space: pre;
+    transition: opacity var(--duration-fast) var(--ease-default);
+}
+
+.beySlider[data-bey-status] .beySlider__text {
+    opacity: 0;
+}
+
+.beySlider__mark {
+    place-self: center;
+    display: grid;
+}
+
+.beySlider__mark > svg,
+.beySlider__mark > .beySpinner {
+    width: 1.2em;
+    height: 1.2em;
+    color: var(--bey-status);
+}
+
+/* An editable value lies over the slider's value slot, so the track is as long as without it. Sized and set like the slider alone. */
+.beySliderEdit {
+    --bey-slider-length: 160px;
+
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    font-family: inherit;
+}
+
+.beySliderEdit > * {
+    grid-area: 1 / 1;
+}
+
+/* On the slot: at its end edge, centred across like it. The inset pill pads its end more. */
+.beySliderEdit > .beySlider__valueBox {
+    justify-self: end;
+    align-self: center;
+    margin-inline-end: var(--padding-xs);
+}
+
+.beySliderEdit:has(> .beySlider--inset) > .beySlider__valueBox {
+    margin-inline-end: calc(var(--padding-xs) + var(--padding-md));
+}
+
+/* Vertical, the slot is at the bottom, centred over the track, left of the tick room. */
+.beySliderEdit:has(> .beySlider--vertical) {
+    width: auto;
+    height: var(--bey-slider-length);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.beySliderEdit > .beySlider--vertical {
+    height: auto;
+    min-height: 0;
+}
+
+.beySliderEdit:has(> .beySlider--vertical) > .beySlider__valueBox {
+    justify-self: center;
+    align-self: end;
+    margin: 0 var(--bey-slider-side, 0px) var(--padding-xs) 0;
+}
+
+/* Only the hidden sizer takes room, the slot's own size. The button and the field reach past it by their padding, so neither moves the track. */
+.beySlider__valueBox {
+    position: relative;
+    display: inline-grid;
+}
+
+.beySlider__sizer {
+    visibility: hidden;
+    min-width: max(1.2em, 3ch);
+    font-size: var(--text-control);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: pre;
+}
+
+.beySlider__edit,
+.beySlider__input {
+    position: absolute;
+    inset: calc(-1 * var(--padding-xs)) calc(-1 * var(--padding-xs) - 1px);
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0 var(--padding-xs);
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    font: inherit;
+    font-size: var(--text-control);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: end;
+}
+
+/* The inset value is bold on the pill, so its sizer and button are too. */
+.beySliderEdit:has(> .beySlider--inset) :is(.beySlider__sizer, .beySlider__edit, .beySlider__input) {
+    font-weight: 600;
+}
+
+.beySliderEdit:has(> .beySlider--inset) .beySlider__edit {
+    color: var(--color-foreground);
+}
+
+.beySlider__edit {
+    background: none;
+    color: var(--color-fg-secondary);
+    cursor: text;
+    transition: background-color var(--duration-fast) var(--ease-default), color var(--duration-fast) var(--ease-default);
+}
+
+/* A status shows its glyph in the slot underneath, so the value steps aside. Opacity, which forced colours keep. */
+.beySliderEdit:has(> .beySlider[data-bey-status]) .beySlider__editText {
+    opacity: 0;
+}
+
+@media (hover: hover) {
+    .beySlider__edit:not(:disabled, [aria-disabled="true"]):hover {
+        background: var(--fill-subtle-hover);
+        color: var(--color-foreground);
+    }
+}
+
+.beySlider__edit:is(:disabled, [aria-disabled="true"]) {
+    cursor: default;
+}
+
+/* The same box as the button, so opening it moves nothing. */
+.beySlider__input {
+    border-color: var(--color-border-subtle-hover);
+    background: var(--fill-subtle);
+    color: var(--color-foreground);
+}
+
+.beySlider__edit:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+/* The open field is small, so its edge turns focus colour and doubles, rather than a ring around an edge. */
+.beySlider__input:focus-visible {
+    outline: none;
+    border-color: var(--color-focus-ring);
+    box-shadow: 0 0 0 1px var(--color-focus-ring);
+}
+
+/* A 44px target that grows from the end, over the slot, never into the layout. */
+@media (pointer: coarse) {
+    .beySlider__edit,
+    .beySlider__input {
+        inset-block: 50% auto;
+        inset-inline-start: auto;
+        width: max(44px, 100% + 2 * var(--padding-xs) + 2px);
+        height: 44px;
+        translate: 0 -50%;
+    }
+
+    .beySliderEdit:has(> .beySlider--vertical) :is(.beySlider__edit, .beySlider__input) {
+        inset-inline: 50% auto;
+        translate: -50% -50%;
+    }
+
+    /* The slot grows with the 44px button, so the button never reaches over the track's end. */
+    .beySliderEdit > .beySlider:not(.beySlider--inset, .beySlider--vertical) > .beySlider__value,
+    .beySliderEdit:not(:has(> :is(.beySlider--inset, .beySlider--vertical))) .beySlider__sizer {
+        min-width: max(3ch, 44px - var(--padding-xs) - 1px - var(--gap-sm));
+    }
+
+    .beySliderEdit > .beySlider--vertical > .beySlider__value,
+    .beySliderEdit:has(> .beySlider--vertical) .beySlider__sizer {
+        min-height: calc(44px - 2 * var(--gap-sm));
+    }
+}
+
+.beySlider:focus-visible {
+    outline: none;
+    --bey-slider-ring: 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+.beySlider[data-bey-status="success"],
+.beySlider[data-bey-status="error"] {
+    --bey-slider-ring: 0 0 0 var(--status-ring-width) var(--bey-status);
+}
+
+.beySlider.beySlider--invalid {
+    --bey-slider-ring: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+/* Focus stays visible outside a status or invalid ring rather than being replaced by it. */
+.beySlider[data-bey-status="success"]:focus-visible,
+.beySlider[data-bey-status="error"]:focus-visible {
+    --bey-slider-ring: 0 0 0 var(--status-ring-width) var(--bey-status), 0 0 0 calc(var(--status-ring-width) + var(--focus-ring-width)) var(--color-focus-ring);
+}
+
+.beySlider.beySlider--invalid:focus-visible {
+    --bey-slider-ring: 0 0 0 var(--status-ring-width) var(--color-danger), 0 0 0 calc(var(--status-ring-width) + var(--focus-ring-width)) var(--color-focus-ring);
+}
+
+/* The inset pill draws it on its ::before. */
+.beySlider:not(.beySlider--inset):is(:focus-visible, [data-bey-status="success"], [data-bey-status="error"], .beySlider--invalid) {
+    box-shadow: var(--bey-slider-ring);
+}
+
+/* The "always show focus" setting, round the pill in place of the tick labels too. */
+html[data-focus-indicators] .beySlider--inset.beySlider--ticks:focus-within {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+html[data-focus-indicators] .beySlider--inset.beySlider--ticks:focus-within::before {
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--color-accent);
+}
+
+/* Read only: focusable and announced, the dashed track says it will not move. */
+.beySlider.beySlider--readonly {
+    cursor: default;
+}
+
+.beySlider.beySlider--readonly .beySlider__rail {
+    background: repeating-linear-gradient(90deg, var(--color-track) 0 6px, transparent 6px 10px);
+}
+
+.beySlider--vertical.beySlider--readonly .beySlider__rail {
+    background: repeating-linear-gradient(0deg, var(--color-track) 0 6px, transparent 6px 10px);
+}
+
+.beySlider.beySlider--readonly .beySlider__track,
+.beySlider.deactive .beySlider__track,
+.beySlider--busy .beySlider__track {
+    cursor: inherit;
+}
+
+.beySlider--busy {
+    cursor: progress;
+}
+
+/* Gradient: the track is the value space, so the rail paints it and there is no fill.
+   The rail reaches a cap past each end of the track, so the thumb's centre stays inside the pill at min and max.
+   The thumb is a ring that shows the colour under it: white with dark hairlines reads on any stop. */
+.beySlider--gradient {
+    --bey-slider-cap: 10px;
+}
+
+.beySlider--gradient .beySlider__track {
+    margin-inline: var(--bey-slider-cap);
+}
+
+.beySlider--gradient .beySlider__rail,
+.beySlider--gradient.beySlider--readonly .beySlider__rail {
+    inset-inline: calc(-1 * var(--bey-slider-cap));
+    height: calc(2 * var(--bey-slider-cap));
+    background: var(--bey-slider-gradient);
+    scale: none;
+    /* The colours are the value, so forced colours keep them. */
+    forced-color-adjust: none;
+}
+
+.beySlider--gradient .beySlider__fill {
+    display: none;
+}
+
+.beySlider--gradient .beySlider__thumb {
+    box-sizing: border-box;
+    width: calc(2 * var(--bey-slider-cap) - 4px);
+    height: calc(2 * var(--bey-slider-cap) - 4px);
+    border: 2px solid var(--color-pure-white);
+    background: none;
+    box-shadow: 0 0 0 1px var(--color-scrim), inset 0 0 0 1px var(--color-scrim);
+    scale: 1;
+}
+
+.beySlider--gradient:not(.deactive, .beySlider--readonly, .beySlider--busy, .beySlider--dragging) .beySlider__track:active .beySlider__thumb {
+    scale: 1.1;
+}
+
+@media (hover: hover) {
+    .beySlider--gradient:not(.deactive, .beySlider--readonly, .beySlider--dragging) .beySlider__track:hover .beySlider__thumb {
+        scale: 1.1;
+    }
+}
+
+/* Read only dashes the ring, the colours stay. */
+.beySlider--gradient.beySlider--readonly .beySlider__thumb {
+    border-style: dashed;
+}
+
+.beySlider--gradient:not(.beySlider--vertical, .beySlider--onTrack) .beySlider__ticks {
+    top: calc(50% + var(--bey-slider-cap) + 4px);
+}
+
+/* On the track every line shows, there is no fill to hide under, and each is white on a dark hairline like the ring. */
+.beySlider--onTrack.beySlider--gradient {
+    --bey-slider-line: var(--bey-slider-cap);
+    --bey-slider-rest: 1;
+    --bey-slider-label: calc(var(--bey-slider-cap) + 6px);
+}
+
+.beySlider--gradient.beySlider--onTrack .beySlider__tick:not(.beySlider__tick--end)::before {
+    content: "";
+    background: var(--color-pure-white);
+    box-shadow: 0 0 0 1px var(--color-scrim);
+}
+
+.beySlider--gradient.beySlider--vertical .beySlider__track {
+    margin-inline: 0;
+    margin-block: var(--bey-slider-cap);
+}
+
+.beySlider--gradient.beySlider--vertical .beySlider__rail,
+.beySlider--gradient.beySlider--vertical.beySlider--readonly .beySlider__rail {
+    inset: calc(-1 * var(--bey-slider-cap)) auto;
+    width: calc(2 * var(--bey-slider-cap));
+    height: auto;
+    scale: none;
+}
+
+.beySlider--gradient.beySlider--vertical .beySlider__ticks {
+    left: calc(50% + var(--bey-slider-cap) + 4px);
+}
+
+.beySlider--gradient.beySlider--vertical.beySlider--onTrack .beySlider__ticks {
+    left: 50%;
+}
+
+/* Touch has no hover: a 44px target and the thumb always shown. */
+@media (pointer: coarse) {
+    .beySlider {
+        --bey-slider-track: 44px;
+    }
+
+    .beySlider--inset {
+        --bey-slider-pill: 44px;
+    }
+
+    .beySlider .beySlider__thumb {
+        scale: 1;
+    }
+
+    .beySlider--gradient {
+        --bey-slider-cap: 14px;
+    }
+
+    /* The bar is 44px tall here, so its lines grow and its labels sit lower. */
+    .beySlider--onTrack:is(.beySlider--bar, .beySlider--inset) {
+        --bey-slider-line: 14px;
+        --bey-slider-label: 25px;
+    }
+}
+
+/* Reduce motion: the track and thumb change size at once, the value still fades. */
+html[data-reduce-motion] .beySlider__rail,
+html[data-reduce-motion] .beySlider__fill,
+html[data-reduce-motion] .beySlider__thumb,
+html[data-reduce-motion] .beySlider--onTrack .beySlider__tick::before {
+    transition: none;
+}
+
+html[data-reduce-motion] .beySlider__text {
+    transition: opacity var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beySlider__edit {
+    transition: background-color var(--duration-reduced), color var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beySlider__rail,
+    html:not([data-full-motion]) .beySlider__fill,
+    html:not([data-full-motion]) .beySlider__thumb,
+    html:not([data-full-motion]) .beySlider--onTrack .beySlider__tick::before {
+        transition: none;
+    }
+
+    html:not([data-full-motion]) .beySlider__text {
+        transition: opacity var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beySlider__edit {
+        transition: background-color var(--duration-reduced), color var(--duration-reduced);
+    }
+}
+
+/* forced-colors strips backgrounds, which is all the track, fill and thumb are. */
+@media (forced-colors: active) {
+    .beySlider__input {
+        border-color: CanvasText !important;
+    }
+
+    .beySlider__edit:focus-visible,
+    .beySlider__input:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    .beySlider__rail,
+    .beySlider__fill,
+    .beySlider__thumb {
+        forced-color-adjust: none;
+    }
+
+    .beySlider__rail {
+        box-sizing: border-box;
+        background: Canvas !important;
+        border: 1px solid CanvasText !important;
+    }
+
+    .beySlider.beySlider--readonly .beySlider__rail {
+        background: Canvas !important;
+        border-style: dashed !important;
+    }
+
+    .beySlider .beySlider__rail.beySlider__buffer {
+        border: none !important;
+        background: GrayText !important;
+    }
+
+    .beySlider.beySlider--gradient .beySlider__rail {
+        background: var(--bey-slider-gradient) !important;
+    }
+
+    .beySlider__fill,
+    .beySlider__thumb,
+    .beySlider--accent :is(.beySlider__fill, .beySlider__thumb) {
+        background: Highlight !important;
+    }
+
+    .beySlider.deactive.beySlider--gradient .beySlider__thumb {
+        border-color: GrayText !important;
+        background: none !important;
+    }
+
+    /* The pill's ground is stripped, so its edge draws it. */
+    .beySlider--inset::before {
+        border-color: CanvasText !important;
+    }
+
+    .beySlider__tick {
+        forced-color-adjust: none;
+        background: CanvasText !important;
+    }
+
+    /* The tick's opt out is inherited, so its label takes a system colour itself. */
+    .beySlider__tickLabel {
+        color: CanvasText !important;
+    }
+
+    .beySlider__tick--on,
+    .beySlider--accent .beySlider__tick--on {
+        background: Highlight !important;
+    }
+
+    .beySlider--onTrack .beySlider__tick::before {
+        forced-color-adjust: none;
+        background: CanvasText !important;
+    }
+
+    .beySlider__barIcon {
+        forced-color-adjust: none;
+        color: CanvasText !important;
+    }
+
+    /* no-backplate: a glyph, no text */
+    .beySlider__fill > .beySlider__barIcon,
+    .beySlider--accent .beySlider__fill > .beySlider__barIcon {
+        color: HighlightText !important;
+    }
+
+    .beySlider.deactive .beySlider__rail {
+        border-color: GrayText !important;
+    }
+
+    .beySlider.deactive :is(.beySlider__fill, .beySlider__thumb, .beySlider__tick--on) {
+        background: GrayText !important;
+    }
+
+    /* Text sits on the inset fill, so it stays Canvas, even disabled, and the thumb alone carries the value. */
+    .beySlider.beySlider--inset .beySlider__fill {
+        background: Canvas !important;
+    }
+
+    /* box-shadow is dropped here, so rings become outlines. */
+    .beySlider[data-bey-status="success"],
+    .beySlider[data-bey-status="error"],
+    .beySlider.beySlider--invalid {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    /* Those outlines outrank the global focus outline, so restate focus. */
+    .beySlider[data-bey-status]:focus-visible,
+    .beySlider.beySlider--invalid:focus-visible {
+        outline-color: Highlight !important;
+    }
+
+    /* Around the pill, as the rings are, so no outline runs through a tick label. */
+    .beySlider.beySlider--inset.beySlider--ticks {
+        outline: none !important;
+    }
+
+    .beySlider--inset.beySlider--ticks:is([data-bey-status="success"], [data-bey-status="error"], .beySlider--invalid)::before {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    .beySlider--inset.beySlider--ticks:focus-visible::before {
+        outline: 2px solid Highlight !important;
+        outline-offset: 2px;
+    }
+}

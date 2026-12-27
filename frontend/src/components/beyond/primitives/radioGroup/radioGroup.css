@@ -1,0 +1,232 @@
+.beyRadioGroup {
+    display: flex;
+    gap: var(--gap-sm);
+    font-family: inherit;
+    font-size: var(--text-control);
+    color: var(--color-foreground);
+}
+
+.beyRadioGroup--vertical {
+    flex-direction: column;
+}
+
+.beyRadioGroup--horizontal {
+    flex-wrap: wrap;
+    column-gap: var(--gap-lg);
+}
+
+.beyRadioGroup--busy {
+    cursor: progress;
+}
+
+.beyRadio {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--gap-sm);
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+.beyRadioGroup--busy .beyRadio {
+    cursor: inherit;
+}
+
+.beyRadioGroup[aria-readonly="true"] .beyRadio {
+    cursor: default;
+}
+
+/* The input is the ring; the dot, spinner and error glyph stack on it. */
+.beyRadio__control {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    /* One line tall, so the circle centres on the first line of text. */
+    height: 1lh;
+    color: var(--color-accent-solid);
+}
+
+.beyRadio__control > * {
+    grid-area: 1 / 1;
+}
+
+.beyRadio__input {
+    appearance: none;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 2px solid var(--color-fg-secondary);
+    border-radius: var(--radius-circle);
+    background: transparent;
+    cursor: inherit;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+/* Hover only with a real pointer, so a tap does not leave it stuck on touch. */
+@media (hover: hover) {
+    .beyRadio:hover .beyRadio__input:not(:disabled) {
+        border-color: var(--color-foreground);
+        background-color: var(--fill-subtle-hover);
+    }
+}
+
+/* touch-hover: only undoes the gated hover above. */
+.beyRadio__input:checked,
+.beyRadio:hover .beyRadio__input:checked:not(:disabled) {
+    border-color: var(--color-accent-solid);
+    background-color: transparent;
+}
+
+/* Answers the press itself, before the release commits it. */
+.beyRadioGroup:not(.beyRadioGroup--busy, [aria-readonly="true"]) .beyRadio:active .beyRadio__input:not(:disabled) {
+    transform: scale(0.88);
+}
+
+/* A border, not a background, so forced colours keep it. */
+.beyRadio__dot {
+    width: 0;
+    height: 0;
+    border: 4px solid currentColor;
+    border-radius: var(--radius-circle);
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+.beyRadio__input:checked + .beyRadio__dot {
+    opacity: 1;
+    transform: none;
+}
+
+/* A clear gap, since the ring and the picked edge are the same accent. */
+.beyRadio__input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Waiting or failed: the spinner or glyph takes the circle in the shared status colour. */
+.beyRadio__control[data-bey-status="loading"],
+.beyRadio__control[data-bey-status="error"] {
+    color: var(--bey-status);
+}
+
+.beyRadio__control[data-bey-status="loading"] > .beyRadio__dot,
+.beyRadio__control[data-bey-status="error"] > .beyRadio__dot {
+    opacity: 0;
+}
+
+.beyRadio__control[data-bey-status="loading"] > .beyRadio__input,
+.beyRadio__control[data-bey-status="error"] > .beyRadio__input {
+    border-color: transparent;
+}
+
+.beyRadio__control > .beySpinner,
+.beyRadio__control > svg {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+
+.beyRadio__control[data-bey-status="success"] > .beyRadio__input,
+.beyRadio__control[data-bey-status="error"] > .beyRadio__input {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--bey-status);
+}
+
+.beyRadioGroup[aria-invalid="true"] .beyRadio__input {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+/* Focus stays visible outside a status or invalid ring rather than being replaced by it. */
+.beyRadio__control[data-bey-status="success"] > .beyRadio__input:focus-visible,
+.beyRadio__control[data-bey-status="error"] > .beyRadio__input:focus-visible,
+.beyRadioGroup[aria-invalid="true"] .beyRadio__input:focus-visible {
+    outline-offset: calc(var(--status-ring-width) + 2px);
+}
+
+/* Read only: still focusable and announced, the dashed edge says it will not change. */
+.beyRadioGroup[aria-readonly="true"] .beyRadio__input {
+    border-style: dashed;
+}
+
+.beyRadio__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+}
+
+.beyRadio__hint {
+    color: var(--color-fg-secondary);
+}
+
+/* Touch: a 44px row, the circle stays 18px. */
+@media (pointer: coarse) {
+    .beyRadio {
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
+/* Reduce motion: the edge and the dot cross-fade, nothing scales. */
+html[data-reduce-motion] .beyRadio__input {
+    transition: background-color var(--duration-reduced), border-color var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beyRadio__dot {
+    transform: none;
+    transition: opacity var(--duration-reduced);
+}
+
+/* Weighted to beat the press rule. */
+html[data-reduce-motion] .beyRadioGroup .beyRadio:active .beyRadio__input:not(:disabled) {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyRadio__input {
+        transition: background-color var(--duration-reduced), border-color var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beyRadio__dot {
+        transform: none;
+        transition: opacity var(--duration-reduced);
+    }
+
+    :root:not([data-full-motion]) .beyRadioGroup .beyRadio:active .beyRadio__input:not(:disabled) {
+        transform: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .beyRadio__input {
+        border-color: CanvasText !important;
+    }
+
+    .beyRadio__input:checked {
+        border-color: Highlight !important;
+    }
+
+    .beyRadio__control {
+        color: Highlight !important;
+    }
+
+    /* box-shadow is dropped here, so rings become outlines. */
+    .beyRadio__control[data-bey-status="success"] > .beyRadio__input,
+    .beyRadio__control[data-bey-status="error"] > .beyRadio__input,
+    .beyRadioGroup[aria-invalid="true"] .beyRadio__input {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    /* Weighted to beat those outlines, or focus would vanish on them. */
+    .beyRadio__input:focus-visible,
+    .beyRadio__control[data-bey-status] > .beyRadio__input:focus-visible,
+    .beyRadioGroup[aria-invalid="true"] .beyRadio__input:focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: 2px !important;
+    }
+}

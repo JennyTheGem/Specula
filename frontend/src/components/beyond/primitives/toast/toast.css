@@ -1,0 +1,224 @@
+/* Toast. A pill with a variant glyph, the message, an optional action and a +N for what waits. */
+
+/* Two classes, so these win over .ui-content-container whichever stylesheet loads first. */
+.ui-content-container.beyToast {
+    /* Opaque enough to read over whatever it floats above. */
+    --surface-paint: var(--color-ui);
+    --surface-filter: var(--panel-filter);
+
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    width: max-content;
+    max-width: 100%;
+    min-height: 44px;
+    /* Less on the glyph side, so the round tile sits concentric with the pill's end. */
+    padding-block: var(--padding-xs);
+    padding-inline: var(--padding-xs) var(--padding-md);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    color: var(--color-foreground);
+}
+
+.ui-content-container.beyToast--floating {
+    position: fixed;
+    z-index: var(--z-overlay);
+    top: calc(var(--safe-top) + var(--gap-md));
+    inset-inline: 0;
+    margin-inline: auto;
+    max-width: min(calc(100vw - 2 * var(--padding-lg)), 28rem);
+    transform-origin: top center;
+    cursor: pointer;
+    /* The pill takes the swipe, not the page. */
+    touch-action: none;
+    user-select: none;
+}
+
+/* --bey-toast-bottom is the distance to the edge: raise it above a bottom tab bar. */
+.ui-content-container.beyToast--bottom {
+    top: auto;
+    bottom: calc(max(var(--safe-bottom), var(--bey-keyboard, 0px)) + var(--bey-toast-bottom, var(--gap-md)));
+    transform-origin: bottom center;
+}
+
+.beyToast:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.beyToast__body {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    min-width: 0;
+}
+
+.beyToast__body[data-variant="success"] {
+    --bey-toast-tone: var(--color-success);
+}
+
+.beyToast__body[data-variant="error"] {
+    --bey-toast-tone: var(--color-danger);
+}
+
+.beyToast__body[data-variant="warning"] {
+    --bey-toast-tone: var(--color-warning);
+}
+
+.beyToast__body[data-variant="info"],
+.beyToast__body[data-variant="loading"] {
+    --bey-toast-tone: var(--color-accent-solid);
+}
+
+.beyToast__glyph {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-circle);
+    font-size: 1.15rem;
+    color: var(--bey-toast-tone);
+    background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.beyToast__glyph svg,
+.beyToast__glyph .beySpinner {
+    width: 1em;
+    height: 1em;
+}
+
+/* Wraps and grows the pill rather than cutting off; anywhere, so a path or URL breaks too. */
+.beyToast__message {
+    flex: 1;
+    min-width: 0;
+    padding-block: var(--padding-2xs);
+    font-size: 0.9rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.beyToast__action {
+    flex-shrink: 0;
+    min-height: 2rem;
+    padding: var(--padding-xs) var(--padding-md);
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--fill-subtle-hover);
+    color: var(--color-foreground);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.beyToast__action:active {
+    background: var(--fill-subtle);
+}
+
+@media (hover: hover) {
+    .beyToast__action:hover {
+        background: var(--fill-subtle);
+    }
+}
+
+/* The pill clips its children, so the ring sits inside the button. */
+.beyToast__action:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}
+
+/* Round like the glyph tile, so the pill ends concentric on that side too. */
+.ui-content-container.beyToast:has(.beyToast__close) {
+    padding-inline-end: var(--padding-xs);
+}
+
+.beyToast__close {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-circle);
+    background: transparent;
+    color: var(--color-fg-secondary);
+    font-size: 1.15rem;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default), color var(--duration-fast) var(--ease-default);
+}
+
+.beyToast__close svg {
+    width: 1em;
+    height: 1em;
+}
+
+.beyToast__close:active {
+    background: var(--fill-subtle-hover);
+    color: var(--color-foreground);
+}
+
+@media (hover: hover) {
+    .beyToast__close:hover {
+        background: var(--fill-subtle-hover);
+        color: var(--color-foreground);
+    }
+}
+
+.beyToast__close:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}
+
+.beyToast__queued {
+    flex-shrink: 0;
+    padding: var(--padding-2xs) var(--padding-xs);
+    border-radius: var(--radius-pill);
+    background: var(--fill-subtle);
+    color: var(--color-fg-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+    .beyToast__action {
+        min-height: 44px;
+    }
+
+    .beyToast__close {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+html[data-reduce-motion] :is(.beyToast__action, .beyToast__close) {
+    transition: background-color var(--duration-reduced) var(--ease-default), color var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) :is(.beyToast__action, .beyToast__close) {
+        transition: background-color var(--duration-reduced) var(--ease-default), color var(--duration-reduced) var(--ease-default);
+    }
+}
+
+/* Forced colours drop the fills, so the button and the count get an edge instead. */
+@media (forced-colors: active) {
+    .beyToast__action {
+        border: 1px solid ButtonText;
+    }
+
+    .beyToast__queued {
+        border: 1px solid CanvasText;
+    }
+
+    .beyToast:focus-visible,
+    .beyToast__action:focus-visible,
+    .beyToast__close:focus-visible {
+        outline-color: Highlight;
+    }
+}

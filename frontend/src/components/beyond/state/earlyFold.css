@@ -1,0 +1,97 @@
+/* Before script has measured, a row that folds is already folded: every item asks a hidden copy whether it still
+   fits. A copy past the edge has not crossed it, so its view timeline has not run, and that folds the item. */
+
+/* As wide as the row may get, and in a flex row no room of its own. */
+[data-early] > .beyEarlyFold__probe {
+    position: static;
+    flex: none;
+    width: 0;
+    min-width: 100%;
+    height: 0;
+    margin-inline-end: calc(-100% - var(--gap-2xs));
+    overflow: hidden;
+    visibility: hidden;
+    direction: ltr;
+    pointer-events: none;
+}
+
+/* Nested, so each one ends where the row would end without the items folded before it. */
+.beyEarlyFold__rest {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--gap-2xs);
+    width: max-content;
+}
+
+/* On elements of other components, so each rule needs the weight to beat their own class. */
+.beyEarlyFold__rest,
+[data-early] [data-bey-fold-end] {
+    view-timeline-axis: inline;
+    /* The pixel a row may be over, as when script measures. */
+    view-timeline-inset: auto -1px;
+}
+
+.beyEarlyFold__more {
+    display: flex;
+    flex: none;
+    gap: var(--gap-2xs);
+    width: 0;
+    margin-inline-start: calc(-1 * var(--gap-2xs));
+    overflow: hidden;
+    visibility: hidden;
+}
+
+@supports (animation-timeline: view()) {
+    [data-early] [data-bey-fold] {
+        animation-name: beyEarlyFoldAway;
+        animation-fill-mode: backwards;
+        animation-timeline: --bey-fold-0;
+        animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+
+    [data-early] > .beyEarlyFold__probe {
+        animation-name: beyEarlyFoldProbe;
+        animation-fill-mode: backwards;
+        animation-timeline: --bey-fold-0;
+        animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+
+    .beyEarlyFold__more {
+        animation-name: beyEarlyFoldMore;
+        animation-fill-mode: backwards;
+        animation-timeline: --bey-fold-0;
+        animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+}
+
+@keyframes beyEarlyFoldAway {
+    from, to {
+        flex: none;
+        width: 0;
+        min-width: 0;
+        margin-inline: 0 calc(-1 * var(--gap-2xs));
+        padding: 0;
+        border-width: 0;
+        overflow: hidden;
+        visibility: hidden;
+    }
+}
+
+/* Asks for the width of the whole row, so a parent sized by its content does not shrink with what folded. */
+@keyframes beyEarlyFoldProbe {
+    from, to {
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+
+@keyframes beyEarlyFoldMore {
+    from, to {
+        width: auto;
+        margin-inline-start: 0;
+        overflow: visible;
+        visibility: inherit;
+    }
+}

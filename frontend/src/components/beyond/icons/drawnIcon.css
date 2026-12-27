@@ -1,0 +1,59 @@
+.beyDrawnIcon {
+    width: 1.5em;
+    height: 1.5em;
+    flex: none;
+    overflow: visible;
+}
+
+.beyDrawnIcon [data-move],
+.beyDrawnIcon__side {
+    transform-box: view-box;
+}
+
+.beyDrawnIcon__line {
+    fill: none;
+    stroke-width: var(--bey-icon-stroke);
+}
+
+.beyDrawnIcon__line.beyDrawnIcon__main { stroke: currentColor; }
+.beyDrawnIcon__fill.beyDrawnIcon__main { fill: currentColor; }
+
+.beyDrawnIcon__line.beyDrawnIcon__accent {
+    stroke: var(--bey-icon-accent, currentColor);
+    stroke-opacity: var(--bey-icon-accent-opacity, 0.3);
+}
+
+.beyDrawnIcon__fill.beyDrawnIcon__accent {
+    fill: var(--bey-icon-accent, currentColor);
+    fill-opacity: var(--bey-icon-accent-opacity, 0.3);
+}
+
+/* Black in a mask is a hole. */
+.beyDrawnIcon__line.beyDrawnIcon__cut { stroke: var(--color-pure-black); }
+.beyDrawnIcon__fill.beyDrawnIcon__cut { fill: var(--color-pure-black); }
+
+/* A transition, so switching back half way starts from where it is. */
+.beyDrawnIcon__side {
+    transition:
+        opacity var(--duration-default) var(--ease-out),
+        translate var(--duration-medium) var(--ease-out-strong),
+        rotate var(--duration-medium) var(--ease-out-strong),
+        scale var(--duration-medium) var(--ease-out-strong);
+}
+
+.beyDrawnIcon__side[data-on="false"] {
+    opacity: 0;
+    translate: var(--bey-away-move, none);
+    rotate: var(--bey-away-turn, none);
+    scale: var(--bey-away-scale, none);
+}
+
+html[data-reduce-motion] .beyDrawnIcon__side {
+    transition: opacity var(--duration-reduced) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyDrawnIcon__side {
+        transition: opacity var(--duration-reduced) var(--ease-out);
+    }
+}
