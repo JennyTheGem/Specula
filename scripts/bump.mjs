@@ -1,7 +1,6 @@
 // Raises the version of what changed, and the project's version by the same step.
 // npm run bump -- patch fe        npm run bump -- minor be bot
 import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 const PARTS = { fe: "frontend", be: "backend", bot: "bot" };
 const LEVELS = ["major", "minor", "patch"];
@@ -31,7 +30,7 @@ function bump(level, names) {
   write("package-lock.json", lock);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const [level, ...names] = process.argv.slice(2);
   try {
     bump(level, names);

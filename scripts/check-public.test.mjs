@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -139,5 +139,17 @@ test("checks the staged version too, file names, and private files added by forc
     expect(checkRepo(root, ["hush"]).map((p) => `${p.file} ${p.id}`).sort()).toEqual([".env.production private-file", "cleaned.md drive-path", "deleted.md drive-path", "hush.md private-term"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("checks also when it is run through a link to its folder", () => {
+  const home = mkdtempSync(join(tmpdir(), "check-public-"));
+  try {
+    symlinkSync(import.meta.dirname, join(home, "linked"), "junction");
+    writeFileSync(join(home, "message"), `docs: see ${drive}`);
+    const { status, stdout } = spawnSync(process.execPath, [join(home, "linked", "check-public.mjs"), "--message", join(home, "message")], { encoding: "utf8" });
+    expect([status, stdout]).toEqual([1, expect.stringContaining("drive-path")]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });
