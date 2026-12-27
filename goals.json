@@ -81,6 +81,11 @@
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Passwords hashed. Admin flag on the account, moderator and helper per server, checked on every call. Accounts created by admins only, no public self-registration; password recovery via CLI script, no email flow.",
       "phase": "next",
       "status": "planned",
+      "pointers": {
+        "how": [
+          "crypto.scrypt from Node, never its Sync version, N 2^17, r 8, p 1, a random salt per password, the settings stored beside the hash. Compared with timingSafeEqual, an unknown name runs the same calculation. Passwords have at most 200 characters."
+        ]
+      },
       "created": "2026-12-26",
       "updated": "2026-12-27"
     },
@@ -278,6 +283,11 @@
       "phase": "next",
       "status": "planned",
       "size": "S",
+      "pointers": {
+        "how": [
+          "A request for a face never starts a lookup at Mojang, skins are fetched when a player joins or is accepted. Without a session only names that a public status page shows right now, with one only players on servers the account can see. Everything else is the same 404."
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
@@ -426,6 +436,11 @@
       "phase": "next",
       "status": "planned",
       "size": "S",
+      "pointers": {
+        "how": [
+          "The delay per account ends at about 30 seconds and does not count for a browser that has signed in as this account before, or for an open session: those have their own counter. The answer says how long to wait. The setup code waits hard per address only, in total it just gets slower."
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
@@ -484,6 +499,14 @@
       "phase": "next",
       "status": "planned",
       "size": "M",
+      "pointers": {
+        "how": [
+          "The Docker proxy sits alone with the backend in an internal network, without bot, Caddy, map and Minecraft servers. The backend's port listens only towards the proxy and refuses connections from a Minecraft network. Allowed calls: containers list, inspect, create, start, stop, restart, remove, logs, networks create, connect and remove, and pulling the one image. Never exec, archive, export, build, volumes or attach."
+        ],
+        "check": [
+          "From the bot and from a Minecraft container neither the Docker proxy nor the backend's port answers."
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
@@ -741,11 +764,11 @@
       "title": "Fewer entries at the bottom of the nav: one for account, accounts and activity",
       "body": "Decided 2026-12-27: the bottom of the nav has too many entries. Your account, accounts and activity become one entry with tabs, real addresses stay. Discord keeps an entry, but among the links of the open server: its page has what this server does in Discord and, for all servers, the one bot. Who is no admin has no tabs in the account area.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T16:54:51.609Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Account, Settings and Sign out at the bottom. Account has tabs for the own account, accounts and activity, Discord is a page of each server."
     },
     {
       "id": "an-owner-no-admin-can-touch",
@@ -848,11 +871,11 @@
       "title": "Security review of everything built so far",
       "body": "Decided 2026-12-27: not only new parts, all of it. Sign in and roles, everything typed or uploaded, public pages and privacy, packages, scripts, git history and the rules for the backend. Real findings are fixed with a test, open decisions become goals.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T17:28:40.149Z",
+      "status": "done",
       "size": "L",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Four areas reviewed, each finding checked by someone else: ten fixed with a test, taking the role from an admin or removing one asks for the password, the rules for the later backend are goals."
     },
     {
       "id": "the-real-map-software-must-handle-touch-and",
@@ -879,6 +902,104 @@
       "related": [
         "specula:an-owner-no-admin-can-touch"
       ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "everything-in-a-server-s-folder-is-untrusted",
+      "section": 1,
+      "title": "Everything in a server's folder is untrusted",
+      "body": "A bad mod can put a link into its world folder. A backend that follows it reads and overwrites Specula's own database and the other servers. Shown in the security review of 2026-12-27 with a folder link: the usual path check let it through.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "One shared function opens files there for the whitelist, settings, stats, backups and restore. It checks every part of the path with lstat, takes only regular files and folders, and the real path has to stay inside that server's folder. Writing goes to a new temporary file that is renamed into place. Backups leave links out, a restore unpacks into an empty new folder and refuses links and paths that lead out. The database and uploads lie outside the tree of the servers, each container gets only its own folder."
+        ],
+        "check": [
+          "A test with a link in the world folder: read, write, backup and restore all refuse it, on Linux and Windows."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "specula-trusts-only-its-own-proxy",
+      "section": 1,
+      "title": "Specula trusts only its own proxy",
+      "body": "Without a rule a visitor can fake their address and get around every limit per address, or everyone shares the proxy's address and one stranger slows down all.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "trustProxy is the exact address of the proxy from .env, never true and never a whole private range. Without a proxy it is off. The origin check compares with the public address from .env, never with the Host header. Cookies are named __Host-, over HTTPS every answer has Strict-Transport-Security. The proxy examples in the docs replace X-Forwarded-For instead of adding to it."
+        ],
+        "check": [
+          "A test sends a forged header from outside and gets counted by its real address."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "the-map-runs-shut-off-from-specula",
+      "section": 1,
+      "title": "The map runs shut off from Specula",
+      "body": "The planned session check for map files cannot work inside the sandboxed frame, and the easy repair would give scripts of the map the session of an admin.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "The frame keeps sandbox allow-scripts and never gets allow-same-origin. The backend gives out a map address with a random, short-lived ticket, bound to the server, to with or without players, and to the account or to public. It is checked for every file and ends with the session or the right. Every answer has Content-Security-Policy: sandbox allow-scripts and nosniff. Cookie and Authorization never reach the map container, its Set-Cookie is dropped. Strangers only when the map page or the map part of the status page is public, without players when they are off. Off, private and unknown all answer 404, and the answer is never cached for others."
+        ],
+        "check": [
+          "Tests for the headers, a used up ticket, a stranger with players off, and a private map."
+        ]
+      },
+      "related": [
+        "specula:maps-for-servers-added-in-the-dashboard"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "a-session-that-ends-closes-everything-it-has",
+      "section": 1,
+      "title": "A session that ends closes everything it has open",
+      "body": "A console that is already open could go on taking commands after its session was ended elsewhere, by a new password or by age.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Whatever ends a session closes its WebSockets, event streams and running downloads at once. Every command over the WebSocket checks session and right again. After a password was checked, the account is read again in the same transaction that creates the session or saves the new password, and it goes on only with the hash that was checked. When the password was typed is kept on the session, never on the account."
+        ],
+        "check": [
+          "Open the console, end the session elsewhere, send a command: it fails. A password change that runs during a reset fails too."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "backend-writes-server-properties-and-stores",
+      "section": 1,
+      "title": "Backend writes server.properties and stores uploads safely",
+      "body": "A backslash at the end of the server list text swallows the next line of server.properties, so the whitelist can be off without a word. Uploaded photos keep where they were taken, and strangers can download them.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "One function writes server.properties and escapes every value (backslash, line breaks, leading spaces). Backgrounds lose their hidden data (Exif, XMP, location in videos) before they are stored."
+        ],
+        "check": [
+          "A test writes nasty values and reads the file back the way Java does. A photo with a location comes back without it."
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
