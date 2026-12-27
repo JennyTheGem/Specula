@@ -5,7 +5,7 @@ import { copy, isStopped, removeServer, restart, start, stop } from "../actions"
 import type { Server } from "../api";
 import AddServer from "../components/AddServer";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { copy as copyIcon, grid, play, restart as restartIcon, server as serverIcon, stop as stopIcon, terminal, trash, users } from "../components/beyond/icons/plain";
+import { copy as copyIcon, grid, play, restart as restartIcon, server as serverIcon, sliders, stop as stopIcon, terminal, trash, users } from "../components/beyond/icons/plain";
 import Button from "../components/beyond/primitives/button";
 import ContextMenu from "../components/beyond/primitives/contextMenu";
 import type { MenuEntry } from "../components/beyond/primitives/dropdownMenu";
@@ -33,6 +33,7 @@ function ServerRow({ server }: { server: Server }) {
     { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => void restart(server) },
   ];
   const consoleEntry: MenuEntry = { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) };
+  const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };
   const removal = (row: Element): MenuEntry[] => [
     { type: "divider", id: "end" },
     { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!stopped} />, tone: "danger", disabled: !stopped, onSelect: () => void removeServer(row, server) },
@@ -42,6 +43,7 @@ function ServerRow({ server }: { server: Server }) {
     { id: "open", label: t("nav.overview"), icon: <DrawnIcon icon={grid} />, onSelect: () => void navigate(page) },
     ...(manage ? [consoleEntry] : []),
     { id: "players", label: t("nav.players"), icon: <DrawnIcon icon={users} />, onSelect: () => void navigate(`${page}/players`) },
+    ...(manage ? [settingsEntry] : []),
     { type: "divider", id: "power" },
     ...(manage ? power : []),
     { id: "copy", label: t("menu.copyAddress"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(address) },

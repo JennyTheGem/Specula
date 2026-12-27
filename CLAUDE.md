@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, accounts with roles, settings, whitelist sign-up). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, accounts with roles, server settings, settings, whitelist sign-up). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -39,6 +39,8 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - German and English from the start: every visible text goes through `t()`, with the key in both `src/i18n/en.json` and `de.json` (a test compares them).
 - Rights: `src/access.ts` says who may do what, for the pages (`useCan` in `store.ts`) and for `sample.ts`. What a role may not do is not shown.
 - Pages get data only through `src/api`: `types.ts` is the contract, `sample.ts` the stand-in, `index.ts` picks one. `connect()` feeds `src/store.ts`, pages read from there.
+- Server settings (`screens/ServerSettings.tsx`): one key of `ServerSettings` in `types.ts` per section, one component with `SectionProps` per section. The page keeps only what someone changed and sends only that, everything else follows the saved values. The backend checks every field again (`CHECKS` in `sample.ts`, shared rules in `serverRules.ts`).
+- The app runs in `createBrowserRouter` because only that one has `useBlocker` for unsaved changes. The routes stay in `App.tsx`. A test that opens the server settings needs `createMemoryRouter`.
 - Design: read `docs/design-system.md` before styling. Docked nav, one board per server in edge to edge columns of dark glass over one slow light, Outfit, tokens only. Nothing floats. People can change the accent, so never hardcode a green.
 - Icons: only BeyondUI's animated plain pack, `<DrawnIcon icon={trash} />` from `components/beyond/icons`. `filled` for the current page, `dashed` for anything disabled or not there. If the pack lacks an icon, do not take one from elsewhere: ask the maintainer to add it to BeyondUI.
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.

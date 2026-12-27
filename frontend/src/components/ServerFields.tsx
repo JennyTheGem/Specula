@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { NewServer, ServerType, SetupInfo } from "../api";
@@ -16,10 +17,27 @@ type Props = {
   others?: number;
 };
 
+type MemoryProps = Pick<ComponentProps<typeof Field>, "layout"> & { host: SetupInfo; value: number; others: number; onChange: (gb: number) => void };
+
+/** The memory limit, and a warning once all servers together may use more than there is. */
+export function MemoryField({ host, value, others, onChange, layout }: MemoryProps) {
+  const { t } = useTranslation();
+  const planned = value + others;
+  return (
+    <>
+      <Field label={t("setup.memory")} hint={t("setup.total", { used: planned, total: host.hostMemory })} layout={layout}>
+        <Slider value={value} min={1} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={onChange} />
+      </Field>
+      <Alert tone="warning" open={planned > host.hostMemory}>
+        {t("setup.tooMuch")}
+      </Alert>
+    </>
+  );
+}
+
 /** What a new server needs, in the setup and in the form that adds one. */
 export default function ServerFields({ host, value, onChange, nameError, others = 0 }: Props) {
   const { t } = useTranslation();
-  const planned = value.memory + others;
   const edit = (patch: Partial<NewServer>) => onChange({ ...value, ...patch });
   return (
     <>
@@ -34,12 +52,7 @@ export default function ServerFields({ host, value, onChange, nameError, others 
           <Select value={value.version} options={host.versions.map((version) => ({ value: version, label: version }))} onValueChange={(version) => edit({ version })} />
         </Field>
       </div>
-      <Field label={t("setup.memory")} hint={t("setup.total", { used: planned, total: host.hostMemory })}>
-        <Slider value={value.memory} min={1} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={(memory) => edit({ memory })} />
-      </Field>
-      <Alert tone="warning" open={planned > host.hostMemory}>
-        {t("setup.tooMuch")}
-      </Alert>
+      <MemoryField host={host} value={value.memory} others={others} onChange={(memory) => edit({ memory })} />
     </>
   );
 }

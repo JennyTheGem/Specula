@@ -4,15 +4,16 @@ import "./i18n";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 
 import App from "./App";
+
+// App has the routes. This router can hold a page back that has unsaved changes.
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* A new page and a new session then show in one go. */}
-    <BrowserRouter useTransitions={false}>
-      <App />
-    </BrowserRouter>
+    <RouterProvider router={router} useTransitions={false} />
   </StrictMode>,
 );

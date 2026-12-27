@@ -9,9 +9,11 @@ type State = {
   /** False until every server has arrived. */
   loaded: boolean;
   logs: Record<string, LogLine[]>;
+  /** Goes up when settings changed somewhere, so an open form loads them again. */
+  settingsChanged: number;
 };
 
-export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {} }));
+export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -33,6 +35,7 @@ const trim = (lines: LogLine[]) => (lines.length > KEEP * 1.5 ? lines.slice(-KEE
 export function applyEvent(event: ServerEvent) {
   useStore.setState((s) => {
     if (event.type === "log") return { logs: { ...s.logs, [event.serverId]: trim([...logOf(s.logs, event.serverId), ...event.lines]) } };
+    if (event.type === "settings") return { settingsChanged: s.settingsChanged + 1 };
     if (event.type === "ready") return { loaded: true };
     if (event.type === "removed") {
       const { [event.serverId]: _gone, ...logs } = s.logs;

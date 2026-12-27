@@ -11,6 +11,7 @@ import Field from "./beyond/primitives/field";
 import Meter from "./beyond/primitives/meter";
 import CopyText from "./beyond/text/copyText";
 import PowerSwitch from "./PowerSwitch";
+import RestartNotice from "./RestartNotice";
 import StateText from "./StateText";
 
 export default function ControlsPane({ server }: { server: Server }) {
@@ -39,6 +40,8 @@ export default function ControlsPane({ server }: { server: Server }) {
       </span>
 
       {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t(manage ? "overview.staysDown" : "overview.staysDownWait", { name })}</Alert>}
+
+      {manage && <RestartNotice server={server} />}
 
       {running && (
         <>

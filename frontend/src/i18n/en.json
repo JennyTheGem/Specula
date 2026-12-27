@@ -371,7 +371,28 @@
     "contrast": "High contrast",
     "contrastHint": "Stronger text on solid surfaces",
     "motion": "Less motion",
-    "motionHint": "Your system's own setting always counts too."
+    "motionHint": "Your system's own setting always counts too.",
+    "server": {
+      "title": "Server settings",
+      "loading": "Loading the server's settings",
+      "general": "General",
+      "addressHint": "What players type in Minecraft to join",
+      "addressError": "Use a name like play.example.org, with a port if needed",
+      "versionWarning": "Once a world has run in a newer version, it cannot go back to an older one. Back it up before you change the version.",
+      "cpu": "CPU limit",
+      "cpuAll": "No limit",
+      "cores_one": "{{count}} core",
+      "cores_other": "{{count}} cores",
+      "restartNeeded": "{{name}} is still running with the old settings. The new ones apply after a restart.",
+      "unsaved": "Unsaved changes",
+      "discard": "Discard",
+      "saved": "Settings saved",
+      "savedWaits": "Settings saved. Some apply after a restart.",
+      "leaveTitle": "Leave without saving?",
+      "leaveHint": "Your changes to this server will be lost.",
+      "leave": "Leave",
+      "stay": "Stay"
+    }
   },
   "dev": {
     "title": "Dev tools",
@@ -404,6 +425,7 @@
       "error": "Error in the log",
       "lines": "200 log lines",
       "load": "High memory and CPU",
+      "restartNeeded": "Restart needed",
       "crash": "Crash",
       "online": "Back online"
     },

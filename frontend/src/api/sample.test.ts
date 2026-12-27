@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
-import type { Server, ServerEvent } from "./types";
+import type { Server, ServerEvent, SettingsChanges } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
 
@@ -176,11 +176,11 @@ test("a backup copies only once a queued start is through as well", async () => 
 
 test("a new server gets its own id, and only a stopped one can be removed", async () => {
   const { api, get } = setup();
-  const added = Promise.all([1, 2].map(() => api.addServer({ name: "Süd Pol!", type: "Fabric", version: "26.4.1", memory: 2 })));
+  const added = Promise.all(["Süd Pol!", "Süd-Pol!"].map((name) => api.addServer({ name, type: "Fabric", version: "26.4.1", memory: 2 })));
   await vi.advanceTimersByTimeAsync(1000);
   await added;
   expect(get("sud-pol").state).toBe("offline");
-  expect(get("sud-pol-2").name).toBe("Süd Pol!");
+  expect(get("sud-pol-2").name).toBe("Süd-Pol!");
   await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
   await api.removeServer("sud-pol");
   expect(get("sud-pol")).toBeUndefined();
@@ -314,4 +314,116 @@ test("a sign-up link works once and for five minutes", async () => {
   await settle(late.invite("demo"));
   await vi.advanceTimersByTimeAsync(5 * 60_000);
   expect(await settle(late.requestJoin("demo", "Wandervogel", ""))).toBe("expired");
+});
+
+test("settings: admins only, and every field is checked again", async () => {
+  const { api, get } = setup();
+  const save = async (id: string, general: object) => {
+    const work = api.saveSettings(id, { general }).then(() => "saved", (error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(500);
+    return work;
+  };
+  expect((await api.settings("creative")).general).toEqual({ name: "Creative", address: "creative.example.org", type: "Fabric", version: "26.4.1", memory: 3, cpu: null, restartAfterCrash: true });
+  const wrong: object[] = [
+    { name: "  " }, { name: "SURVIVAL" }, { name: "x".repeat(33) }, { name: 5 },
+    { address: "" }, { address: "https://a.example.org" }, { address: "a b" }, { address: "a.example.org:0" }, { address: "a.example.org:70000" },
+    { type: "Paper" }, { version: "1.0" }, { memory: 0 }, { memory: 17 }, { memory: 2.5 }, { memory: "4" }, { cpu: 0 }, { cpu: 9 },
+    { restartAfterCrash: "yes" }, { image: "x" }, { constructor: "x" },
+  ];
+  for (const fields of wrong) expect([fields, await save("creative", { address: "new.example.org", ...fields })]).not.toContain("saved");
+  expect(get("creative")).toMatchObject({ name: "Creative", address: "creative.example.org" });
+  for (const address of ["203.0.113.5:25570", "[2001:db8::1]:25565", "münchen.example.org"]) expect([address, await save("creative", { address })]).toEqual([address, "saved"]);
+  expect(await save("creative", { name: " creative ", cpu: 8 })).toBe("saved");
+  expect((await api.settings("creative")).general).toMatchObject({ name: "creative", cpu: 8 });
+
+  for (const name of ["mira", "jonas"]) {
+    as(name);
+    await expect(api.settings("survival")).rejects.toThrow("Not allowed");
+    expect(await save("survival", { name: "Mine" })).toBe("Not allowed");
+    await expect(api.settings("modded")).rejects.toThrow("No server called modded");
+  }
+});
+
+test("a right that is lost while saving counts", async () => {
+  const { api, get } = setup();
+  const work = api.saveSettings("survival", { general: { name: "Mine" } }).catch((error: Error) => error.message);
+  as("jonas");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await work).toBe("Not allowed");
+  expect(get("survival").name).toBe("Survival");
+});
+
+test("only type, version, memory and cpu of a running server wait for a restart", async () => {
+  const { api, get } = setup();
+  const save = async (id: string, general: SettingsChanges["general"]) => {
+    const work = api.saveSettings(id, { general });
+    await vi.advanceTimersByTimeAsync(500);
+    return (await work).general;
+  };
+  await save("survival", { name: "Main", address: "main.example.org", restartAfterCrash: false, memory: 6 });
+  expect(get("survival")).toMatchObject({ name: "Main", restartNeeded: false });
+  for (const change of [{ type: "Forge" }, { version: "1.21.11" }, { memory: 8 }, { cpu: null }] as const) {
+    expect(await save("survival", change)).toMatchObject(change);
+    expect(get("survival")).toMatchObject({ restartNeeded: true, type: "Fabric", version: "26.4.1", memory: { limit: 6 } });
+    const restarted = api.restart("survival");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await restarted;
+    expect(get("survival").restartNeeded).toBe(false);
+    expect((await api.settings("survival")).general).toMatchObject(change);
+    const { type, version } = get("survival");
+    if (!("memory" in change || "cpu" in change)) expect({ type, version }).toMatchObject(change);
+    await vi.advanceTimersByTimeAsync(0);
+    await save("survival", { type: "Fabric", version: "26.4.1", memory: 6, cpu: 4 });
+    const back = api.restart("survival");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await back;
+  }
+  await save("creative", { version: "1.21.11", memory: 5 });
+  expect(get("creative")).toMatchObject({ restartNeeded: false, version: "1.21.11", memory: { limit: 5 } });
+});
+
+test("a change that is taken back needs no restart", async () => {
+  const { api, get } = setup();
+  const save = async (general: SettingsChanges["general"]) => {
+    const work = api.saveSettings("survival", { general });
+    await vi.advanceTimersByTimeAsync(500);
+    return (await work).general;
+  };
+  await save({ version: "1.21.11", cpu: null });
+  await save({ version: "26.4.1" });
+  expect(get("survival").restartNeeded).toBe(true);
+  expect(await save({ cpu: 4 })).toMatchObject({ version: "26.4.1", cpu: 4 });
+  expect(get("survival").restartNeeded).toBe(false);
+});
+
+test("a new server's name is checked again when it is added", async () => {
+  const { api, get } = setup();
+  const add = (name: string) => api.addServer({ name, type: "Fabric", version: "26.4.1", memory: 2 }).then(() => "added", () => "refused");
+  const works = [add("Second"), add("second"), add(" "), add("Survival")];
+  await vi.advanceTimersByTimeAsync(700);
+  expect(await Promise.all(works)).toEqual(["added", "refused", "refused", "refused"]);
+  expect(get("second").name).toBe("Second");
+});
+
+test("a change of the settings is told to admins only", async () => {
+  const mods = join("mira");
+  as("admin");
+  const admins: ServerEvent[] = [];
+  mods.api.connect((e) => admins.push(e));
+  await mods.api.setRestartAfterCrash("survival", false);
+  expect(admins).toContainEqual({ type: "settings", serverId: "survival" });
+  expect(mods.events.filter((e) => e.type === "settings")).toEqual([]);
+});
+
+test("what waits for a restart outlives a crash", async () => {
+  const { api, hands } = createSample();
+  const server = () => hands.servers().find((s) => s.id === "survival")!;
+  const saved = api.saveSettings("survival", { general: { version: "1.21.11" } });
+  await vi.advanceTimersByTimeAsync(500);
+  await saved;
+  hands.change("survival", { state: "crashed" });
+  const started = api.start("survival");
+  await vi.advanceTimersByTimeAsync(5000);
+  await started;
+  expect(server()).toMatchObject({ state: "online", version: "1.21.11", restartNeeded: false });
 });

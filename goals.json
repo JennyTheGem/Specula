@@ -22,6 +22,11 @@
       "id": "everything-about-a-server-is-configurable-per",
       "title": "Everything about a server is configurable per server",
       "body": "New features on a server get their own switch or options on that server's settings page, stored per server, never one global setting. The interface shows only what is on, and the backend leaves out what is off."
+    },
+    {
+      "id": "page-addresses-use-never",
+      "title": "Page addresses use /, never #",
+      "body": "Every page is a react-router route with a real path (/servers/survival/settings). No hash router, no # for pages, tabs or states: a state worth sharing gets its own path or a ?query. Asked for by the owner on 2026-12-27. The backend answers every unknown path that is not /api with index.html, so a reload or a direct link works."
     }
   ],
   "items": [
@@ -486,6 +491,21 @@
       "phase": "next",
       "status": "planned",
       "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "minecraft-settings-on-the-server-settings-page",
+      "section": 1,
+      "title": "Minecraft settings on the server settings page",
+      "body": "The Minecraft server's own settings per server, as switches, choices and numbers instead of a text file. Join and play: max players, whitelist on or off, message in the server list, resource pack address and whether it is required, kick after being idle. World: difficulty, game mode (also forced), PvP, monsters, Nether allowed, spawn protection, world border, seed and hardcore only shown. Performance: view and simulation distance. World rules: keep inventory, mobs change blocks, fire spreads, day and night, weather, phantoms, how many must sleep. World rules work at once, everything else needs a restart and says so. Not offered, with the reason in the app only where someone would look for it: online mode (stays on, or anyone could join under someone else's name and the whitelist would be worthless), ports, RCON. Admins only. Backend later: a fixed allowlist of keys, each validated, line breaks refused, rule names per Minecraft version.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T01:30:00.852Z",
+      "size": "M",
+      "related": [
+        "specula:server-settings-page"
+      ],
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },

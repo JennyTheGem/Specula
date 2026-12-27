@@ -1,10 +1,12 @@
 import { can, isPassword, isUserName, type Right } from "../access";
-import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
+import { isAddress, nameProblem } from "../serverRules";
+import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const HOST_MEMORY = 16;
+const HOST_CORES = 8;
 const INVITE = 5 * MINUTE;
 const TYPES: ServerType[] = ["Fabric", "NeoForge", "Forge", "Vanilla"];
 const VERSIONS = ["26.4.1", "1.21.11", "1.20.1"];
@@ -47,6 +49,7 @@ function samples(now: number): Server[] {
       state: "online",
       since: now - 3 * DAY - 4 * HOUR,
       restartAfterCrash: true,
+      restartNeeded: false,
       maxPlayers: 20,
       memory: { used: 4.6, limit: 6 },
       cpu: 38,
@@ -78,6 +81,7 @@ function samples(now: number): Server[] {
       state: "offline",
       since: now - 19 * HOUR,
       restartAfterCrash: true,
+      restartNeeded: false,
       maxPlayers: 10,
       memory: { used: 0, limit: 3 },
       cpu: 0,
@@ -98,6 +102,7 @@ function samples(now: number): Server[] {
       state: "crashed",
       since: now - 12 * MINUTE,
       restartAfterCrash: false,
+      restartNeeded: false,
       maxPlayers: 12,
       memory: { used: 0, limit: 6 },
       cpu: 0,
@@ -130,6 +135,18 @@ const people = (): Account[] => [
   { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } },
 ];
 
+const isWhole = (value: unknown, max: number) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= max;
+/** One question per field that can be saved. A name is also compared with the other servers. */
+const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolean> = {
+  name: (value) => typeof value === "string",
+  address: (value) => typeof value === "string" && isAddress(value),
+  type: (value) => TYPES.includes(value as ServerType),
+  version: (value) => VERSIONS.includes(value as string),
+  memory: (value) => isWhole(value, HOST_MEMORY),
+  cpu: (value) => value === null || isWhole(value, HOST_CORES),
+  restartAfterCrash: (value) => typeof value === "boolean",
+};
+
 /** What an account gets of a server it can see. */
 const partOf = (account: Account, server: Server): Server => ({
   ...server,
@@ -159,6 +176,9 @@ export function createSample(changed = () => {}) {
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
+  const cores = new Map<string, number | null>([["survival", 4]]);
+  // Saved while the server ran: used once it stopped or starts again.
+  const waiting = new Map<string, SettingsChanges["general"]>();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
@@ -228,7 +248,7 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "ready" || can(account, event.serverId, event.type === "log" ? "manage" : "answer")) onEvent(event);
+    } else if (event.type === "ready" || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
   const send = (event: ServerEvent) => {
     streams.forEach((stream) => tell(stream, event));
@@ -259,6 +279,20 @@ export function createSample(changed = () => {}) {
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
   };
+  const running = (id: string) => {
+    const { type, version, memory } = get(id);
+    return { type, version, memory: memory.limit, cpu: cores.get(id) ?? null };
+  };
+  const settingsOf = (id: string): ServerSettings => {
+    const { name, address, restartAfterCrash } = get(id);
+    return { general: { name, address, restartAfterCrash, ...running(id), ...waiting.get(id) } };
+  };
+  const takeWaiting = (id: string): Partial<Server> => {
+    const { cpu, memory: limit, ...rest } = waiting.get(id) ?? {};
+    waiting.delete(id);
+    if (cpu !== undefined) cores.set(id, cpu);
+    return { ...rest, ...(limit !== undefined && { memory: { ...get(id).memory, limit } }), restartNeeded: false };
+  };
   const log = (id: string, ...lines: LogLine[]) => {
     get(id);
     logs.set(id, [...(logs.get(id) ?? []), ...lines].slice(-2000));
@@ -278,8 +312,8 @@ export function createSample(changed = () => {}) {
 
   const boot = (id: string) =>
     move(id, "online", async () => {
+      change(id, { ...takeWaiting(id), state: "starting", since: Date.now() });
       const { type, version } = get(id);
-      change(id, { state: "starting", since: Date.now() });
       log(id, line(`Loading Minecraft ${version} with ${type}`, "info", "main"));
       await wait(STEP);
       log(id, line(`Starting minecraft server version ${version}`), line("Loading properties"));
@@ -296,15 +330,15 @@ export function createSample(changed = () => {}) {
 
   const stop = (id: string) =>
     move(id, "offline", async () => {
-      if (get(id).state === "crashed") return change(id, { state: "offline", since: Date.now() });
+      if (get(id).state === "crashed") return change(id, { ...takeWaiting(id), state: "offline", since: Date.now() });
       change(id, { state: "stopping", since: Date.now(), map: null });
       log(id, line("Stopping the server"), line("Saving players"));
       await wait(STEP);
       log(id, line("Saving worlds"));
       await wait(STEP);
       log(id, line("All dimensions are saved"));
-      const { memory } = get(id);
-      change(id, { state: "offline", since: Date.now(), online: [], cpu: 0, memory: { ...memory, used: 0 } });
+      const { memory = get(id).memory, ...rest } = takeWaiting(id);
+      change(id, { ...rest, state: "offline", since: Date.now(), online: [], cpu: 0, memory: { ...memory, used: 0 } });
     });
 
   // The world must not change while it is copied.
@@ -376,6 +410,7 @@ export function createSample(changed = () => {}) {
       state: "offline",
       since: Date.now(),
       restartAfterCrash: true,
+      restartNeeded: false,
       maxPlayers: 20,
       memory: { used: 0, limit: memory },
       cpu: 0,
@@ -424,6 +459,7 @@ export function createSample(changed = () => {}) {
       needSetup();
       return {
         hostMemory: HOST_MEMORY,
+        hostCores: HOST_CORES,
         types: TYPES,
         versions: VERSIONS,
       };
@@ -437,6 +473,8 @@ export function createSample(changed = () => {}) {
       await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);
       needNoAdmin();
       folders.clear();
+      cores.clear();
+      waiting.clear();
       addServer(values.server);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
@@ -488,6 +526,8 @@ export function createSample(changed = () => {}) {
     async addServer(values) {
       need("manage");
       await wait(600);
+      need("manage");
+      if (nameProblem(values.name, servers)) throw new Error("The name is empty, too long or taken");
       addServer(values);
     },
     async removeServer(id) {
@@ -514,6 +554,28 @@ export function createSample(changed = () => {}) {
     async setRestartAfterCrash(id, on) {
       need("manage", id);
       change(id, { restartAfterCrash: on });
+      send({ type: "settings", serverId: id });
+    },
+    async settings(id) {
+      need("manage", id);
+      return settingsOf(id);
+    },
+    async saveSettings(id, { general = {} }) {
+      await wait(400);
+      need("manage", id);
+      const stopped = ["offline", "crashed"].includes(get(id).state);
+      const wrong = Object.entries(general).find(([key, value]) => !Object.hasOwn(CHECKS, key) || !CHECKS[key as keyof typeof CHECKS](value));
+      if (wrong) throw new Error(`${wrong[0]} is not valid`);
+      const { name, address, restartAfterCrash, ...rest } = general;
+      if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
+      const now = { ...(name !== undefined && { name: name.trim() }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
+      // Back at what runs is nothing to wait for.
+      const runs = running(id);
+      const later = Object.entries({ ...waiting.get(id), ...rest }).filter(([key, value]) => value !== runs[key as keyof typeof runs]);
+      waiting.set(id, Object.fromEntries(later));
+      change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: later.length > 0 }) });
+      send({ type: "settings", serverId: id });
+      return settingsOf(id);
     },
     async command(id, text) {
       need("manage", id);

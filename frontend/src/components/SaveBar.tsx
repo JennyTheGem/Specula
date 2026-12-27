@@ -1,0 +1,68 @@
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { useBlocker } from "react-router";
+
+import Button from "./beyond/primitives/button";
+import { DialogConfirm } from "./beyond/primitives/dialog";
+import StickyBar from "./beyond/primitives/stickyBar";
+
+type Props = {
+  /** Something is changed and not saved. */
+  changed: boolean;
+  busy: boolean;
+  onDiscard: () => void;
+  /** Asked at the moment of leaving. False lets everyone go, such as after signing out. */
+  holds: () => boolean;
+};
+
+/** The foot of a form that is saved as a whole: only there while something is changed, and leaving asks first. */
+export default function SaveBar({ changed, busy, onDiscard, holds }: Props) {
+  const { t } = useTranslation();
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => changed && currentLocation.pathname !== nextLocation.pathname && holds());
+
+  // Saved while the question was open.
+  useEffect(() => {
+    if (blocker.state === "blocked" && !changed) blocker.proceed();
+  }, [blocker, changed]);
+
+  useEffect(() => {
+    if (!changed) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      // The button that had focus went with the bar.
+      requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }));
+    };
+  }, [changed]);
+
+  return (
+    <>
+      <span role="status" className="sr-only">
+        {changed && t("settings.server.unsaved")}
+      </span>
+      {changed && (
+        <StickyBar className="saveBar" edge="bottom" as="div" surface="solid">
+          <p>{t("settings.server.unsaved")}</p>
+          <Button tone="secondary" disabled={busy} onClick={onDiscard}>
+            {t("settings.server.discard")}
+          </Button>
+          <Button type="submit" tone="primary" status={busy ? "loading" : "idle"}>
+            {t("accounts.save")}
+          </Button>
+        </StickyBar>
+      )}
+      <DialogConfirm
+        // A save that is under way may answer it.
+        open={blocker.state === "blocked" && !busy}
+        title={t("settings.server.leaveTitle")}
+        description={t("settings.server.leaveHint")}
+        confirmLabel={t("settings.server.leave")}
+        cancelLabel={t("settings.server.stay")}
+        destructive
+        onConfirm={() => blocker.proceed?.()}
+        onCancel={() => blocker.reset?.()}
+      />
+    </>
+  );
+}

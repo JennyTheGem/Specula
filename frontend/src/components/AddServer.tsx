@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { attempt } from "../actions";
 import { api, type SetupInfo } from "../api";
 import { firstValues } from "../newServer";
+import { nameProblem } from "../serverRules";
 import { useStore } from "../store";
 import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
@@ -21,8 +22,8 @@ function Form({ host, busy, onBusy, onClose }: FormProps) {
     event.preventDefault();
     if (busy) return;
     const wanted = values.name.trim();
-    if (!wanted) return setError(t("setup.serverNameError"));
-    if (servers.some((s) => s.name.toLowerCase() === wanted.toLowerCase())) return setError(t("servers.nameTaken"));
+    const problem = nameProblem(wanted, servers);
+    if (problem) return setError(t(problem));
     onBusy(true);
     const added = await attempt(() => api.addServer({ ...values, name: wanted }), { done: t("servers.added", { name: wanted }), failed: t("servers.addFailed") });
     onBusy(false);

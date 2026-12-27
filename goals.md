@@ -9,6 +9,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 ## Traps
 
 - **Everything about a server is configurable per server** New features on a server get their own switch or options on that server's settings page, stored per server, never one global setting. The interface shows only what is on, and the backend leaves out what is off.
+- **Page addresses use /, never #** Every page is a react-router route with a real path (/servers/survival/settings). No hash router, no # for pages, tabs or states: a state worth sharing gets its own path or a ?query. Asked for by the owner on 2026-12-27. The backend answers every unknown path that is not /api with index.html, so a reload or a direct link works.
 
 ## 1. Phase 1: MVP (parity + agreed v1 changes)
 
@@ -48,6 +49,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
+- `minecraft-settings-on-the-server-settings-page` Minecraft settings on the server settings page (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 

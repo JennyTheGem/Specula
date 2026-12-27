@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, shieldUser, terminal, users } from "../components/beyond/icons/plain";
+import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, shieldUser, sliders, terminal, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Avatar from "../components/beyond/primitives/avatar";
@@ -115,6 +115,11 @@ export default function Shell() {
           <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={pathname === `${base}/players`} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>
+          {manage && (
+            <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={pathname === `${base}/settings`} />} asChild>
+              <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
+            </Sidebar.Item>
+          )}
         </Sidebar.Group>
       )}
     </Sidebar>

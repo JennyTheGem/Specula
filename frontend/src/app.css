@@ -640,6 +640,52 @@ dt {
   inline-size: 14rem;
 }
 
+.settings > .beyAlertFrame {
+  max-inline-size: 44rem;
+}
+
+.settings > .beyAlertFrame > .beyAlert {
+  margin-block: var(--padding-2xs) var(--padding-md);
+}
+
+/* A server's settings: saved together, by the bar at the foot. */
+.settingsPage,
+.settingsForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settingsNotice .beyAlert {
+  max-inline-size: 44rem;
+  margin: 0 var(--padding-xl) var(--padding-lg);
+}
+
+.settingsForm :is(.beyInput, .beySelect, .beySlider) {
+  inline-size: 18rem;
+  max-inline-size: 100%;
+}
+
+/* Its buttons end where the fields end. */
+:root .saveBar.beySticky {
+  margin-block-start: auto;
+  padding-inline: var(--padding-xl) max(var(--padding-xl), 100% - 44rem - var(--padding-xl));
+}
+
+.saveBar > p {
+  flex: 1;
+}
+
+/* What gets focus stays clear of the bar. */
+html:has(.saveBar) {
+  scroll-padding-block-end: 6rem;
+}
+
+/* The bar pads by the home bar itself. */
+:root .beyAppShell .beyAppShell__main:has(.saveBar) {
+  padding-block-end: 0;
+}
+
 /* Before the app: sign in, setup and the whitelist link. A panel docked to the side, the light has the rest. */
 .gate {
   display: flex;
@@ -852,6 +898,26 @@ dt {
 
   .settings .beySlider {
     inline-size: 9rem;
+  }
+
+  .settingsForm :is(.beyInput, .beySelect, .beySlider) {
+    inline-size: 100%;
+  }
+
+  .settingsNotice .beyAlert {
+    margin-inline: var(--padding-lg);
+  }
+
+  :root .saveBar.beySticky {
+    padding-inline: var(--padding-lg);
+  }
+
+  .saveBar > p {
+    flex-basis: 100%;
+  }
+
+  .saveBar > .beyBtn {
+    flex: 1;
   }
 
   /* The thread's name takes a third of a phone's line. */

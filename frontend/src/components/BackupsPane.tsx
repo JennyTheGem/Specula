@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { askFirst, attempt, attemptInRow } from "../actions";
+import { attemptInRow } from "../actions";
 import { api, type Backup, type Server } from "../api";
+import BackupButton from "./BackupButton";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { download, trash } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -15,16 +15,8 @@ import Pane from "./Pane";
 export default function BackupsPane({ server }: { server: Server }) {
   const { id, backups } = server;
   const { t, i18n } = useTranslation();
-  const [busy, setBusy] = useState(false);
   const when = (at: number) => new Date(at).toLocaleString(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
   const size = (gb: number) => gb.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
-
-  const create = async () => {
-    if (!(await askFirst(server, "backups.stopTitle", t("backups.create")))) return;
-    setBusy(true);
-    await attempt(() => api.createBackup(id), { done: t("backups.created"), failed: t("backups.failed") });
-    setBusy(false);
-  };
 
   const remove = async (from: Element, { id: backup, at }: Backup) => {
     const sure = await confirm({
@@ -47,11 +39,7 @@ export default function BackupsPane({ server }: { server: Server }) {
           </>
         ) : undefined
       }
-      action={
-        <Button size="sm" tone="secondary" keepLabel status={busy ? "loading" : "idle"} onClick={() => void create()}>
-          {t("backups.create")}
-        </Button>
-      }
+      action={<BackupButton server={server} />}
       list={
         backups.length === 0 ? (
           <p className="pane__empty">{t("backups.none")}</p>

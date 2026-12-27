@@ -371,7 +371,28 @@
     "contrast": "Hoher Kontrast",
     "contrastHint": "Kräftigerer Text auf deckenden Flächen",
     "motion": "Weniger Bewegung",
-    "motionHint": "Die Einstellung deines Systems gilt zusätzlich."
+    "motionHint": "Die Einstellung deines Systems gilt zusätzlich.",
+    "server": {
+      "title": "Servereinstellungen",
+      "loading": "Servereinstellungen werden geladen",
+      "general": "Allgemein",
+      "addressHint": "Das geben Spieler in Minecraft ein, um beizutreten",
+      "addressError": "Nimm einen Namen wie play.example.org, bei Bedarf mit Port",
+      "versionWarning": "Lief eine Welt einmal in einer neueren Version, kann sie nicht zurück in eine ältere. Sichere sie, bevor du die Version änderst.",
+      "cpu": "CPU-Limit",
+      "cpuAll": "Kein Limit",
+      "cores_one": "{{count}} Kern",
+      "cores_other": "{{count}} Kerne",
+      "restartNeeded": "{{name}} läuft noch mit den alten Einstellungen. Die neuen gelten nach einem Neustart.",
+      "unsaved": "Nicht gespeicherte Änderungen",
+      "discard": "Verwerfen",
+      "saved": "Einstellungen gespeichert",
+      "savedWaits": "Einstellungen gespeichert. Ein Teil gilt erst nach einem Neustart.",
+      "leaveTitle": "Ohne Speichern verlassen?",
+      "leaveHint": "Deine Änderungen an diesem Server gehen verloren.",
+      "leave": "Verlassen",
+      "stay": "Bleiben"
+    }
   },
   "dev": {
     "title": "Dev-Tools",
@@ -404,6 +425,7 @@
       "error": "Fehler im Log",
       "lines": "200 Log-Zeilen",
       "load": "Speicher und CPU hoch",
+      "restartNeeded": "Neustart nötig",
       "crash": "Absturz",
       "online": "Wieder online"
     },

@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     // One chunk, served from the user's own machine.
-    build: { chunkSizeWarningLimit: 900 },
+    build: { chunkSizeWarningLimit: 1000 },
     server: {
       port: 5700,
       proxy: { "/api": `http://127.0.0.1:${PORT}` },

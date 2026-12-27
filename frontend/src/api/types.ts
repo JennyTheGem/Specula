@@ -16,6 +16,8 @@ export type Server = {
   /** When it entered this state. */
   since: number;
   restartAfterCrash: boolean;
+  /** True while a saved type, version, memory or cpu differs from what runs. Those four stay as they run until it stops or starts. */
+  restartNeeded: boolean;
   maxPlayers: number;
   /** In GB. */
   memory: { used: number; limit: number };
@@ -33,12 +35,22 @@ export type Server = {
   map: string | null;
 };
 
+/** Only admins load and change them. One key per section of the page. */
+export type ServerSettings = {
+  /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
+  general: Pick<Server, "name" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
+};
+/** Only the fields that change. */
+export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };
+
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
 
 export type ServerEvent =
   | { type: "server"; server: Server }
   | { type: "log"; serverId: string; lines: LogLine[] }
   | { type: "removed"; serverId: string }
+  /** Its settings changed, load them again. Admins only. */
+  | { type: "settings"; serverId: string }
   /** Everything there was at the start has been sent. */
   | { type: "ready" };
 
@@ -48,7 +60,7 @@ export type Account = { id: string; name: string; admin: boolean; servers: Recor
 export type Access = Pick<Account, "admin" | "servers">;
 export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; account: Account };
 
-export type SetupInfo = { hostMemory: number; types: ServerType[]; versions: string[] };
+export type SetupInfo = { hostMemory: number; hostCores: number; types: ServerType[]; versions: string[] };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
 export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
@@ -84,6 +96,9 @@ export type Api = {
   stop(id: string): Promise<void>;
   restart(id: string): Promise<void>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
+  settings(id: string): Promise<ServerSettings>;
+  /** Checks every field again, saves all of them or none, and returns what is saved now. */
+  saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   command(id: string, text: string): Promise<void>;
   kick(id: string, player: string, reason: string): Promise<void>;
   ban(id: string, player: string): Promise<void>;

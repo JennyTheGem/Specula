@@ -1,0 +1,178 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { api } from "../api";
+import App from "../App";
+import i18n from "../i18n";
+import { applyEvent, signOut, useStore } from "../store";
+
+beforeEach(async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  await i18n.changeLanguage("en");
+  localStorage.setItem("specula-sample-session", "admin");
+  useStore.setState({ session: null, servers: [], loaded: false });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function open(id: string) {
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", `/servers/${id}/settings`] });
+  render(<RouterProvider router={router} useTransitions={false} />);
+  const name = await screen.findByLabelText<HTMLInputElement>("Name");
+  const type = (value: string) => fireEvent.change(name, { target: { value } });
+  return { name, type, path: () => router.state.location.pathname, back: () => act(() => void router.navigate(-1)) };
+}
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const question = () => screen.queryByRole("alertdialog", { name: "Leave without saving?" });
+const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+test("only changed fields are sent, and the others follow what is saved elsewhere", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const { name, type } = await open("creative");
+  const crash = () => screen.getByRole("switch", { name: "Restart after a crash" });
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  type("Creative 2");
+  await act(() => api.setRestartAfterCrash("creative", false));
+  await vi.waitFor(() => expect(crash().getAttribute("aria-checked")).toBe("false"));
+  expect(name.value).toBe("Creative 2");
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  expect(save.mock.calls).toEqual([["creative", { general: { name: "Creative 2" } }]]);
+  expect(useStore.getState().servers.find((s) => s.id === "creative")).toMatchObject({ name: "Creative 2", restartAfterCrash: false });
+  await vi.waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
+
+  // On and off again is no change, so it follows too.
+  fireEvent.click(crash());
+  fireEvent.click(crash());
+  await act(() => api.setRestartAfterCrash("creative", true));
+  await vi.waitFor(() => expect(crash().getAttribute("aria-checked")).toBe("true"));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("a save under way is sent once, keeps what is typed meanwhile and answers the question", async () => {
+  const answers: ((worked: boolean) => void)[] = [];
+  const save = vi.spyOn(api, "saveSettings").mockImplementation(async (id, { general }) => {
+    if (!(await new Promise<boolean>((resolve) => answers.push(resolve)))) throw new Error("no");
+    const now = await api.settings(id);
+    return { general: { ...now.general, ...general } };
+  });
+  const { name, type, path } = await open("modded");
+  const submit = () => fireEvent.submit(name.closest("form")!);
+  const leave = () => fireEvent.click(screen.getByRole("link", { name: "All servers" }));
+  type("Modded 2");
+  submit();
+  submit();
+  expect(save).toHaveBeenCalledTimes(1);
+  type("Modded 3");
+  await act(async () => answers[0](true));
+  expect([name.value, save.mock.calls.length]).toEqual(["Modded 3", 1]);
+
+  submit();
+  leave();
+  expect(question()).toBeNull();
+  await act(async () => answers[1](false));
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  press("Stay");
+  await vi.waitFor(() => expect(question()).toBeNull());
+
+  submit();
+  leave();
+  expect(path()).toBe("/servers/modded/settings");
+  await act(async () => answers[2](true));
+  await screen.findByRole("heading", { name: "Servers" });
+  expect([path(), question()]).toEqual(["/servers", null]);
+});
+
+test("a wrong field is marked, gets focus and is not sent", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const { name, type } = await open("modded");
+  type("survival");
+  press("Save");
+  await vi.waitFor(() => expect(document.activeElement).toBe(name));
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getAllByText("Another server has this name")).not.toHaveLength(0);
+  press("Discard");
+  expect(name.value).toBe("Modded");
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("leaving with changes asks, by link, by back and when the tab closes", async () => {
+  const { name, type, path, back } = await open("modded");
+  expect(closing()).toBe(false);
+  type("Modded 2");
+  expect(closing()).toBe(true);
+  fireEvent.click(screen.getByRole("link", { name: "All servers" }));
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  press("Stay");
+  await vi.waitFor(() => expect(question()).toBeNull());
+  expect([path(), name.value]).toEqual(["/servers/modded/settings", "Modded 2"]);
+
+  back();
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  expect(path()).toBe("/servers/modded/settings");
+  press("Leave");
+  await screen.findByRole("heading", { name: "Servers" });
+  expect(path()).toBe("/servers");
+  expect(closing()).toBe(false);
+});
+
+test("a server that is gone takes the open question along", async () => {
+  const { type, path } = await open("modded");
+  type("Modded 2");
+  fireEvent.click(screen.getByRole("link", { name: "All servers" }));
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  act(() => applyEvent({ type: "removed", serverId: "modded" }));
+  await screen.findByRole("heading", { name: "This server does not exist" });
+  await vi.waitFor(() => expect(question()).toBeNull());
+  press("See all servers");
+  await screen.findByRole("heading", { name: "Servers" });
+  expect([path(), closing()]).toEqual(["/servers", false]);
+});
+
+test("signing out and leaving in the moment a server goes away ask nothing", async () => {
+  const { type, path } = await open("modded");
+  type("Modded 2");
+  act(() => {
+    applyEvent({ type: "removed", serverId: "modded" });
+    fireEvent.click(screen.getByRole("link", { name: "All servers" }));
+  });
+  await screen.findByRole("heading", { name: "Servers" });
+  expect(path()).toBe("/servers");
+  cleanup();
+
+  const again = await open("creative");
+  again.type("Creative 3");
+  await act(() => signOut());
+  await screen.findByLabelText("Password");
+  expect([again.path(), question()]).toEqual(["/login", null]);
+});
+
+test("a moderator is sent to the dashboard and gets no link", async () => {
+  localStorage.setItem("specula-sample-session", "mira");
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers/survival/settings"] });
+  render(<RouterProvider router={router} useTransitions={false} />);
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(router.state.location.pathname).toBe("/servers/survival");
+  expect(screen.queryByRole("link", { name: "Server settings" })).toBeNull();
+  const [survival] = useStore.getState().servers;
+  act(() => applyEvent({ type: "server", server: { ...survival, state: "online", restartNeeded: true } }));
+  expect(screen.queryByText(/still running with the old settings/)).toBeNull();
+});
+
+test("a running server says that it needs a restart, a stopped one does not", async () => {
+  await open("survival");
+  const [survival] = useStore.getState().servers;
+  const show = (patch: Partial<typeof survival>) => act(() => applyEvent({ type: "server", server: { ...survival, state: "online", ...patch } }));
+  const notice = () => screen.queryByText("Survival is still running with the old settings. The new ones apply after a restart.");
+  expect(notice()).toBeNull();
+  show({ restartNeeded: true });
+  expect(notice()).not.toBeNull();
+  show({ restartNeeded: true, state: "offline" });
+  await vi.waitFor(() => expect(notice()).toBeNull());
+});
