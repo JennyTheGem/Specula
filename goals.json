@@ -57,24 +57,73 @@
     {
       "id": "guided-first-run-web-setup-wizard-discord-bot",
       "section": 1,
-      "title": "Guided first-run web setup wizard (Discord bot token, first server config, admin account)",
-      "body": "Reachable over plain HTTP on the VPS's IP:port before any proxy exists. Asks whether the admin already has a reverse proxy, only to tailor the HTTPS guidance: proxy mode is set in .env at install, the wizard never starts or stops Caddy. The Discord step shows the bot's required invite-link permission scope before asking for the token.",
+      "title": "Guided first-run web setup wizard (Discord bot token, first server config, owner account)",
+      "body": "The setup is reached through HTTPS (the built-in Caddy or an own proxy) or an SSH tunnel, never over plain HTTP from outside. Its last step makes a container, which takes minutes and can fail. If that undid the setup, the owner would be locked out or a stranger would get a second chance.",
       "phase": "next",
       "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "dockerized-setup-docker-compose-bundles",
+          "backend-create-and-remove-server-containers"
+        ],
+        "how": [
+          "It starts with the one-time code from the log. Before that nothing about the machine is told.",
+          "finishSetup saves the owner, the first server, its daily backup and the locked bot token in one transaction. Only this decides that the setup is done.",
+          "The container is made afterwards, the same way as for Add server. If that fails or Specula stops in between, the owner is signed in, sees the server with the reason and can try again. The setup never opens a second time.",
+          "The question about a reverse proxy only picks the help text. The wizard never starts or stops Caddy.",
+          "An own server jar can be chosen as the type, but the setup takes no file. The owner uploads it on the server's page right after. No upload is open before there is an owner.",
+          "Three answers: built-in Caddy (DOMAIN and COMPOSE_PROFILES), own proxy (PUBLIC_URL and the example from the docs), SSH tunnel for now. 'Open it by IP address for now' goes in both languages.",
+          "The Discord step shows the same steps as the Discord page and the rights of the invite before it asks for the token. It can be skipped. The token is stored locked and never sent back.",
+          "The step with the first server has a box for Minecraft's terms (EULA) with a link. Without it nothing is saved. finishSetup saves who ticked it and when."
+        ],
+        "check": [
+          "Docker answers with an error during the last step: the owner can sign in and sees the failure, trying again makes exactly one container.",
+          "The process is killed right after the save: the same, and a second finishSetup is refused.",
+          "No answer of any setup call holds the token.",
+          "The setup page tells nobody to open Specula by IP address."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "dockerized-setup-docker-compose-bundles",
       "section": 1,
-      "title": "Dockerized setup: docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS",
-      "body": "docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS. No Minecraft server in it: the setup wizard creates the first one through the same path as Add server, with itzg/docker-minecraft-server as the image and data on host bind mounts under data/servers/<id>/. Reverse proxy/HTTPS is an optional Compose profile (bundled Caddy) chosen at install in .env, never toggled by the wizard.",
+      "title": "Docker setup: one line installs Specula, the same line updates it",
+      "body": "Docker brings up Specula, the bot and the Docker helper on a VPS, with Caddy for HTTPS as an option set in .env and no Minecraft server in it: the setup makes the first one the same way as Add server, from itzg/docker-minecraft-server. Where the install is unclear, people help themselves with a copied key, a folder open to everyone or a port without encryption. Docker itself can hide the real address of visitors or open a port to neighbours when its network is set up carelessly.",
       "phase": "next",
       "status": "planned",
+      "size": "L",
       "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin",
+          "no-passwords-over-plain-http",
+          "where-worlds-lie-and-who-owns-them"
+        ],
+        "how": [
+          "One line installs and updates: docker run --rm -u 0 -v ./:/install <image>:<version> install. It writes the compose.yaml of that version into the folder. Own changes go into compose.override.yaml, which it never touches.",
+          "The line makes .env when it is missing and adds SECRET_KEY and the bot's secret, 32 random bytes each. It never replaces a value. .env gets mode 600 and the owner of the folder, or docker compose cannot read it. With -e DOMAIN=... it also writes DOMAIN and COMPOSE_PROFILES=proxy.",
+          "It makes data/ with mode 700 for the user number Specula runs as, never root. Where worlds lie says CLAUDE.md, Deployment.",
+          "No env_file anywhere. Each service names what it gets: SECRET_KEY only the backend, the bot's secret only backend and bot, Caddy and the Docker helper neither. Error texts about the key name the Docker command that works there.",
+          "Backend and web proxy share a network of their own with fixed addresses: gateway .1, Caddy .2, backend .3, and an ip_range for all others from .128 on. Write it as ${FRONT_NET:-172.30.77}.0/24: it can be changed in .env, and check:public stays green.",
+          "The backend accepts calls from one address only: Caddy's when DOMAIN is set, else the gateway's. An SSH tunnel and an own proxy on the machine arrive from the gateway. TRUSTED_PROXY in .env replaces it. Without a PUBLIC_URL nobody's X-Forwarded-For counts.",
+          "DOMAIN is the only address people type. An empty PUBLIC_URL becomes https:// plus DOMAIN. A DOMAIN with https://, a port or a path stops the start with one sentence.",
+          "Published are only 127.0.0.1:8080, Caddy's 80 and 443, and the Minecraft ports.",
+          "The network has IPv6 with a fixed range of its own, or all visitors over IPv6 count as one person. One value in .env turns it off for a machine without IPv6.",
+          "Docker 28.0.0 is the oldest supported version, the docs say so. The check for it comes with locked-down-containers.",
+          "Docs: tested examples for an own Caddy and nginx (keep Host, replace X-Forwarded-For, no buffering, no log for /join/), the line for the SSH tunnel, that ufw does not stop Docker's ports but the provider's firewall does, and that on Windows the folder belongs into the own user folder.",
+          "Every service is locked down from the first line: no root, cap_drop ALL (Caddy gets back only NET_BIND_SERVICE), no-new-privileges, read_only, and gw_priority 1 on the front network. The Docker helper comes with locked-down-containers and is the only one that runs as root. Until then nothing here talks to Docker.",
+          "One volume for all data, laid into data/ by one line in .env, as in where-worlds-lie-and-who-owns-them."
+        ],
         "check": [
-          "Caddy and the proxy examples replace X-Forwarded-For instead of adding to it, have a fixed address for TRUSTED_PROXY, and only the backend gets SECRET_KEY.",
-          "Another container in the network cannot reach the backend with Host localhost: without a PUBLIC_URL only the gateway of the network gets in (seen on 2026-12-27: 200 from another container)."
+          "In CI on Linux: an empty folder, the line, docker compose up. /api/health answers, .env has mode 600 and the folder's owner, data/ has mode 700, no process is root (later only the Docker helper). Running the line again changes no key.",
+          "With only DOMAIN and COMPOSE_PROFILES set, a visitor gets the sign in page through Caddy (today 403).",
+          "Without DOMAIN: a call from another container with Host localhost gets 403 (today 200), a sign in through the SSH tunnel works.",
+          "env inside the bot, Caddy and the Docker helper shows no SECRET_KEY.",
+          "On a real VPS with IPv6: sign in once over IPv4 and once over IPv6, the list of sessions shows both real addresses.",
+          "Docker Desktop on Windows: the line, sign in on localhost.",
+          "'docker compose config' in a test: only the helper has Docker's socket, and no service has privileged, host network or 0.0.0.0 as HOST."
         ]
       },
       "created": "2026-12-26",
@@ -84,85 +133,285 @@
       "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
       "section": 1,
       "title": "Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server",
-      "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Passwords hashed. Admin flag on the account, moderator and helper per server, checked on every call. Accounts created by admins only, no public self-registration; password recovery via CLI script, no email flow.",
+      "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Admin flag on the account, moderator and helper per server, checked on every call. A form that is a minute old must not give back a role that another admin just took: today it does, even the admin role.",
       "phase": "now",
       "status": "planned",
       "working": "2026-12-27T20:50:41.075Z",
+      "size": "L",
       "pointers": {
         "how": [
-          "crypto.scrypt from Node, never its Sync version, N 2^15, r 8, p 3 (as strong as 2^17 with p 1 by OWASP, but 32 MB instead of 128, so sign ins cannot push a small VPS out of memory), a random salt per password, the settings stored beside the hash. Compared with timingSafeEqual, an unknown name runs the same calculation. Passwords have at most 200 characters."
+          "crypto.scrypt from Node, never its Sync version, N 2^15, r 8, p 3 (as strong as 2^17 with p 1 by OWASP, but 32 MB instead of 128, so sign ins cannot push a small VPS out of memory), a random salt per password, the settings stored beside the hash. Compared with timingSafeEqual, an unknown name runs the same calculation. Passwords have at most 200 characters.",
+          "Only admins make accounts, nobody signs up by themselves. A lost password: a script on the machine, no email.",
+          "Changing an account sends only what this person changed: admin, single servers with their role or none, password. What is left out stays as it is in the database at that moment. Contract, dialog and sample change with it.",
+          "When the account changes while its form is open, the fields nobody touched show the new state.",
+          "A field that is not known, such as owner, is refused with 400, never dropped without a word.",
+          "The question before a hand over says one thing more: ask that person first whether they chose their password themselves, whoever else knows it could become the owner too. The rule with the own password stays as decided.",
+          "Adding any account and setting anyone's password ask for the own password again, not only for admins. Else someone at an open session leaves an account behind that outlives it. Contract and sample change with it."
+        ],
+        "check": [
+          "One admin has the form of a moderator open, another takes all roles, then the first saves only a new password: the roles stay gone. For sample and backend, red today.",
+          "The same with an admin role that was taken meanwhile: it stays gone. Red today.",
+          "A change with an owner field: 400, nothing changed.",
+          "With an old sign in, adding a helper and setting a moderator's password are refused until the password was typed. For sample and backend, red today."
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "server-start-stop-restart-with-live-console-rcon",
       "section": 1,
       "title": "Server start/stop/restart with live console + RCON",
-      "body": "Server start/stop/restart with live console + RCON (console view over a single WebSocket carrying both the log stream and typed commands)",
+      "body": "Start, stop and restart, with a console that shows the log and takes commands. Docker kills a server 10 seconds after a stop, and a big world needs longer to save. One broken mod can also write the log without end and fill the disk and Specula's memory.",
       "phase": "next",
       "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "rcon-sends-one-command-at-a-time",
+          "backend-create-and-remove-server-containers",
+          "a-session-that-ends-closes-everything-it-has"
+        ],
+        "how": [
+          "Three times, each for its own case. STOP_DURATION=180 in the container: after that the image ends the server itself. Specula's stop call sends t=190. StopTimeout in the template is 80: it only counts when the machine shuts down, Docker adds 5 seconds and most systems end Docker after 90.",
+          "A restart is a stop and then a start, two calls. Never Docker's own restart call, or nobody sees how the server ended.",
+          "Only exit code 0 is a clean end. A server that took too long ends with 255, one that Docker killed with 137. For anything but 0 the page says that the last minutes may be missing, and the log notes it.",
+          "A server counts as stopped when Docker's inspect says it no longer runs, not when the stop call answers. Until then the page shows stopping.",
+          "SQLite keeps for each server whether it should run: on or off. Start sets on, Stop sets off, both before Docker is called. Restart and backup do not change it. A crash that is not restarted sets off.",
+          "When Specula starts, it starts every server that should run and does not. So a server comes back after a restart of the machine, a crash of Specula or a backup that broke off.",
+          "One action at a time for each server. A second one gets the answer that something is already running.",
+          "Start, stop and restart check session, right and state, begin, and answer at once (nginx cuts a call after 60 seconds). The end comes with the live data, good or bad, to everyone who sees the server. The page's promise settles from there, so the contract stays.",
+          "The button shows loading from the state of the server, not from the open call. The log gets the kind startFailed.",
+          "Docker's log limit is not enough: Minecraft writes the same lines into logs/latest.log, and that file has no size limit. Before each start the backend writes specula-log4j2.xml into the server's folder: a new file at 10 MB, the 20 newest old files stay. JVM_OPTS names it. Not log4j2.xml, the image deletes that one.",
+          "One place reads the log and cuts while it reads: 2,000 characters a line, no control characters except colours.",
+          "In memory at most 2,000 lines and 500 KB per server.",
+          "New lines go out every 250 ms, at most 200 lines and 50 KB a second per server. The rest becomes one line that says how many were left out.",
+          "A page that opens gets the state of all servers first, then at most the last 50 KB of a log.",
+          "A page that reads too slowly loses log lines first, from 256 KB waiting, never the state. Over 1 MB it is cut off and connects again.",
+          "At most 10 commands a second per session.",
+          "What a command answers comes from RCON, so the console shows that answer itself.",
+          "The log comes with the event stream, a command is a normal call. There is no WebSocket.",
+          "specula-log4j2.xml takes the place of Mojang's own fix against log4shell, so it carries the same: %msg{nolookups} everywhere, and for every own jar and every version below 1.12 a filter that drops lines with ${...} in them, also with a line break in between."
+        ],
+        "check": [
+          "A test server that needs 100 seconds to stop: stop, restart and backup wait for it and it ends with 0.",
+          "One that never stops is ended after 180 seconds with 255, and the page says it did not end cleanly.",
+          "End Specula between the stop and the start of a restart: after its start the server runs. One that an admin stopped stays off.",
+          "Restart the machine with a server running: its log ends with the worlds saved, and it runs again afterwards.",
+          "Behind nginx with its normal settings, a stop of 100 seconds: no failed message, then stopped.",
+          "A container prints 300 MB: Docker's log stays under 40 MB, the logs folder under 100 MB, Specula's memory grows by less than 50 MB.",
+          "One line of 50 MB without an end: the page gets 2,000 characters of it.",
+          "While one server floods its log, the state of another reaches a slow page within 2 seconds.",
+          "A page that never reads is cut off and memory stays flat.",
+          "The 11th command within a second is refused with a text."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "online-offline-player-count-via-rcon-polling",
       "section": 1,
-      "title": "Online/offline + player count via RCON polling (`list` command)",
-      "body": "Online/offline + player count via RCON polling (`list` command), no separate query protocol; \"started\" status/notification waits for RCON to actually connect, not just container state",
+      "title": "Online/offline + player count via RCON polling (`list uuids`)",
+      "body": "Online or offline, how many play and who, asked over RCON, without the separate query protocol. Players can write whole lines into the log that look real, so nothing Specula knows may come from there. Plain `list` puts the team's prefix into the names, only `list uuids` gives the clean name and the id.",
       "phase": "next",
       "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "server-start-stop-restart-with-live-console-rcon"
+        ],
+        "how": [
+          "Ask with `list uuids` every 10 seconds, through the line of RCON commands. After each start `minecraft:list uuids` is tried first: a plugin such as EssentialsX can take over list, kick and ban. When the server knows it, all of Specula's own commands get minecraft: in front until the next start.",
+          "An entry counts only with a name that fits isServerName and an id (UUID) in brackets. Everything else is left out. Up to 1.12.2 the count and the names come in two parts. An answer that says more players than entries that fit is no answer, never nobody.",
+          "An answer with more than 1000 entries is no answer. At most 1000 players a day that were never seen before are saved for each server, or a server that invents names fills the database.",
+          "A new id has joined, a missing one has left. Visits under 10 seconds can be missed, that is fine.",
+          "A question without an answer changes nothing.",
+          "Online, and the message that the server started, come with the first answer over RCON and not when the container runs. Whether the container runs comes from Docker.",
+          "The log is only shown. No visit, playtime, start, stop, crash or Discord message ever comes from a line in it."
+        ],
+        "check": [
+          "The log gets the line Alex joined the game, once as chat and once through an item name with a line break: Alex has no visit.",
+          "An answer with 200 players gives all 200 names and ids.",
+          "An entry called @a or without an id is left out.",
+          "A question without an answer: nobody counts as gone.",
+          "The container runs but RCON does not answer yet: the server is still starting."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "per-server-resource-limits-memory-cpu-caps-so",
       "section": 1,
       "title": "Per-server resource limits (memory/CPU caps) so servers can't starve each other",
-      "body": "Per-server resource limits (memory/CPU caps) so servers can't starve each other, with a warning if configured caps exceed host RAM (a cap change recreates that server's container, so it applies on next start)",
+      "body": "The number people type is the limit of the whole container. Java needs a part of it for itself, else the system kills the server as soon as many chunks are loaded. Without a rule for swap a server may take the same amount again on the disk and slow down all others.",
       "phase": "next",
       "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "backend-create-and-remove-server-containers"
+        ],
+        "how": [
+          "The typed number is Memory of the container. MemorySwap is the same number, so there is no swap.",
+          "Java gets the smaller of 80 percent and the number minus 1 GB (MEMORY in the template). So 2 GB gives Java 1 GB, 6 GB gives 4.8 GB.",
+          "The smallest number is 2 GB, in the slider and in the check of the backend. The most is the memory of the host.",
+          "A CPU limit goes to Docker as NanoCpus. No limit means all cores, but every Minecraft server has CpuShares 512 and Specula keeps 1024, so the page still answers when a server uses everything.",
+          "The warning adds 1.5 GB for Specula and the system to the sum of all servers.",
+          "A server that Docker killed for memory (OOMKilled) says so on the dashboard: it needs more memory.",
+          "A change makes the container new and counts from the next start."
+        ],
+        "check": [
+          "A test for the numbers: 2, 4, 6 and 16 GB give Java 1024, 3072, 4915 and 13107 MB. 1 GB is refused.",
+          "A server that takes memory without end is killed at its number, nothing goes to swap, and the dashboard names the reason.",
+          "A server without a CPU limit uses all cores: the sign in still answers within 2 seconds.",
+          "Host with 16 GB and servers with 15 GB together: the warning is there."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "crash-handling-auto-restart-by-default",
       "section": 1,
       "title": "Crash handling: auto-restart by default",
-      "body": "Crash handling: auto-restart by default, toggleable per server; distinguishes admin-initiated stop from unexpected exit so auto-restart doesn't fight a deliberate stop",
+      "body": "A crashed server starts again by itself, with a switch per server. One that crashes at every start would do that forever and slow down all others. Minecraft can end with exit code 0 after a crash too, so the code says nothing.",
       "phase": "next",
       "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "online-offline-player-count-via-rcon-polling"
+        ],
+        "how": [
+          "Each server has one saved wish: run or stay off. It is saved before the command goes out. Start sets run, Stop sets off, `stop` in the console sets off too (dangerOf knows it). Restart and backup keep the wish.",
+          "A container that ends by itself while the wish is run has crashed, whatever its exit code says. That includes /stop by an operator in the game, and the hint at the switch says that the server comes back then.",
+          "Three new tries, after 10, 30 and 60 seconds. When the third fails too, the server stays down as crashed, also after a restart of Specula.",
+          "The count ends when the server was online for 10 minutes, or when someone presses Start. A start that never reached RCON counts as a try.",
+          "One message and one log entry for the first crash, one more when it gives up.",
+          "When the machine or Specula starts again, every server with the wish run starts, one after the other. That is no crash and sends no crash message."
+        ],
+        "check": [
+          "A container that ends at once with code 0, and one with code 1: both are tried three times, then stay crashed, with two messages.",
+          "One that needs 5 minutes to fail also stops after the third try.",
+          "Stop, and kill the backend before the container ends: it does not come back.",
+          "Kill the backend in the middle of a backup: the server runs again afterwards.",
+          "Restart the machine with one server running and one stopped: only the first one starts, without a crash message."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "whitelist-flow",
       "section": 1,
-      "title": "Whitelist flow",
-      "body": "Whitelist flow: /whitelist in Discord gives the player a private link that lives 5 minutes and works once, they fill in the form (page exists, runs on sample data), an admin accepts or declines, the bot tells the player. Full rules in CLAUDE.md, Discord integration. Still to build: bot command, link endpoints, public address setting, Mojang lookup, rate limit, skin caching to disk refreshed weekly and keyed by UUID, per-server guild mapping.",
+      "title": "Whitelist flow, with limits and without banned people",
+      "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in CLAUDE.md, Discord bot. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "next",
       "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "the-bot-proves-who-it-is-to-the-backend",
+          "player-list-kick-ban-teleport-gamemode-toggle",
+          "settings-third-party-api-calls-skins-etc-and",
+          "per-server-feature-toggles-e-g-disable",
+          "public-pages-have-a-limit-for-strangers"
+        ],
+        "how": [
+          "Still to build: the bot command, the endpoints for the link, the lookup at Mojang, and the choice when several servers share one Discord server.",
+          "The bot adds /whitelist only in Discord servers that belong to a Minecraft server with it switched on, and takes it away when that ends. With an empty PUBLIC_URL there is no command and the Discord page says why.",
+          "Every answer to /whitelist is private from the first one on. Discord keeps what was chosen there.",
+          "The order when the form is sent: link, shape of the name, the count, ban and whitelist, and only then Mojang.",
+          "After the lookup everything is read again. The request is written and the link used up in one transaction.",
+          "One Discord person gets 5 names an hour for each server, over all their links together. Then the link is over, and /whitelist says when to try again.",
+          "At most 30 lookups at Mojang a minute for the whole install. Above that the page says to try again in a minute, and that costs no try.",
+          "After a decline the same Discord person waits 1 hour for that server, and the bot tells them how long. Each server sets its own wait in the sign-up page's part on the Pages tab of its settings (waitHours in ServerSettings.join): whole hours from 0 to 168, 0 is no wait. The number saved at that moment counts, also for someone declined before.",
+          "At most 100 open requests for each server, then /whitelist says that the list is full. An open request goes after 30 days.",
+          "While a ban lasts, neither the banned name nor the Discord person behind it can ask. They are told so and no request is made.",
+          "A ban also removes their open request. Accepting reads the bans again and fails for everyone while a ban lasts, it never lifts one.",
+          "The sample backend gets the same rules and answers, so the page and the tests know them."
+        ],
+        "check": [
+          "The 6th name in an hour is refused, also with a new link.",
+          "A listed name, a banned name and a wrong link start no lookup at Mojang.",
+          "Two sends at the same moment with a slow lookup make one request.",
+          "Ban a player, then ask with the same name and with another name from the same Discord person: no request both times. Today the answer is sent.",
+          "A ban while the request is open: it is gone, and an accept that was already on its way fails.",
+          "With 1 hour, a declined person gets no link one minute before it is over and gets one after. Set to 0, they get one at once. 169, 1.5 and -1 are refused. A Discord server without a tie has no command."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
       "section": 1,
-      "title": "Bot auto-creates needed Discord channels/category per server, no manual channel-ID setup",
+      "title": "The bot makes its own Discord channels, with few rights and only in your Discord servers",
+      "body": "The bot makes its category and channels by itself, nobody types in ids. The right it needs for that can delete every channel of a Discord server for good, so it must never touch one it did not make. A new bot can also be added by strangers to a Discord server that looks like yours.",
       "phase": "next",
       "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "how": [
+          "The invite asks for four rights: View Channels, Connect, Send Messages and Manage Channels (1051664). Never Administrator, Manage Roles or Mention Everyone. The list on the page and in the setup shows the same four.",
+          "One category in each Discord server. In it one message channel and one status channel for each Minecraft server.",
+          "It sets who may do what in the same call that makes the channel. Later it could not, that needs Manage Roles.",
+          "The status channel: everyone sees it, nobody can join it. The bot allows itself Connect there, or it could not rename it.",
+          "It stores the ids of what it made. It renames, writes and deletes only by these ids, never by name.",
+          "When someone deleted one of its channels, it makes a new one the next time it needs it.",
+          "When a server is removed, moves to another Discord server or switches the status channel off, the bot deletes that status channel. The message channel stays, deleting it is final.",
+          "Two new steps in the setup and on the Discord page, in this order: set Install Link to None in the Developer Portal, then switch Public Bot off.",
+          "The bot reports whether it is public. While it is, the Discord page shows a warning with these two steps. It blocks nothing.",
+          "When two Discord servers have the same name, the list and the choice show the id beside it."
+        ],
+        "check": [
+          "With a fake Discord: a channel of the same name that someone else made is never used, renamed or deleted.",
+          "The invite holds exactly these four rights, and the page lists the same.",
+          "The call that makes the status channel closes it for joining and lets the bot in.",
+          "A public bot shows the warning, a private one does not.",
+          "Moving a server deletes only its stored status channel.",
+          "Once on a real Discord server whose everyone role has no rights: both channels appear, the status channel gets renamed, and a second Discord account cannot add the bot."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
       "section": 1,
-      "title": "Discord status notifications (crash/backup/start/stop) posted to a channel per server's guild",
+      "title": "Discord messages about crash, backup, start and stop, closed for members at first",
+      "body": "The bot posts these four to a channel of the server. The status page hides crashes and backups from strangers on purpose, but in an open channel everyone in the Discord server would read them with the time. Someone who found a way to crash the server would see at once that it worked.",
       "phase": "next",
       "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "bot-auto-creates-needed-discord-channels",
+          "crash-handling-auto-restart-by-default",
+          "backups-create-list-download-delete-zip-tar"
+        ],
+        "how": [
+          "The message channel starts closed: only the bot and the admins of that Discord server see it. The bot sets that when it makes the channel.",
+          "No switch in Specula. The Discord page says in one sentence how to open it: in Discord, in the channel's permissions.",
+          "The bot's client has allowedMentions with an empty parse list, so new and edited messages never ping anyone.",
+          "A message holds only Specula's own words and the server's name. Never a player's name, a note, a reason, a line of the log, an address or an error text.",
+          "The server's name goes through escapeMarkdown with maskedLink on, else [text](address) becomes a link.",
+          "The status channel says only online with the number of players, or offline. A crash is offline there."
+        ],
+        "check": [
+          "A server called @everyone and one called [x](https://example.org) go out as plain text with an empty list of mentions, also when a message is edited.",
+          "The call that makes the channel hides it from everyone but lets the bot in.",
+          "A crash whose log holds a player's name and an address: neither is in the message.",
+          "On a real Discord server a normal member does not see the channel. After it was opened in Discord they do, and the bot still writes."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "live-status-voice-channel-per-server",
@@ -171,45 +420,155 @@
       "body": "Live status voice channel per server, renamed on a poll timer (every 5-10 min) to show online/offline + player count, respecting Discord's 2-renames/10min limit",
       "phase": "next",
       "status": "planned",
+      "pointers": {
+        "depends": [
+          "bot-auto-creates-needed-discord-channels",
+          "online-offline-player-count-via-rcon-polling"
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "backups-create-list-download-delete-zip-tar",
       "section": 1,
-      "title": "Backups: create/list/download/delete (zip/tar), local disk only",
+      "title": "Backups: create, list, download and delete (tar.gz), local disk only",
+      "body": "A bad mod must not reach the backups, and half a backup must never look like a whole one. A crash in the middle must not leave the server off. A broken or empty world must not push out the good backups.",
       "phase": "next",
       "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "server-start-stop-restart-with-live-console-rcon",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "a-full-disk-takes-nobody-down"
+        ],
+        "how": [
+          "Each backup is one file: data/backups/<server id>/<number>.tar.gz. No container but the backend gets that folder. Folder 0700, files 0600. The number counts up and gives the order, never the clock.",
+          "In it is the whole folder of the server, so a modded server can be put back too. Left out: logs, crash-reports, .rcon-cli.env, .rcon-cli.yaml, map pictures that can be drawn again, and every line with a password or secret in server.properties. Links and pipes are left out and counted.",
+          "One backup or restore at a time in all of Specula. The next one waits before its server is stopped.",
+          "Before the stop: the size of the folder has to fit on the disk and 2 GB has to stay free. If not, it fails with that reason and the server keeps running. It is counted again after the stop by the length of each file, and the copy never reads more than that. Else a file with a huge hole in it keeps the one backup of all servers busy for days.",
+          "Stop as the start and stop goal says. Copy once Docker says the server no longer runs, and ask again after the copy. If it ran in between, the backup is thrown away.",
+          "Write to <number>.part, sync, rename, add the row, and only then remove older ones. If it fails: delete the .part, start the server again if it should run, keep every old backup.",
+          "When Specula starts: .part files go. A file without a row is listed with the time of the file and is never deleted by itself. It comes from an older database, or an admin put it there.",
+          "A backup is in doubt when the server did not end with exit code 0, or when it is smaller than half of the last good one. It is marked, takes only the place of an older one in doubt, and never pushes out a good one. Admins are told, and one click makes it a good one. The rule goes into backupsAfter.",
+          "The call answers at once and the end comes with the live data. Server keeps the last failure (when and why) until a backup works, also for planned ones. The log gets the kind backupFailed.",
+          "A download address has a random token of 128 bits, stored as a hash with session, server and backup. It works once, only with the cookie of that session, and has to be opened within 60 seconds. The route sets exposeHeadRoute: false, or a HEAD uses it up. Every refusal is the same 404.",
+          "The download is sent as an attachment (application/gzip) with its length, no-store and no ranges. The question before it says in both languages: the world, the mods and their settings are in it, and mods can keep passwords there.",
+          "Deleting removes the file first and the row after. Type and version of the server are noted with each backup."
+        ],
+        "check": [
+          "End Specula in the middle of a backup: after its start no .part file is there, the list has only whole ones, and the server runs again.",
+          "Ten good backups, then twenty nights with an empty world: all ten are still there, plus one marked. Fails with today's rule.",
+          "Not enough space: the server is never stopped, every open admin page shows why, also after a reload and for a planned one.",
+          "A backup of a real server, unpacked: the RCON password is in no file. From inside a Minecraft container the backups cannot be seen.",
+          "HEAD, then GET: the file comes. Second GET, no cookie, another admin's session, after 61 seconds: 404.",
+          "Start with an empty database: the files are still there and in the list."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "player-list-kick-ban-teleport-gamemode-toggle",
       "section": 1,
       "title": "Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove",
+      "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
       "phase": "next",
       "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "online-offline-player-count-via-rcon-polling",
+          "backend-checks-every-player-name-before-a",
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
+        "how": [
+          "Specula keeps every player by id. A join request keeps the id from when it was sent, and accepting uses that one.",
+          "Whitelist: write whitelist.json with id and name, then send `whitelist reload`. Never `whitelist add` or `remove` with a name.",
+          "Kick with the name that `list uuids` shows for the id. Ban and unban with the name the id has today at Mojang, or the last one the server saw.",
+          "Then look by id: bans in banned-players.json, a kick in `list uuids`. Not as expected after 5 seconds: an error on the page, the old state comes back, no log entry.",
+          "Server off: the files are written directly. Server starting: wait for RCON, then send one `whitelist reload`.",
+          "Outside of maintenance the game's files are right. Specula looks every 10 seconds whether they changed, and once more right before maintenance starts, and takes over what operators did.",
+          "During maintenance SQLite is right, and whitelist.json holds only those who may join.",
+          "The order is always SQLite, file, command, check. The backend compares all of it again at its own start.",
+          "Before each start: when the ban list is missing, empty or broken and SQLite has bans, write it again from SQLite and note it in the activity log.",
+          "A temporary ban is saved with its end and with `created` from the file. It is lifted only when `created` is still the same, else only the timer goes."
+        ],
+        "check": [
+          "A whitelist entry with an old name: after removing it that account cannot join.",
+          "The game refuses a ban: the page shows an error, and the log has no entry.",
+          "Accept a request, then the name belongs to another id: only the first id is on the list.",
+          "Empty banned-players.json and start, on 1.20.1 and on the newest version: the server starts and the bans are back.",
+          "Remove someone in the game, turn maintenance on and off: still removed.",
+          "Kill the backend after each step of starting and ending maintenance: the real whitelist is complete every time."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
       "section": 1,
-      "title": "Live minimap via BlueMap (replaces Dynmap)",
-      "body": "Live minimap via BlueMap (replaces Dynmap), one instance per server, reached only via the backend with per-server ACL + feature-toggle forward-auth (not published on its own host port)",
+      "title": "Live map with BlueMap as a mod, Specula only reads its files",
+      "body": "CLAUDE.md plans a BlueMap container for each server, but that version of BlueMap can never show players, and players on the map are promised. So BlueMap runs as a mod inside the server and writes everything into files. The backend only reads these files and never talks to the mod, because a bad mod could answer with anything.",
       "phase": "next",
       "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backend-create-and-remove-server-containers",
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
+        "how": [
+          "The map has its own switch for each server, off at first. The form says what it does: it gets BlueMap from Modrinth and Minecraft's own files from Mojang, and it needs some of the server's memory.",
+          "The backend tells the helper only map on or off, or for an own jar what it is built on. On: MODRINTH_PROJECTS holds the exact BlueMap of the table (bluemap?:<version id>), for Fabric the exact Fabric API too. Off: it is empty but never missing, only then the image takes BlueMap out again. IGNORE_FAILED_UPGRADES=true keeps what is there when Modrinth does not answer.",
+          "Before each start the backend writes BlueMap's settings: web server off, web app off, metrics off, skin-download off, accept-download on, 1 render thread, write-players-interval 3, write-markers-interval 10. They go into plugins/BlueMap for Paper, Purpur, Spigot and Folia, into config/bluemap for all others.",
+          "The backend reads only bluemap/web/maps/<map>/ in the server's folder, through the shared function for untrusted folders. A map name has only letters, digits and _. At most 20 MB for each file.",
+          "The files it reads: settings.json, textures.json.gz, tiles/0/... ending in .prbm.gz, tiles/1 to 9/... ending in .png, live/players.json and live/markers.json.",
+          "While the server is not online the players are always empty. After a crash the old file still holds the last places.",
+          "The map still works while the server is stopped.",
+          "Where the table has no BlueMap, such as Vanilla and everything below 1.20.1, the map is hidden completely: nothing in the nav, on the dashboard, in the settings and on the status page, and /servers/:id/map and /map/:id answer like an unknown page. The same while the switch is off, then only the switch stays in the settings. Server.map is null only in these two cases, never because the server is stopped. The sample, statusPage.ts and the texts that say the map shows once the server runs change with it.",
+          "For an own jar the admin also picks what it is built on, beside the switch: Paper, Spigot, Folia, Fabric, Forge or NeoForge. It goes in as MODRINTH_LOADER, with the BlueMap of the table for that version. Without it, or when the table has none, the map stays off."
+        ],
+        "check": [
+          "Real Fabric servers with the newest and the oldest Minecraft version in the list, a Paper server and an own Folia jar: the map draws, and it follows a walking player within 5 seconds.",
+          "A Vanilla server and a version without a BlueMap: no page, no setting and no public answer mentions a map. A stopped server with a map still shows it.",
+          "Kill the server while someone is online: the map shows nobody.",
+          "Nothing answers on port 8100 in the container, and the backend opens no connection to it except RCON.",
+          "A link in the map folder to Specula's database is a 404.",
+          "Switch the map off and start the server: BlueMap is gone from mods, and a mod someone put in by hand is still there."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "settings-third-party-api-calls-skins-etc-and",
       "section": 1,
-      "title": "Settings: third-party API calls (skins, etc.) and analytics/telemetry are togglable independently, never hardcoded",
+      "title": "One list of every call that leaves the server, with switches",
+      "body": "An admin who turns calls to others off should know what still goes out, or off promises more than it does. The Minecraft server itself asks Mojang about everyone who joins, and downloads files when it starts.",
       "phase": "next",
       "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Two switches in the settings, both on at first, each with one sentence about what goes where: skins from Mojang, and looking for a new Specula version at GitHub.",
+          "Off means: drawn faces, no update notice. The list of Minecraft versions ships with Specula, nobody is asked for it.",
+          "The id for a player's name is always looked up at Mojang, without a switch: for a request, a name typed into the whitelist, a ban or unban, and an admin's own Minecraft name. When Mojang does not answer, the page says so, and nothing is saved with a name alone.",
+          "The settings also name what cannot be turned off: the id for a player's name at Mojang, Discord while the bot has a token, Let's Encrypt with the own Caddy, and the Minecraft servers themselves. Paper, Purpur and many own jars also send usage numbers to their makers.",
+          "Specula collects no statistics about its users and sends none. The settings say so.",
+          "All calls of the backend go through one function: a fixed list of hosts, only https, 10 seconds, at most 2 MB, no redirects."
+        ],
+        "check": [
+          "Both off and the network blocked: a face is shown and the settings open, and no call goes out.",
+          "A redirect, a foreign host, a file of 5 MB and an answer after 20 seconds are refused.",
+          "Mojang does not answer: a request says try again later, and nothing is stored.",
+          "With everything on, a test lists all hosts that were called: only those in the list."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "per-server-feature-toggles-e-g-disable",
@@ -217,14 +576,19 @@
       "title": "Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them)",
       "phase": "next",
       "status": "planned",
+      "pointers": {
+        "depends": [
+          "backend-create-and-remove-server-containers"
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "connect-frontend-to-backend",
       "section": 1,
       "title": "Connect the frontend to the real backend",
-      "body": "Write a real Api next to frontend/src/api/sample.ts (HTTP, SSE for state, WebSocket for the console) and pick it in index.ts. Drop the Sample data badge.",
+      "body": "Write a real Api next to frontend/src/api/sample.ts (normal calls, and one event stream for everything live, the console log too) and pick it in index.ts. The sample takes any password, so it must never be in a real build. A new field of a server goes to every helper today, because the filter only takes away what it knows.",
       "phase": "next",
       "status": "planned",
       "size": "L",
@@ -232,10 +596,33 @@
         "files": [
           "frontend/src/api/types.ts",
           "frontend/src/api/index.ts"
+        ],
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
+        "how": [
+          "All calls go through one function: fetch in its normal mode, x-specula, JSON, and an end after a time without an answer. Never mode same-origin: Firefox and Safari then send Origin null and the backend refuses.",
+          "No WebSocket. The console log comes with the event stream, only to accounts that may manage.",
+          "A console command is a normal call: one line, at most 1000 characters, no control characters. Session and right are checked again in the same step, and it makes one log entry.",
+          "index.ts takes the sample only on the dev server. The real build does not know it, and a call that fails is shown as failed, never filled from the sample.",
+          "vite.config.ts stops a build when NODE_ENV is development.",
+          "After each build a small check looks into dist. It fails when it finds specula-sample-session, the dev tools or sample-map.html.",
+          "The Sample data badge, sampleSetupCode and sample-map.html are not in the real build.",
+          "One table in shared has every field of Server, the right it needs and what stands there without it. Its type asks for every field. The sample and the backend both build their answer from it.",
+          "The same for events: each type has the right it needs, an unknown one is never sent.",
+          "A tab that is hidden for 10 seconds closes its event stream and connects again when someone looks at it. Without HTTP/2 a browser has only six connections for all tabs, and the sixth tab hangs."
+        ],
+        "check": [
+          "A build with NODE_ENV=development stops. With the sample put back into index.ts the check after the build fails.",
+          "The real build with the real backend: a wrong password is refused. With the backend stopped the sign in says that it cannot reach Specula.",
+          "A new field without a line in the table fails the type check. The names of all fields a helper gets are compared with a written list.",
+          "A command as helper, without x-specula and after the session ended elsewhere: refused, nothing reaches RCON.",
+          "Eight tabs over plain http on 127.0.0.1: the eighth loads and stop works.",
+          "A sign in from the real build works in Chrome, Firefox and Safari."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "redesign-panel-layout",
@@ -258,17 +645,45 @@
       "id": "backend-create-and-remove-server-containers",
       "section": 1,
       "title": "Backend: create and remove server containers from one fixed template",
-      "body": "The Add and Remove buttons run on sample data. The backend has to create, recreate and remove containers through the socket proxy, with validated fields only. Rules in CLAUDE.md, Multi-server.",
+      "body": "What the template leaves out becomes Docker's default: root, all memory, endless logs and no limit on processes. After a crash Docker and the database can also disagree, and then a server runs that nobody sees on the page. Until this is built the Add and Remove buttons run on sample data.",
       "phase": "next",
       "status": "planned",
       "size": "L",
       "pointers": {
         "files": [
           "frontend/src/api/types.ts,CLAUDE.md"
+        ],
+        "depends": [
+          "locked-down-containers",
+          "where-worlds-lie-and-who-owns-them",
+          "which-minecraft-versions-and-images",
+          "backend-writes-server-properties-and-stores"
+        ],
+        "how": [
+          "One function in the helper (locked-down-containers) builds the whole request. No env name and no list of env ever comes from the browser or the backend.",
+          "User 10001, CapDrop ALL, no-new-privileges, Docker's own seccomp filter stays, read-only system. /tmp in memory with 256 MB and exec, mods load libraries from there. At most 1024 processes. Logs: driver local, 3 files of 10 MB. Restart: no.",
+          "A server gets 180 seconds to save. The three numbers are in server-start-stop-restart-with-live-console-rcon, StopTimeout in the template is 80.",
+          "One mount (where-worlds-lie-and-who-owns-them), one published port, one network.",
+          "Env is exactly: EULA, TYPE, VERSION, loader and installer version or build, MEMORY, TZ, STOP_DURATION=180, SKIP_SERVER_PROPERTIES=true, ENABLE_RCON=false, SKIP_DOWNLOAD_DEFAULTS=true, IGNORE_FAILED_UPGRADES=true, MODRINTH_PROJECTS (empty without a map, see live-minimap-via-bluemap-replaces-dynmap) and JVM_OPTS with the name of our log settings and log4j2.formatMsgNoLookups=true. For an own jar also CUSTOM_SERVER=/data/specula-server.jar, and MODRINTH_LOADER with the map on. Never CUSTOM_JAR_EXEC. No password is in it. Texts of people never go through env.",
+          "EULA is TRUE only after Mojang's terms were ticked in the setup, once for the install. Who and when is saved.",
+          "Container and network are called <project>-mc-<id>, with project and id as labels. Ours is only what fits in name and both labels. A taken name is an error, nothing foreign is removed. The backend uses the address the helper gives, never a looked up name.",
+          "A label holds a hash of the finished template. When it differs at the next start, the container is made new first. Else it stays, with its log.",
+          "Making: first a row with 'making', then the container, then ready. Removing: first hidden and all rights gone in one transaction, then the container, then its network.",
+          "At each start the backend compares its list with Docker's. Half made servers are finished or cleaned up. A container without a server on the page is stopped properly and removed, its folder stays, and the activity log says so.",
+          "At each start the backend joins the networks of the running servers again: a new backend container has lost them.",
+          "The port is the next free one of the range. If another program has it at the start, the start fails and says so. The port never changes by itself."
+        ],
+        "check": [
+          "A test compares the whole request with a saved one, so no field changes without being seen.",
+          "One real server each of Fabric, Quilt, NeoForge, Forge, Paper, Purpur and Vanilla and one own jar start with this template.",
+          "A script in a server that starts endless processes stops at 1024, and the other server goes on.",
+          "A server that needs 100 seconds to save is not killed: its exit code is not 137.",
+          "Kill the backend after each step of making and removing, then start it: no server runs that the page does not show, and a container that is not ours is untouched.",
+          "Update the backend container while a server runs: RCON works again by itself. A second install on the machine sees none of these servers."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "accounts-with-roles-admin-moderator-helper",
@@ -286,17 +701,31 @@
       "id": "backend-player-faces-from-mojang-skins-cached",
       "section": 1,
       "title": "Backend: player faces from Mojang skins, cached",
-      "body": "The app shows drawn default faces until the backend serves real ones. Fetch the skin by UUID, cut out the face and the hat layer, cache to disk, refresh weekly, 404 when there is none or lookups are off. Rules in CLAUDE.md, Skin cache.",
+      "body": "The app shows drawn default faces until the backend serves real ones: it cuts the face and the hat layer out of the skin, keeps them on disk and refreshes them weekly. Mojang's answer holds an address with http that the backend would open, and a picture it would unpack. A wrong one could lead it into its own network or fill the memory.",
       "phase": "next",
       "status": "planned",
       "size": "S",
       "pointers": {
+        "depends": [
+          "settings-third-party-api-calls-skins-etc-and"
+        ],
         "how": [
-          "A request for a face never starts a lookup at Mojang, skins are fetched when a player joins or is accepted. Without a session only names that a public status page shows right now, with one only players on servers the account can see. Everything else is the same 404."
+          "A request for a face never starts a call to Mojang, skins are fetched when a player joins or is accepted. Without a session only players that a public status page or a public map shows right now, with one only players on servers the account can see. Everything else is the same 404, also when skins are switched off.",
+          "Only the hex id at the end of Mojang's address is used, checked with a pattern. The address is built new: https://textures.minecraft.net/texture/<id>.",
+          "No redirects, 10 seconds, at most 64 KB for each answer. One fetch at a time, a minute of rest after a 429.",
+          "The picture has to be a PNG with 64x64 or 64x32, 8 bit, colour type 6, no interlace. It is unpacked with zlib and maxOutputLength 20 KB, no package. Anything else counts as no skin.",
+          "Specula writes a new small PNG with the face and never passes Mojang's file on. The map uses the same faces.",
+          "The file is named after a UUID that fits the pattern, written as a new file and then renamed. A skin nobody needed for 90 days goes."
+        ],
+        "check": [
+          "A pretend Mojang answers with a foreign host, a redirect to 127.0.0.1, a 5 MB file, a PNG that says 30000x30000 and one that unpacks to 30 MB: each time the drawn face, and no call to another host.",
+          "An old skin with 64x32 gives the right face, with the hat.",
+          "A UUID with ../ in it never reaches the disk or an address.",
+          "Without a session, a name no public page shows: the same 404 as an invented one."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "maps-for-servers-added-in-the-dashboard",
@@ -304,10 +733,11 @@
       "title": "Maps for servers added in the dashboard",
       "body": "CLAUDE.md wants one BlueMap container per server, but the backend may only create Minecraft containers from one template, so an added server has no map. Decide: a second fixed template for BlueMap, or BlueMap as a mod inside the server.",
       "phase": "next",
-      "status": "planned",
+      "status": "dropped",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28",
+      "note": "Answered on 2026-12-28 in live-minimap-via-bluemap-replaces-dynmap: BlueMap is a mod inside the server, so an added server has a map like every other one."
     },
     {
       "id": "show-that-a-server-is-being-backed-up",
@@ -402,15 +832,42 @@
       "id": "optional-two-factor-sign-in",
       "section": 1,
       "title": "Two-factor sign in, optional or required by an admin",
-      "body": "Asked for by the owner on 2026-12-27, for later. Each account can turn it on for itself with an authenticator app (TOTP): scan a QR code, confirm with one code, get one-time recovery codes. Sign in then asks for the code after the password. Off by default. Turning it off needs the password and a code. An admin can reset it for someone who lost their phone, but never for the owner, that takes the script on the server, and the password reset script on the server can reset it for the last admin. Backend: secret encrypted at rest like the RCON passwords, recovery codes stored hashed, each code works once, attempts limited. The QR code is drawn in Specula, nothing is sent to another service. Admins can require it: for single accounts on the accounts page, or for everyone. Whoever has to and has not set it up yet is led through the setup right after the password and gets nowhere else before it is done, checked by the backend on every call, not only by the pages. A required one cannot be turned off by that person. The accounts page shows who has it on. Requiring it for everyone includes the admin who turns it on, so they set up their own first.",
+      "body": "Asked for by the owner on 2026-12-27: after the password the sign in asks for a code from an authenticator app, each account turns it on for itself, admins can require it. It breaks most easily between password and code, and where it is turned on or off. Someone at an open session could lock the real person out with their own phone, and a lost key could turn it off for everyone without a word.",
       "phase": "now",
       "status": "planned",
-      "size": "M",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
+        "how": [
+          "Codes are TOTP (RFC 6238): 6 digits, 30 seconds, one step to each side. Off by default. Specula draws the QR code itself, nothing is sent out. The accounts page shows who has it on.",
+          "The right password opens no session. The browser gets a ticket in an own HttpOnly cookie: stored as a hash, 5 minutes, one use, over after 5 wrong codes, good only for the code call. Account and password hash are read again when it is used. Whatever ends the account's sessions ends its tickets.",
+          "A code counts only when its step is newer than the last used one, checked and written in the transaction that opens the session. The first code of the setup counts as used. A stored step more than one ahead of now comes from a wrong clock and is ignored.",
+          "Wrong codes count apart from wrong passwords: 5 free, then a minute that doubles up to an hour. A known browser and an open session count for themselves. Only a finished sign in clears it, never the right password. A known browser still needs the code.",
+          "Ten recovery codes of 16 characters, shown once, stored as hashes, each deleted when used. They work wherever a code works, also while codes have to wait. The page says how many are left.",
+          "Turning it on asks for the password in the same call, also right after the sign in. Only the forced setup does not, within 10 minutes after the sign in. The new secret belongs to that session, lasts 10 minutes and counts after its first right code. Then all other sessions and known browsers end.",
+          "With two-factor on, every password question asks for password and code in one call: also for a new password, a hand over, turning it off, setting it up again and new recovery codes. One rule in withPassword. The answer never says which one was wrong, the page says that each code works once.",
+          "On or off is in an own table that hangs on the account, with the last step and the recovery hashes. It is never read from whether a secret is there. The secret lies in secrets under the account id and is deleted in the same transaction as the account.",
+          "On, but the secret is gone or does not open: no code counts, a recovery code does, else a reset. forget-secrets says before its question how many accounts this hits, and afterwards what they have to do.",
+          "An admin resets it for others, which asks for the password, but never for the owner. reset-password on the machine turns it off too and says so. Every reset ends the sessions and known browsers of that account.",
+          "Admins can require it for single accounts or for everyone, once they have it on themselves. It never binds the owner. Switching this on or off asks for the password. Who has to set it up is read from the database on every call and reaches only: who am I, the setup, sign out. Their open streams and consoles close at once. They cannot turn it off.",
+          "In the log: on, off, reset, required, recovery code used. A ticket that ends without a right code makes one entry, at most one in 10 minutes for each account, also when no code was tried. After a wrong code the page says so when its clock and the server's (Date header) differ by more than 30 seconds."
+        ],
+        "check": [
+          "With only the ticket every other call answers signed out. The same code twice at once opens one session, an older code opens none.",
+          "A simulated day of password, wrong code, password: at most 40 codes are checked, and a recovery code still works. A ticket after a new password, a reset, 5 wrong codes or 5 minutes is refused.",
+          "Turning it on without the password or with a wrong one is refused, also a minute after the sign in. A secret started in one session cannot be finished in another.",
+          "With it on: confirm, new password and hand over with the right password but no code, a wrong code or a used one change nothing.",
+          "Two-factor on, forget-secrets runs, right password: it still asks for a code, only a recovery code opens it. After an account is removed no secret of it is left.",
+          "An admin requires it for everyone: the owner is not asked. Another admin with an open console loses it at once and reaches only the three allowed calls."
+        ]
+      },
       "related": [
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "note": "Decided 2026-12-27: built now, right after sign in and roles, not later."
     },
     {
@@ -506,32 +963,89 @@
     {
       "id": "locked-down-containers",
       "section": 1,
-      "title": "Locked down containers",
-      "body": "Specula, bot and Minecraft servers run without root, without extra rights and with a read-only system where possible. Each Minecraft server has its own network, so a bad mod reaches neither the dashboard, nor another server, nor RCON of others. RCON and the Docker proxy never get a public port.",
+      "title": "Locked down containers, and only a small helper talks to Docker",
+      "body": "Whoever may make containers owns the whole VPS. So the backend, which strangers can reach, never talks to Docker itself: a small helper of ours does, and it knows only our Minecraft servers. A bad mod sits in one network with the backend, so it must find neither the sign in nor another server there.",
       "phase": "next",
       "status": "planned",
       "size": "M",
       "pointers": {
+        "depends": [
+          "dockerized-setup-docker-compose-bundles"
+        ],
         "how": [
-          "The Docker proxy sits alone with the backend in an internal network, without bot, Caddy, map and Minecraft servers. The backend's port listens only towards the proxy and refuses connections from a Minecraft network. Allowed calls: containers list, inspect, create, start, stop, restart, remove, logs, networks create, connect and remove, and pulling the one image. Never exec, archive, export, build, volumes or attach."
+          "The helper takes the place of the ready-made Docker proxy, so there is no extra container. It is the backend's image with another start command, and its code loads only Node's own modules and shared/.",
+          "It knows nine calls, only for our own servers: create, start, stop, remove, list, state, stats, logs, and join (puts the backend back into a server's network). Never exec, archive, attach or build. list also says Docker's version: older than 28.0.0 gives a log line and a warning for admins, and it goes on.",
+          "create takes only id, type, version, loader and installer version, Java (only for an own jar: 8, 17, 21 or 25), map, memory, cpu and port. map is off, on, or for an own jar one of paper, spigot, folia, fabric, forge and neoforge. It checks each one again and builds the whole request itself. One unknown field or bad value: refused, and nothing goes to Docker.",
+          "state gives back only our own few fields, never Docker's full answer, because passwords are in it.",
+          "Backend and helper talk over a Unix socket in a tiny shared volume in memory. Only these two mount it. The helper has no network at all (network_mode: none).",
+          "Only the helper gets Docker's socket. It runs as root, but with cap_drop ALL and a read-only system. Whoever may use that socket is root anyway, and so nobody has to look up a group number at the install.",
+          "Backend, bot and all Minecraft servers run without root, with cap_drop ALL, no-new-privileges and a read-only system with /tmp in memory. Caddy keeps only NET_BIND_SERVICE.",
+          "Each Minecraft server has its own network with only itself and the backend in it. RCON is never published.",
+          "The backend's HOST is its fixed address in the front network, never 0.0.0.0. Correct that line in .env.example. The health check asks that address.",
+          "The front network has gw_priority: 1. Without it Docker moves Specula's port into the first Minecraft network and the page is gone.",
+          "The install docs have one firewall line (DOCKER-USER) that blocks the metadata address (169.254, twice) for containers, where many providers hand out data of the VPS. They also say what a mod or an own jar can still reach: the internet and everything that listens on the VPS. And without HTTPS it can take the sign in of someone who opens a game port in the browser, because cookies do not know ports."
         ],
         "check": [
-          "From the bot and from a Minecraft container neither the Docker proxy nor the backend's port answers."
+          "With a pretend Docker behind the helper: create with Privileged, an image, a mount, an env or any unknown field is refused, and nothing arrives at Docker.",
+          "A container beside it that is not ours: stop, remove, logs and state by its name are refused.",
+          "From a Minecraft container, with and without a proxy: the ports of backend and bot do not answer, also with Host localhost. RCON from the backend works.",
+          "Without a proxy: start the first Minecraft server, and the page on 127.0.0.1:8080 still answers.",
+          "A test reads the helper's imports: only node: and shared/.",
+          "In backend, bot and a Minecraft server the user is not 0 and writing to /usr fails. The backend finds no Docker socket.",
+          "A pretend Docker 27.5.1 shows the warning, 28.0.0 does not.",
+          "The lines that need a real Minecraft container are done together with backend-create-and-remove-server-containers."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "security-check-before-the-first-release",
       "section": 1,
-      "title": "Security check before the first release",
-      "body": "A full security review of the backend, automatic checks for known holes in packages, a SECURITY.md with how to report one, and an update notice in the app that can be turned off.",
+      "title": "Security check before the first release: eight things tried on a fresh VPS",
+      "body": "A review that only reads code misses what nobody tried. It is done with two test releases, -rc.1 and -rc.2. No other version tag before every line here was done on a fresh VPS and its result is written down.",
       "phase": "next",
       "status": "planned",
       "size": "M",
+      "pointers": {
+        "depends": [
+          "guided-first-run-web-setup-wizard-discord-bot",
+          "per-server-resource-limits-memory-cpu-caps-so",
+          "discord-status-notifications-crash-backup-start",
+          "live-status-voice-channel-per-server",
+          "connect-frontend-to-backend",
+          "optional-two-factor-sign-in",
+          "newer-minecraft-versions-which-settings-became",
+          "specula-runs-on-linux-and-windows",
+          "the-real-map-software-must-handle-touch-and",
+          "the-map-runs-shut-off-from-specula",
+          "the-right-click-menu-of-a-server-also-works-in",
+          "admin-action-audit-log",
+          "personal-data-is-kept-short-and-can-be-deleted",
+          "releases-are-built-by-github-from-a-version-tag",
+          "put-a-backup-back",
+          "ops-management",
+          "backgrounds-are-uploaded-safely",
+          "own-server-jar",
+          "a-new-person-changes-the-password-an-admin-gave"
+        ],
+        "how": [
+          "docs/security.md, one page: who must never get what (stranger, player, Discord user, helper, moderator, admin, bad mod, stolen session, stolen disk copy), and what we accept: whoever takes over the machine or its Docker has everything.",
+          "1. All goals this one depends on are done.",
+          "2. Install by the docs only. A port scan from another machine, over IPv4 and IPv6, finds 80, 443 and the Minecraft ports, nothing else.",
+          "3. The test that calls every route as nobody, helper, moderator, admin and owner is green and has the console, downloads, map and bot in it.",
+          "4. From inside a Minecraft container and from the bot, the Docker helper, the backend's pages, the RCON of another server and the metadata address of the provider do not answer.",
+          "5. A world backup and a copy of Specula's own database are put back on a second, empty machine.",
+          "6. Update from -rc.1 to -rc.2, then back.",
+          "7. Kill the backend during a backup and while it makes a server: it starts again and nothing is lost.",
+          "8. npm audit --omit=dev shows nothing high, SECURITY.md is there and private reporting is on."
+        ],
+        "check": [
+          "docs/security.md has a date and what was seen for each of the eight lines. One line failed or empty: no tag without -rc."
+        ]
+      },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "minecraft-settings-on-the-server-settings-page",
@@ -552,17 +1066,39 @@
       "id": "newer-minecraft-versions-which-settings-became",
       "section": 1,
       "title": "Newer Minecraft versions: which settings became world rules",
-      "body": "PvP, monsters and the Nether may be game rules and no longer server.properties in newer versions (from about 1.21.9, not looked up yet). Look it up before the backend writes them: there they would work at once and not after a restart.",
+      "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
       "phase": "next",
       "status": "planned",
       "size": "S",
       "pointers": {
         "files": [
           "frontend/src/api/game.ts"
+        ],
+        "depends": [
+          "rcon-sends-one-command-at-a-time",
+          "backend-writes-server-properties-and-stores"
+        ],
+        "how": [
+          "One table in shared/ with three ranges: up to 1.21.8, 1.21.9 and 1.21.10, from 1.21.11. It says for each setting whether it is a line in the file or a rule, and its name.",
+          "Up to 1.21.8 in the file: pvp, spawn-monsters, allow-nether, enable-command-block. The other rules keep their old names, such as keepInventory and doFireTick, until 1.21.10.",
+          "1.21.9 and 1.21.10 as rules: pvp, spawnMonsters, allowEnteringNetherUsingPortals, commandBlocksEnabled.",
+          "From 1.21.11: pvp, spawn_monsters, allow_entering_nether_using_portals, command_blocks_work, keep_inventory, mob_griefing, advance_time, advance_weather, spawn_phantoms, players_sleeping_percentage.",
+          "Fire from 1.21.11 is a number: fire_spread_radius_around_player is 128 for on and 0 for off. None of our settings changed its direction.",
+          "After every start, once RCON answers, the backend sets all rules again from SQLite. Then an update or an old world cannot change them. It asks for a rule first and sets it only when the server knows it, because up to 1.12.2 a wrong name would make a new rule.",
+          "For an own jar the server decides the range, not the typed version: it knows keep_inventory (from 1.21.11), only pvp (1.21.9 and 1.21.10) or neither.",
+          "From 1.13 on each rule is sent for Overworld, Nether and End (execute in ... run gamerule). Paper and all like it keep rules for each dimension, else PvP stays on in the Nether.",
+          "The page shows the four as working at once on versions where they are rules."
+        ],
+        "check": [
+          "A server on 1.21.8 with PvP, monsters and Nether off, updated to 1.21.11: `gamerule` answers false for all three.",
+          "Each name in the table is known to a real server of its range.",
+          "A rule changed in the game is back as saved after a restart.",
+          "A rule the server does not know stands on the page as missing in this version and is never sent. An own jar of 1.21.11 with 1.20.1 typed in and PvP off: PvP is off, in the Nether too. The same on Paper.",
+          "On 1.21.11 the page says that PvP works at once, on 1.20.1 after a restart."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "search-in-the-whitelist",
@@ -848,13 +1384,33 @@
     {
       "id": "backend-checks-every-player-name-before-a",
       "section": 1,
-      "title": "Backend checks every player name before a command, file or log",
-      "body": "From the security review on 2026-12-27: isPlayerName before each command, whitelist file and log entry, or a ban of @a hits everyone. Reasons and texts can hold @a and @e too, try on a real server whether kick and ban messages expand them. The sample already refuses such names (sampleTrust.test.ts).",
+      "title": "Backend checks every name and text before a command, file or log",
+      "body": "Without a check a ban of @a hits everyone. Looked up on 2026-12-27: kick, ban and say also read @a and @e inside their text, so a mail address in a ban reason becomes a list of everything on the map. On newer versions a text over 256 signs makes the whole command fail, and the ban does not happen.",
       "phase": "next",
       "status": "planned",
       "size": "S",
+      "pointers": {
+        "depends": [
+          "rcon-sends-one-command-at-a-time"
+        ],
+        "how": [
+          "isPlayerName for what people type, isServerName for names the server gave, before each command, whitelist file and log entry. The sample already refuses such names (sampleTrust.test.ts).",
+          "In a reason or a maintenance text an invisible sign, U+200C, goes behind every @ right before the command. Not U+200B, Minecraft draws that one as a box.",
+          "SQLite, the log and the player page keep the text without it. A reason read back from banned-players.json loses it again.",
+          "With these signs the text has at most 256 UTF-16 units, else it is cut. `cut` in shared/text.ts counts units too and never halves a character.",
+          "Countdowns and own messages go out only as `tellraw @a` with JSON.stringify({ text }), never with `say`.",
+          "plain and plainLines also take out U+202A to U+202E and U+2066 to U+2069. They turn the reading direction, and notes come from strangers."
+        ],
+        "check": [
+          "No selector is left in @admin, @everyone, mail@example.org and @a[.",
+          "200 emoji and 200 times @ stay at 256 units or less.",
+          "A ban read back from the file shows the reason as it was typed.",
+          "Real 1.20.1 and the newest version: a ban with the reason @admin mail@example.org @a[ works, and the banned player reads exactly that.",
+          "A note with U+202E loses it."
+        ]
+      },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "status-page-uses-the-whole-page-and-shows-uptime",
@@ -871,16 +1427,43 @@
     {
       "id": "the-bot-proves-who-it-is-to-the-backend",
       "section": 1,
-      "title": "The bot proves who it is to the backend",
-      "body": "Decided 2026-12-27 after a security review: the internal API between backend and bot hands out the bot token and takes join links, so it needs a login of its own. Its own listener only on the Compose network, never on the public port or behind the proxy. A shared secret made at install, compared in constant time. The token never in logs or errors.",
+      "title": "The bot proves who it is to the backend, and gets only what it needs",
+      "body": "The backend gives the bot its Discord token and takes join links from it, so this door needs a lock of its own. The backend also sits in the network of every Minecraft server, so a door that is open in all networks is open to a bad mod too. A broken package in the bot must not get more than the bot needs.",
       "phase": "next",
       "status": "planned",
-      "size": "S",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin",
+          "dockerized-setup-docker-compose-bundles"
+        ],
+        "how": [
+          "A second listener in the backend with its own port. It is bound to the backend's address in a network that holds only backend and bot, never to 0.0.0.0. In development 127.0.0.1. It is never published and never behind the proxy.",
+          "Every call carries a secret: 32 random bytes, made at install into .env as BOT_SECRET, compared in constant time. Without it the answer is 401.",
+          "No route of the web pages exists there and no session counts there. None of its routes exist on the web port.",
+          "The bot always calls the backend, never the other way round, so the bot has no port. One open stream tells it the news: the token, which Discord server belongs to which Minecraft server, what to post.",
+          "It has four calls: its state with its Discord servers, the channels it made, a wish for a join link, and what was sent.",
+          "The backend believes nothing. Discord ids are 17 to 20 digits, every text has a length, unknown fields are refused. For a link it checks itself that this Discord server belongs to that Minecraft server and that /whitelist is on.",
+          "Compose names the bot's variables one by one: BOT_SECRET and the backend's address. Never env_file. When the bot finds SECRET_KEY at its start, it stops with one sentence.",
+          "npm run dev:bot goes through a small script that hands over only these two from .env.",
+          "DISCORD_TOKEN goes away in the same commit from .env.example, bot/src/main.ts and CLAUDE.md. Without a token the bot waits until the backend has one.",
+          "One function writes errors of the bot: only name, code, status and method. Errors of discord.js carry the join link and Discord's key for the answer. It also catches errors nobody caught and then ends the process.",
+          "The bot's token is never in a log or an error."
+        ],
+        "check": [
+          "Without the secret and with a wrong one every call answers 401.",
+          "An address of the web pages answers 404 at the bot's door, an address of the bot answers 404 on the web port.",
+          "A link for a Discord server that does not belong to that Minecraft server is refused.",
+          "The bot started with SECRET_KEY set stops at once.",
+          "An answer that Discord refuses to an edited reply, and an error nobody caught: neither the link, nor Discord's key, nor the token is in the output. With a plain console.error it fails.",
+          "In Docker: from a Minecraft container the bot's door does not answer, and the bot's environment shows no SECRET_KEY and no token."
+        ]
+      },
       "related": [
         "specula:discord-page-set-change-and-check-the-bot-and"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -902,11 +1485,16 @@
       "phase": "next",
       "status": "planned",
       "size": "S",
+      "pointers": {
+        "depends": [
+          "live-minimap-via-bluemap-replaces-dynmap"
+        ]
+      },
       "related": [
         "specula:the-map-keeps-the-nav"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "the-new-owner-has-a-password-only-they-know",
@@ -932,20 +1520,34 @@
       "id": "everything-in-a-server-s-folder-is-untrusted",
       "section": 1,
       "title": "Everything in a server's folder is untrusted",
-      "body": "A bad mod can put a link into its world folder. A backend that follows it reads and overwrites Specula's own database and the other servers. Shown in the security review of 2026-12-27 with a folder link: the usual path check let it through.",
+      "body": "A bad mod can put a link into its world folder. A backend that follows it reads and overwrites Specula's own database and the other servers. Checking first and opening after is not enough, the mod can swap the folder in between, and four pipes or one huge file make all of Specula hang.",
       "phase": "next",
       "status": "planned",
       "size": "M",
       "pointers": {
         "how": [
-          "One shared function opens files there for the whitelist, settings, stats, backups and restore. It checks every part of the path with lstat, takes only regular files and folders, and the real path has to stay inside that server's folder. Writing goes to a new temporary file that is renamed into place. Backups leave links out, a restore unpacks into an empty new folder and refuses links and paths that lead out. The database and uploads lie outside the tree of the servers, each container gets only its own folder."
+          "One shared function opens files there for the whitelist, settings, stats, backups and restore. Nothing else opens a file in that folder.",
+          "On Linux it opens first, with O_NOFOLLOW and O_NONBLOCK, and checks after. O_NOFOLLOW guards only the last part of the path, O_NONBLOCK keeps a pipe from hanging it.",
+          "Then it checks the open file and never the name again: fstat says it is a regular file, and readlink of /proc/self/fd/<number> lies inside that server's folder. If not, it is closed and counts as missing.",
+          "Windows has none of these flags. There it checks every part with lstat before it opens. That is only for developing, in Docker Specula always runs on Linux.",
+          "At most 1 MB for a file that is read whole, by the size from fstat, and it never reads more than that. A file that is too large or broken keeps the last known values, and the page says so.",
+          "Only known fields count: names fit isServerName, ids are UUIDs, numbers are finite and not below 0, at most 10,000 entries.",
+          "A UUID has to fit one pattern before it becomes part of a path. The world folder is always called world, never what server.properties says.",
+          "While a server runs, Specula writes only right in its top folder. The container cannot swap that one, the folder above it is not in the container. A new file with a random name and the flag wx, its rights set when it is opened, sync, then rename. Never chmod or chown by name.",
+          "The database, uploads and backups lie outside the tree of the servers. Each container gets only its own folder, always the whole one and never a part below it.",
+          "Everything deeper that writes or walks (backup, restore, file manager) works only while Docker says the server does not run. It walks with opendir, one entry at a time, and stops at 1 million entries or 64 folders deep.",
+          "Backups leave links and pipes out. A restore refuses links and paths that lead out."
         ],
         "check": [
-          "A test with a link in the world folder: read, write, backup and restore all refuse it, on Linux and Windows."
+          "A test with a link in the world folder: read, write, backup and restore all refuse it, on Linux and Windows.",
+          "On Linux, in a fixed order: the folder is a link when the file is opened and a real folder again right after. Refused. It fails with check first and open after.",
+          "On Linux, four pipes made with mkfifo as stats files: a sign in still works.",
+          "A stats file of 2 MB, one with __proto__ as a key, and a whitelist with the name @a: the page answers within a second and uses none of it.",
+          "whitelist.json is a link to a file outside: after a write the outside file is unchanged."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "specula-trusts-only-its-own-proxy",
@@ -971,61 +1573,112 @@
       "id": "the-map-runs-shut-off-from-specula",
       "section": 1,
       "title": "The map runs shut off from Specula",
-      "body": "The planned session check for map files cannot work inside the sandboxed frame, and the easy repair would give scripts of the map the session of an admin.",
+      "body": "BlueMap cannot start in the shut off frame as it ships: it needs browser storage, and today's headers block its files. The easy repair is allow-same-origin, and then a script in the map has the session of an admin. BlueMap also tells about players in four places, so hiding one file is not enough.",
       "phase": "next",
       "status": "planned",
       "size": "M",
       "pointers": {
+        "depends": [
+          "live-minimap-via-bluemap-replaces-dynmap",
+          "backend-player-faces-from-mojang-skins-cached"
+        ],
         "how": [
-          "The frame keeps sandbox allow-scripts and never gets allow-same-origin. The backend gives out a map address with a random, short-lived ticket, bound to the server, to with or without players, and to the account or to public. It is checked for every file and ends with the session or the right. Every answer has Content-Security-Policy: sandbox allow-scripts and nosniff. Cookie and Authorization never reach the map container, its Set-Cookie is dropped. Strangers only when the map page or the map part of the status page is public, without players when they are off. Off, private and unknown all answer 404, and the answer is never cached for others."
+          "The frame keeps sandbox allow-scripts and never gets allow-same-origin.",
+          "Specula serves BlueMap's web app itself: one fixed release with its MIT notice, never the copy in the server's folder. A small script of ours loads before it and stands in for localStorage, only in memory. Tested in Chromium, Firefox and WebKit.",
+          "Specula writes the settings.json of the web app: only the list of maps, no scripts and no styles from the server.",
+          "The address is a folder: /map-files/<ticket>/ for signed in people, /map-files/public/<server>/ for strangers. The session cookie counts for nothing there.",
+          "A ticket has 128 random bits, one for each session and server, only in memory. It stays the same while the session lives, because a new address loads the whole map again.",
+          "Every file checks again: session, right and map switch. For strangers: the map page or the map part of the status page is public.",
+          "Only what is on a list is sent: the web app, the settings of a map, its textures and its tiles. With players allowed also live/players.json, live/markers.json and the heads. Everything else is the same 404, written in another way too (.gz, %2e, double slash).",
+          "live/sse is a 404 for everyone. BlueMap then asks by itself every second.",
+          "The heads come from Specula's own faces.",
+          "The policy of a map answer: sandbox allow-scripts, default-src 'none', and scripts, pictures, fonts and calls only from this one folder with its full address. Not 'self', Safari blocks everything then. Pictures also data: and blob:, styles may be inline. FRAMED_CSP in shield.ts becomes this.",
+          "Every map answer has Access-Control-Allow-Origin: *, Cross-Origin-Resource-Policy: cross-origin, nosniff and Cache-Control: private, no-cache.",
+          "Type and headers come from the name of the file, never from the map."
         ],
         "check": [
-          "Tests for the headers, a used up ticket, a stranger with players off, and a private map."
+          "The real BlueMap in Chrome, Firefox and Safari: the map draws, players move, and after 5 minutes it still shows the same place.",
+          "A script in a marker and in a player name does not run. A call from the frame to /api/session gets nothing.",
+          "Public map, players off, someone online: all four places give 404, also with .gz and %2e, and no answer holds the name or the UUID.",
+          "Session ended elsewhere, or the right taken away: the next tile is a 404.",
+          "Private, switched off and unknown servers give the same 404.",
+          "The headers are on every map answer, the 404 too."
         ]
       },
       "related": [
         "specula:maps-for-servers-added-in-the-dashboard"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "a-session-that-ends-closes-everything-it-has",
       "section": 1,
       "title": "A session that ends closes everything it has open",
-      "body": "A console that is already open could go on taking commands after its session was ended elsewhere, by a new password or by age.",
+      "body": "A console that is already open could go on after its session was ended elsewhere, by a new password or by age. The scripts on the machine are another process and tell the running backend nothing. After reset-password a thief who only listens would go on reading the log with players' addresses.",
       "phase": "next",
       "status": "planned",
       "size": "S",
       "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
         "how": [
-          "Whatever ends a session closes its WebSockets, event streams and running downloads at once. Every command over the WebSocket checks session and right again. After a password was checked, the account is read again in the same transaction that creates the session or saves the new password, and it goes on only with the hash that was checked. When the password was typed is kept on the session, never on the account."
+          "Whatever ends a session in the backend closes its event streams and running downloads at once.",
+          "One list in the backend holds everything a session has open. What is not in it gets no session.",
+          "Every 5 seconds the list reads session, account and right of each again and closes what no longer counts. That covers the scripts and sessions that end by age.",
+          "A new password gives the own browser a new token: what is open with the old one closes too, and the page connects again by itself.",
+          "Every console command checks session and right again.",
+          "An address that was given out, such as a download or a map ticket, belongs to its session. When it is used, session and right are read again.",
+          "After a password was checked, the account is read again in the same transaction that creates the session or saves the new password, and it goes on only with the hash that was checked.",
+          "When the password was typed is kept on the session, never on the account.",
+          "One account has at most 50 event streams open. One more closes its oldest."
         ],
         "check": [
-          "Open the console, end the session elsewhere, send a command: it fails. A password change that runs during a reset fails too."
+          "Open the console, end the session elsewhere, send a command: it fails.",
+          "Open the console and a slow download, send nothing, run reset-password in a second process: both are closed within 5 seconds. The same when the session reaches its age.",
+          "A download address made before the session ended does not open afterwards.",
+          "A password change that runs during a reset fails.",
+          "A helper opens 60 streams: 50 are left, and the page of someone else goes on."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "backend-writes-server-properties-and-stores",
       "section": 1,
-      "title": "Backend writes server.properties and stores uploads safely",
-      "body": "A backslash at the end of the server list text swallows the next line of server.properties, so the whitelist can be off without a word. Uploaded photos keep where they were taken, and strangers can download them.",
+      "title": "Backend alone writes server.properties",
+      "body": "The Minecraft image writes server.properties too: at the first start it turns the whitelist off, and it leaves the RCON password in two more files. A backslash at the end of the server list text swallows the next line, so the whitelist can be off without a word.",
       "phase": "next",
       "status": "planned",
-      "size": "S",
+      "size": "M",
       "pointers": {
+        "depends": [
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
         "how": [
-          "One function writes server.properties and escapes every value (backslash, line breaks, leading spaces). Backgrounds lose their hidden data (Exif, XMP, location in videos) before they are stored."
+          "The container always gets SKIP_SERVER_PROPERTIES=true and ENABLE_RCON=false, and no password or game setting by env. Both are needed: with RCON left on, the image stops the server with a wrong password and then kills it without saving. With it off, it types stop into the server's console.",
+          "One function writes the whole file before each start, also after a crash, only while the container is stopped, as a new file that is renamed into place.",
+          "Every value is escaped: backslash, line breaks, leading spaces, and everything outside ASCII as \\uXXXX.",
+          "Every setting Specula knows is written each time, never left to the default: the whitelist is on by default from 26.3 and off before. Below 1.14 difficulty and game mode are written as numbers. An own jar always gets the four lines that became world rules too. Lines added by hand do not stay, the docs say so.",
+          "Always the same: online-mode=true, enforce-whitelist=false, enable-rcon=true, rcon.port=25575, server-port=25565, level-name=world, op-permission-level=3, function-permission-level=2.",
+          "Always off: broadcast-rcon-to-ops, enable-query, enable-jmx-monitoring, management-server-enabled, accepts-transfers.",
+          "The RCON password is new at every start: first encrypted into SQLite, then into the file.",
+          "Three new switches per server on the Minecraft tab, all off at first, after the next restart: show who is playing in the server list (hide-online-players), players' addresses in the log (log-ips, only from 1.20.2 on, before that the page says so), command blocks.",
+          "The status page's switch for names says when the server list still shows them."
         ],
         "check": [
-          "A test writes nasty values and reads the file back the way Java does. A photo with a location comes back without it."
+          "Nasty values are written and read back the way Java does.",
+          "Real Docker: a new server with the whitelist on refuses a stranger at its very first start.",
+          "Real Docker: a stop ends with the worlds saved and is not killed.",
+          "The RCON password is not in docker inspect and in no other file than server.properties. Yesterday's no longer works.",
+          "Set online-mode=false by hand and start: it is true again. The text %RCON_PASSWORD% shows exactly these characters in the server list.",
+          "Ask a real server for its status with a player online: the number is there, no names."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "turn-on-github-s-secret-scanning-when-the-repo",
@@ -1205,22 +1858,561 @@
       "updated": "2026-12-28"
     },
     {
+      "id": "a-full-disk-takes-nobody-down",
+      "section": 1,
+      "title": "A full disk takes nobody down",
+      "body": "One server that writes without end, or many backups, can fill the disk. Then no world can be saved and nobody can sign in, and an admin cannot even delete a backup, because typing the password again has to be written too. Memory and CPU get limits in the plan, the disk and the logs of the containers have none.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "server-start-stop-restart-with-live-console-rcon",
+          "backend-create-and-remove-server-containers"
+        ],
+        "how": [
+          "The backend reads the free space of data/ every 10 seconds with fs.statfs. All limits stand in one file: 5 GB, 2 GB, 1 GB and 50 MB. Fewer than 100,000 free files (ffree) count as under 1 GB: millions of empty files fill a disk too. A disk that says 0 for files has no such limit.",
+          "Under 5 GB: one line on every page for admins, with the free space and the size of each server's folder and its backups. These sizes are counted once an hour and before a backup, links are not followed.",
+          "A backup, restore, upload, new server or new image starts only when it fits and 2 GB stay free after it. This is checked before a server is stopped. If not, it says how much is missing. A planned one is skipped and noted in the activity log.",
+          "Under 1 GB: running servers save and stop as if someone had pressed Stop, with a message in the game chat. On by default, with a switch per server. No server starts until 2 GB are free again, also not by itself after a crash, and then an admin starts it.",
+          "Under 50 MB, or when a write fails with SQLITE_FULL or ENOSPC: first stop every server, also those with the switch off, then delete the reserve file. Stopping needs no write to the database.",
+          "The reserve is a file of 50 MB in data/ filled with random bytes, because an empty file with a size takes no room on Linux. It is made again once 2 GB are free.",
+          "At a start with less than 50 MB free the reserve goes before the database is opened, or Specula cannot start at all.",
+          "Noting when a session was last used never makes a call fail. The error goes into the log, at most once a minute.",
+          "Every container gets the log driver local with max-size 10m and max-file 3: Specula's own in compose.yaml, the Minecraft servers in their template.",
+          "The backend writes no log line per request, only its start, its own errors, and refused connections at most once a minute per reason. Use Fastify's logController.",
+          "The docs say how to put data/ on a disk of its own. That is the only hard limit there is."
+        ],
+        "check": [
+          "A test with a database that takes no writes (PRAGMA query_only): GET /api/session of an open session answers 200 after more than a minute. Today it is 500.",
+          "A test with a made up free space: 4 GB shows the line, 2.5 GB refuses a backup of 1 GB and never stops the server, 0.9 GB stops the servers, a failed write stops all servers first and deletes the reserve after.",
+          "On Linux with data/ on a really full small disk: Specula starts, an admin signs in, types the password and deletes a backup.",
+          "1000 good and 1000 refused requests write fewer than 20 log lines. Today it is more than 4000.",
+          "docker inspect on every container of the stack and on a created Minecraft server shows the log limits. A container that prints without end stays under 40 MB."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "specula-copies-its-own-database",
+      "section": 1,
+      "title": "Specula copies its own database, and an old copy opens no old doors",
+      "body": "Only worlds get backups. When the database file breaks or an update changes the wrong rows, all accounts, roles, whitelists, bans and settings are gone, and a copy made by hand while Specula runs misses the newest changes. An old copy that is put back can also bring back stolen sessions, old passwords and admins who were removed.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
+        "how": [
+          "Once a day, and before every update of the database, VACUUM INTO writes a copy into data/own-backups/. Folder 0700, file 0600 (made empty first), under a temporary name until it is good. Never a plain copy of the file.",
+          "Before a copy gets its name, sessions, known browsers, join links, the setup code and all other tickets are deleted in it, and integrity_check has to say ok.",
+          "A test lists every table as kept or emptied. A new table without that choice fails the test.",
+          "The newest 7 daily copies stay, one per day. Beside them one single file from before the last update, for 30 days. A new try of the update replaces it.",
+          "An old copy goes only after a new one is good. No copies before there is an owner, or an empty database pushes out the good ones.",
+          "When a copy fails, admins see it in the app. Before an update it stops the start with one plain sentence: no copy, no update.",
+          "The app never offers these copies for download, they hold password hashes.",
+          "npm run restore-own <file> works only while Specula is stopped: switching the present database to journal_mode = DELETE fails while it runs, and takes in the -wal file. A broken database is moved aside together with its -wal and -shm.",
+          "Before it asks for yes it checks the copy, refuses one of a newer version, prints all admins, and says that removed people and old passwords of that day count again. The present file is kept beside it, and the activity log gets an entry.",
+          "npm run end-sessions ends all sessions, known browsers and open links of everyone. For a whole VPS that was put back, and after a break-in.",
+          "One docs page, When something went wrong. Copy data/own-backups to another machine and keep .env in another place, together they open the bot token and the RCON passwords.",
+          "The same page for after a break-in, in this order: take Specula off the net, end-sessions, new password for the owner, remove unknown accounts and operators in the game, new bot token at Discord, new keys (delete the lines SECRET_KEY and BOT_SECRET, run the install line, forget-secrets), worlds from before that day. If someone has a copy of the disk: also a new password for everyone, and everyone sets up two-factor again. If the machine itself was taken over, only a new one is safe."
+        ],
+        "check": [
+          "A copy made right after a change has that change in it. A plain file copy fails this test.",
+          "Sign in, make a copy, end the session, put the copy back: the old cookie opens nothing. With a plain copy it works today.",
+          "A start whose update fails 20 times in a row: the 7 daily copies are still there.",
+          "restore-own while Specula runs, with a cut file, and with a file of a newer version: refused, nothing changed.",
+          "After end-sessions no old cookie works, and all accounts and roles are still there.",
+          "On Linux the copies have the rights 600."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "personal-data-is-kept-short-and-can-be-deleted",
+      "section": 1,
+      "title": "Personal data is kept short, can be deleted, and people can read about it",
+      "body": "Specula stores Discord names, visits and addresses, partly without an end. If a copy of the disk gets out, everyone who ever played is in it. A player can ask to be deleted, and today there is no way to do that.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "player-list-kick-ban-teleport-gamemode-toggle"
+        ],
+        "how": [
+          "One cleanup in the backend, at its start and once a day. One list in one file says for every table how long its rows stay.",
+          "Ended sessions with their address and old known browsers go there too. In the sign in code they go only when somebody signs in.",
+          "A request goes with its note as soon as it is answered. After a decline only the Discord id, the server and the time stay, for 7 days, the longest wait a server can set.",
+          "Single visits stay 14 days, as long as the chart shows them. After that only first seen, the number of visits and the total time stay.",
+          "A player who is not on the whitelist, not banned and was not there for 90 days is forgotten: Discord id and name, visits, kicks, skin and face. The comment at discordNames in types.ts changes with it.",
+          "The page of a player gets Forget this player, for admins, with the password question, not while they play. It deletes the same at once on all servers, and also the whitelist entry and an open request.",
+          "A running ban stays with its name, ids and reason until it ends. The activity log keeps its 90 days.",
+          "The dialog says what stays: backups, Minecraft's own files in the world folder, and for up to 30 days the copies of Specula's own database.",
+          "Two addresses for the whole install, set by admins, both can stay empty: privacy policy and imprint. Only https, at most 200 characters, checked by the backend.",
+          "They show at the bottom of every page that opens without a session: sign in, whitelist, status and map.",
+          "docs/privacy.md lists what is stored, why and for how long, with a text to copy. It says that it is no legal advice."
+        ],
+        "check": [
+          "With a set clock each kind is there one day before its end and gone one day after, without anyone signing in.",
+          "A new table that is not in the list makes the test fail.",
+          "After Forget this player a search through all tables for the name, the Minecraft id and the Discord id finds only a running ban and the activity log.",
+          "A moderator and a helper cannot forget a player, the backend refuses it.",
+          "http: and javascript: addresses are refused. Good ones show on all four pages without a session, empty ones show nothing."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "releases-are-built-by-github-from-a-version-tag",
+      "section": 1,
+      "title": "Releases: ready images, built only by GitHub from a version tag",
+      "body": "Every VPS with Specula runs our image and those of others, and one of them holds the key to Docker. A name such as latest can be moved to a bad image at any time. And a fix for a security hole helps nobody who never hears of it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "dockerized-setup-docker-compose-bundles",
+          "github-settings-that-are-still-open",
+          "packages-are-updated-on-purpose",
+          "specula-copies-its-own-database"
+        ],
+        "how": [
+          "One image for all our parts, the backend with the pages, the bot and the Docker helper, each service with its own start command. For amd64 and arm64, from Node 24, npm ci --omit=dev, no root.",
+          ".dockerignore starts with * and lets in only what the build needs.",
+          "release.yml runs only for a tag v*. Only it may write (contents, packages, id-token, attestations), check.yml stays read only. It shares no cache with other workflows. A tag that ends in -rc.1, -rc.2 and so on becomes a pre-release, which the daily question at GitHub never offers.",
+          "It uses only GitHub's own actions, pinned to a commit, and the docker command of the runner. Nobody pushes an image by hand.",
+          "It runs the tests, builds, adds GitHub's proof of origin (attestation) and publishes a release with the update line in it.",
+          "compose.yaml names our image with its exact version, never latest. Caddy, the Minecraft images and the Node base image have version and sha256 digest.",
+          "Update: the install line with the new number, then docker compose up -d. Back: the old number and the database copy from before the update.",
+          "Once a day the backend asks GitHub for the newest version. It takes only a number like 1.2.3 out of the answer and shows admins a link to a fixed address. On at first, a switch in the settings turns it off."
+        ],
+        "check": [
+          "A test reads compose.yaml: every foreign image has @sha256, ours an exact version, nothing says latest.",
+          "A marked .env, data/ and CLAUDE.local.md lie in the folder during a build: the marks are in no layer of the image.",
+          "gh attestation verify accepts the released image and refuses one built by hand.",
+          "A filled install is updated from the version before and goes back again, nothing is lost.",
+          "An answer with markup or another address shows nothing. Switched off, no call leaves."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "packages-are-updated-on-purpose",
+      "section": 1,
+      "title": "Packages are updated on purpose, never on their first day",
+      "body": "One bad version of a package deep inside the backend is enough to take the whole VPS, and bad versions are mostly found within days. Nothing says when packages are updated, and nobody hears of a known hole.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          ".npmrc gets min-release-age=7, so npm install takes nothing younger than a week. A younger security fix goes in by name with min-release-age-exclude. Needs npm 11.10 or newer, older ones ignore it.",
+          ".github/dependabot.yml for npm and github-actions, and docker-compose once there is one: weekly, in one group, with a cooldown of 7 days. Security updates come at once.",
+          "CI tests on Node 24, the one our image uses: Node 22 gets no fixes after 2027-04-30. Developing with 22.18 or newer stays fine.",
+          "A small test reads package-lock.json: every package comes from registry.npmjs.org, has a hash, and none but fsevents has an install script.",
+          "The README says npm ci, not npm install."
+        ],
+        "check": [
+          "The test is red for a package from another address, one without a hash and one with an install script.",
+          "npm install of a package with only versions younger than the limit fails.",
+          "CI prints Node 24 and is green on Linux and Windows.",
+          "Dependabot opens its first pull request."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "where-worlds-lie-and-who-owns-them",
+      "section": 1,
+      "title": "Where worlds lie and who owns them",
+      "body": "Backend and Minecraft servers write into the same folders, and neither may be root. Nobody said who owns them, and the quick repairs are a backend that runs as root or a folder open to everyone. A wrong mount can also start an empty new world, or follow a link that a bad mod put there.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "One Docker volume holds all data. On a VPS it is laid into the folder data/ (type none, o bind, device), so worlds stay visible in data/servers/<id>/. With Docker Desktop it stays inside Docker.",
+          "One line in .env decides: DATA_FOLDER=./data, or empty for a volume inside Docker.",
+          "Each server gets only its own part: a mount of type volume with Subpath servers/<id>. No path of the host is ever sent to Docker. This needs Docker 26.",
+          "NoCopy is on at that mount. Without it Docker gives an empty folder to user 1000 of the image, and the server cannot write.",
+          "A mount is always the whole folder of a server, never something below it, because a mod can put a link there.",
+          "Backend and all Minecraft servers run as user and group 10001. Not 1000, that is often the first real user of the VPS.",
+          "The backend makes servers/<id> with rights 0700 before the container. A folder that is missing at a start is an error on the dashboard, never a new world.",
+          "At its start the backend tries to write into data/. If it cannot, it stops with one sentence and the command that repairs it. It never changes owners by itself.",
+          "Database, backups, uploads and skins lie beside servers/, never in it. A restore unpacks inside the same volume, or the move into place fails.",
+          "The docs say: with Docker Desktop 'docker compose down -v' deletes all worlds, on a VPS they stay in data/."
+        ],
+        "check": [
+          "On a fresh Linux and with Docker Desktop: a container with this mount writes a file. It belongs to 10001, and the backend can read, move and delete it.",
+          "Rename a server's folder and start it: an error, and no new world.",
+          "From inside a server: no other server, no backup and no database can be seen.",
+          "Replace servers/<id> with a link to / and start it: Docker refuses.",
+          "'docker compose down -v' on Linux: the worlds are still in data/servers.",
+          "Give data/ to another user and start: the backend stops with the sentence that says how to repair it."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "which-minecraft-versions-and-images",
+      "section": 1,
+      "title": "Which Minecraft versions, Java and images a server gets",
+      "body": "Left alone, the image takes the newest Minecraft and the newest loader at each start. So a simple restart can bring in code nobody chose, or change a world in a way that cannot be undone. One image is also not enough: older versions need an older Java.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "One table in shared/ ships with Specula: Minecraft version, its Java (17 up to 1.20.4, 21 up to 1.21.11, 25 from 26.1), the exact loader version or build for each type (Vanilla, Fabric, Quilt, Forge, NeoForge, Paper and Purpur), and the Modrinth ids of BlueMap (5.0 or newer) and Fabric API, or no map. Of Paper only builds marked STABLE. What is not in it is not offered. The types do not have the same versions, so SetupInfo.versions becomes one list for each type.",
+          "The oldest version is 1.20.1. Only releases, no snapshots. Forge alone also has 1.12.2 and 1.16.5 (Java 8) and 1.18.2 and 1.19.2 (Java 17): a Forge server is many files, so it cannot come as an own jar. The form says that these get no security fixes. Everything else is an own jar (own-server-jar).",
+          "The backend takes a version only when it is exactly in the table for that type, also for a change of version and a restore. Only an own jar has a typed one: two or three plain numbers with dots, from 1.7.10 on. Never LATEST, SNAPSHOT, empty or an address.",
+          "Minecraft version, loader version and installer version are always sent as exact numbers.",
+          "They are saved with the server when it is made. They change only when an admin picks another version or presses a button for a newer loader.",
+          "The helper has four images of itzg/minecraft-server, java8, java17, java21 and java25, each with its sha256 digest. It pulls one when the first server needs it, and nothing else.",
+          "A new Specula release brings newer digests. A server gets its new image at its next start.",
+          "An older Minecraft version than the world's is refused. For an own jar it only asks, the typed number may have been wrong. A newer version and another type ask first, say that it may not be undone and offer a backup.",
+          "A line never leaves the table, it is only marked as no longer offered. So a server on it keeps running, also in a new container.",
+          "A script for the maintainer prints new lines for the table from the lists of Mojang and the loaders."
+        ],
+        "check": [
+          "A test reads the table: every version has a Java and an image with a digest, and only Forge has some below 1.20.1.",
+          "Refused by the backend: Fabric 1.16.5, a Paper version without a stable build, and also for an own jar LATEST, SNAPSHOT, 25w44a, '1.20.1 ' with a space, an address.",
+          "A made container has exact numbers for version, loader and installer, and an image by digest.",
+          "Start a server, put a newer loader into the table, start it again: its log shows the same loader.",
+          "1.20.1, 1.21.11 and 26.4.1 each start on a real machine, and so does Forge 1.12.2.",
+          "A world of 1.21.11 cannot be changed to 1.20.1."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "put-a-backup-back",
+      "section": 1,
+      "title": "Put a backup back",
+      "body": "Specula makes backups, but nothing can put one back. By hand on the machine it is easy to lose the rest too. Done carelessly it also brings back old rights: a banned player or a removed operator is in again.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backups-create-list-download-delete-zip-tar",
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
+        "how": [
+          "A button at each backup, for admins only. It asks for the password and works only while the server is stopped or crashed and no backup or restore runs. The log gets the kinds backupRestored and restoreFailed.",
+          "Only files in this server's backup folder, there is no upload. A downloaded copy goes back when an admin puts it into that folder on the machine, the docs say how. No noted checksum decides: gzip finds damage by itself.",
+          "The question names the time, and the type and version when they differ from now. It also says that rights kept by mods come back too.",
+          "The unpacked size has to fit and 2 GB has to stay free. While unpacking the bytes are counted, and it stops when more come than noted or less than 2 GB is left.",
+          "Unpack with tar-stream (MIT, touches no files) and own code, never with the npm package tar. Into the new empty folder data/restoring/<id>/part, in the same volume as data/servers, or the rename fails.",
+          "Only regular files and folders, at most 1 million, 64 folders deep. No name with '..', a leading slash, a backslash, a drive letter or a control character. New files with the flag wx and normal rights, never those of the archive. One bad entry stops it all and the old world stays.",
+          "server.properties, whitelist.json, ops.json, banned-players.json, banned-ips.json and the own server jar come from the present folder, not from the backup. If one of the first five is missing, the backend writes its own from SQLite, and nobody is an operator.",
+          "When all is unpacked: rename part to new, the present folder to old, new into its place. When Specula starts and the server's folder is missing, new goes in, it was complete by then. Anything else half done is deleted. No server starts before that.",
+          "The old folder stays until the next good backup or the next restore, and the page says so.",
+          "The call answers at once, the server shows that it is being restored, and the end comes with the live data. The server stays stopped."
+        ],
+        "check": [
+          "Ban a player, remove an operator, restore an older backup: both are still out.",
+          "Archives with a link, '../', '..\\\\', a full path, more bytes than noted, and one flipped byte: refused, nothing is written outside, the old world is still there.",
+          "End Specula while unpacking and between the two renames: after its start there is one complete world.",
+          "A moderator is refused, an old sign in is asked for the password, a running server is refused.",
+          "Copy a downloaded backup into the folder with an empty database: it is in the list and can be put back."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "rcon-sends-one-command-at-a-time",
+      "section": 1,
+      "title": "RCON sends one command at a time and trusts no answer",
+      "body": "Minecraft closes the RCON line when two commands arrive together or one is too long, and then runs none of them, so a ban can be lost. A bad mod can also answer without end and fill Specula's memory for all servers. This has to be there before the first command is sent.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "One line per server stays open. The next command goes out only when the last answer is complete.",
+          "At most 20 commands wait per server. One more gets an error at once, and so does everything that waits when the line breaks.",
+          "Each command is one single write, without a zero byte, with at most 1446 bytes in UTF-8. The command line and commandProblem check the bytes too, not only 1000 characters.",
+          "An answer is read by its length field. A length under 10 or over 16,394 bytes, a wrong id or more than 1 MB in total closes the line.",
+          "A part with 4096 characters may not be the last one. Then send an empty packet of type 200: its answer, Unknown request c8, marks the end.",
+          "30 seconds without an answer close the line. Shorter is wrong: a slow command such as locate can block the game that long.",
+          "After a break nobody knows if the command ran. Specula looks at the result and never sends it again by itself.",
+          "New tries after 1, 2, 4 seconds and so on, at most 30 seconds apart. A broken line alone is no crash."
+        ],
+        "check": [
+          "A fake RCON server that closes like the real one: 50 commands sent at the same moment, 20 at a time, all run in their order.",
+          "The fake server says a length of 2 GB, sends without end, or answers in single bytes: memory stays flat and another server still answers.",
+          "A list of 200 names comes back complete.",
+          "A command of 1447 bytes is refused in the form and in the backend.",
+          "A command that takes 10 seconds still gives its answer.",
+          "The same 50 commands on a real 1.20.1 and on the newest version."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "backgrounds-are-uploaded-safely",
+      "section": 1,
+      "title": "Backgrounds can be uploaded, without the place they were taken",
+      "body": "The backend takes only small JSON today, so a background cannot be uploaded. The way in has to be one small exception, not a looser rule for all calls. Photos and videos also hold where they were taken, and strangers can download them.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
+        "how": [
+          "The browser draws each picture again before the upload: at most 2560 pixels on the long side, saved as JPEG. Only the pixels stay, and phone photos stay upright. Tested in Chromium, Firefox and WebKit.",
+          "GIF and WebM go as they are, phones and action cameras do not make them.",
+          "The backend takes only JPEG, GIF, MP4 and WebM, by what is in the file. A JPEG with Exif or XMP, or with bytes behind its end, is refused.",
+          "In an MP4 the parts udta, meta and uuid are filled with zeros in place and named free, so nothing moves and it still plays. A track that is neither picture nor sound, or a file that does not fit its own lengths, is refused with a text that says why.",
+          "Only routes marked as an upload take application/octet-stream, at most 20 MB for each call: this one and the parts of an own server jar. They need a Content-Length and count the bytes themselves, Fastify's bodyLimit does not work for streams. Never form data. All other routes keep JSON and 64 KB.",
+          "Address, Origin, x-specula, session and right are checked before the first byte is read.",
+          "The bytes go straight into a new .part file in data/uploads, one upload at a time for each session. It is deleted when the upload breaks off.",
+          "The time for receiving a request goes from 60 to 300 seconds, the one for the headers stays at 60.",
+          "The stored name is 128 random bits. It is sent with the type Specula found, nosniff, the policy default-src 'none'; sandbox, and with parts of a file (Range), Safari needs that for videos.",
+          "Strangers get it only while it is saved for a page that is on. Before and after that only admins, everyone else the same 404.",
+          "At each start and after each save, files that no page uses are deleted.",
+          "The nginx example gets client_max_body_size 21m."
+        ],
+        "check": [
+          "A turned phone photo with a place in it: the stored file has no Exif and stands upright.",
+          "The same photo sent straight to the backend is refused.",
+          "An MP4 with a place: the place is gone and it still plays. A video from an action camera is refused with the text.",
+          "A helper's 20 MB are refused before they are read. One byte over 20 MB, form data, and a file at any other route are refused.",
+          "Pull the connection in the middle: no file is left.",
+          "Uploaded but not saved, and saved but the page is off: a stranger gets 404."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "public-pages-have-a-limit-for-strangers",
+      "section": 1,
+      "title": "Public pages have a limit for strangers and stay out of search engines",
+      "body": "The status page, the map and the faces answer strangers as often as they ask, so one of them can make the dashboard slow for all. Search engines could also list the sign in page and the player names on a status page.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Calls without a valid session: 300 a minute for each address, then 429 with the time to wait. Addresses count as in limits.ts, a whole /64 of IPv6 is one. Backgrounds count here too.",
+          "Map files and faces have their own counter: 3000 a minute. One opened map asks for more than 200 files at once.",
+          "Signed in people and the files of the app itself never count.",
+          "At most 10,000 addresses are remembered, the oldest goes.",
+          "The public answer of a server is built at most once in 5 seconds and shared by all strangers. Only for servers that exist, or invented names fill the memory.",
+          "When settings of the server change, the kept answer is thrown away at once.",
+          "Every answer has X-Robots-Tag: noindex. No robots.txt that forbids something, search engines would then never see the header."
+        ],
+        "check": [
+          "Call 301 in a minute gets 429, someone signed in from the same address does not.",
+          "A map that is opened twice in one minute still loads fully.",
+          "100 status calls within 5 seconds build the answer once.",
+          "Switch the page off: the very next call is a 404.",
+          "The header is on /, /login, /join/x, /status/x, /map/x and on a file."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "own-server-jar",
+      "section": 1,
+      "title": "Own server jar: upload any Minecraft server",
+      "body": "The list has the usual types. Everything else (Spigot, Folia, Mohist, snapshots, old versions) comes as one file that an admin uploads. That file is a program that runs on the machine, like a mod. So the wall is the container, never a look into the file. The backend never opens the jar.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "backend-create-and-remove-server-containers",
+          "which-minecraft-versions-and-images",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "backgrounds-are-uploaded-safely",
+          "a-full-disk-takes-nobody-down",
+          "online-offline-player-count-via-rcon-polling"
+        ],
+        "how": [
+          "A type Own server jar in the setup, in Add a server and in the settings. People type the Minecraft version as a release number, 1.7.10 or newer (a snapshot takes the release it leads to), and pick Java 8, 17, 21 or 25. The version is never empty, so nothing else needs a special case.",
+          "The browser reads the chosen file and fills in version and Java when version.json has them and they fit the pattern. By its Main-Class it names an installer (choose that type in the list), Spigot's BuildTools (upload the jar it makes) and a proxy such as Velocity (no Minecraft server). This only helps, it protects nothing.",
+          "The server is made first, the jar comes after, on the server's page. Without a jar it cannot start, and the page says so with the upload right there. So the setup needs no upload.",
+          "First a normal call with file name and size. It checks admin, password (typed in the last 10 minutes), at most 250 MB, space on the disk, and that no other jar is being uploaded in all of Specula. Each refusal has its own text before any byte is sent.",
+          "Then parts of at most 20 MB as application/octet-stream, each says where it begins. The route is marked as an upload like the one for backgrounds. It needs a Content-Length and counts the bytes itself, Fastify's bodyLimit does not work for streams. Only the session that began may send.",
+          "The parts go into data/incoming/<random>.part. The file is deleted after 10 minutes without a part and at each start of Specula. A part that broke off is sent again.",
+          "After the last part: session and right again, the first bytes are PK, then the SHA-256. The file is renamed to specula-server.jar in the server's folder, also while the server runs, and counts from the next start. There is one jar for each server and no archive, the page says to keep the old file.",
+          "The helper gets only type own, version and Java number. It sets TYPE=CUSTOM and CUSTOM_SERVER=/data/specula-server.jar, a fixed text. No file name, address or Java option of a person ever gets there. User, rights, network, limits and mount are the same as for every server.",
+          "SQLite keeps file name (one line, at most 100 characters), size and SHA-256. Only admins get them. The page shows the SHA-256 to compare with the download page. The activity log gets the kind jarUploaded with all three.",
+          "The form says: this is a program that runs on your machine, take it only from the page of its maker, Specula does not update it. Below 1.20.1 also: this version gets no security fixes.",
+          "When the container has run for 10 minutes and RCON never answered, the page says that this server takes no commands from Specula and that the log tells more. That holds for every type. Stop, log and backup still work.",
+          "Docs: a server made of several files needs its other files copied into its folder by hand. Servers behind Velocity or BungeeCord are not supported, online-mode is always on."
+        ],
+        "check": [
+          "Own jars of Folia, Mohist 1.20.1, a snapshot, Vanilla 1.12.2 and Paper 1.8.8 start on a real machine, show who plays, take a ban and stop with the worlds saved.",
+          "A jar of 140 MB whose third part breaks off arrives with the right SHA-256. End Specula in the middle: after its start no .part file is there and the old jar still runs.",
+          "Refused with a text and before a byte of the file is sent: a helper, an old password, one byte over 250 MB, too little space, a second upload. A part over 20 MB, without a length or from another session is refused too.",
+          "The form names a Forge installer and Velocity. A picture is refused. Velocity sent anyway: after 10 minutes the page says that it takes no commands, and Stop ends it.",
+          "A file called ../../x.jar and one called https://example.org/x.jar both end as specula-server.jar. docker inspect shows only the fixed text, and a moderator's data has no file name and no SHA-256.",
+          "The chat line ${jndi:ldap://127.0.0.1:1389/a}, also with a line break in it, on 1.8.8, 1.12.2 and 1.16.5 with the version typed wrong as 1.20.1: nothing connects to that port."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "ops-management",
+      "section": 1,
+      "title": "See who is an operator in the game, and take it away",
+      "body": "An operator in the game passes the whitelist and can unban, whatever their role in Specula is. That stays when their account is removed or gets a smaller role, and no page shows it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle",
+          "maintenance-choose-which-admins-can-always-join",
+          "backend-writes-server-properties-and-stores"
+        ],
+        "how": [
+          "The players page shows admins who is an operator, read from ops.json by id, also while the server is off.",
+          "A button takes it away: `deop` with today's name, then look into ops.json by id. When the server is off the file is written.",
+          "When an admin's account is removed or loses the admin role, the dialog names the servers where its Minecraft name is an operator. A ticked box takes that away in the same step, and says so when a server did not do it.",
+          "New operators get level 3 (op-permission-level=3): they cannot stop the server or turn saving off. Paper, Purpur and other servers with plugins do not keep to that, there an operator can use every command. The page says so. After their /stop the server comes back by itself.",
+          "Making someone an operator stays a command in the console."
+        ],
+        "check": [
+          "Make an admin an operator, remove the account with the box ticked: ops.json no longer has them, and the game refuses /whitelist off.",
+          "The same with the server off.",
+          "Someone becomes an operator in the game: the page shows it within a minute.",
+          "A new operator cannot use /stop on Fabric. On Paper the page has the hint, and after /stop the server runs again."
+        ]
+      },
+      "created": "2026-12-26",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "admin-action-audit-log",
+      "section": 1,
+      "title": "Backend: the activity log",
+      "body": "The page exists on sample data, the backend writes nothing yet, although every change by a person has to land in the log. Strangers could bury what counts under failed sign ins. Someone who guesses the password inside an open session leaves no trace at all.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "auth-jwt-cookie-bcrypt-per-server-roles-admin"
+        ],
+        "how": [
+          "Built before the first route that changes something besides the sign in. The entry is written in the transaction of the change: both or none.",
+          "Failed sign ins: one entry for each account in 10 minutes with a count, and one for all unknown names together. Every wrong try writes once, so a real name takes no longer than an invented one. Tries that had to wait write nothing.",
+          "A wrong password or code in a question inside a session: the same rule with its own kind. A session that ended after 20 wrong ones gets its own entry.",
+          "New kinds for two-factor (see optional-two-factor-sign-in) and for an owner set by the script. \"script\" goes into By, with its words in both languages.",
+          "The entry for an added or changed account says which role it has now.",
+          "People are filtered by their account id, as servers are, never by name. A removed account is marked as removed.",
+          "A console command is written down before it is sent. When that fails, nothing is sent.",
+          "Entries leave by age only, after 90 days, never because there are too many, or a flood pushes out the traces."
+        ],
+        "check": [
+          "200 wrong sign ins for the owner and for invented names within 10 minutes: two entries with the right counts.",
+          "Five wrong passwords in an open session: one entry with the count 5. The 20th ends the session and makes its own entry. None holds what was typed.",
+          "Add an admin: the entry says admin.",
+          "Remove mira, add a new mira, both do something: the filter tells them apart.",
+          "The log cannot be written: the command is not sent."
+        ]
+      },
+      "created": "2026-12-26",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "github-settings-that-are-still-open",
+      "section": 1,
+      "title": "GitHub settings that are still open",
+      "body": "Secret scanning, push protection and private bug reports are on since 2026-12-28. Whoever can push here or move a version tag still decides what runs on every VPS with Specula, so the rest has to follow before the first release.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Settings, Advanced Security: Dependabot alerts and security updates on.",
+          "A SECURITY.md that says how to report a hole in private.",
+          "A rule for main: no force push, no deleting. A rule for tags v*: no moving, no deleting. Immutable releases on.",
+          "No required checks: commits with only docs skip the check and would wait for ever.",
+          "Actions: only those of GitHub, only with the full commit SHA, token read only, approval for all external contributors.",
+          "Your GitHub account: two-factor on, best with a passkey, and old tokens deleted.",
+          "In the repo: a second small workflow without a path filter that runs only check:public, so docs and goals are checked too.",
+          "Never pull_request_target, never an own runner, never a secret in check.yml."
+        ],
+        "check": [
+          "A force push to main and moving a tag v* are refused.",
+          "A commit that changes only goals.json starts the small check, and a local path in it turns it red."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
+      "body": "",
       "phase": "later",
       "status": "planned",
+      "pointers": {
+        "depends": [
+          "backend-writes-server-properties-and-stores"
+        ],
+        "how": [
+          "Only more named settings as fields on the Minecraft tab, each one checked. Never the raw file: the backend writes it whole before every start, and some lines must never change."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "scoped-file-manager-configs-mods-only-server",
       "section": 2,
       "title": "Scoped file manager (configs/mods only, server-side path scoping against traversal)",
+      "body": "Admins see and change the files in config and mods. A mod is code that runs, so putting one in is a dangerous action. Nothing in there may ever run as a page of Specula.",
       "phase": "later",
       "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
+        "how": [
+          "Admins only. Only the folders config, defaultconfigs, mods and plugins, as a fixed list in the code. Nothing from the top folder and nothing that starts with a dot.",
+          "Files open only through the shared function of everything-in-a-server-s-folder-is-untrusted, and only while the server is stopped.",
+          "Adding, replacing or deleting something in mods, or a .jar in plugins, asks for the password again.",
+          "Text up to 1 MB is shown as plain text, never as a page or picture. Everything else is only a download.",
+          "Uploads take the same way as backgrounds, with a limit of 100 MB. Archives are not unpacked.",
+          "New names: letters, digits, space and . - _ + ( ) [ ], at most 100, no dot at the start or end, none that Windows keeps for itself.",
+          "Each change is in the activity log with the file name, never its content."
+        ],
+        "check": [
+          "config/../server.properties and a link to it are refused.",
+          "A jar with an old sign in asks for the password.",
+          "An .html config shows as text.",
+          "con.json is refused on Linux and Windows."
+        ]
+      },
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-28"
     },
     {
       "id": "scheduled-backups-restarts",
@@ -1233,15 +2425,6 @@
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "note": "0.10.0: Schedule tab, countdown in the game, next job on the dashboard."
-    },
-    {
-      "id": "ops-management",
-      "section": 2,
-      "title": "Ops management",
-      "phase": "later",
-      "status": "planned",
-      "created": "2026-12-26",
-      "updated": "2026-12-26"
     },
     {
       "id": "performance-monitoring-tps-ram-cpu",
@@ -1283,15 +2466,6 @@
       "id": "player-inventory-viewer-editor",
       "section": 3,
       "title": "Player inventory viewer/editor",
-      "phase": "wayLater",
-      "status": "planned",
-      "created": "2026-12-26",
-      "updated": "2026-12-26"
-    },
-    {
-      "id": "admin-action-audit-log",
-      "section": 3,
-      "title": "Admin action audit log",
       "phase": "wayLater",
       "status": "planned",
       "created": "2026-12-26",
