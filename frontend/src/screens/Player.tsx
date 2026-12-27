@@ -1,34 +1,47 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
-import { copy } from "../actions";
+import { copy, playerKey } from "../actions";
 import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Server } from "../api";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { arrowLeft, block, check, close, copy as copyIcon, user, userRemove } from "../components/beyond/icons/plain";
-import Alert from "../components/beyond/primitives/alert";
+import { arrowLeft, block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
+import BarChart from "../components/beyond/primitives/barChart";
 import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import RelativeTime from "../components/beyond/primitives/relativeTime";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import CopyText from "../components/beyond/text/copyText";
+import Failed from "../components/Failed";
+import Loading, { LoadingPane } from "../components/Loading";
 import Pane from "../components/Pane";
-import { usePlayer, useRequest } from "../components/playerActions";
+import { onlyOnce, usePlayer, useRequest } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
 import ServerPage from "../components/ServerPage";
 import TimeLeft from "../components/TimeLeft";
 import { usePlaytime } from "../components/usePlaytime";
 import { samePlayer } from "../playerName";
-import { useCan } from "../store";
-import { useLive } from "../useLive";
+import { useAccount, useCan, useRealServer, useWaiting } from "../store";
+import { useLive, type Again } from "../useLive";
 import { useTitle } from "../useTitle";
+import type { Change } from "../waiting";
 import "./player.css";
 
 const WEEK = 7 * 24 * 60 * 60_000;
 /** Always the date, the time is its tooltip. */
 const Day = ({ at }: { at: number }) => <RelativeTime date={at} threshold={-1} />;
 const lost = () => document.activeElement === document.body;
+const FACTS = ["playtime", "visits", "deaths", "mobs", "blocks", "distance"] as const;
+
+/** What this person just did here, until the player is loaded again. is: what the page shows, really: what the backend told. */
+function useMine(is: boolean, really: boolean, change: Change | undefined) {
+  const by = useAccount()?.name;
+  const [mine, setMine] = useState<{ at: number; by: string }>();
+  if (!is && mine) setMine(undefined);
+  if (is && !really && change && by !== undefined && mine?.at !== change.at) setMine({ at: change.at, by });
+  return is ? mine : undefined;
+}
 
 const listOf = (server: Server) => [`/servers/${server.id}/players`, { state: { toTitle: true } }] as const;
 
@@ -126,7 +139,7 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
   const number = (value: number, options?: Intl.NumberFormatOptions) => value.toLocaleString(i18n.resolvedLanguage, options);
   const { playtime, visits, deaths, mobs, blocks, distance, days } = played;
   const lately = days.reduce((sum, day) => sum + day.playtime, 0);
-  const facts = {
+  const facts: Record<(typeof FACTS)[number], string> = {
     playtime: time(playtime),
     visits: number(visits),
     deaths: number(deaths),
@@ -143,7 +156,7 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
       </Pane>
       <Pane fill={false} title={t("player.stats")} note={t("player.statsNote")}>
         <dl className="playerFacts">
-          {(Object.keys(facts) as (keyof typeof facts)[]).map((key) => (
+          {FACTS.map((key) => (
             <div key={key}>
               <dt>{t(`player.${key}`)}</dt>
               <dd>{facts[key]}</dd>
@@ -155,27 +168,32 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
   );
 }
 
-function Known({ server, player, request, old }: { server: Server; player: PlayerInfo; request?: JoinRequest; old?: number }) {
+function Known({ server, player, request, old, ...retry }: { server: Server; player: PlayerInfo; request?: JoinRequest; old?: number } & Again) {
   const { t, i18n } = useTranslation();
   const id = useId();
-  const { name, discord, played, listed, marks } = player;
+  const { name, discord, played, marks } = player;
   const { allowed, acts } = usePlayer(server);
   const here = server.online.find((p) => samePlayer(p.name, name));
   const banned = server.banned.some((ban) => samePlayer(ban.player, name));
   const white = server.whitelist.some((other) => samePlayer(other, name));
+  const real = useRealServer(server.id) ?? server;
+  const change = useWaiting(server.id, playerKey(name));
+  const listed = useMine(white, real.whitelist.some((other) => samePlayer(other, name)), change) ?? player.listed;
+  const lifted = useMine(!banned, !real.banned.some((ban) => samePlayer(ban.player, name)), change);
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
-  // The link that led here is gone, or the request that had the focus.
-  useEffect(() => {
+  const fresh = old === undefined;
+  // The link that led here is gone, or what had the focus: the request, the button to try again.
+  useLayoutEffect(() => {
     if (lost()) heading.current?.focus({ preventScroll: true });
-  }, [request?.id]);
+  }, [request?.id, fresh]);
 
   return (
     <div className="playerPage">
       <div className="column">
         <section className="pane playerHead" aria-labelledby={id}>
           <BackButton server={server} />
-          {old !== undefined && <Alert tone="danger">{t("player.old", { time: new Date(old).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) })}</Alert>}
+          {!fresh && <Failed {...retry}>{t("player.old", { time: new Date(old).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) })}</Failed>}
           <div className="playerHead__who">
             <PlayerFace name={name} src={api.face(name)} size="xl" />
             <div>
@@ -202,9 +220,9 @@ function Known({ server, player, request, old }: { server: Server; player: Playe
             </div>
           </div>
           {allowed && (
-            <div className="playerActs">
-              {acts(name).map(({ label, icon, off, danger, run }, i) => (
-                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} disabled={off} focusableWhenDisabled onClick={(event) => run(event.currentTarget)}>
+            <div className="playerActs" onClickCapture={onlyOnce}>
+              {acts(name).map(({ label, icon, off, runs, danger, run }, i) => (
+                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled onClick={(event) => run(event.currentTarget)}>
                   {label}
                 </Button>
               ))}
@@ -246,7 +264,7 @@ function Known({ server, player, request, old }: { server: Server; player: Playe
           </dl>
         </section>
         {request && <Asked server={server} request={request} />}
-        {marks && <Marks marks={marks} />}
+        {marks && <Marks marks={lifted ? marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted } : mark)) : marks} />}
       </div>
       <div className="column">
         <Stats name={name} played={played} />
@@ -255,37 +273,133 @@ function Known({ server, player, request, old }: { server: Server; player: Playe
   );
 }
 
-function Unreachable({ server, name }: { server: Server; name: string }) {
+function Unreachable({ server, name, ...retry }: { server: Server; name: string } & Again) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
+  useEffect(() => {
+    if (lost()) heading.current?.focus();
+  }, []);
   return (
     <div className="playerHead">
       <BackButton server={server} />
-      <h1>{name}</h1>
-      <Alert tone="danger">{t("player.unreachable")}</Alert>
+      <h1 ref={heading} tabIndex={-1}>{name}</h1>
+      <Failed {...retry}>{t("player.unreachable")}</Failed>
     </div>
   );
 }
 
-function View({ server, name }: { server: Server; name: string }) {
+/** The page's own shapes. With the server its buttons are the ones that come. */
+function LoadingPlayer({ server }: { server?: Server }) {
   const { t } = useTranslation();
-  const { id, state, online, whitelist, banned, requests } = server;
+  const { id = "", name = "" } = useParams();
+  const allowed = useCan(id)("players");
   const is = (other: string) => samePlayer(other, name);
-  const request = requests.find((r) => is(r.name));
-  // What a live event can change here.
+  const white = server?.whitelist.some(is);
+  const banned = server?.banned.some((ban) => is(ban.player));
+  useTitle(name, server?.name);
+  const acts = server && [
+    { label: t(white ? "menu.disallow" : "menu.allow"), icon: white ? close : userAdd },
+    { label: t("players.kick"), icon: userRemove },
+    { label: t(banned ? "players.unban" : "players.ban"), icon: banned ? undo : block },
+  ];
+  const facts = (names: string[]) => (
+    <dl className="playerFacts">
+      {names.map((fact) => (
+        <div key={fact}>
+          <dt>{fact}</dt>
+          <dd>
+            <Skeleton shape="text" className="loadingNote" />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+
+  return (
+    <Loading label={t("player.loading")} className="playerPage">
+      <div className="column">
+        <section className="pane playerHead">
+          <Button size="sm" tone="ghost" icon={<DrawnIcon icon={arrowLeft} />}>
+            {t("player.back")}
+          </Button>
+          <div className="playerHead__who">
+            <PlayerFace name={name} size="xl" />
+            <div>
+              <div className="playerHead__name">
+                <h1>{name}</h1>
+                <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={copyIcon} />} label={t("menu.copyName")} />
+              </div>
+              <p>
+                <Skeleton shape="text" />
+              </p>
+            </div>
+          </div>
+          {allowed && (
+            <div className="playerActs">
+              {acts
+                ? acts.map(({ label, icon }) => (
+                    <Button key={label} size="sm" tone="secondary" icon={<DrawnIcon icon={icon} dashed />} disabled>
+                      {label}
+                    </Button>
+                  ))
+                : [1, 2, 3].map((one) => <Skeleton key={one} className="loadingButton" />)}
+            </div>
+          )}
+          {facts([allowed && t("player.discord"), t("player.firstSeen"), allowed && t(white ? "player.listed" : "players.whitelist")].filter((fact) => fact !== false))}
+        </section>
+        {allowed && (
+          <LoadingPane title={t("player.marks")} fill={false}>
+            {null}
+          </LoadingPane>
+        )}
+      </div>
+      <div className="column">
+        <LoadingPane title={t("player.days")} fill={false}>
+          <div className="playerPart">
+            <div className="playDays">
+              <p className="meta">
+                <Skeleton shape="text" className="loadingNote" />
+              </p>
+              <BarChart label={t("player.days")} loading loadingCount={14} data={[]} showLabels={false} />
+              <div className="playDays__days meta">
+                {Array.from({ length: 14 }, (_, i) => (
+                  <Skeleton key={i} shape="text" lines={2} />
+                ))}
+              </div>
+              <p className="meta">
+                <Skeleton shape="text" />
+              </p>
+            </div>
+          </div>
+        </LoadingPane>
+        <LoadingPane title={t("player.stats")} fill={false}>
+          {facts(FACTS.map((fact) => t(`player.${fact}`)))}
+        </LoadingPane>
+      </div>
+    </Loading>
+  );
+}
+
+function View({ server, name }: { server: Server; name: string }) {
+  const { id } = server;
+  const is = (other: string) => samePlayer(other, name);
+  const request = server.requests.find((r) => is(r.name));
+  // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
+  const { state, online, whitelist, banned, requests } = useRealServer(id) ?? server;
   const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), request?.id, useCan(id)("players")].join(" ");
-  const { data: player, failed, at } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), requests.find((r) => is(r.name))?.id, useCan(id)("players")].join(" ");
+  const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
   const [shown, setShown] = useState<string>();
   if (player && player.name !== shown) setShown(player.name);
 
   if (player === null) return <Nobody server={server} gone={shown} />;
-  if (player) return <Known server={server} player={player} request={request} old={failed ? at : undefined} />;
-  if (failed) return <Unreachable server={server} name={name} />;
-  return <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("player.loading")} />;
+  if (player) return <Known server={server} player={player} request={request} old={failed ? at : undefined} again={again} trying={trying} />;
+  if (failed) return <Unreachable server={server} name={name} again={again} trying={trying} />;
+  return <LoadingPlayer server={server} />;
 }
 
 export default function Player() {
   const { name = "" } = useParams();
-  return <ServerPage>{(server) => <View key={`${server.id} ${name.toLowerCase()}`} server={server} name={name} />}</ServerPage>;
+  return <ServerPage loading={<LoadingPlayer />}>{(server) => <View key={`${server.id} ${name.toLowerCase()}`} server={server} name={name} />}</ServerPage>;
 }

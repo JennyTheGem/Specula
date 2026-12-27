@@ -39,13 +39,15 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
         setCurrent("");
         show({ current: t("confirm.wrong") });
       } else {
-        // The session can be over by now, and the next one is not this person's.
-        if (accountId() === from) passwordConfirmed(left);
-        toast.success(t("account.changed"));
+        // The session can be over by now, and the next one is not this person's, nor is the news.
+        if (accountId() === from) {
+          passwordConfirmed(left);
+          toast.success(t("account.changed"));
+        }
         onClose();
       }
     } catch {
-      toast.error(t("account.changeFailed"));
+      if (accountId() === from) toast.error(t("account.changeFailed"));
     }
     onBusy(false);
   };

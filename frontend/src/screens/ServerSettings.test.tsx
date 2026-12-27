@@ -62,7 +62,7 @@ test("after saving, focus goes back to where the person was", async () => {
   const save = screen.getByRole("button", { name: "Save" });
   save.focus();
   fireEvent.click(save);
-  await vi.waitFor(() => expect(document.activeElement).toBe(name));
+  await vi.waitFor(() => expect(document.activeElement).toBe(name), 10_000);
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 

@@ -102,6 +102,7 @@
     "cancel": "Cancel",
     "startFailed": "{{name}} did not start",
     "stopFailed": "{{name}} did not stop",
+    "restartFailed": "{{name}} did not restart",
     "start": "Start"
   },
   "servers": {
@@ -119,6 +120,7 @@
     "addTitle": "Add a server",
     "added": "{{name}} is added. Start it when you are ready.",
     "addFailed": "The server was not added. Try again.",
+    "addLoading": "Loading the form",
     "nameTaken": "Another server has this name",
     "none": "No servers yet",
     "noneHint": "Add your first one to get going.",
@@ -155,7 +157,8 @@
     "next": {
       "backup": "Next backup",
       "restart": "Next restart"
-    }
+    },
+    "autoRestartFailed": "\"Restart after a crash\" was not changed"
   },
   "console": {
     "title": "Console",
@@ -229,7 +232,15 @@
     "searchClear": "Clear the search",
     "noMatch": "Nobody matches \"{{query}}\"",
     "found_one": "{{count}} player found",
-    "found_other": "{{count}} players found"
+    "found_other": "{{count}} players found",
+    "acceptFailed": "{{name}} was not accepted",
+    "declineFailed": "{{name}} was not declined",
+    "answered": "Someone else already answered {{name}}",
+    "addFailed": "{{name}} was not added to the whitelist",
+    "removeFailed": "{{name}} was not taken off the whitelist",
+    "unbanFailed": "{{name}} is still banned",
+    "kickFailed": "{{name}} was not kicked",
+    "banFailed": "{{name}} was not banned"
   },
   "maintenance": {
     "title": "Maintenance",
@@ -401,7 +412,8 @@
     "stopHint": "It starts again on its own.",
     "downloadTitle": "Download this backup?",
     "downloadHint": "The backup from {{when}} has the whole world in it.",
-    "downloadFailed": "The download did not start. Try again."
+    "downloadFailed": "The download did not start. Try again.",
+    "deleteFailed": "The backup was not deleted"
   },
   "backingUp": {
     "label": "Backing up",
@@ -607,6 +619,7 @@
     },
     "player": "Player page",
     "noPlayer": "Unknown player",
+    "lose": "Live data is lost",
     "addSession": "New sign in on another device",
     "endSession": "End this session from elsewhere",
     "moveOwner": "An admin becomes the owner",
@@ -942,7 +955,6 @@
     "removeHint": "The button goes away for everyone.",
     "removed": "{{name}} is removed",
     "saved": "{{name}} is saved",
-    "failed": "That did not work. Try again.",
     "name": "Name on the button",
     "command": "Command",
     "commandHint": "One line, as you would type it.",
@@ -956,7 +968,10 @@
       "command": "Enter a command",
       "full": "There are {{count}} already",
       "gone": "Someone removed this command"
-    }
+    },
+    "notSaved": "{{name}} was not saved",
+    "notRemoved": "{{name}} was not removed",
+    "saving": "{{name}} is being saved"
   },
   "player": {
     "back": "Back",
@@ -1035,7 +1050,9 @@
     "endOthersHint_one": "{{count}} other device has to sign in again. You stay signed in here.",
     "endOthersHint_other": "{{count}} other devices have to sign in again. You stay signed in here.",
     "othersEnded": "You are signed out everywhere else",
-    "onlyHere": "You are signed in on this device only."
+    "onlyHere": "You are signed in on this device only.",
+    "endFailed": "{{name}} is still signed in",
+    "endOthersFailed": "The other sessions were not ended"
   },
   "discord": {
     "title": "Discord",
@@ -1191,5 +1208,11 @@
       "discordTokenReplaced": "Replaced the Discord bot token",
       "discordTokenRemoved": "Removed the Discord bot token"
     }
+  },
+  "load": {
+    "again": "Try again",
+    "failed": "Could not reach Specula",
+    "start": "Loading Specula",
+    "failedHint": "Specula did not answer. Check that it runs and that you are online."
   }
 }

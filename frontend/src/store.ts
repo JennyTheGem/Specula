@@ -2,12 +2,29 @@ import { create } from "zustand";
 
 import { can, type Right } from "./access";
 import { api, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+import { lay, type Change } from "./waiting";
+
+/** late: it takes long enough to show it where nothing was pressed. */
+export type Running = { act: string; late: boolean };
 
 type State = {
   session: Session | null;
+  /** What the pages show: `real` with the waiting changes laid over it. */
   servers: Server[];
+  /** What the backend told, and what it has not told about yet. */
+  real: Server[];
+  waiting: Change[];
+  /** What runs, by what it is about, such as "survival/power". */
+  running: Record<string, Running>;
+  /** The last call for each thing, the next one waits for it. */
+  turns: Map<string, Promise<unknown>>;
   /** False until every server has arrived. */
   loaded: boolean;
+  /** No live data comes. It ends by itself once some does. */
+  lost: boolean;
+  /** Goes up to connect again, and whether that is under way. */
+  connects: number;
+  connecting: boolean;
   logs: Record<string, LogLine[]>;
   /** Goes up when settings changed somewhere, so an open form loads them again. */
   settingsChanged: number;
@@ -25,10 +42,23 @@ type State = {
   confirmedUntil: number;
 };
 
-export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, discordChanged: 0, ownerChanged: 0, ended: false, confirmedUntil: 0 }));
+const EMPTY = { servers: [], real: [], waiting: [], loaded: false, logs: {} };
+
+export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, discordChanged: 0, ownerChanged: 0, ended: false, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
+/** Without what still waits: for what has to be loaded again once the backend really changed. */
+export const useRealServer = (id: string | undefined) => useStore((s) => s.real.find((server) => server.id === id));
+/** The newest change of this key that still waits. */
+export const useWaiting = (serverId: string, key: string) => useStore((s) => s.waiting.findLast((change) => change.serverId === serverId && change.key === key));
+
+/** What runs right now, for the button that was pressed or its row. */
+export function useRunning() {
+  const running = useStore((s) => s.running);
+  return (key: string): Running | undefined => (Object.hasOwn(running, key) ? running[key] : undefined);
+}
+
 // A server can be called "constructor".
 const logOf = (logs: State["logs"], id: string) => (Object.hasOwn(logs, id) ? logs[id] : NONE);
 export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
@@ -55,19 +85,24 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "activity") return { activityChanged: s.activityChanged + 1 };
     if (event.type === "discord") return { discordChanged: s.discordChanged + 1 };
     if (event.type === "owner") return { ownerChanged: s.ownerChanged + 1, session: withOwner(s.session, event.id) };
-    if (event.type === "ready") return { loaded: true };
+    if (event.type === "ready") return { loaded: true, lost: false, connecting: false };
+    if (event.type === "lost") return { lost: true, connecting: false };
     if (event.type === "removed") {
       const { [event.serverId]: _gone, ...logs } = s.logs;
-      return { servers: s.servers.filter((old) => old.id !== event.serverId), logs };
+      return { ...shown(s.real.filter((old) => old.id !== event.serverId), s.waiting), logs };
     }
     const { server } = event;
-    return { servers: s.servers.some((old) => old.id === server.id) ? s.servers.map((old) => (old.id === server.id ? server : old)) : [...s.servers, server] };
+    return shown(s.real.some((old) => old.id === server.id) ? s.real.map((old) => (old.id === server.id ? server : old)) : [...s.real, server], s.waiting);
   });
 }
 
+const shown = (real: Server[], waiting: Change[]) => ({ real, ...lay(real, waiting) });
+export const layOver = (change: Change) => useStore.setState((s) => shown(s.real, [...s.waiting, change]));
+export const takeOff = (id: number) => useStore.setState((s) => (s.waiting.some((change) => change.id === id) ? shown(s.real, s.waiting.filter((change) => change.id !== id)) : s));
+
 /** Live data while signed in. Starts clean, so a reconnect never doubles the log. */
 export function connect() {
-  useStore.setState({ servers: [], loaded: false, logs: {} });
+  useStore.setState(EMPTY);
   return api.connect(applyEvent);
 }
 
@@ -76,6 +111,8 @@ const withOwner = (session: Session | null, id: string): Session | null => {
   const { owner: _, ...account } = session.account;
   return { ...session, account: account.id === id ? { ...account, admin: true, owner: true } : account };
 };
+
+export const reconnect = () => useStore.setState((s) => ({ connects: s.connects + 1, connecting: true }));
 
 /** The page only guesses, the backend decides. */
 export const passwordNeeded = () => performance.now() >= useStore.getState().confirmedUntil;
@@ -86,7 +123,7 @@ const entered = (session: Session) => ({ session, ended: false, ...confirmed(ses
 export const setSession = (session: Session) => useStore.setState(entered(session));
 
 /** Another session, without anything the last one saw. */
-export const startSession = (session: Session) => useStore.setState({ ...entered(session), servers: [], loaded: false, logs: {} });
+export const startSession = (session: Session) => useStore.setState({ ...entered(session), ...EMPTY, running: {}, turns: new Map(), lost: false, connecting: false });
 
 function sessionEnded() {
   // Signed out here a moment before: that needs no line.

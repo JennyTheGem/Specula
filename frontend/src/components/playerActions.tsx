@@ -1,27 +1,27 @@
+import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { attempt, attemptInRow, copy } from "../actions";
+import { copy, instant, playerKey, run } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { spanText } from "../banTime";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
-import { useCan, useServer } from "../store";
+import { useCan, useRunning, useServer } from "../store";
 import { askBan } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "./beyond/icons/plain";
 import { prompt } from "./beyond/primitives/dialog";
 import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
-import { toast } from "./beyond/primitives/toast";
 
-/** off: not possible right now. */
-type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; danger?: boolean; run: (from: Element) => void };
+/** off: not possible right now. runs: it is on its way. */
+type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; runs?: boolean; danger?: boolean; run: (from: Element) => void };
 
-const entry = ({ id, label, icon, off, danger, run }: Act, row: Element): MenuEntry => ({
+const entry = ({ id, label, icon, off, runs, danger, run }: Act, row: Element): MenuEntry => ({
   id,
   label,
-  icon: <DrawnIcon icon={icon} dashed={off} />,
-  disabled: off,
+  icon: <DrawnIcon icon={icon} dashed={off || runs} />,
+  disabled: off || runs,
   tone: danger ? "danger" : undefined,
   onSelect: () => run(row),
 });
@@ -32,11 +32,28 @@ function useOpenEntry(serverId: string) {
   return (name: string): MenuEntry => ({ id: "open", label: t("menu.openPlayer"), icon: <DrawnIcon icon={user} />, onSelect: () => void navigate(playerPath(serverId, name), { state: { toTitle: true } }) });
 }
 
+/** What was pressed leaves at once and something else takes its place under the pointer: the second click of a double click is not meant for that. */
+export const onlyOnce = (event: MouseEvent) => {
+  if (event.detail < 2) return;
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
 export function usePlayer({ id, state, online, whitelist, banned, discordNames, maintenance }: Server) {
   const { t, i18n } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
+  const running = useRunning();
+
+  /** The kick or ban that runs for a player. */
+  const runs = (name: string) => running(`${id}/${playerKey(name)}`);
+  /** For the button of an act: it shows what it does, and waits while something else runs for this player. */
+  const looks = (name: string, act: string, off = false) => {
+    const now = runs(name);
+    const own = now?.act === act;
+    return { status: own ? ("loading" as const) : ("idle" as const), disabled: off || Boolean(now?.late && !own), focusableWhenDisabled: true };
+  };
 
   const kick = async (from: Element, name: string) => {
     const reason = await prompt({
@@ -48,7 +65,9 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
       required: false,
       inputProps: { maxLength: MAX_REASON },
     });
-    if (reason !== null) await attemptInRow(from, () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }) });
+    if (reason === null) return;
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "kick", () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }), failed: t("players.kickFailed", { name }), again: () => send() }, row);
+    await send(from);
   };
 
   const ban = async (from: Element, name: string) => {
@@ -56,15 +75,46 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
     if (!answer) return;
     const { reason, lasts } = answer;
     const done = lasts === null ? t("players.bannedDone", { name }) : t("bans.done", { name, time: spanText(lasts, i18n.resolvedLanguage) });
-    await attemptInRow(from, () => api.ban(id, name, reason.trim(), lasts), { done });
+    // Again keeps the reason that was typed.
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", () => api.ban(id, name, reason.trim(), lasts), { done, failed: t("players.banFailed", { name }), again: () => send() }, row);
+    await send(from);
   };
 
-  const unban = (from: Element, name: string) => attemptInRow(from, () => api.unban(id, name), { done: t("players.unbanned", { name }) });
+  const unban = (from: Element, name: string) =>
+    void instant(
+      id,
+      {
+        key: playerKey(name),
+        apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, name)) ? { banned: now.filter((ban) => !samePlayer(ban.player, name)) } : null),
+        send: () => api.unban(id, name),
+        done: t("players.unbanned", { name }),
+        failed: t("players.unbanFailed", { name }),
+      },
+      from,
+    );
 
-  const remove = async (from: Element, name: string) => {
-    if (!(await attemptInRow(from, () => api.disallow(id, name)))) return;
-    toast.success(t("players.removed", { name }), { actionLabel: t("players.undo"), action: () => void attempt(() => api.allow(id, name)) });
-  };
+  const allow = (name: string) =>
+    void instant(id, {
+      key: playerKey(name),
+      apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? null : { whitelist: [name, ...now] }),
+      send: () => api.allow(id, name),
+      done: t("players.added", { name }),
+      failed: t("players.addFailed", { name }),
+    });
+
+  const remove = (from: Element, name: string) =>
+    void instant(
+      id,
+      {
+        key: playerKey(name),
+        apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? { whitelist: now.filter((other) => !samePlayer(other, name)) } : null),
+        send: () => api.disallow(id, name),
+        done: t("players.removed", { name }),
+        failed: t("players.removeFailed", { name }),
+        undo: () => allow(name),
+      },
+      from,
+    );
 
   // Unknown for a player who was added by hand.
   const discordOf = (name: string) => discordNames.find((d) => samePlayer(d.player, name))?.discord;
@@ -72,12 +122,14 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   /** Whitelist, kick, ban, always in this order. */
   const acts = (name: string): [Act, Act, Act] => {
     const out = banned.some((ban) => samePlayer(ban.player, name));
+    const now = runs(name);
+    const act = (one: Act): Act => ({ ...one, runs: now?.act === one.id, off: one.off || Boolean(now?.late && now.act !== one.id) });
     return [
       whitelist.some((other) => samePlayer(other, name))
-        ? { id: "remove", label: t("menu.disallow"), icon: close, run: (from) => void remove(from, name) }
-        : { id: "allow", label: t("menu.allow"), icon: userAdd, off: out, run: () => void attempt(() => api.allow(id, name), { done: t("players.added", { name }) }) },
-      { id: "kick", label: t("players.kick"), icon: userRemove, off: state !== "online" || !online.some((p) => samePlayer(p.name, name)), run: (from) => void kick(from, name) },
-      out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => void unban(from, name) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, run: (from) => void ban(from, name) },
+        ? act({ id: "remove", label: t("menu.disallow"), icon: close, run: (from) => remove(from, name) })
+        : act({ id: "allow", label: t("menu.allow"), icon: userAdd, off: out, run: () => allow(name) }),
+      act({ id: "kick", label: t("players.kick"), icon: userRemove, off: state !== "online" || !online.some((p) => samePlayer(p.name, name)), run: (from) => void kick(from, name) }),
+      act(out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => unban(from, name) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, run: (from) => void ban(from, name) }),
     ];
   };
 
@@ -94,7 +146,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
     ];
   };
 
-  return { allowed, kick, ban, unban, remove, acts, menu, discordOf };
+  return { allowed, runs, looks, kick, ban, unban, allow, remove, acts, menu, discordOf };
 }
 
 /** The same for an open join request. */
@@ -102,8 +154,28 @@ export function useRequest(serverId: string) {
   const { t } = useTranslation();
   const open = useOpenEntry(serverId);
   const later = useServer(serverId)?.maintenance;
-  const answer = ({ id, name }: JoinRequest, accept: boolean) => (from: Element) =>
-    void attemptInRow(from, () => api.answerRequest(serverId, id, accept), { done: t(!accept ? "players.declined" : later ? "maintenance.accepted" : "players.accepted", { name }) });
+  const answer = ({ id, name, discord }: JoinRequest, accept: boolean) => (from: Element) =>
+    void instant(
+      serverId,
+      {
+        key: playerKey(name),
+        apply({ requests, whitelist, discordNames }) {
+          if (!requests.some((one) => one.id === id)) return null;
+          const left = { requests: requests.filter((one) => one.id !== id) };
+          if (!accept) return left;
+          return {
+            ...left,
+            whitelist: [name, ...whitelist.filter((other) => !samePlayer(other, name))],
+            discordNames: [{ player: name, discord }, ...discordNames.filter((known) => !samePlayer(known.player, name))],
+          };
+        },
+        send: () => api.answerRequest(serverId, id, accept),
+        done: t(!accept ? "players.declined" : later ? "maintenance.accepted" : "players.accepted", { name }),
+        failed: t(accept ? "players.acceptFailed" : "players.declineFailed", { name }),
+        gone: t("players.answered", { name }),
+      },
+      from,
+    );
 
   const menu = (request: JoinRequest) => (row: Element): MenuEntry[] => [
     open(request.name),

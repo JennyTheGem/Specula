@@ -6,6 +6,7 @@ import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, passwordNeeded, signOut, startSession, useStore } from "../store";
+import { toast } from "../components/beyond/primitives/toast";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -14,8 +15,17 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
   localStorage.setItem("specula-sample-session", "admin");
   dev!.reset();
+  toast.clear();
   useStore.setState({ session: null, servers: [], loaded: false, ended: false });
 });
+/** Keeps every call of one function waiting until the test lets it through or fails it. */
+function hold(name: "sessions" | "endSession" | "endOtherSessions" | "signOut" | "changePassword") {
+  const real = api[name] as (...args: unknown[]) => Promise<unknown>;
+  const calls: { pass: () => void; fail: () => void }[] = [];
+  const spy = vi.spyOn(api, name).mockImplementation(((...args: unknown[]) => new Promise((resolve, reject) => calls.push({ pass: () => resolve(real(...args)), fail: () => reject(new Error("no")) }))) as never);
+  return { spy, pass: (i = 0) => act(async () => calls[i].pass()), fail: (i = 0) => act(async () => calls[i].fail()) };
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -175,4 +185,156 @@ test("a password change that comes through after its session does not count as t
   act(() => startSession({ status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: {} } }));
   await act(async () => done(60_000));
   expect(passwordNeeded()).toBe(true);
+  expect(screen.queryByText(/Your password is changed/)).toBeNull();
+});
+
+const busy = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-busy") === "true";
+const off = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-disabled") === "true";
+
+test("ending a session shows on its button, goes once, and its row leaves with the answer", async () => {
+  const { rows } = await open();
+  const end = hold("endSession");
+  // The list that follows stays out: the answer alone takes the row.
+  hold("sessions");
+  press("Sign out Safari on iPhone");
+  expect(busy("Sign out Safari on iPhone")).toBe(true);
+  press("Sign out Safari on iPhone");
+  expect(end.spy).toHaveBeenCalledOnce();
+  expect(rows()).toHaveLength(4);
+  expect(screen.queryByText("Safari on iPhone is signed out")).toBeNull();
+  await end.pass();
+  await screen.findByText("Safari on iPhone is signed out");
+  expect(rows()).toHaveLength(3);
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading()));
+});
+
+test("a session that was not ended stays, and the message says so", async () => {
+  const { rows } = await open();
+  const end = hold("endSession");
+  press("Sign out Safari on iPhone");
+  await end.fail();
+  await screen.findByText("Safari on iPhone is still signed in");
+  expect(rows()).toHaveLength(4);
+  expect(busy("Sign out Safari on iPhone")).toBe(false);
+});
+
+test("a session that is gone already counts as ended", async () => {
+  const { rows } = await open();
+  const real = api.endSession;
+  vi.spyOn(api, "endSession").mockImplementation(async (id) => {
+    await real(id);
+    throw new Error("This session is not there");
+  });
+  press("Sign out Safari on iPhone");
+  await screen.findByText("Safari on iPhone is signed out");
+  expect(rows()).toHaveLength(3);
+  expect(screen.queryByText("Safari on iPhone is still signed in")).toBeNull();
+});
+
+test("what the menu started shows on the button of its row", async () => {
+  await open();
+  const end = hold("endSession");
+  fireEvent.contextMenu(screen.getByText("Firefox on Linux"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+  await vi.waitFor(() => expect(busy("Sign out Firefox on Linux")).toBe(true));
+  await end.pass();
+  await screen.findByText("Firefox on Linux is signed out");
+});
+
+test("everywhere else: the question closes, its button runs, the other rows are off once it takes long", async () => {
+  const { rows } = await open();
+  const end = hold("endOtherSessions");
+  const others = "Sign out everywhere else";
+  press(others);
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sign out" }));
+  await vi.waitFor(() => expect(busy(others)).toBe(true));
+  await vi.waitFor(() => expect(off("Sign out Safari on iPhone")).toBe(true));
+  press("Sign out Safari on iPhone");
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  press(others);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await end.fail();
+  await screen.findByText("The other sessions were not ended");
+  expect([rows().length, busy(others), off("Sign out Safari on iPhone")]).toEqual([4, false, false]);
+  press(others);
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Sign out" }));
+  await vi.waitFor(() => expect(end.spy).toHaveBeenCalledTimes(2));
+  await end.pass(1);
+  await screen.findByText("You are signed out everywhere else");
+  expect(rows()).toHaveLength(1);
+});
+
+test("signing out of this device waits too, and says when it did not work", async () => {
+  const { rows } = await open();
+  const out = hold("signOut");
+  const here = rows().length;
+  const button = () => screen.getAllByRole("button", { name: /^Sign out / })[0];
+  const name = button().getAttribute("aria-label")!;
+  press(name);
+  press(name);
+  expect(busy(name)).toBe(true);
+  expect(out.spy).toHaveBeenCalledOnce();
+  await out.fail();
+  await screen.findByText(`${name.replace("Sign out ", "")} is still signed in`);
+  expect([rows().length, busy(name)]).toEqual([here, false]);
+  press(name);
+  await out.pass(1);
+  await screen.findByLabelText("Password");
+});
+
+test("leaving the page keeps it running, and another account hears nothing of it", async () => {
+  await open();
+  const end = hold("endSession");
+  press("Sign out Safari on iPhone");
+  fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+  await screen.findByRole("heading", { name: "Settings" });
+  fireEvent.click(screen.getByRole("link", { name: "Account" }));
+  await vi.waitFor(() => expect(busy("Sign out Safari on iPhone")).toBe(true));
+  act(() => startSession({ status: "signedOut" }));
+  await end.fail();
+  expect(screen.queryByText("Safari on iPhone is still signed in")).toBeNull();
+});
+
+test("the sessions have a skeleton, a failed look that tries again, and then the list", async () => {
+  const list = hold("sessions");
+  localStorage.setItem("specula-sample-session", "admin");
+  render(<MemoryRouter initialEntries={["/account"]} useTransitions={false}><App /></MemoryRouter>);
+  await screen.findByRole("status", { name: "Loading where you are signed in" });
+  expect(document.querySelectorAll(".sessions .loadingRow")).toHaveLength(3);
+  await list.fail();
+  expect(screen.queryByRole("status", { name: "Loading where you are signed in" })).toBeNull();
+  press("Try again");
+  expect(busy("Try again")).toBe(true);
+  await list.pass(1);
+  await screen.findByRole("button", { name: "Sign out Safari on iPhone" });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("the role waits for the names of the servers, and says when they cannot come", async () => {
+  let send!: Parameters<typeof api.connect>[0];
+  vi.spyOn(api, "connect").mockImplementation((onEvent) => ((send = onEvent), () => {}));
+  await open("jonas");
+  const role = () => screen.getByText("Role").closest("dl")!.querySelector("dd")!;
+  expect(role().textContent).toBe("Loading servers");
+  act(() => send({ type: "lost" }));
+  expect(role().textContent).toBe("");
+  screen.getByRole("button", { name: "Try again" });
+});
+
+test("a second Enter does not send the password change twice", async () => {
+  await open();
+  const change = hold("changePassword");
+  press("Change password");
+  const dialog = await screen.findByRole("dialog", { name: "Change password" });
+  const form = within(dialog);
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  fireEvent.submit(dialog.querySelector("form")!);
+  fireEvent.submit(dialog.querySelector("form")!);
+  expect(change.spy).toHaveBeenCalledOnce();
+  expect(form.getByRole("button", { name: "Change password" }).getAttribute("aria-busy")).toBe("true");
+  expect(form.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
+  await change.fail();
+  await screen.findByText("Your password was not changed. Try again.", { selector: ".beyToast__message" });
+  expect(form.getByRole("button", { name: "Change password" }).getAttribute("aria-busy")).not.toBe("true");
 });

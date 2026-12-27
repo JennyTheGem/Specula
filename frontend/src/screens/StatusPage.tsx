@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 
 import { api } from "../api";
 import { DEFAULT_PAGE_LOOK } from "../api/pageLook";
-import Alert from "../components/beyond/primitives/alert";
+import Failed from "../components/Failed";
 import NoPage from "../components/NoPage";
 import PublicPage from "../components/PublicPage";
 import StatusView, { StatusFailed, StatusLoading } from "../components/StatusView";
@@ -13,7 +13,7 @@ import { useTitle } from "../useTitle";
 
 function Live({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
-  const { data: status, failed, at } = useLive(useCallback(() => api.status(id), [id]));
+  const { data: status, failed, at, again, trying } = useLive(useCallback(() => api.status(id), [id]));
   useTitle(status?.name ?? t("statusPage.title"));
   if (status === null) return <NoPage />;
   return (
@@ -22,14 +22,18 @@ function Live({ id }: { id: string }) {
         <StatusView id={id} status={status} />
       ) : failed ? (
         <StatusFailed>
-          <Alert tone="danger">{t("statusPage.unreachable")}</Alert>
+          <Failed again={again} trying={trying}>
+            {t("statusPage.unreachable")}
+          </Failed>
         </StatusFailed>
       ) : (
         <StatusLoading />
       )}
       {status && failed && (
         <div className="statusOld">
-          <Alert tone="danger">{t("statusPage.old", { time: new Date(at).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) })}</Alert>
+          <Failed again={again} trying={trying}>
+            {t("statusPage.old", { time: new Date(at).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) })}
+          </Failed>
         </div>
       )}
     </PublicPage>

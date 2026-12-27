@@ -1,37 +1,20 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
-import { attempt } from "./actions";
-import { api, type ServerSettings, type SettingsChanges, type SetupInfo } from "./api";
-import { toast } from "./components/beyond/primitives/toast";
+import { run } from "./actions";
+import { api, type ServerSettings, type SettingsChanges } from "./api";
 import i18n from "./i18n";
 import { differing } from "./serverRules";
-import { useStore } from "./store";
+import { useRunning, useStore } from "./store";
 import type { Question } from "./sure";
+import { useLive } from "./useLive";
 
 /** What is saved for a server, kept current. Null until it is there. */
 export function useSavedSettings(id: string) {
-  const [host, setHost] = useState<SetupInfo | null>(null);
-  const [saved, setSaved] = useState<ServerSettings | null>(null);
-  const [failed, setFailed] = useState(false);
   const settingsChanged = useStore((s) => s.settingsChanged);
-
-  useEffect(() => {
-    let current = true;
-    Promise.all([api.setupInfo(), api.settings(id)]).then(
-      ([info, settings]) => {
-        if (!current) return;
-        setHost(info);
-        setSaved(settings);
-        setFailed(false);
-      },
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [id, settingsChanged]);
-
-  return { host, saved, setSaved, failed };
+  const ask = useCallback(() => Promise.all([api.setupInfo(), api.settings(id)]), [id]);
+  const { data, failed, again, trying, put } = useLive(ask, String(settingsChanged), null);
+  const [host, saved] = data ?? [null, null];
+  return { host, saved, setSaved: (settings: ServerSettings) => host && put([host, settings]), failed, again, trying };
 }
 
 // Spaces in front of a message centre it in Minecraft's list.
@@ -49,7 +32,8 @@ function changesOf(draft: SettingsChanges, saved: ServerSettings): SettingsChang
 /** What someone changed on a page with a Save bar and did not save yet. Everything else follows the saved values. */
 export function useSettingsDraft(id: string, saved: ServerSettings, onSaved: (settings: ServerSettings) => void) {
   const [draft, setDraft] = useState<SettingsChanges>({});
-  const [busy, setBusy] = useState(false);
+  const key = `${id}/settings`;
+  const busy = useRunning()(key) !== undefined;
   const changes = changesOf(draft, saved);
 
   const edit = <Section extends keyof ServerSettings>(section: Section, patch: Partial<ServerSettings[Section]>) =>
@@ -60,15 +44,16 @@ export function useSettingsDraft(id: string, saved: ServerSettings, onSaved: (se
     });
 
   const send = async (question?: Question) => {
-    setBusy(true);
     const sent = draft;
-    const worked = await attempt(async () => onSaved(await api.saveSettings(id, changes)), { failed: i18n.t("accounts.changeFailed"), question });
-    setBusy(false);
+    const waits = () => useStore.getState().servers.some((s) => s.id === id && s.restartNeeded);
+    const worked = await run(key, "save", async () => onSaved(await api.saveSettings(id, changes)), {
+      done: () => i18n.t(waits() ? "settings.server.savedWaits" : "settings.server.saved"),
+      failed: i18n.t("accounts.changeFailed"),
+      question,
+    });
     if (!worked) return false;
     // What was typed meanwhile stays.
     setDraft((now) => Object.fromEntries((Object.keys(now) as (keyof ServerSettings)[]).map((section) => [section, differing<object>(now[section]!, sent[section] ?? {})])));
-    const waits = useStore.getState().servers.some((s) => s.id === id && s.restartNeeded);
-    toast.success(i18n.t(waits ? "settings.server.savedWaits" : "settings.server.saved"));
     return true;
   };
 

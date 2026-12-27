@@ -2,9 +2,10 @@ import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactN
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { attempt, holdFocus } from "../actions";
+import { holdFocus, playerKey } from "../actions";
 import { api, type Server } from "../api";
 import { isPlayerName, playerPath, samePlayer } from "../playerName";
+import { useRealServer, useWaiting } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, search as searchIcon, userRemove } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -15,12 +16,24 @@ import Input from "./beyond/primitives/input";
 import ListRow from "./beyond/primitives/listRow";
 import Popover from "./beyond/primitives/popover";
 import RelativeTime from "./beyond/primitives/relativeTime";
+import Skeleton from "./beyond/primitives/skeleton";
+import { LoadingRows } from "./Loading";
 import Pane from "./Pane";
-import { usePlayer, useRequest } from "./playerActions";
+import { onlyOnce, usePlayer, useRequest } from "./playerActions";
 import PlayerFace from "./PlayerFace";
 import TimeLeft from "./TimeLeft";
 
-type Row = { name: string; discord?: string; showDiscord?: boolean; description?: ReactNode; actions?: ReactNode; menu?: (row: Element) => MenuEntry[]; id?: string };
+type Row = {
+  name: string;
+  discord?: string;
+  showDiscord?: boolean;
+  description?: ReactNode;
+  actions?: ReactNode;
+  menu?: (row: Element) => MenuEntry[];
+  id?: string;
+  /** Something from its menu runs that has no button in the row. */
+  waits?: boolean;
+};
 
 const plain = (text: string) => text.trim().replace(/^@/, "").toLowerCase();
 
@@ -75,8 +88,8 @@ function PlayersPane({ serverId, rows, empty, ...pane }: { serverId: string; row
 function Rows({ serverId, rows, empty }: { serverId: string; rows: Row[]; empty: string }) {
   if (rows.length === 0) return <p className="pane__empty">{empty}</p>;
   return (
-    <ListRow.Group>
-      {rows.map(({ id, name, discord, showDiscord, description: more, actions, menu }) => {
+    <ListRow.Group onClickCapture={onlyOnce}>
+      {rows.map(({ id, name, discord, showDiscord, description: more, actions, menu, waits }) => {
         const key = id ?? name;
         const description = discord && showDiscord ? <>@{discord}{more && <>, {more}</>}</> : more;
         // Not ListRow's href: a note in the row is a button of its own, and a link cannot hold one.
@@ -85,7 +98,7 @@ function Rows({ serverId, rows, empty }: { serverId: string; rows: Row[]; empty:
             {name}
           </Link>
         );
-        const row = <ListRow className="playerRow" title={link} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />;
+        const row = <ListRow className="playerRow" status={waits ? "loading" : "idle"} title={link} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />;
         return menu ? <ContextMenu key={key} items={menu} label={name}>{row}</ContextMenu> : <Fragment key={key}>{row}</Fragment>;
       })}
     </ListRow.Group>
@@ -117,6 +130,11 @@ function RequestNote({ title, note }: { title: string; note: string }) {
       </Popover.Content>
     </Popover>
   );
+}
+
+/** A list whose players have not arrived. foot: a form comes under it. */
+export function LoadingPlayers({ title, lines, foot, className }: { title: string; lines?: 1 | 2; foot?: boolean; className?: string }) {
+  return <Pane className={className} title={title} note={<Skeleton shape="text" className="loadingNote" />} list={<LoadingRows lines={lines} />} foot={foot && <Skeleton className="loadingControl" />} />;
 }
 
 export function RequestsPane({ server: { id, requests } }: { server: Server }) {
@@ -156,9 +174,25 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
 export function OnlinePane({ server }: { server: Server }) {
   const { state, online, maxPlayers } = server;
   const { t } = useTranslation();
-  const { allowed, kick, ban, menu, discordOf } = usePlayer(server);
+  const { allowed, looks, kick, ban, menu, discordOf } = usePlayer(server);
   // While it stops the players are still listed, but nothing reaches them.
   const off = state !== "online";
+
+  const button = (name: string, act: "kick" | "ban") => {
+    const look = looks(name, act, off);
+    const kicks = act === "kick";
+    return (
+      <Button
+        shape="square"
+        size="sm"
+        tone="ghost"
+        icon={<DrawnIcon icon={kicks ? userRemove : block} dashed={look.disabled} />}
+        label={t(kicks ? "players.kickName" : "players.banName", { name })}
+        onClick={(event) => void (kicks ? kick : ban)(event.currentTarget, name)}
+        {...look}
+      />
+    );
+  };
 
   return (
     <PlayersPane
@@ -173,8 +207,8 @@ export function OnlinePane({ server }: { server: Server }) {
         description: <RelativeTime date={joinedAt} />,
         actions: allowed && (
           <>
-            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={userRemove} dashed={off} />} label={t("players.kickName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void kick(event.currentTarget, name)} />
-            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={block} dashed={off} />} label={t("players.banName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void ban(event.currentTarget, name)} />
+            {button(name, "kick")}
+            {button(name, "ban")}
           </>
         ),
       }))}
@@ -184,15 +218,27 @@ export function OnlinePane({ server }: { server: Server }) {
 
 function AddPlayer({ server }: { server: Server }) {
   const { t } = useTranslation();
-  const [name, setName] = useState("");
+  const { allow } = usePlayer(server);
+  const [typed, setTyped] = useState("");
+  // What was typed is on its way: the field is empty meanwhile, and has it back when that fails.
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const waits = useWaiting(server.id, playerKey(typed)) !== undefined;
+  const real = useRealServer(server.id)?.whitelist;
+  if (sent && real?.some((other) => samePlayer(other, typed))) {
+    setSent(false);
+    setTyped("");
+  }
+  const name = sent && waits ? "" : typed;
 
-  const add = async (event: SubmitEvent) => {
+  const add = (event: SubmitEvent) => {
     event.preventDefault();
     const player = name.trim();
     if (!isPlayerName(player)) return setError(t("players.nameError"));
     if (server.whitelist.some((other) => samePlayer(other, player))) return setError(t("players.already", { name: player }));
-    if (await attempt(() => api.allow(server.id, player), { done: t("players.added", { name: player }) })) setName((now) => (now.trim() === player ? "" : now));
+    setTyped(player);
+    setSent(true);
+    allow(player);
   };
 
   return (
@@ -206,7 +252,8 @@ function AddPlayer({ server }: { server: Server }) {
           autoCapitalize="off"
           spellCheck={false}
           onChange={(e) => {
-            setName(e.target.value);
+            setTyped(e.target.value);
+            setSent(false);
             setError("");
           }}
         />
@@ -221,7 +268,7 @@ function AddPlayer({ server }: { server: Server }) {
 export function WhitelistPane({ server }: { server: Server }) {
   const { t } = useTranslation();
   const { whitelist } = server;
-  const { remove, menu, discordOf } = usePlayer(server);
+  const { runs, looks, remove, menu, discordOf } = usePlayer(server);
 
   return (
     <PlayersPane
@@ -233,7 +280,8 @@ export function WhitelistPane({ server }: { server: Server }) {
         name,
         discord: discordOf(name),
         menu: menu(name),
-        actions: <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} />} label={t("players.removeName", { name })} onClick={(event) => void remove(event.currentTarget, name)} />,
+        waits: runs(name)?.late,
+        actions: <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={close} dashed={runs(name)?.late} />} label={t("players.removeName", { name })} tooltipSide="left" onClick={(event) => remove(event.currentTarget, name)} {...looks(name, "remove")} />,
       }))}
       foot={<AddPlayer server={server} />}
     />
@@ -243,7 +291,7 @@ export function WhitelistPane({ server }: { server: Server }) {
 export function BannedPane({ server }: { server: Server }) {
   const { banned } = server;
   const { t } = useTranslation();
-  const { unban, menu, discordOf } = usePlayer(server);
+  const { runs, looks, unban, menu, discordOf } = usePlayer(server);
   return (
     <PlayersPane
       serverId={server.id}
@@ -254,6 +302,7 @@ export function BannedPane({ server }: { server: Server }) {
         name,
         discord: discordOf(name),
         menu: menu(name),
+        waits: runs(name)?.late,
         description: (
           <>
             <TimeLeft until={until} />
@@ -261,7 +310,7 @@ export function BannedPane({ server }: { server: Server }) {
           </>
         ),
         actions: (
-          <Button size="sm" tone="ghost" onClick={(event) => void unban(event.currentTarget, name)}>
+          <Button size="sm" tone="ghost" onClick={(event) => unban(event.currentTarget, name)} {...looks(name, "unban")}>
             {t("players.unban")}
           </Button>
         ),

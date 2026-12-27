@@ -2,9 +2,9 @@ import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { isStopped, removeServer } from "../../actions";
+import { isStopped, removeKey, removeServer } from "../../actions";
 import type { Server } from "../../api";
-import { useStore } from "../../store";
+import { useRunning, useStore } from "../../store";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
 import { trash } from "../beyond/icons/plain";
 import Button from "../beyond/primitives/button";
@@ -15,6 +15,7 @@ export default function RemoveSection({ server }: { server: Server }) {
   const why = useId();
   const { id, name, backingUp } = server;
   const stopped = isStopped(server);
+  const removing = useRunning()(removeKey(server)) !== undefined;
   const removable = stopped && !backingUp;
 
   // Gone from the page while the server is still there: someone went elsewhere.
@@ -35,7 +36,7 @@ export default function RemoveSection({ server }: { server: Server }) {
       <h2 id="settings-remove">{t("servers.remove")}</h2>
       <div className="settings__row settings__remove">
         <p id={why}>{t(removable ? "servers.removeHint" : stopped ? "backingUp.remove" : "servers.removeStopFirst", { name })}</p>
-        <Button tone="secondary" icon={<DrawnIcon icon={trash} dashed={!removable} />} disabled={!removable} focusableWhenDisabled aria-describedby={why} onClick={(event) => void remove(event.currentTarget)}>
+        <Button tone="secondary" icon={<DrawnIcon icon={trash} dashed={!removable} />} disabled={!removable} focusableWhenDisabled aria-describedby={why} status={removing ? "loading" : "idle"} onClick={(event) => void remove(event.currentTarget)}>
           {t("servers.remove")}
         </Button>
       </div>

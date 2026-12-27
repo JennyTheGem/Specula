@@ -1,8 +1,11 @@
 import { useTranslation } from "react-i18next";
 
+import { useParams } from "react-router";
+
 import type { Server } from "../api";
-import PlayHoursPane from "../components/PlayHoursPane";
-import { BannedPane, OnlinePane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
+import Loading from "../components/Loading";
+import PlayHoursPane, { LoadingPlayHours } from "../components/PlayHoursPane";
+import { BannedPane, LoadingPlayers, OnlinePane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerPage from "../components/ServerPage";
 import { useCan } from "../store";
 import { useTitle } from "../useTitle";
@@ -27,6 +30,35 @@ function Lists({ server }: { server: Server }) {
   );
 }
 
+function LoadingLists() {
+  const { t } = useTranslation();
+  const players = useCan(useParams().id)("players");
+  useTitle(t("players.title"));
+  return (
+    <>
+      <Loading label={t("servers.loading")} className="board board--even">
+        <div className="column">
+          <LoadingPlayers className="pane--requests" title={t("players.requests")} />
+        </div>
+        <div className="column">
+          <LoadingPlayers title={t("players.online")} />
+        </div>
+        {players && (
+          <>
+            <div className="column">
+              <LoadingPlayers title={t("players.whitelist")} lines={1} foot />
+            </div>
+            <div className="column">
+              <LoadingPlayers title={t("players.banned")} />
+            </div>
+          </>
+        )}
+      </Loading>
+      {players && <LoadingPlayHours />}
+    </>
+  );
+}
+
 export default function Players() {
-  return <ServerPage>{(server) => <Lists key={server.id} server={server} />}</ServerPage>;
+  return <ServerPage loading={<LoadingLists />}>{(server) => <Lists key={server.id} server={server} />}</ServerPage>;
 }

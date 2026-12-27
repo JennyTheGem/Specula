@@ -6,10 +6,11 @@ import type { Server, ServerSettings as Settings, SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
-import Alert from "../components/beyond/primitives/alert";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { useDiscord } from "../components/discord/useDiscord";
+import Failed from "../components/Failed";
 import GeneralSettings from "../components/GeneralSettings";
+import Loading, { LoadingFields } from "../components/Loading";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
@@ -167,10 +168,45 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   );
 }
 
+/** Their tabs start without a heading that shows. */
+const UNTITLED: readonly Tab["path"][] = ["", "pages"];
+
+/** The tabs and the fields of one, until its settings are there. */
+function LoadingTab({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { tab } = useTab();
+  const to = (path: Tab["path"]) => `/servers/${id}/settings${path && `/${path}`}`;
+  return (
+    <>
+      <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map(({ path, label }) => ({ to: to(path), label: t(`settings.server.${label}`) }))} />
+      <LoadingFields count={8} titled={!UNTITLED.includes(tab.path)} />
+    </>
+  );
+}
+
+function LoadingPage() {
+  const { t } = useTranslation();
+  const { id = "" } = useParams();
+  useTitle(t("settings.server.title"));
+  return (
+    <Loading label={t("settings.server.loading")} className="settingsPage">
+      <header className="pageHead">
+        <div>
+          <h1>{t("settings.server.title")}</h1>
+          <p>
+            <Skeleton shape="text" className="loadingNote" />
+          </p>
+        </div>
+      </header>
+      <LoadingTab id={id} />
+    </Loading>
+  );
+}
+
 function View({ server }: { server: Server }) {
   const { t } = useTranslation();
   const { id, name } = server;
-  const { host, saved, setSaved, failed } = useSavedSettings(id);
+  const { host, saved, setSaved, failed, again, trying } = useSavedSettings(id);
   const { tab, known } = useTab();
   useTitle(tab.path && t(`settings.server.${tab.label}`), t("settings.server.title"), name);
 
@@ -185,20 +221,22 @@ function View({ server }: { server: Server }) {
       </header>
       <div className="settingsNotice">
         <RestartNotice server={server} />
+        {/* Also above the form, when what was saved elsewhere did not arrive. */}
+        {failed && <Failed again={again} trying={trying} />}
       </div>
       {host && saved ? (
         <Form server={server} host={host} saved={saved} onSaved={setSaved} />
-      ) : failed ? (
-        <Alert className="loadingPage" tone="danger">
-          {t("login.failed")}
-        </Alert>
       ) : (
-        <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("settings.server.loading")} />
+        !failed && (
+          <Loading label={t("settings.server.loading")} className="settingsForm">
+            <LoadingTab id={id} />
+          </Loading>
+        )
       )}
     </div>
   );
 }
 
 export default function ServerSettings() {
-  return <ServerPage>{(server) => <View key={server.id} server={server} />}</ServerPage>;
+  return <ServerPage loading={<LoadingPage />}>{(server) => <View key={server.id} server={server} />}</ServerPage>;
 }

@@ -1,0 +1,100 @@
+/* Nothing flashes when the answer is fast. actions.ts has the same time as LATE. */
+@keyframes loadingLook {
+  from {
+    visibility: hidden;
+  }
+}
+
+.loadingLook {
+  animation: loadingLook 150ms step-end backwards;
+}
+
+:root .loadingFace {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-xs);
+
+  &[data-face="server"] {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--radius-sm);
+  }
+}
+
+.loadingRow .beyListRow__title,
+.loadingRow .beyListRow__description {
+  display: block;
+  inline-size: 60%;
+}
+
+.loadingRow .beyListRow__title {
+  max-inline-size: 9rem;
+}
+
+.loadingRow .beyListRow__description {
+  max-inline-size: 13rem;
+}
+
+.loadingRow:nth-child(even) .beyListRow__title {
+  max-inline-size: 6.5rem;
+}
+
+:root .loadingNote {
+  max-inline-size: 5rem;
+}
+
+:root .loadingName {
+  inline-size: min(9rem, 40%);
+}
+
+:root .loadingControl {
+  block-size: 2.25rem;
+
+  @media (pointer: coarse) {
+    block-size: 2.75rem;
+  }
+}
+
+:root .loadingButton {
+  inline-size: 7rem;
+  block-size: 1.75rem;
+
+  @media (pointer: coarse) {
+    block-size: 2.75rem;
+  }
+}
+
+.loadingLine {
+  display: grid;
+  align-items: center;
+  min-block-size: 1.6rem;
+}
+
+/* As big as the power switch. */
+:root .loadingPower {
+  flex: none;
+  inline-size: 4.4rem;
+  block-size: 2.4rem;
+  border-radius: var(--radius-pill);
+}
+
+:root .loadingMap {
+  block-size: auto;
+  border-radius: 0;
+}
+
+.settings__row > .loadingControl {
+  inline-size: min(12rem, 45%);
+}
+
+.loadingField {
+  display: grid;
+  gap: var(--gap-xs);
+}
+
+.starting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-block-size: 100dvh;
+}

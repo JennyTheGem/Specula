@@ -36,11 +36,15 @@ const press = (name: string | RegExp, inside: Pick<typeof screen, "getByRole"> =
 const server = (id: string) => useStore.getState().servers.find((s) => s.id === id);
 
 async function question(name: string) {
-  const field = await screen.findByLabelText<HTMLInputElement>("Your password");
-  // One without the field may still be closing.
-  const card = field.closest<HTMLElement>("[role=alertdialog]")!;
-  expect(screen.getAllByRole("alertdialog", { name })).toContain(card);
+  // By selector: looking through all of the settings for it takes seconds each time. One without the field may still be closing.
+  const card = await vi.waitFor(() => {
+    const found = document.querySelector("[role=alertdialog] input[type=password]")?.closest<HTMLElement>("[role=alertdialog]");
+    if (!found) throw new Error("No question");
+    return found;
+  }, 5000);
   const dialog = within(card);
+  const field = dialog.getByLabelText<HTMLInputElement>("Your password");
+  expect(dialog.getByText(name).closest("[id]")!.id).toBe(card.getAttribute("aria-labelledby"));
   const type = (value: string) => fireEvent.change(field, { target: { value } });
   return { ...dialog, field, type };
 }

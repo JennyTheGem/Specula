@@ -9,16 +9,17 @@ import { ACTIVITY_GROUPS, KEEP_DAYS } from "../api/activity";
 import { spanText } from "../banTime";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { history } from "../components/beyond/icons/plain";
-import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import FilterChips from "../components/beyond/primitives/filterChips";
 import ListRow from "../components/beyond/primitives/listRow";
 import Select from "../components/beyond/primitives/select";
 import Skeleton from "../components/beyond/primitives/skeleton";
+import Failed from "../components/Failed";
+import Loading from "../components/Loading";
 import { timeText } from "../countdown";
 import { playerPath } from "../playerName";
-import { useStore } from "../store";
+import { reconnect, useStore } from "../store";
 import "./activity.css";
 
 // No server id and no name is a star.
@@ -170,6 +171,24 @@ function Days({ entries }: { entries: Entry[] }) {
   ));
 }
 
+/** The log's own columns: time, who, what and the server. */
+function LoadingDays({ label }: { label: string }) {
+  return (
+    <Loading label={label} className="activityList">
+      <section className="activityDay">
+        <h2>
+          <Skeleton shape="text" className="loadingName" />
+        </h2>
+        <ListRow.Group>
+          {Array.from({ length: 8 }, (_, i) => (
+            <ListRow key={i} className="activityRow loadingRow" leading={<Skeleton shape="text" />} title={<Skeleton shape="text" />} description={<Skeleton shape="text" />} />
+          ))}
+        </ListRow.Group>
+      </section>
+    </Loading>
+  );
+}
+
 type Shown = ActivityPage & { filter: ActivityFilter };
 
 /** The newest page, then the older ones that are there. When they do not meet there is a gap, so it starts over. */
@@ -194,13 +213,19 @@ export default function Activity() {
 
   const names = useStore(useShallow((s) => Object.fromEntries(s.servers.map(({ id, name }) => [` ${id}`, name]))));
   const ready = useStore((s) => s.loaded);
+  const lost = useStore((s) => s.lost);
+  const connecting = useStore((s) => s.connecting);
   const changed = useStore((s) => s.activityChanged);
   const { key } = useLocation();
   const account = useStore((s) => (s.session?.status === "signedIn" ? s.session.account.id : undefined));
   const [shown, setShown] = useState<Shown | null>(() => (left?.key === key && left.account === account ? { ...left.shown, filter } : null));
   /** The filter whose answer did not come. */
   const [failedFor, setFailedFor] = useState<ActivityFilter | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** Goes up with each Try again, and whether its answer is still out. */
+  const [tries, setTries] = useState(0);
+  const [trying, setTrying] = useState(false);
+  /** The filter whose older entries are on their way. */
+  const [olderFor, setOlderFor] = useState<ActivityFilter | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const filters = useRef<HTMLDivElement>(null);
   const older = useRef<HTMLButtonElement>(null);
@@ -222,13 +247,18 @@ export default function Activity() {
         held.current = row ? { row, top: row.getBoundingClientRect().top - (rest.current.scroll === window.scrollY ? rest.current.by : 0) } : null;
         setShown((old) => joined(old, filter, page));
         setFailedFor(null);
+        setTrying(false);
       },
-      () => over || setFailedFor(filter),
+      () => {
+        if (over) return;
+        setFailedFor(filter);
+        setTrying(false);
+      },
     );
     return () => {
       over = true;
     };
-  }, [filter, changed, ready]);
+  }, [filter, changed, ready, tries]);
 
   useEffect(() => {
     if (shown?.filter === filter) left = { key, account, shown };
@@ -251,8 +281,8 @@ export default function Activity() {
 
   const showOlder = async () => {
     const last = shown?.entries.at(-1)?.id;
-    if (busy || last === undefined) return;
-    setBusy(true);
+    if (olderFor === filter || last === undefined) return;
+    setOlderFor(filter);
     await attempt(
       async () => {
         const page = await api.activity(filter, last);
@@ -264,7 +294,7 @@ export default function Activity() {
       },
       { failed: t("activity.olderFailed") },
     );
-    setBusy(false);
+    setOlderFor((now) => (now === filter ? null : now));
   };
 
   const choose = (key: "server" | "person" | "kind", value: string) =>
@@ -285,8 +315,14 @@ export default function Activity() {
   // One from the address that is not in the log still shows as picked.
   const withPicked = (options: { value: string; label: string; hint?: string }[], picked?: string) => (picked === undefined || options.some(({ value }) => value === picked) ? options : [...options, { value: picked, label: picked }]);
   const current = shown?.filter === filter ? shown : null;
-  const failed = failedFor === filter;
+  // Without live data the log is never asked for.
+  const dead = lost && !ready;
+  const failed = dead || failedFor === filter;
   const empty = current?.entries.length === 0;
+  const again = () => {
+    setTrying(true);
+    setTries((n) => n + 1);
+  };
 
   return (
     <div className="activity">
@@ -301,14 +337,14 @@ export default function Activity() {
       <span role="status" className="sr-only">
         {empty && t(filtered ? "activity.noMatch" : "activity.nothing")}
       </span>
-      {failed && !current && <Alert className="loadingPage" tone="danger">{t("login.failed")}</Alert>}
-      {!current && !failed && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("activity.loading")} />}
+      {failed && <Failed className="loadingPage" again={dead ? reconnect : again} trying={dead ? connecting : trying} />}
+      {!current && !failed && <LoadingDays label={t("activity.loading")} />}
       {empty && (filtered ? <EmptyState icon={<DrawnIcon icon={history} dashed />} title={t("activity.noMatch")} action={<Button tone="secondary" onClick={clear}>{t("activity.clear")}</Button>} /> : <p className="pane__empty">{t("activity.nothing")}</p>)}
       {current && !empty && (
         <div ref={list} className="activityList">
           <Days entries={current.entries} />
           {current.more && (
-            <Button ref={older} className="activityList__older" tone="secondary" status={busy ? "loading" : "idle"} onClick={() => void showOlder()}>
+            <Button ref={older} className="activityList__older" tone="secondary" status={olderFor === filter ? "loading" : "idle"} onClick={() => void showOlder()}>
               {t("activity.older")}
             </Button>
           )}

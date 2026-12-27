@@ -109,6 +109,72 @@ test("a code corrected while the answer is on its way is not called wrong", asyn
   await screen.findByText(/This code is wrong/);
 });
 
+/** Keeps every call of one function waiting until the test lets it through or fails it. */
+function hold(name: "setupAccess" | "sendSetupCode" | "finishSetup") {
+  const real = api[name] as (...args: unknown[]) => Promise<unknown>;
+  const calls: { pass: () => void; fail: () => void }[] = [];
+  const spy = vi.spyOn(api, name).mockImplementation(((...args: unknown[]) => new Promise((resolve, reject) => calls.push({ pass: () => resolve(real(...args)), fail: () => reject(new Error("no")) }))) as never);
+  return { spy, pass: (i = 0) => act(async () => calls[i].pass()), fail: (i = 0) => act(async () => calls[i].fail()) };
+}
+
+test("the setup has a skeleton, a failed look that tries again, and then the code", async () => {
+  dev!.setup("code");
+  const access = hold("setupAccess");
+  render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+  await screen.findByRole("status", { name: "Loading Specula" });
+  await vi.waitFor(() => expect(access.spy).toHaveBeenCalled());
+  await access.fail();
+  expect(screen.queryByRole("status", { name: "Loading Specula" })).toBeNull();
+  const again = screen.getByRole("button", { name: "Try again" });
+  fireEvent.click(again);
+  expect(again.getAttribute("aria-busy")).toBe("true");
+  await access.pass(1);
+  await screen.findByRole("textbox", { name: "Setup code" });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("finished elsewhere while it loads, the setup leads to the sign in", async () => {
+  dev!.setup("code");
+  const access = hold("setupAccess");
+  render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+  await vi.waitFor(() => expect(access.spy).toHaveBeenCalled());
+  localStorage.setItem("specula-sample-session", "");
+  await access.pass();
+  await screen.findByRole("button", { name: "Sign in" });
+});
+
+test("a second Enter does not send the code twice", async () => {
+  dev!.setup("code");
+  const field = await open();
+  const sent = hold("sendSetupCode");
+  fireEvent.change(field, { target: { value: sampleSetupCode } });
+  await act(async () => void fireEvent.submit(field.form!));
+  await act(async () => void fireEvent.submit(field.form!));
+  expect(sent.spy).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Next" }).getAttribute("aria-busy")).toBe("true");
+  await sent.pass();
+  await screen.findByLabelText("User name");
+});
+
+test("Finish sends the setup once, however often it is pressed, and says when it failed", async () => {
+  dev!.setup("open");
+  render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+  const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  fireEvent.change(await screen.findByLabelText("User name"), { target: { value: "admin" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  await press("Next");
+  await press("Skip");
+  await press("Next");
+  const finish = hold("finishSetup");
+  await press("Finish setup");
+  await press("Finish setup");
+  expect(finish.spy).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Finish setup" }).getAttribute("aria-busy")).toBe("true");
+  await finish.fail();
+  await screen.findAllByText("Could not save the setup. Try again.");
+  expect(screen.getByRole("button", { name: "Finish setup" }).getAttribute("aria-busy")).not.toBe("true");
+});
+
 test("the dev tools open the setup before and after its code", async () => {
   dev!.setup("wait");
   await open();

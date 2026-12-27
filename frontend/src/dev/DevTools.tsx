@@ -205,6 +205,9 @@ export default function DevTools() {
           <Press disabled={session?.status !== "signedIn" || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
             {t("dev.expirePassword")}
           </Press>
+          <Press disabled={session?.status !== "signedIn"} onClick={dev.lose}>
+            {t("dev.lose")}
+          </Press>
           <Press disabled={session?.status !== "signedIn"} onClick={dev.addSession}>
             {t("dev.addSession")}
           </Press>

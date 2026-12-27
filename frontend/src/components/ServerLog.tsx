@@ -4,6 +4,18 @@ import { useTranslation } from "react-i18next";
 import type { Server } from "../api";
 import { useLog } from "../store";
 import LogViewer from "./beyond/primitives/logViewer";
+import Skeleton from "./beyond/primitives/skeleton";
+
+/** Holds its place until the server is there. */
+export function LoadingLog() {
+  return (
+    <div className="pane__scroll pane__empty">
+      {Array.from({ length: 8 }, (_, i) => (
+        <Skeleton key={i} shape="text" />
+      ))}
+    </div>
+  );
+}
 
 /** compact leaves out the search, the filters and the thread names. */
 export default function ServerLog({ server, compact = false }: { server: Server; compact?: boolean }) {

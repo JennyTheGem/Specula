@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -59,7 +59,14 @@ test("a server that never ran has a line in place of the chart, a failure says s
   cleanup();
   ask.mockRejectedValue(new Error("offline"));
   open("admin", "players");
-  await (await pane()).findByText(/could not be loaded/);
+  const failed = await pane();
+  await failed.findByText(/could not be loaded/);
+  ask.mockResolvedValue({ timeZone: "UTC", hours: [] });
+  const again = failed.getByRole("button", { name: "Try again" });
+  again.focus();
+  await act(async () => void fireEvent.click(again));
+  await failed.findByText(/has not run for a whole hour/);
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("When people play"));
 });
 
 test("a helper does not see it and nothing asks for it", async () => {
@@ -83,4 +90,13 @@ test("a new job can take the quietest time of its days", async () => {
   form.getByText("Nobody was online then in the last 7 days.");
   fireEvent.click(form.getByRole("button", { name: "Add" }));
   await screen.findByRole("heading", { name: "Restart, Mon, 15:00" });
+});
+
+test("while it loads the chart has its place, and a screen reader hears it once", async () => {
+  vi.spyOn(api, "playHours").mockReturnValue(new Promise(() => {}));
+  open("mira", "players");
+  const chart = await pane();
+  expect(chart.getAllByRole("status", { name: "Loading when people play" })).toHaveLength(1);
+  expect(document.querySelectorAll(".playHoursPane .beyHeatmap")).toHaveLength(1);
+  expect(chart.queryByRole("button", { name: "Try again" })).toBeNull();
 });

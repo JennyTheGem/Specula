@@ -1,16 +1,17 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { attempt, restart } from "../actions";
+import { instant, powerKey, restart } from "../actions";
 import { api, type Server } from "../api";
 import { momentText } from "../schedule";
-import { useCan } from "../store";
+import { useCan, useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { restart as restartIcon } from "./beyond/icons/plain";
 import Alert from "./beyond/primitives/alert";
 import Button, { Switch } from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
 import Meter from "./beyond/primitives/meter";
+import Skeleton from "./beyond/primitives/skeleton";
 import CopyText from "./beyond/text/copyText";
 import CountdownNote from "./CountdownNote";
 import MaintenanceNote from "./MaintenanceNote";
@@ -19,11 +20,51 @@ import PowerSwitch from "./PowerSwitch";
 import RestartNotice from "./RestartNotice";
 import StateText from "./StateText";
 
+/** The same parts as below, as far as it is known who will read them. */
+export function LoadingControls({ manage }: { manage: boolean }) {
+  return (
+    <section className="pane controls">
+      <div className="controls__power">
+        {manage && <Skeleton className="loadingPower" />}
+        <div>
+          <h1>
+            <Skeleton shape="text" className="loadingName" />
+          </h1>
+          <p className="meta">
+            <Skeleton shape="text" className="loadingNote" />
+          </p>
+        </div>
+      </div>
+      {/* Memory, CPU, the address and its neighbours, the switches. */}
+      {(manage ? [1, 1, 3, 1, 1] : [1, 1, 2]).map((lines, i) => (
+        <div key={i}>
+          {Array.from({ length: lines }, (_, line) => (
+            <div key={line} className="loadingLine">
+              <Skeleton shape="text" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
   const { id, name, state, memory, cpu, nextJob } = server;
   const running = state === "online";
   const manage = useCan(id)("manage");
+  const power = useRunning()(powerKey(server));
+  const restarting = power?.act === "restart";
+  const noRestart = !restarting && (!running || power?.late);
+
+  const setAutoRestart = (on: boolean) =>
+    void instant(id, {
+      key: "restartAfterCrash",
+      apply: ({ restartAfterCrash }) => (restartAfterCrash === on ? null : { restartAfterCrash: on }),
+      send: () => api.setRestartAfterCrash(id, on),
+      failed: t("overview.autoRestartFailed"),
+    });
 
   const gb = (value: number) => value.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
   const zones = { highLabel: t("overview.high"), criticalLabel: t("overview.critical"), lowLabel: t("overview.low"), low: 0, optimum: 0, marks: false, showValue: true };
@@ -38,7 +79,7 @@ export default function ControlsPane({ server }: { server: Server }) {
             <StateText server={server} />
           </p>
         </div>
-        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => restart(server)} />}
+        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={noRestart} />} label={t("power.restart")} status={restarting ? "loading" : "idle"} disabled={noRestart} focusableWhenDisabled onClick={() => restart(server)} />}
       </div>
       <span role="status" className="sr-only">
         {server.countdown ? t(`countdown.running.${server.countdown.action}`, { name }) : t(`overview.${state}`, { name })}
@@ -85,7 +126,7 @@ export default function ControlsPane({ server }: { server: Server }) {
       {manage && (
         <>
           <Field label={t("overview.autoRestart")} layout="inline">
-            <Switch checked={server.restartAfterCrash} onCheckedChange={(on) => void attempt(() => api.setRestartAfterCrash(id, on))} />
+            <Switch checked={server.restartAfterCrash} onCheckedChange={setAutoRestart} />
           </Field>
           <MaintenanceSwitch server={server} />
         </>

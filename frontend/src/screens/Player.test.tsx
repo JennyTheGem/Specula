@@ -2,11 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { dev } from "../api";
+import { api, dev } from "../api";
 import App from "../App";
+import { toast } from "../components/beyond/primitives/toast";
 import { showDev } from "../dev/open";
 import i18n from "../i18n";
-import { useStore } from "../store";
+import { applyEvent, useStore } from "../store";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -17,11 +18,12 @@ beforeEach(async () => {
   vi.spyOn(Math, "random").mockReturnValue(0.99);
   await i18n.changeLanguage("en");
   dev!.reset();
+  toast.clear();
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {
   cleanup();
-  dev!.setAnswers({ fail: false });
+  dev!.setAnswers({ fail: false, slow: false });
   showDev(false);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -121,6 +123,19 @@ test("the page follows what happens: kicked, banned, unbanned", async () => {
   expect(button("Add to whitelist").getAttribute("aria-disabled")).toBeNull();
 });
 
+test("a double click takes a player off the whitelist, and does not press the button that takes its place", async () => {
+  open("mira", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  const add = vi.spyOn(api, "allow");
+  const press = (name: string, detail: number) => act(async () => void fireEvent.click(button(name), { detail }));
+  await press("Remove from whitelist", 1);
+  await press("Add to whitelist", 2);
+  expect(add).not.toHaveBeenCalled();
+  expect(fact("Whitelist")).toBe("Not on it");
+  await press("Add to whitelist", 1);
+  expect(add).toHaveBeenCalledTimes(1);
+});
+
 test("the chart is a table for those who cannot see it, with the days without play", async () => {
   open("admin", "/players/TinkerTom");
   await title("TinkerTom");
@@ -174,6 +189,11 @@ test("an unknown name, and an answer that does not come", async () => {
   await act(() => router.navigate("/servers/survival/players/Mossfox"));
   await screen.findByText(/could not be loaded/);
   await vi.waitFor(() => expect(document.title).toBe("Mossfox - Survival - Specula"));
+  dev!.setAnswers({ fail: false });
+  button("Try again").focus();
+  fireEvent.click(button("Try again"));
+  await screen.findByText(/Online, joined/);
+  expect(document.activeElement?.textContent).toBe("Mossfox");
 });
 
 test("the dev tools open a player and an unknown one", async () => {
@@ -184,4 +204,109 @@ test("the dev tools open a player and an unknown one", async () => {
   fireEvent.click(button("Player page"));
   await title("Mossfox");
   expect(router.state.location.pathname).toBe("/servers/survival/players/Mossfox");
+});
+
+/** The next call of this action waits, true makes it fail. */
+function hold(key: "answerRequest" | "allow" | "unban" | "ban") {
+  const real = api[key] as (...args: unknown[]) => Promise<void>;
+  let settle!: (fail: boolean) => void;
+  vi.spyOn(api, key).mockImplementation((async (...args: unknown[]) => {
+    if (await new Promise<boolean>((resolve) => (settle = resolve))) throw new Error("no");
+    return real(...args);
+  }) as never);
+  return (fail: boolean) => act(async () => settle(fail));
+}
+const listed = () => screen.getByText("On the whitelist since", { selector: "dt" }).nextElementSibling!.textContent;
+
+test("accepted here: the page says at once since when and by whom, also until it is loaded again", async () => {
+  open("mira", "/players/redstone_rike");
+  await title("redstone_rike");
+  const settle = hold("answerRequest");
+  button("Accept").focus();
+  fireEvent.click(button("Accept"));
+  expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  expect(listed()).toMatch(/\d{4}, by mira$/);
+  button("Remove from whitelist");
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("redstone_rike"));
+  // The backend tells about it, but the page's own answer takes longer.
+  let answer!: () => void;
+  const load = api.player;
+  const loads = vi.spyOn(api, "player").mockImplementation(async (...args) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    return load(...args);
+  });
+  await settle(false);
+  expect(loads).toHaveBeenCalledTimes(1);
+  expect(listed()).toMatch(/by mira$/);
+  await act(async () => answer());
+  expect(listed()).toMatch(/by mira$/);
+});
+
+test("a failed accept brings the request back, the whitelist says no again", async () => {
+  open("admin", "/players/redstone_rike");
+  await title("redstone_rike");
+  const settle = hold("answerRequest");
+  fireEvent.click(button("Accept"));
+  expect(screen.queryByRole("heading", { name: "Wants to join" })).toBeNull();
+  await settle(true);
+  expect(button("Accept")).toBeTruthy();
+  expect(fact("Whitelist")).toBe("Not on it");
+});
+
+test("unbanned here: head, history and buttons say so before the answer", async () => {
+  open("mira", "/players/xX_griefer_Xx");
+  await title("xX_griefer_Xx");
+  const settle = hold("unban");
+  fireEvent.click(button("Unban"));
+  expect(screen.getByText(/^Lifted/).textContent).toMatch(/by mira$/);
+  button("Ban");
+  await settle(true);
+  expect(screen.queryByText(/^Lifted/)).toBeNull();
+  button("Unban");
+});
+
+test("a ban runs on its button, the others wait once it takes longer", async () => {
+  open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  const settle = hold("ban");
+  fireEvent.click(button("Ban"));
+  const ask = within(await screen.findByRole("alertdialog"));
+  await act(async () => void fireEvent.click(ask.getByRole("button", { name: "Ban" })));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(button("Ban").getAttribute("aria-busy")).toBe("true");
+  await waitFor(() => expect(button("Remove from whitelist").getAttribute("aria-disabled")).toBe("true"));
+  expect(button("Kick").getAttribute("aria-disabled")).toBe("true");
+  await settle(true);
+  expect(button("Ban").getAttribute("aria-busy")).toBeNull();
+  expect(button("Kick").getAttribute("aria-disabled")).toBeNull();
+});
+
+test("while it loads the page has its shapes, for a helper without the parts they do not get", async () => {
+  for (const [as, acts] of [["admin", 1], ["jonas", 0]] as const) {
+    vi.spyOn(api, "player").mockReturnValue(new Promise(() => {}));
+    open(as, "/players/Mossfox");
+    await screen.findByRole("status", { name: "Loading the player" });
+    const page = document.querySelector(".playerPage")!;
+    expect(page.querySelectorAll(".playerActs")).toHaveLength(acts);
+    expect(page.textContent).toContain("Total playtime");
+    expect(page.textContent!.includes("Kicks and bans")).toBe(acts === 1);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    cleanup();
+  }
+});
+
+test("a later answer that does not come: what is there stays, says from when it is, and can be tried again", async () => {
+  open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  await screen.findByRole("heading", { name: "Playtime per day" });
+  dev!.setAnswers({ fail: true });
+  const server = useStore.getState().real.find(({ id }) => id === "survival")!;
+  act(() => applyEvent({ type: "server", server: { ...server, whitelist: server.whitelist.filter((name) => name !== "Kupferkessel") } }));
+  await screen.findByText(/^Specula cannot be reached. This is from/);
+  title("Kupferkessel");
+  dev!.setAnswers({ fail: false });
+  button("Try again").focus();
+  fireEvent.click(button("Try again"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+  expect(document.activeElement?.textContent).toBe("Kupferkessel");
 });

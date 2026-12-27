@@ -8,6 +8,7 @@ import AccountArea from "./components/AccountArea";
 import Backdrop from "./components/Backdrop";
 import { DialogHost } from "./components/beyond/primitives/dialog";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
+import Starting from "./components/Starting";
 import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
 import { usePublicAccent } from "./publicAccent";
@@ -29,23 +30,25 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
-import { checkSession, connect, setSession, useAccount, useCan, useStore } from "./store";
+import { checkSession, connect, useAccount, useCan, useStore } from "./store";
 import { showTheme } from "./theme";
+import { useLive } from "./useLive";
 
 const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
 const Stage = import.meta.env.DEV ? DevStage : Fragment;
+
+const readSession = () => api.session().then(checkSession);
 
 function Pages() {
   const status = useStore((s) => s.session?.status);
   const account = useAccount()?.id;
   const manage = useCan()("manage");
+  const connects = useStore((s) => s.connects);
+  const { failed, again, trying } = useLive(readSession, undefined, null);
 
-  useEffect(() => {
-    api.session().then(checkSession, () => setSession({ status: "signedOut" }));
-  }, []);
-  useEffect(() => (account ? connect() : undefined), [account]);
+  useEffect(() => (account ? connect() : undefined), [account, connects]);
 
-  if (!status) return null;
+  if (!status) return <Starting failed={failed} again={again} trying={trying} />;
   if (status !== "signedIn") {
     const page = status === "setup" ? "/setup" : "/login";
     return (

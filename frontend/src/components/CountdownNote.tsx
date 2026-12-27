@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../actions";
+import { run } from "../actions";
 import { api, type Server } from "../api";
 import { clockText, type Countdown } from "../countdown";
-import { useCan } from "../store";
+import { useCan, useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { stopwatch } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -24,9 +24,10 @@ export function CountdownText({ countdown: { action, until } }: { countdown: Cou
 /** The running countdown. Everyone sees it, admins can cancel it. */
 export default function CountdownNote({ server: { id }, countdown }: { server: Server; countdown: Countdown }) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const manage = useCan(id)("manage");
+  const key = `${id}/countdown`;
+  const cancelling = useRunning()(key)?.act === "cancel";
 
   // It leaves on its own too: focus on Cancel goes to the server's name.
   useLayoutEffect(() => {
@@ -37,12 +38,7 @@ export default function CountdownNote({ server: { id }, countdown }: { server: S
     };
   }, []);
 
-  const cancel = async () => {
-    if (busy) return;
-    setBusy(true);
-    await attempt(() => api.cancelPlan(id), { done: t("countdown.cancelled"), failed: t("countdown.cancelFailed") });
-    setBusy(false);
-  };
+  const cancel = () => run(key, "cancel", () => api.cancelPlan(id), { done: t("countdown.cancelled"), failed: t("countdown.cancelFailed") });
 
   return (
     <div ref={root} className="countdown">
@@ -54,7 +50,7 @@ export default function CountdownNote({ server: { id }, countdown }: { server: S
         {countdown.message && <p className="meta selectable">{countdown.message}</p>}
       </div>
       {manage && (
-        <Button size="sm" tone="secondary" keepLabel status={busy ? "loading" : "idle"} aria-label={t("countdown.cancel")} onClick={() => void cancel()}>
+        <Button size="sm" tone="secondary" keepLabel status={cancelling ? "loading" : "idle"} aria-label={t("countdown.cancel")} onClick={() => void cancel()}>
           {t("power.cancel")}
         </Button>
       )}

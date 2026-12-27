@@ -26,11 +26,81 @@ async function open(search = "") {
   const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", `/activity${search}`] });
   render(<RouterProvider router={router} />);
   await screen.findByRole("region", { name: "Activity" });
-  const rows = () => [...document.querySelectorAll(".activityRow")].map((row) => row.querySelector(".beyListRow__main")!);
+  const rows = () => [...document.querySelectorAll(".activityRow:not(.loadingRow)")].map((row) => row.querySelector(".beyListRow__main")!);
   await vi.waitFor(() => expect(document.querySelector(".beySkeleton")).toBeNull());
   return { router, rows, texts: () => rows().map((row) => row.textContent ?? "") };
 }
 const chip = (name: string) => screen.getByRole("button", { name });
+
+/** Keeps every call of one function waiting until the test lets it through or fails it. */
+function hold(name: "activity") {
+  const real = api[name] as (...args: unknown[]) => Promise<unknown>;
+  const calls: { pass: () => void; fail: () => void }[] = [];
+  const spy = vi.spyOn(api, name).mockImplementation(((...args: unknown[]) => new Promise((resolve, reject) => calls.push({ pass: () => resolve(real(...args)), fail: () => reject(new Error("no")) }))) as never);
+  return { spy, pass: (i = 0) => act(async () => calls[i].pass()), fail: (i = 0) => act(async () => calls[i].fail()) };
+}
+
+const loading = () => screen.queryByRole("status", { name: "Loading the activity" });
+const busy = () => chip("Try again").getAttribute("aria-busy") === "true";
+
+test("the log has a skeleton, a failed look that tries again with the filters at work, and then the list", async () => {
+  const log = hold("activity");
+  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/activity"] })} />);
+  await screen.findByRole("status", { name: "Loading the activity" });
+  await vi.waitFor(() => expect(log.spy).toHaveBeenCalled());
+  expect(document.querySelectorAll(".activityRow.loadingRow")).toHaveLength(8);
+  await log.fail();
+  expect(loading()).toBeNull();
+  // Another filter loads on its own, the failure was the old one's.
+  fireEvent.click(chip("Settings"));
+  await vi.waitFor(() => expect(loading()).not.toBeNull());
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  await log.fail(1);
+  chip("Try again").focus();
+  fireEvent.click(chip("Try again"));
+  expect(busy()).toBe(true);
+  await log.pass(2);
+  await vi.waitFor(() => expect(document.querySelectorAll(".activityRow")).toHaveLength(4));
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Account"));
+});
+
+test("a list that could not be refreshed stays, and says so with a way to try again", async () => {
+  const { rows } = await open();
+  const log = hold("activity");
+  await act(async () => dev!.addActivity());
+  await log.fail();
+  expect(rows()).toHaveLength(50);
+  fireEvent.click(chip("Try again"));
+  expect(busy()).toBe(true);
+  await log.pass(1);
+  await vi.waitFor(() => expect(rows().length).toBeGreaterThan(50));
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("older entries that did not come can be asked for again", async () => {
+  const { rows } = await open();
+  const log = hold("activity");
+  fireEvent.click(chip("Show older"));
+  expect(chip("Show older").getAttribute("aria-busy")).toBe("true");
+  fireEvent.click(chip("Show older"));
+  expect(log.spy).toHaveBeenCalledOnce();
+  await log.fail();
+  await screen.findByText("Could not load older entries. Try again.", { selector: ".beyToast__message" });
+  expect([rows().length, chip("Show older").getAttribute("aria-busy")]).toEqual([50, null]);
+});
+
+test("without live data the page says so instead of loading forever", async () => {
+  let send!: Parameters<typeof api.connect>[0];
+  const connect = vi.spyOn(api, "connect").mockImplementation((onEvent) => ((send = onEvent), () => {}));
+  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/activity"] })} />);
+  await screen.findByRole("status", { name: "Loading the activity" });
+  act(() => send({ type: "lost" }));
+  expect(loading()).toBeNull();
+  fireEvent.click(chip("Try again"));
+  expect(busy()).toBe(true);
+  expect(connect).toHaveBeenCalledTimes(2);
+});
 
 test("the newest day comes first, names lead on, and what is gone is only text", async () => {
   const { rows } = await open();

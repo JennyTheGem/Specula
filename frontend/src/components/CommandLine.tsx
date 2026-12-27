@@ -1,9 +1,10 @@
-import { useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../actions";
+import { run } from "../actions";
 import { api, type Server } from "../api";
 import { asTyped, MAX_LINE, tidyCommand } from "../savedCommands";
+import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { chevronRight, plus } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -18,6 +19,8 @@ export default function CommandLine({ server }: { server: Server }) {
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const off = server.state !== "online";
+  const typed = `${server.id}/command`;
+  const sending = useRunning()(typed) !== undefined;
   // For one server: another one's page starts closed.
   const [dialog, setDialog] = useState<{ on: string; open: boolean; view: CommandsView }>({ on: "", open: false, view: { at: "list" } });
 
@@ -27,19 +30,19 @@ export default function CommandLine({ server }: { server: Server }) {
   };
 
   /** A typed command and a saved one take the same way. False when it was not sent. */
-  const run = (command: string) => {
+  const give = (command: string, key: string) => {
     if (past.current.at(-1) !== command) past.current = [...past.current.slice(-49), command];
     at.current = past.current.length;
-    return attempt(() => api.command(server.id, command), { failed: t("console.failed") });
+    return run(key, "send", () => api.command(server.id, command), { failed: t("console.failed") });
   };
 
   const send = async (event: SubmitEvent) => {
     event.preventDefault();
     const command = tidyCommand(text);
-    if (!command || off) return;
+    if (!command || off || sending) return;
     setText("");
     // Gives the command back, unless something new was typed meanwhile.
-    if (!(await run(command))) setText((now) => now || asTyped(command));
+    if (!(await give(command, typed))) setText((now) => now || asTyped(command));
   };
 
   const recall = (event: KeyboardEvent) => {
@@ -50,13 +53,13 @@ export default function CommandLine({ server }: { server: Server }) {
     setText(asTyped(past.current[at.current] ?? ""));
   };
 
-  const lost = () => {
+  const lost = useCallback(() => {
     if (document.activeElement === document.body) input.current?.focus();
-  };
+  }, []);
 
   return (
     <>
-      <SavedRow server={server} off={off} run={(command) => void (off || run(command))} open={open} lost={lost} />
+      <SavedRow server={server} off={off} run={(command, key) => void (off || give(command, key))} keyOf={(id) => `${typed}:${id}`} open={open} lost={lost} />
       <form className="inlineForm commandLine" onSubmit={send}>
         <Input
           ref={input}
@@ -74,7 +77,7 @@ export default function CommandLine({ server }: { server: Server }) {
           spellCheck={false}
         />
         {!server.commands.length && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={plus} />} label={t("commands.first")} onClick={() => open({ at: "form", draft: text.trim() })} />}
-        <Button type="submit" tone="secondary" disabled={off || !text.trim()} focusableWhenDisabled>
+        <Button type="submit" tone="secondary" status={sending ? "loading" : "idle"} disabled={!sending && (off || !text.trim())} focusableWhenDisabled>
           {t("console.send")}
         </Button>
       </form>

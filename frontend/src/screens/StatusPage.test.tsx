@@ -150,6 +150,28 @@ test("while it loads and when it never comes, the page says so", async () => {
   await act(() => vi.advanceTimersByTimeAsync(10_000));
   screen.getByText("Specula cannot be reached. This page keeps trying.");
   expect(screen.queryByRole("status", { name: "Loading the status" })).toBeNull();
+  vi.useRealTimers();
+});
+
+test("Try again asks once more, and the focus goes to the name when it works", async () => {
+  const real = api.status;
+  let fail!: () => void;
+  let pass!: () => void;
+  const ask = vi.spyOn(api, "status").mockImplementation((id) => new Promise((resolve, reject) => ((fail = () => reject(new Error("no"))), (pass = () => resolve(real(id))))));
+  open("/status/survival");
+  await act(async () => fail());
+  screen.getByRole("heading", { name: "Status page" });
+  screen.getByText("Specula cannot be reached. This page keeps trying.");
+  const again = screen.getByRole("button", { name: "Try again" });
+  again.focus();
+  fireEvent.click(again);
+  fireEvent.click(again);
+  expect(again.getAttribute("aria-busy")).toBe("true");
+  expect(ask).toHaveBeenCalledTimes(2);
+  await act(async () => pass());
+  const heading = await screen.findByRole("heading", { name: "Survival" });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
 });
 
 test("own texts replace the heading, whatever the server is called", async () => {

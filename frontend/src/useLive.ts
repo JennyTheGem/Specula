@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const EVERY = 15_000;
 const TOO_LONG = 10_000;
 
 type Live<T> = { data?: T; failed: boolean; /** When data arrived. */ at: number };
+export type Again = {
+  /** For the button that tries again. */
+  again: () => void;
+  /** It was pressed and no answer is there yet. */
+  trying: boolean;
+};
 
 const inTime = <T>(answer: Promise<T>) => {
   let timer: ReturnType<typeof setTimeout>;
@@ -11,9 +17,11 @@ const inTime = <T>(answer: Promise<T>) => {
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 };
 
-/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. `every` is for what changes slowly, a failure still asks again after 15 seconds. */
-export function useLive<T>(ask: () => Promise<T>, changed?: string, every = EVERY): Live<T> {
+/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. `every` is for what changes slowly, a failure still asks again after 15 seconds. With null it asks once, and again only when told: put is then for an answer that came another way, such as with a save. */
+export function useLive<T>(ask: () => Promise<T>, changed?: string, every: number | null = EVERY): Live<T> & Again & { put: (data: T) => void } {
   const [live, setLive] = useState<Live<T>>({ failed: false, at: 0 });
+  const [trying, setTrying] = useState(false);
+  const now = useRef<() => void>(undefined);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,21 +31,25 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every = EVER
       clearTimeout(timer);
       if (asking) return;
       asking = true;
-      let next = every;
+      let next: number | null = every;
       try {
         const data = await inTime(ask());
         if (!over) setLive({ data, failed: false, at: Date.now() });
       } catch {
-        next = EVERY;
+        if (next !== null) next = EVERY;
         if (!over) setLive((last) => ({ ...last, failed: true }));
       }
       asking = false;
-      if (!over) timer = setTimeout(again, next);
+      if (over) return;
+      setTrying(false);
+      if (next !== null) timer = setTimeout(again, next);
     };
     const again = () => {
       if (!document.hidden) void run();
     };
     void run();
+    now.current = () => void run();
+    if (every === null) return () => void (over = true);
     document.addEventListener("visibilitychange", again);
     return () => {
       over = true;
@@ -46,5 +58,10 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every = EVER
     };
   }, [ask, changed, every]);
 
-  return live;
+  const again = useCallback(() => {
+    setTrying(true);
+    now.current?.();
+  }, []);
+  const put = useCallback((data: T) => setLive({ data, failed: false, at: Date.now() }), []);
+  return { ...live, again, trying, put };
 }

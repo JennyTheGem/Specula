@@ -6,23 +6,31 @@ import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
+import { getToasts, toast } from "./beyond/primitives/toast/toastQueue";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // Nobody comes or goes on their own.
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
   await i18n.changeLanguage("en");
   dev!.reset();
+  toast.clear();
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {
   cleanup();
+  dev!.setAnswers({ fail: false, slow: false });
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 const open = (as: string) => {
   localStorage.setItem("specula-sample-session", as);
-  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers/survival/players"] })} useTransitions={false} />);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers/survival/players"] });
+  render(<RouterProvider router={router} useTransitions={false} />);
+  return router;
 };
 const pane = async (title: string) => {
   const box = within((await screen.findByRole("heading", { name: title })).closest("section")!);
@@ -118,4 +126,214 @@ test("a ban can have an end: the question says so and the list shows what is lef
   await list.findByText("7 days left");
   // The next question starts at forever again.
   expect((await ask("Mossfox")).getByRole("radio", { name: "Forever" }).getAttribute("aria-checked")).toBe("true");
+});
+
+const survival = () => useStore.getState().servers.find((server) => server.id === "survival")!;
+const said = () => getToasts().map(({ message }) => message);
+/** The next calls wait until they are let through, or fail. */
+function hold(key: "answerRequest" | "allow" | "disallow" | "unban" | "kick" | "ban") {
+  const real = api[key] as (...args: unknown[]) => Promise<void>;
+  const waiting: ((fail: boolean) => void)[] = [];
+  const spy = vi.spyOn(api, key).mockImplementation((async (...args: unknown[]) => {
+    if (await new Promise<boolean>((resolve) => waiting.push(resolve))) throw new Error("no");
+    return real(...args);
+  }) as never);
+  const next = (fail: boolean) => act(async () => waiting.shift()!(fail));
+  return { spy, pass: () => next(false), fail: () => next(true) };
+}
+const names = (box: { queryAllByRole: typeof screen.queryAllByRole }) => box.queryAllByRole("listitem").map((row) => row.querySelector(".playerLink")!.textContent);
+const later = () => act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+const again = (label: string) => act(async () => getToasts().find((one) => one.actionLabel === label)!.action!());
+
+test("accepting shows everywhere before the answer, and only the answer says that it worked", async () => {
+  open("admin");
+  const asks = await pane("Wants to join");
+  const white = await pane("Whitelist");
+  const { name } = survival().requests[0];
+  const call = hold("answerRequest");
+  const button = asks.getByRole("button", { name: `Accept ${name}` });
+  button.focus();
+  fireEvent.click(button);
+  expect(names(asks)).not.toContain(name);
+  expect(names(white)[0]).toBe(name);
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Wants to join"));
+  expect(said()).toEqual([]);
+  await call.pass();
+  expect(said()).toEqual([`${name} can join now`]);
+  expect([names(white).filter((one) => one === name).length, survival().discordNames[0].player]).toEqual([1, name]);
+});
+
+test("a double click on accept is one answer: the next request moves under the pointer", async () => {
+  open("admin");
+  const asks = await pane("Wants to join");
+  const before = names(asks);
+  expect(before.length).toBeGreaterThan(1);
+  const press = (detail: number) => fireEvent.click(asks.getAllByRole("button", { name: /^Accept/ })[0], { detail });
+  const { pass } = hold("answerRequest");
+  press(1);
+  press(2);
+  expect(names(asks)).toEqual(before.slice(1));
+  await pass();
+  expect(names(asks)).toEqual(before.slice(1));
+});
+
+test("a failed answer brings the request back to its place, Try again sends it once more", async () => {
+  open("jonas");
+  const asks = await pane("Wants to join");
+  const before = names(asks);
+  const call = hold("answerRequest");
+  fireEvent.click(asks.getByRole("button", { name: `Decline ${before[1]}` }));
+  expect(names(asks)).toEqual(before.filter((_, i) => i !== 1));
+  await call.fail();
+  expect(names(asks)).toEqual(before);
+  expect(said()).toEqual([`${before[1]} was not declined`]);
+  await again("Try again");
+  expect(names(asks)).not.toContain(before[1]);
+  await call.pass();
+  expect(said()).toContain(`${before[1]} was declined`);
+  expect(survival().requests).toHaveLength(before.length - 1);
+});
+
+test("someone else answered it meanwhile: it stays away and says so", async () => {
+  open("admin");
+  const asks = await pane("Wants to join");
+  const [{ id, name }] = survival().requests;
+  const real = api.answerRequest;
+  const call = hold("answerRequest");
+  fireEvent.click(asks.getByRole("button", { name: `Accept ${name}` }));
+  await act(() => real("survival", id, false));
+  await call.pass();
+  expect(said()).toEqual([`Someone else already answered ${name}`]);
+  expect(names(asks)).not.toContain(name);
+  expect(survival().whitelist).not.toContain(name);
+});
+
+test("off the whitelist at once, Undo puts the name on it at once", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const off = hold("disallow");
+  fireEvent.click(white.getByRole("button", { name: "Remove Kupferkessel" }));
+  expect(names(white)).not.toContain("Kupferkessel");
+  await off.pass();
+  expect(said()).toEqual(["Kupferkessel is off the whitelist"]);
+  const on = hold("allow");
+  await again("Undo");
+  expect(names(white)[0]).toBe("Kupferkessel");
+  await on.fail();
+  expect(names(white)).not.toContain("Kupferkessel");
+  expect(said()).toContain("Kupferkessel was not added to the whitelist");
+});
+
+test("a failed removal puts the player back in the old place, also after leaving the page meanwhile", async () => {
+  const router = open("admin");
+  const before = names(await pane("Whitelist"));
+  const off = hold("disallow");
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${before[1]}` }));
+  await act(() => router.navigate("/servers"));
+  await act(() => router.navigate("/servers/survival/players"));
+  expect(names(await pane("Whitelist"))).toEqual(before.filter((_, i) => i !== 1));
+  await off.fail();
+  expect(names(await pane("Whitelist"))).toEqual(before);
+  expect(said()).toEqual([`${before[1]} was not taken off the whitelist`]);
+});
+
+test("adding empties the field at once, a failure gives the name back unless something new is in it", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const field = white.getByLabelText<HTMLInputElement>("Minecraft name");
+  const call = hold("allow");
+  const add = (name: string) => {
+    fireEvent.change(field, { target: { value: name } });
+    fireEvent.submit(field.closest("form")!);
+  };
+  add(" Neuling1 ");
+  expect([field.value, names(white)[0]]).toEqual(["", "Neuling1"]);
+  await call.fail();
+  expect([field.value, names(white)[0] === "Neuling1"]).toEqual(["Neuling1", false]);
+  // Trying again from the message takes it out of the field again.
+  await again("Try again");
+  expect(field.value).toBe("");
+  await call.pass();
+  expect([field.value, names(white)[0]]).toEqual(["", "Neuling1"]);
+  // Off again later: it does not come back into the field.
+  await act(() => api.disallow("survival", "Neuling1"));
+  expect(field.value).toBe("");
+
+  add("Neuling2");
+  fireEvent.change(field, { target: { value: "Neu" } });
+  await call.fail();
+  expect(field.value).toBe("Neu");
+});
+
+test("a kick shows on its button, cannot be pressed twice, and keeps the reason for another try", async () => {
+  open("mira");
+  const online = await pane("Playing now");
+  const button = (what: string) => online.getByRole("button", { name: `${what} Mossfox` });
+  const call = hold("kick");
+  fireEvent.click(button("Kick"));
+  const dialog = within(await screen.findByRole("dialog", { name: "Kick Mossfox?" }));
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Idle" } });
+  await act(async () => void fireEvent.submit(dialog.getByRole("textbox").closest("form")!));
+  expect(button("Kick").getAttribute("aria-busy")).toBe("true");
+  expect(button("Ban").getAttribute("aria-disabled")).toBeNull();
+  await later();
+  expect(button("Ban").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button("Kick"));
+  fireEvent.click(button("Ban"));
+  expect([call.spy.mock.calls.length, screen.queryByRole("alertdialog"), said()]).toEqual([1, null, []]);
+  await call.fail();
+  expect([said(), names(online).includes("Mossfox")]).toEqual([["Mossfox was not kicked"], true]);
+  expect(button("Kick").getAttribute("aria-busy")).toBeNull();
+  await again("Try again");
+  await call.pass();
+  expect(call.spy.mock.calls.map((args) => args[2])).toEqual(["Idle", "Idle"]);
+  expect(said()).toContain("Mossfox was kicked");
+  expect(names(online)).not.toContain("Mossfox");
+});
+
+test("a ban from the menu shows over the face in a list without that button", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const row = () => white.getByRole("link", { name: "Kupferkessel" }).closest("li")!;
+  const call = hold("ban");
+  fireEvent.contextMenu(white.getByRole("link", { name: "Kupferkessel" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Ban" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Ban" })));
+  expect(row().dataset.beyStatus).toBeUndefined();
+  await later();
+  expect(row().dataset.beyStatus).toBe("loading");
+  expect(white.getByRole("button", { name: "Remove Kupferkessel" }).getAttribute("aria-disabled")).toBe("true");
+  // The list with the button has it there.
+  const online = await pane("Playing now");
+  expect(online.getByRole("button", { name: "Ban Kupferkessel" }).getAttribute("aria-busy")).toBe("true");
+  expect(online.getByRole("link", { name: "Kupferkessel" }).closest("li")!.dataset.beyStatus).toBeUndefined();
+  await call.pass();
+  expect(names(white)).not.toContain("Kupferkessel");
+});
+
+test("an unban shows at once and comes back when it fails", async () => {
+  open("mira");
+  const list = await pane("Banned");
+  const before = names(list);
+  const call = hold("unban");
+  fireEvent.click(list.getAllByRole("button", { name: "Unban" })[0]);
+  expect(names(list)).toEqual(before.slice(1));
+  await call.fail();
+  expect([names(list), said()]).toEqual([before, [`${before[0]} is still banned`]]);
+});
+
+test("before the servers are there: the lists of the role, with their titles", async () => {
+  for (const [as, columns] of [["admin", 4], ["jonas", 2]] as const) {
+    dev!.setAnswers({ slow: true });
+    open(as);
+    await screen.findByRole("status", { name: "Loading servers" });
+    const board = document.querySelector(".board")!;
+    expect(board.querySelectorAll(".column")).toHaveLength(columns);
+    expect(board.querySelector("h2")!.textContent).toBe("Wants to join");
+    expect(document.querySelectorAll(".playHoursPane")).toHaveLength(as === "admin" ? 1 : 0);
+    dev!.setAnswers({ slow: false });
+    cleanup();
+    useStore.setState({ session: null, servers: [], real: [], loaded: false });
+  }
 });

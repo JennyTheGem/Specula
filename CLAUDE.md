@@ -63,6 +63,9 @@ Nobody clicks and wonders (decided 2026-12-27). The dev tools have "slow answers
 - What the server has to do first, or what is dangerous, shows that it runs: start, stop, backup, kick, ban, restore, removing a server, account or backup, everything with a password or token. Its button shows loading, cannot be pressed twice, and nothing says done before it is.
 - Everything that loads has four looks: loading, empty, failed with a way to try again, and filled. Loading keeps the space, so nothing jumps.
 - The keyboard focus stays where it was, also when a row leaves, and a screen reader hears the result.
+- How (`frontend/src/actions.ts`): `instant` for the first kind, `run` with `useRunning` for the second, never a `busy` of its own beside them (only the forms with a password and the pages before sign in keep theirs). `waiting.ts` lays what still waits over what the backend told, so `Server` in `store.ts` is always what the page shows and `useRealServer` what is true. The success message comes with the answer, an `instant` that failed offers to try again, and a newer message about the same thing replaces the old one.
+- `useLive` loads and tries again, `Loading` and `Failed` are the looks. The first one shows after 150 ms.
+- The backend sends the event of a change right before or after its answer, handles two calls about the same thing in their order, and every call of the page ends after a time without an answer.
 
 ## Linux and Windows
 

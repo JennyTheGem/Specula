@@ -1,10 +1,11 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../actions";
+import { run } from "../actions";
 import { api, type Server } from "../api";
-import { chatLines, MAX_MESSAGE, timeText, WAITS, type Announce } from "../countdown";
+import { chatLines, MAX_MESSAGE, timeText, WAITS } from "../countdown";
 import { useServer } from "../store";
+import { useLive } from "../useLive";
 import { changeWhen, useWhen, type Asked } from "../when";
 import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
@@ -12,6 +13,8 @@ import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import Skeleton from "./beyond/primitives/skeleton";
 import ChatPreview from "./ChatPreview";
+import Failed from "./Failed";
+import Loading from "./Loading";
 
 const TITLES = { restart: "power.restartTitle", stop: "power.stopTitle", backup: "backups.stopTitle" } as const;
 const NOW = { restart: "countdown.restartNow", stop: "countdown.stopNow", backup: "backups.create" } as const;
@@ -22,20 +25,15 @@ function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boo
   const { action, now } = asked;
   const [picked, setPicked] = useState(5 * 60);
   const [message, setMessage] = useState("");
-  const [announce, setAnnounce] = useState<Announce | "failed" | null>(null);
+  const { data: announce, failed, again, trying } = useLive(useCallback(() => api.announce(id), [id]), undefined, null);
   const counting = asked.server.countdown !== null;
   const wait = counting ? 0 : picked;
 
-  useEffect(() => {
-    let current = true;
-    api.announce(id).then(
-      (found) => current && setAnnounce(found),
-      () => current && setAnnounce("failed"),
-    );
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  // It worked after all: the button to try again left with the focus.
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (announce && document.activeElement === document.body) form.current?.querySelector("input")?.focus();
+  }, [announce]);
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -45,13 +43,13 @@ function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boo
       return void now();
     }
     changeWhen(asked, { busy: true });
-    const planned = await attempt(() => api.plan(id, action, wait, message), { done: t(`countdown.started.${action}`, { time: timeText(wait, i18n.resolvedLanguage) }), failed: t("countdown.startFailed") });
+    const planned = await run(`${id}/countdown`, "plan", () => api.plan(id, action, wait, message), { done: t(`countdown.started.${action}`, { time: timeText(wait, i18n.resolvedLanguage) }), failed: t("countdown.startFailed") });
     // Stays busy while it closes.
     changeWhen(asked, planned ? { open: false } : { busy: false });
   };
 
   return (
-    <form className="stack whenForm" onSubmit={submit} noValidate>
+    <form ref={form} className="stack whenForm" onSubmit={submit} noValidate>
       <p>{[online.length ? t("power.online", { count: online.length }) : t("countdown.nobody"), action === "backup" && t("backups.stopHint")].filter(Boolean).join(" ")}</p>
       {counting ? (
         <p>{t("countdown.already")}</p>
@@ -73,9 +71,19 @@ function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boo
           </Field>
           <section aria-label={t("countdown.preview")}>
             <h3 className="chatPreview__title">{t("countdown.preview")}</h3>
-            {announce === null && <Skeleton role="status" aria-hidden={false} aria-label={t("countdown.previewLoading")} />}
-            {announce === "failed" && <p>{t("countdown.previewFailed")}</p>}
-            {announce && announce !== "failed" && <ChatPreview language={announce.language} lines={chatLines(announce, action, wait, message)} />}
+            {announce ? (
+              <ChatPreview language={announce.language} lines={chatLines(announce, action, wait, message)} />
+            ) : failed ? (
+              <Failed again={again} trying={trying}>
+                {t("countdown.previewFailed")}
+              </Failed>
+            ) : (
+              <Loading label={t("countdown.previewLoading")} className="chatPreview">
+                {[1, 2, 3, 4].map((line) => (
+                  <Skeleton key={line} shape="text" />
+                ))}
+              </Loading>
+            )}
           </section>
         </>
       )}

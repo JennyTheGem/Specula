@@ -39,6 +39,8 @@ function Form({ busy, onBusy, onDone }: Props) {
     };
     try {
       const left = await (asked.send ?? api.confirmPassword)(password);
+      // Signed out meanwhile: the next session has not typed it.
+      if (accountId() !== from) return onDone();
       setPassword("");
       if (left === null) fail(t("confirm.wrong"));
       else {

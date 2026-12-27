@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { copy, isStopped, removeServer, restart, start, stop } from "../actions";
+import { copy, isStopped, powerKey, removeKey, removeServer, restart, start, stop } from "../actions";
 import type { Server } from "../api";
 import AddServer from "../components/AddServer";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
@@ -13,10 +13,12 @@ import EmptyState from "../components/beyond/primitives/emptyState";
 import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { CountdownText } from "../components/CountdownNote";
+import Failed from "../components/Failed";
+import Loading, { LoadingRows } from "../components/Loading";
 import PowerSwitch from "../components/PowerSwitch";
 import ServerTile from "../components/ServerTile";
 import StateText from "../components/StateText";
-import { useCan, useStore } from "../store";
+import { reconnect, useCan, useRunning, useStore } from "../store";
 import { useTitle } from "../useTitle";
 
 function ServerRow({ server }: { server: Server }) {
@@ -27,19 +29,25 @@ function ServerRow({ server }: { server: Server }) {
   const manage = useCan(id)("manage");
   const running = state === "online";
   const stopped = isStopped(server);
-  const removable = stopped && !backingUp;
+  const now = useRunning();
+  const powering = now(powerKey(server));
+  const removing = now(removeKey(server)) !== undefined;
+  const busy = powering !== undefined || removing;
+  const removable = stopped && !backingUp && !powering?.late;
+  const noStart = backingUp || busy;
+  const noStop = !running || busy;
 
   const power: MenuEntry[] = [
     stopped
-      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={backingUp} />, disabled: backingUp, onSelect: () => void start(server) }
-      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={!running} />, disabled: !running, onSelect: () => stop(server) },
-    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => restart(server) },
+      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={noStart} />, disabled: noStart, onSelect: () => void start(server) }
+      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={noStop} />, disabled: noStop, onSelect: () => stop(server) },
+    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={noStop} />, disabled: noStop, onSelect: () => restart(server) },
   ];
   const consoleEntry: MenuEntry = { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) };
   const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };
   const removal = (row: Element): MenuEntry[] => [
     { type: "divider", id: "end" },
-    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!removable} />, tone: "danger", disabled: !removable, onSelect: () => void removeServer(row, server) },
+    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!removable || busy} />, tone: "danger", disabled: !removable || busy, onSelect: () => void removeServer(row, server) },
   ];
 
   const menu = (row: Element): MenuEntry[] => [
@@ -89,7 +97,8 @@ function ServerRow({ server }: { server: Server }) {
                     tone="ghost"
                     icon={<DrawnIcon icon={trash} dashed={!removable} />}
                     label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : "servers.removeName", { name })}
-                    disabled={!removable}
+                    status={removing ? "loading" : "idle"}
+                    disabled={!removing && !removable}
                     focusableWhenDisabled
                     onClick={(event) => void removeServer(event.currentTarget, server)}
                   />
@@ -107,6 +116,9 @@ export default function Servers() {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
   const loaded = useStore((s) => s.loaded);
+  const lost = useStore((s) => s.lost);
+  const connecting = useStore((s) => s.connecting);
+  const loading = !loaded && !lost && servers.length === 0;
   const manage = useCan()("manage");
   useTitle(t("servers.title"));
 
@@ -116,10 +128,20 @@ export default function Servers() {
         <div>
           <h1 tabIndex={-1}>{t("servers.title")}</h1>
           {servers.length > 0 && <p>{t("servers.summary", { running: servers.filter((s) => s.state === "online").length, total: servers.length })}</p>}
+          {loading && (
+            <p className="loadingLook">
+              <Skeleton shape="text" className="loadingNote" />
+            </p>
+          )}
         </div>
         {manage && <AddServer />}
       </header>
-      {!loaded && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("servers.loading")} />}
+      {lost && <Failed className="loadingPage" again={reconnect} trying={connecting} />}
+      {loading && (
+        <Loading label={t("servers.loading")}>
+          <LoadingRows count={3} face="server" className="" group="serverList" />
+        </Loading>
+      )}
       {loaded && servers.length === 0 && <EmptyState icon={<DrawnIcon icon={serverIcon} dashed />} title={t("servers.none")} description={t(manage ? "servers.noneHint" : "servers.noneGiven")} />}
       {servers.length > 0 && (
         <ListRow.Group className="serverList">

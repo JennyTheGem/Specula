@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../actions";
+import { run } from "../actions";
 import { api, type Server } from "../api";
-import { toast } from "./beyond/primitives/toast";
+import { useRunning } from "../store";
 import Button, { Switch } from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
@@ -17,7 +17,9 @@ export default function MaintenanceSwitch({ server, hint }: { server: Server; hi
   const on = maintenance !== null;
   const [asked, setAsked] = useState<{ change: boolean } | null>(null);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const key = `${id}/maintenance`;
+  const running = useRunning()(key);
+  const busy = running !== undefined;
   const toggle = useRef<HTMLButtonElement>(null);
   const changer = useRef<HTMLButtonElement>(null);
   const ask = (change: boolean) => {
@@ -36,23 +38,21 @@ export default function MaintenanceSwitch({ server, hint }: { server: Server; hi
     };
   }, [on]);
 
-  const end = async () => {
-    if (!(await attempt(() => api.endMaintenance(id), { failed: t("maintenance.endFailed") }))) return;
-    toast.success(t("maintenance.ended", { name }), { actionLabel: t("players.undo"), action: () => void attempt(() => api.startMaintenance(id, {}, false), { done: t("maintenance.started", { name }) }) });
-  };
+  const undo = () => run(key, "start", () => api.startMaintenance(id, {}, false), { done: t("maintenance.started", { name }), failed: t("maintenance.startFailed") });
+  const end = () => run(key, "end", () => api.endMaintenance(id), { done: t("maintenance.ended", { name }), failed: t("maintenance.endFailed"), undo });
 
   return (
     <>
       <Field label={t("maintenance.title")} hint={hint} layout="inline">
-        <Switch ref={toggle} checked={on} onCheckedChange={(next) => (next ? ask(false) : end())} />
+        <Switch ref={toggle} checked={on} status={busy && running.act !== "change" ? "loading" : "idle"} onCheckedChange={(next) => void (next ? ask(false) : end())} />
       </Field>
       {on && (
-        <Button ref={changer} className="maintenanceChange" size="sm" tone="secondary" onClick={() => ask(true)}>
+        <Button ref={changer} className="maintenanceChange" size="sm" tone="secondary" disabled={running?.late} focusableWhenDisabled onClick={() => ask(true)}>
           {t("maintenance.change")}
         </Button>
       )}
       <Dialog open={open && valid} onClose={() => setOpen(false)} dismissible={!busy} restoreFocus={() => (asked?.change && changer.current) || toggle.current} title={t(asked?.change ? "maintenance.changeTitle" : "maintenance.startTitle", { name })}>
-        <MaintenanceForm server={server} change={asked?.change ?? false} onBusy={setBusy} onClose={() => setOpen(false)} />
+        <MaintenanceForm server={server} change={asked?.change ?? false} busy={busy} onClose={() => setOpen(false)} />
       </Dialog>
     </>
   );

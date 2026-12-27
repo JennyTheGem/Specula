@@ -136,7 +136,9 @@ export type ServerEvent =
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
-  | { type: "ready" };
+  | { type: "ready" }
+  /** No live data comes, at the start or later. The last one: nothing more until the page connects again, then everything and ready. */
+  | { type: "lost" };
 
 export type Role = "moderator" | "helper";
 /** admin: may do everything on every server, servers is ignored then. True for the owner too. For everyone else a server without a role does not exist. */

@@ -1,27 +1,119 @@
 import { api, ConfirmError, type Server } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
+import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
-import { accountId } from "./store";
+import { accountId, layOver, takeOff, useStore } from "./store";
 import { askPassword, askSure, type Question } from "./sure";
+import type { Apply } from "./waiting";
 import { askWhen } from "./when";
 
-/** The question goes above the password, when the backend wants it. */
-type Messages = { done?: string; failed?: string; question?: Question };
+/** The question goes above the password, when the backend wants it. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. */
+type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string; question?: Question; undo?: () => unknown; again?: () => unknown };
 
 /** Runs it and says how it went. False when it failed. A dangerous action asks for the password first if it has to, a cancel is silent. */
 export async function attempt(work: () => Promise<unknown>, messages: Messages = {}): Promise<boolean> {
-  const { done, failed = i18n.t("players.failed"), question = { title: i18n.t("confirm.title") } } = messages;
+  const { done, failed = i18n.t("players.failed"), question = { title: i18n.t("confirm.title") }, undo, again, about } = messages;
   const from = accountId();
+  // Signed out meanwhile, or someone else signed in: not their question and not their news.
+  const same = () => accountId() === from;
+  const button = (actionLabel: string, action?: () => unknown) => ({ key: about, ...(action && { actionLabel, action: () => void (same() && action()) }) });
+  const before = about !== undefined && getToasts().find(({ key }) => key === about);
+  if (before) toast.dismiss(before.id);
   try {
     await work();
-    if (done) toast.success(done);
+    const text = typeof done === "function" ? done() : done;
+    if (text && same()) toast.success(text, button(i18n.t("players.undo"), undo));
     return true;
   } catch (error) {
-    // Someone else signed in meanwhile: not their question.
-    if (error instanceof ConfirmError) return accountId() === from && (await askPassword(question)) && attempt(work, messages);
-    toast.error(failed);
+    if (!same()) return false;
+    if (error instanceof ConfirmError) return (await askPassword(question)) && attempt(work, messages);
+    toast.error(failed, button(i18n.t("load.again"), again));
     return false;
+  }
+}
+
+/** One call after the other for the same thing, so the backend gets them in the order of the clicks. */
+function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const { turns } = useStore.getState();
+  const before = turns.get(key);
+  const from = accountId();
+  // Signed out while it waited: the next person must not send it.
+  const next = () => (accountId() === from ? work() : Promise.reject(new Error("Signed out")));
+  const turn = before ? before.then(next, next) : work();
+  turns.set(key, turn);
+  const over = () => void (turns.get(key) === turn && turns.delete(key));
+  turn.then(over, over);
+  return turn;
+}
+
+export const playerKey = (name: string) => `player:${name.toLowerCase()}`;
+
+type Instant = {
+  /** What it is about: playerKey for everything with a player. */
+  key: string;
+  apply: Apply;
+  send: () => Promise<unknown>;
+  done?: string;
+  failed: string;
+  /** For something only one person can do, such as answering a request: what it says when someone else was faster. */
+  gone?: string;
+  undo?: () => unknown;
+  /** For its messages, when it is not the key. */
+  about?: string;
+};
+
+/** How long the backend may take to tell about what it has answered already. */
+const TOLD = 5000;
+/** A wait shorter than this is not worth a loading look. loading.css has it too. */
+const LATE = 150;
+let nextChange = 0;
+
+/** For something small that can be taken back: the page shows it at once, the message comes with the answer. When it fails it is taken off again and the message has a button to try again. from: the button or row that may leave. */
+export async function instant(serverId: string, change: Instant, from?: Element | null): Promise<boolean> {
+  const { key, apply, send, done, failed, gone, undo, about = key } = change;
+  const id = ++nextChange;
+  const account = accountId();
+  const refocus = from && holdFocus(from);
+  layOver({ id, serverId, key, at: Date.now(), apply });
+  if (refocus) requestAnimationFrame(refocus);
+  let faster = false;
+  const work = async () => {
+    try {
+      await inTurn(`${serverId}/${key}`, send);
+    } catch (error) {
+      const server = useStore.getState().real.find((one) => one.id === serverId);
+      if (error instanceof ConfirmError || !server || apply(server) !== null) throw error;
+      // It is so anyway: only the answer got lost, or someone else did it.
+      faster = gone !== undefined;
+      if (faster && accountId() === account) toast.info(gone!, { key: `${serverId}/${about}` });
+    }
+  };
+  const worked = await attempt(work, { done: () => (faster ? undefined : done), failed, undo, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
+  if (worked) setTimeout(() => takeOff(id), TOLD);
+  else takeOff(id);
+  return worked && !faster;
+}
+
+/** For what the backend has to do first, or what is dangerous: useRunning(key) says that it runs, and a second press does nothing. act tells the buttons of one thing apart. from: the button or row that may leave. */
+export async function run(key: string, act: string, work: () => Promise<unknown>, messages?: Messages, from?: Element | null): Promise<boolean> {
+  const { running } = useStore.getState();
+  if (Object.hasOwn(running, key)) return false;
+  let mine = { act, late: false };
+  const show = () => useStore.setState((s) => ({ running: { ...s.running, [key]: mine } }));
+  const isMine = () => useStore.getState().running[key] === mine;
+  const about = { about: key, ...messages };
+  show();
+  const timer = setTimeout(() => {
+    if (!isMine()) return;
+    mine = { act, late: true };
+    show();
+  }, LATE);
+  try {
+    return await (from ? attemptInRow(from, () => inTurn(key, work), about) : attempt(() => inTurn(key, work), about));
+  } finally {
+    clearTimeout(timer);
+    if (isMine()) useStore.setState((s) => ({ running: Object.fromEntries(Object.entries(s.running).filter(([other]) => other !== key)) }));
   }
 }
 
@@ -41,16 +133,20 @@ export async function attemptInRow(from: Element, work: () => Promise<unknown>, 
   return worked;
 }
 
-export const start = ({ id, name }: Server) => attempt(() => api.start(id), { failed: i18n.t("power.startFailed", { name }) });
+export const powerKey = ({ id }: Server) => `${id}/power`;
+
+export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: i18n.t("power.startFailed", { name: server.name }) });
 
 /** These two can ask first. */
-export const stop = (server: Server) => askWhen(server, "stop", () => attempt(() => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) }));
+export const stop = (server: Server) => askWhen(server, "stop", () => run(powerKey(server), "stop", () => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) }));
 
-export const restart = (server: Server) => askWhen(server, "restart", () => attempt(() => api.restart(server.id), { failed: i18n.t("power.startFailed", { name: server.name }) }));
+export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: i18n.t("power.restartFailed", { name: server.name }) }));
 
 export const copy = (text: string) => void attempt(() => copyText(text), { done: i18n.t("menu.copied"), failed: i18n.t("menu.copyFailed") });
 
 export const isStopped = ({ state }: Server) => state === "offline" || state === "crashed";
+
+export const removeKey = ({ id }: Pick<Server, "id">) => `${id}/remove`;
 
 export async function removeServer(from: Element, { id, name }: Server) {
   const question = {
@@ -59,5 +155,5 @@ export async function removeServer(from: Element, { id, name }: Server) {
     confirmLabel: i18n.t("servers.remove"),
     destructive: true,
   };
-  return (await askSure(question)) && attemptInRow(from, () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }), question });
+  return (await askSure(question)) && run(removeKey({ id }), "remove", () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }), question }, from);
 }

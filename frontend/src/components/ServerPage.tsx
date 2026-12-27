@@ -1,15 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
+import { useShallow } from "zustand/react/shallow";
 
 import type { Server } from "../api";
-import { useServer, useStore } from "../store";
+import { reconnect, useServer, useStore } from "../store";
 import { useTitle } from "../useTitle";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { server as serverIcon } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import EmptyState from "./beyond/primitives/emptyState";
-import Skeleton from "./beyond/primitives/skeleton";
+import Failed from "./Failed";
+import Loading, { LoadingRows } from "./Loading";
 
 function Missing() {
   const { t } = useTranslation();
@@ -30,11 +32,17 @@ function Missing() {
   );
 }
 
+type Props = {
+  children: (server: Server) => ReactNode;
+  /** What stands there until the servers have arrived: the page's own shapes, inside a Loading. */
+  loading?: ReactNode;
+};
+
 /** Finds the server of the address, or says that it is not there. */
-export default function ServerPage({ children }: { children: (server: Server) => ReactNode }) {
+export default function ServerPage({ children, loading }: Props) {
   const { t } = useTranslation();
   const server = useServer(useParams().id);
-  const loaded = useStore((s) => s.loaded);
+  const { loaded, lost, connecting } = useStore(useShallow((s) => ({ loaded: s.loaded, lost: s.lost, connecting: s.connecting })));
   const there = Boolean(server);
   const wasThere = useRef(false);
 
@@ -45,6 +53,13 @@ export default function ServerPage({ children }: { children: (server: Server) =>
   }, [there]);
 
   if (server) return children(server);
-  if (!loaded) return <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("servers.loading")} />;
-  return <Missing />;
+  if (loaded) return <Missing />;
+  if (lost) return <Failed className="loadingPage" again={reconnect} trying={connecting} />;
+  return (
+    loading ?? (
+      <Loading label={t("servers.loading")} className="loadingPage">
+        <LoadingRows />
+      </Loading>
+    )
+  );
 }

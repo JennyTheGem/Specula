@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName } from "../access";
@@ -12,12 +12,15 @@ import { Wizard } from "../components/beyond/primitives/stepper";
 import CopyText from "../components/beyond/text/copyText";
 import BotPermissions from "../components/discord/BotPermissions";
 import TokenField from "../components/discord/TokenField";
+import Failed from "../components/Failed";
 import Gate from "../components/Gate";
+import Loading, { LoadingForm } from "../components/Loading";
 import NewPassword from "../components/NewPassword";
 import ServerFields from "../components/ServerFields";
 import SetupCode from "../components/SetupCode";
 import { firstValues } from "../newServer";
 import { setSession } from "../store";
+import { useLive } from "../useLive";
 import { useTitle } from "../useTitle";
 
 type Access = "own" | "caddy" | "later";
@@ -144,33 +147,43 @@ function Steps({ info }: { info: SetupInfo }) {
   );
 }
 
+/** What the page stands on: the code is asked for, or the setup is open. */
+type Found = { info: SetupInfo; access?: undefined } | { access: SetupAccess; info?: undefined };
+
+async function load(): Promise<Found> {
+  try {
+    const access = await api.setupAccess();
+    return access.accepted ? { info: await api.setupInfo() } : { access };
+  } catch (error) {
+    // Set up somewhere else meanwhile: then there is nothing left to load.
+    const session = await api.session().catch(() => null);
+    if (session && session.status !== "setup") setSession(session);
+    throw error;
+  }
+}
+
 export default function Setup() {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [access, setAccess] = useState<SetupAccess | null>(null);
-  const [info, setInfo] = useState<SetupInfo | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data, failed, again, trying, put } = useLive(load, undefined, null);
+  const info = data?.info;
   useTitle(t("setup.title"));
 
-  useEffect(() => {
-    const load = async () => {
-      const found = await api.setupAccess();
-      if (found.accepted) setInfo(await api.setupInfo());
-      else setAccess(found);
-    };
-    load().catch(() => setFailed(true));
-  }, []);
-
   const enter = async () => {
-    setInfo(await api.setupInfo());
+    put({ info: await api.setupInfo() });
     heading.current?.focus();
   };
 
   return (
-    <Gate wide={info !== null}>
+    <Gate wide={info !== undefined}>
       <h1 ref={heading} tabIndex={-1}>{t("setup.title")}</h1>
-      {failed && <Alert tone="danger">{t("login.failed")}</Alert>}
-      {info ? <Steps info={info} /> : access && <SetupCode waitFor={access.waitFor} onAccepted={enter} />}
+      {failed && <Failed again={again} trying={trying} />}
+      {!data && !failed && (
+        <Loading label={t("load.start")}>
+          <LoadingForm count={1} />
+        </Loading>
+      )}
+      {info ? <Steps info={info} /> : data?.access && <SetupCode waitFor={data.access.waitFor} onAccepted={enter} />}
     </Gate>
   );
 }

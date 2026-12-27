@@ -1,52 +1,71 @@
-import { useState, type SubmitEvent } from "react";
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../actions";
-import { api, type SetupInfo } from "../api";
+import { run } from "../actions";
+import { api, type NewServer } from "../api";
 import { firstValues } from "../newServer";
 import { nameProblem } from "../serverRules";
-import { useStore } from "../store";
+import { useRunning, useStore } from "../store";
+import { useLive } from "../useLive";
 import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
+import Failed from "./Failed";
+import Loading, { LoadingForm } from "./Loading";
 import ServerFields from "./ServerFields";
 
-type FormProps = { host: SetupInfo; busy: boolean; onBusy: (busy: boolean) => void; onClose: () => void };
+const KEY = "servers/add";
+const askHost = () => api.setupInfo();
 
-function Form({ host, busy, onBusy, onClose }: FormProps) {
+function Form({ busy, onClose }: { busy: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
-  const [values, setValues] = useState(() => firstValues(host));
+  const { data: host, failed, again, trying } = useLive(askHost, undefined, null);
+  const [typed, setTyped] = useState<NewServer | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
+
+  // The name comes first.
+  useLayoutEffect(() => {
+    if (host) form.current?.querySelector("input")?.focus();
+  }, [host]);
+
+  const values = typed ?? (host && firstValues(host));
 
   const add = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !values) return;
     const wanted = values.name.trim();
     const problem = nameProblem(wanted, servers);
     if (problem) return setError(t(problem));
-    onBusy(true);
-    const added = await attempt(() => api.addServer({ ...values, name: wanted }), { done: t("servers.added", { name: wanted }), failed: t("servers.addFailed") });
-    onBusy(false);
+    const added = await run(KEY, "add", () => api.addServer({ ...values, name: wanted }), { done: t("servers.added", { name: wanted }), failed: t("servers.addFailed") });
     if (added) onClose();
   };
 
   return (
-    <form className="stack" onSubmit={add} noValidate>
-      <ServerFields
-        host={host}
-        value={values}
-        nameError={error || undefined}
-        others={servers.reduce((sum, s) => sum + s.memory.limit, 0)}
-        onChange={(next) => {
-          setValues(next);
-          setError("");
-        }}
-      />
+    <form ref={form} className="stack" onSubmit={add} noValidate>
+      {host && values ? (
+        <ServerFields
+          host={host}
+          value={values}
+          nameError={error || undefined}
+          others={servers.reduce((sum, s) => sum + s.memory.limit, 0)}
+          onChange={(next) => {
+            setTyped(next);
+            setError("");
+          }}
+        />
+      ) : failed ? (
+        <Failed again={again} trying={trying} />
+      ) : (
+        <Loading label={t("servers.addLoading")}>
+          <LoadingForm count={3} button={false} />
+        </Loading>
+      )}
       <Dialog.Actions>
         <Button tone="secondary" disabled={busy} onClick={onClose}>
           {t("power.cancel")}
         </Button>
-        <Button type="submit" tone="primary" status={busy ? "loading" : "idle"}>
+        <Button type="submit" tone="primary" status={busy ? "loading" : "idle"} disabled={!values} focusableWhenDisabled>
           {t("servers.add")}
         </Button>
       </Dialog.Actions>
@@ -57,28 +76,17 @@ function Form({ host, busy, onBusy, onClose }: FormProps) {
 /** The button and its form. */
 export default function AddServer() {
   const { t } = useTranslation();
-  const [host, setHost] = useState<SetupInfo | null>(null);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const busy = useRunning()(KEY) !== undefined;
   const close = () => setOpen(false);
-
-  const show = async () => {
-    if (busy) return;
-    setBusy(true);
-    await attempt(async () => {
-      setHost(await api.setupInfo());
-      setOpen(true);
-    });
-    setBusy(false);
-  };
 
   return (
     <>
-      <Button tone="secondary" status={busy && !open ? "loading" : "idle"} onClick={() => void show()}>
+      <Button tone="secondary" status={busy && !open ? "loading" : "idle"} onClick={() => setOpen(true)}>
         {t("servers.add")}
       </Button>
       <Dialog open={open} onClose={close} dismissible={!busy} title={t("servers.addTitle")}>
-        {host && <Form host={host} busy={busy} onBusy={setBusy} onClose={close} />}
+        <Form busy={busy} onClose={close} />
       </Dialog>
     </>
   );

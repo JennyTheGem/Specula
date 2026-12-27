@@ -102,6 +102,7 @@
     "cancel": "Abbrechen",
     "startFailed": "{{name}} ist nicht gestartet",
     "stopFailed": "{{name}} wurde nicht gestoppt",
+    "restartFailed": "{{name}} wurde nicht neu gestartet",
     "start": "Starten"
   },
   "servers": {
@@ -119,6 +120,7 @@
     "addTitle": "Server hinzufügen",
     "added": "{{name}} ist da. Starte ihn, wenn du so weit bist.",
     "addFailed": "Der Server wurde nicht hinzugefügt. Versuch es noch einmal.",
+    "addLoading": "Formular wird geladen",
     "nameTaken": "So heißt schon ein anderer Server",
     "none": "Noch keine Server",
     "noneHint": "Füge deinen ersten hinzu.",
@@ -155,7 +157,8 @@
     "next": {
       "backup": "Nächstes Backup",
       "restart": "Nächster Neustart"
-    }
+    },
+    "autoRestartFailed": "„Nach Absturz neu starten“ wurde nicht geändert"
   },
   "console": {
     "title": "Konsole",
@@ -229,7 +232,15 @@
     "searchClear": "Suche leeren",
     "noMatch": "Niemand passt zu „{{query}}“",
     "found_one": "{{count}} Spieler gefunden",
-    "found_other": "{{count}} Spieler gefunden"
+    "found_other": "{{count}} Spieler gefunden",
+    "acceptFailed": "{{name}} wurde nicht angenommen",
+    "declineFailed": "{{name}} wurde nicht abgelehnt",
+    "answered": "{{name}} hat schon eine Antwort von jemand anderem",
+    "addFailed": "{{name}} kam nicht auf die Whitelist",
+    "removeFailed": "{{name}} ist noch auf der Whitelist",
+    "unbanFailed": "{{name}} ist noch gebannt",
+    "kickFailed": "{{name}} wurde nicht gekickt",
+    "banFailed": "{{name}} wurde nicht gebannt"
   },
   "maintenance": {
     "title": "Wartung",
@@ -401,7 +412,8 @@
     "stopHint": "Danach startet er von selbst wieder.",
     "downloadTitle": "Dieses Backup herunterladen?",
     "downloadHint": "Im Backup vom {{when}} steckt die ganze Welt.",
-    "downloadFailed": "Der Download ist nicht gestartet. Versuch es noch einmal."
+    "downloadFailed": "Der Download ist nicht gestartet. Versuch es noch einmal.",
+    "deleteFailed": "Das Backup wurde nicht gelöscht"
   },
   "backingUp": {
     "label": "Backup läuft",
@@ -607,6 +619,7 @@
     },
     "player": "Spielerseite",
     "noPlayer": "Unbekannter Spieler",
+    "lose": "Live-Daten brechen ab",
     "addSession": "Neue Anmeldung auf einem anderen Gerät",
     "endSession": "Diese Sitzung von außen beenden",
     "moveOwner": "Ein Admin wird Owner",
@@ -942,7 +955,6 @@
     "removeHint": "Der Knopf verschwindet für alle.",
     "removed": "{{name}} ist entfernt",
     "saved": "{{name}} ist gespeichert",
-    "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
     "name": "Name auf dem Knopf",
     "command": "Befehl",
     "commandHint": "Eine Zeile, so wie du sie tippen würdest.",
@@ -956,7 +968,10 @@
       "command": "Gib einen Befehl ein",
       "full": "Es gibt schon {{count}}",
       "gone": "Jemand hat diesen Befehl entfernt"
-    }
+    },
+    "notSaved": "{{name}} wurde nicht gespeichert",
+    "notRemoved": "{{name}} wurde nicht entfernt",
+    "saving": "{{name}} wird gerade gespeichert"
   },
   "player": {
     "back": "Zurück",
@@ -1035,7 +1050,9 @@
     "endOthersHint_one": "{{count}} anderes Gerät muss sich neu anmelden. Hier bleibst du angemeldet.",
     "endOthersHint_other": "{{count}} andere Geräte müssen sich neu anmelden. Hier bleibst du angemeldet.",
     "othersEnded": "Überall sonst bist du jetzt abgemeldet",
-    "onlyHere": "Du bist nur auf diesem Gerät angemeldet."
+    "onlyHere": "Du bist nur auf diesem Gerät angemeldet.",
+    "endFailed": "{{name}} ist noch angemeldet",
+    "endOthersFailed": "Die anderen Sitzungen laufen noch"
   },
   "discord": {
     "title": "Discord",
@@ -1191,5 +1208,11 @@
       "discordTokenReplaced": "Token des Discord-Bots ersetzt",
       "discordTokenRemoved": "Token des Discord-Bots entfernt"
     }
+  },
+  "load": {
+    "again": "Nochmal versuchen",
+    "failed": "Specula ist nicht erreichbar",
+    "start": "Specula wird geladen",
+    "failedHint": "Specula antwortet nicht. Schau nach, ob es läuft und ob du online bist."
   }
 }

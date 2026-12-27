@@ -6,6 +6,9 @@ import { busiest, hourText, mostOf, quietest, type Week } from "../playHours";
 import { longDay, shortDay } from "../schedule";
 import { useMedia } from "./beyond/media/useBreakpoint";
 import Heatmap from "./beyond/primitives/heatmap";
+import Skeleton from "./beyond/primitives/skeleton";
+import Failed from "./Failed";
+import Loading from "./Loading";
 import Pane from "./Pane";
 import "./playHours.css";
 import { usePlayWeek } from "./usePlayWeek";
@@ -80,10 +83,34 @@ function Chart({ week, most, summary }: { week: Week | null; most: number; summa
   );
 }
 
+function LoadingHours() {
+  const { t } = useTranslation();
+  // As many lines as the sentence takes there.
+  const narrow = useMedia("(max-width: 45rem)");
+  return (
+    <Loading label={t("playHours.loading")}>
+      <div className="playHoursPane__words">
+        <Skeleton shape="text" lines={narrow ? 3 : 1} />
+      </div>
+      <Chart week={null} most={1} />
+    </Loading>
+  );
+}
+
+/** Before the server has arrived. */
+export function LoadingPlayHours() {
+  const { t } = useTranslation();
+  return (
+    <Pane className="playHoursPane" fill={false} title={t("playHours.title")} note={t("playHours.note")}>
+      <LoadingHours />
+    </Pane>
+  );
+}
+
 /** The last 7 days by weekday and hour. Says when nobody is there, for a restart or a backup. */
 export default function PlayHoursPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
-  const { week, timeZone, failed } = usePlayWeek(server.id);
+  const { week, timeZone, failed, again, trying } = usePlayWeek(server.id);
   const most = week ? mostOf(week) : 1;
 
   const words = () => {
@@ -100,16 +127,21 @@ export default function PlayHoursPane({ server }: { server: Server }) {
   };
 
   const elsewhere = timeZone !== undefined && timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const ran = most >= 0;
-  const summary = week && ran ? words() : undefined;
+  const summary = words();
   return (
     <Pane className="playHoursPane" fill={false} title={t("playHours.title")} note={elsewhere ? t("playHours.noteZone", { zone: timeZone }) : t("playHours.note")}>
-      {!week && failed ? (
-        <p className="pane__empty">{t("playHours.failed")}</p>
-      ) : ran ? (
+      {!week ? (
+        failed ? (
+          <div className="pane__empty">
+            <Failed again={again} trying={trying}>{t("playHours.failed")}</Failed>
+          </div>
+        ) : (
+          <LoadingHours />
+        )
+      ) : most >= 0 ? (
         <>
-          <p className="playHoursPane__words">{summary ?? "\u00a0"}</p>
-          <Chart week={week} most={Math.max(0, most)} summary={summary} />
+          <p className="playHoursPane__words">{summary}</p>
+          <Chart week={week} most={most} summary={summary} />
         </>
       ) : (
         <p className="pane__empty">{t("playHours.none")}</p>

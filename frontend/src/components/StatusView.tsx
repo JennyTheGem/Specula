@@ -14,6 +14,7 @@ import MapFrame from "./MapFrame";
 import Pane from "./Pane";
 import PlayerFace from "./PlayerFace";
 import UptimeChart from "./UptimeChart";
+import "./loading.css";
 import "./statusView.css";
 
 /** Its parts go by what is in the status. In the order a player needs them on a phone. */
@@ -125,7 +126,7 @@ export default function StatusView({ id, status, preview }: { id: string; status
 export function StatusLoading() {
   const { t } = useTranslation();
   return (
-    <div className="statusView" data-enter role="status" aria-label={t("statusPage.loading")}>
+    <div className="statusView loadingLook" data-enter role="status" aria-label={t("statusPage.loading")}>
       <section className="statusLead">
         <Skeleton className="outcome__icon" />
         <div>

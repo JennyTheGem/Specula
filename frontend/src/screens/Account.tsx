@@ -1,21 +1,26 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 
 import { useAccessText } from "../accessText";
 import ChangePassword from "../components/account/ChangePassword";
 import Sessions from "../components/account/Sessions";
 import Button from "../components/beyond/primitives/button";
-import { useAccount, useStore } from "../store";
+import Spinner from "../components/beyond/primitives/spinner";
+import Failed from "../components/Failed";
+import { reconnect, useAccount, useStore } from "../store";
 
 /** The person's own account. What only applies to this browser is on the settings page. */
 export default function Account() {
   const { t } = useTranslation();
   const account = useAccount();
-  const loaded = useStore((s) => s.loaded);
+  const { loaded, lost, connecting } = useStore(useShallow((s) => ({ loaded: s.loaded, lost: s.lost, connecting: s.connecting })));
   const accessText = useAccessText();
   const [changing, setChanging] = useState(false);
 
   if (!account) return null;
+  // The names of the servers come a moment later.
+  const known = account.admin || loaded;
   return (
     <div>
       <div className="settings">
@@ -25,9 +30,9 @@ export default function Account() {
         </dl>
         <dl className="settings__row settings__fact">
           <dt>{t("account.role")}</dt>
-          {/* The names of the servers come a moment later. */}
-          <dd>{(account.admin || loaded) && accessText(account)}</dd>
+          <dd>{known ? accessText(account) : !lost && <Spinner size="sm" delay={150} label={t("servers.loading")} />}</dd>
         </dl>
+        {!known && lost && <Failed again={reconnect} trying={connecting} />}
         <div className="settings__row settings__remove">
           <div>
             <div className="settings__name">{t("account.password")}</div>

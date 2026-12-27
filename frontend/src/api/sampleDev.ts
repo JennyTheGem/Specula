@@ -44,6 +44,8 @@ export function createSampleDev() {
   let count = 0;
   // Goes up with each new session or sample. A slow action from before is dropped.
   let turn = 0;
+  /** Cuts the live data off. */
+  let lose: (() => void) | undefined;
 
   const call =
     (key: keyof Api) =>
@@ -58,7 +60,22 @@ export function createSampleDev() {
     ...Object.fromEntries((Object.keys(sample.api) as (keyof Api)[]).map((key) => [key, call(key)])),
     session: () => sample.api.session(),
     face: (name) => sample.api.face(name),
-    connect: (onEvent) => sample.api.connect(onEvent),
+    connect(onEvent) {
+      const { fail, slow } = answers;
+      let stop = () => {};
+      const lost = () => {
+        stop();
+        onEvent({ type: "lost" });
+      };
+      const begin = () => (fail ? lost() : void (stop = sample.api.connect(onEvent)));
+      const timer = fail || slow ? setTimeout(begin, slow ? 2000 : 0) : begin();
+      lose = lost;
+      return () => {
+        if (timer) clearTimeout(timer);
+        if (lose === lost) lose = undefined;
+        stop();
+      };
+    },
   } as Api;
 
   const request = ({ id, requests }: Server, note?: string) => {
@@ -117,6 +134,7 @@ export function createSampleDev() {
   };
 
   const dev = {
+    lose: () => lose?.(),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

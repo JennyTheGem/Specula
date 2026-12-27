@@ -130,17 +130,20 @@ test("a menu opened without focus, as by a long press, gives it to its button", 
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
-test("Escape waits for a save, so the list does not come back after it", async () => {
+test("a saved form goes back at once, and Escape then closes the list for good", async () => {
   let saved = () => {};
   const save = vi.spyOn(api, "saveCommand").mockReturnValue(new Promise<void>((resolve) => (saved = resolve)));
   open("survival");
   fireEvent.click(await screen.findByRole("button", { name: "Edit saved commands" }));
   fireEvent.click(await screen.findByRole("button", { name: "Edit Who is on" }));
   const edit = within(await screen.findByRole("dialog", { name: "Edit command" }));
+  fireEvent.change(edit.getByLabelText("Name on the button"), { target: { value: "Who" } });
   fireEvent.click(edit.getByRole("button", { name: "Save" }));
-  fireEvent.keyDown(edit.getByLabelText("Name on the button"), { key: "Escape" });
-  expect(edit.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
+  const list = await screen.findByRole("dialog", { name: "Saved commands" });
+  within(list).getByRole("button", { name: "Edit Who" });
+  fireEvent.keyDown(list, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await act(async () => saved());
-  await screen.findByRole("dialog", { name: "Saved commands" });
+  expect(screen.queryByRole("dialog")).toBeNull();
   save.mockRestore();
 });
