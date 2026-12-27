@@ -9,14 +9,14 @@ import type { Parts } from "./parts.ts";
 /** Without them Fastify turns "true" into true and drops unknown fields without a word. */
 export const STRICT = { bodyLimit: 64 * 1024, ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } } satisfies FastifyServerOptions;
 
-/** The order counts: the gate sees only the routes after it. */
+/** The order counts: the shield refuses before the gate reads a session, and the gate sees only the routes after it. */
 export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   const app = Fastify({ ...STRICT, ...shieldOptions(parts.config), ...options });
   // Only JSON.
   app.removeContentTypeParser("text/plain");
 
-  gate(app, parts);
   shield(app, parts);
+  gate(app, parts);
 
   app.get("/api/health", { config: { access: "public" } }, () => {
     parts.db.prepare("SELECT 1").get();

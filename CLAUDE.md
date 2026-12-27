@@ -118,6 +118,14 @@ Everything runs on both (decided 2026-12-27): installing, building, developing, 
 - In the app the map is a page of the server, `/servers/:id/map` (`screens/ServerMap.tsx`), for everyone who can see it. Links in the app lead there, only the settings and the status page point to `/map/:id`. Both pages show `FullMap`.
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
 
+## Backend rules
+
+- `app.ts` has the order: `shield` (headers, Host, Origin, proxy) before `gate`, so nothing from elsewhere reaches a session. The shield adds no route, the gate would not see it.
+- Every call that changes something sends `x-specula: 1` and only JSON. `request.address` is where it comes from, never `request.ip`, `request.host` or a forwarded header.
+- A password check calls `limits.begin` before scrypt and `done` in a `finally`.
+- The built app runs under the Content-Security-Policy in `http/shield.ts`: no inline script or style in `index.html`, no other hosts. What it blocks shows only behind `http/pages.ts`, never on the dev server. A page that is not ours, such as the map, gets `FRAMED_CSP`.
+- Every answer is `no-store` unless its route sets another `cache-control`.
+
 ## What it is
 
 Discord-integrated dashboard and Minecraft server management platform. Self-hosted and privacy-first: data stays on the user's own VPS. Third-party API calls (Mojang skins, future Modrinth/CurseForge) and any analytics/telemetry are togglable settings, not hardcoded; an admin can disable either independently. Long-term goal is a hosting-style admin panel for the MC server, full control, not just the basics, built in buildable phases (the goal sections).
