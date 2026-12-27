@@ -68,6 +68,8 @@
     "removed": "Konto von {{name}} entfernt",
     "makeAdmin": "{{name}} zum Admin machen?",
     "makeAdminHint": "Admins dürfen alles auf jedem Server und verwalten die Konten.",
+    "takeAdmin": "{{name}} die Admin-Rolle nehmen?",
+    "takeAdminHint": "Das Konto wird abgemeldet und behält nur die Rollen, die du ausgewählt hast.",
     "adminPassword": "Passwort von {{name}} ändern?",
     "handOver": "Owner-Rolle übergeben",
     "handOverConfirm": "Übergeben",

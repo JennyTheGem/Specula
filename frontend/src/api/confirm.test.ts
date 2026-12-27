@@ -28,6 +28,8 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
     ["a moderator becomes an admin", () => api.changeAccount("a2", { ...access, admin: true })],
     ["an admin's password", () => api.changeAccount("a2", { ...access, admin: true, password: "long enough" })],
+    ["an admin loses the role", () => api.changeAccount("a2", access)],
+    ["a removed admin", () => api.removeAccount("a4")],
     ["a backup's address", () => api.backupLink("survival", backup.id)],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
@@ -56,6 +58,7 @@ test("harmless actions never ask", async () => {
     api.saveSettings("creative", { backups: { keep: 10 } }),
     api.addAccount({ ...access, name: "nils", password: "long enough" }),
     api.changeAccount("a2", { ...access, password: "long enough" }),
+    api.changeAccount("a4", { ...access, admin: true }),
     api.removeAccount("a3"),
     api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 1 }),
   ];

@@ -190,7 +190,7 @@ export type Api = {
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Asks for a new admin. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
+  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, takes that away, or sets the password of one. Removing asks when it is an admin. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
   /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts like a wrong one in signIn. */

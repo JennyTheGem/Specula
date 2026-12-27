@@ -175,6 +175,52 @@ test("the open form of someone who becomes the owner closes for good, and no foc
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("taking the role from an admin or removing one asks for the password, for others it does not", async () => {
+  as("owner", 0);
+  const removed = vi.spyOn(api, "removeAccount");
+  const changed = vi.spyOn(api, "changeAccount");
+  await open();
+  const type = async (dialog: HTMLElement, name: string) => {
+    fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: "long enough" } });
+    fireEvent.click(within(dialog).getByRole("button", { name }));
+  };
+  fireEvent.click(screen.getByRole("button", { name: "Remove mira" }));
+  const plain = await screen.findByRole("alertdialog", { name: "Remove mira?" });
+  expect(within(plain).queryByLabelText("Your password")).toBeNull();
+  fireEvent.click(within(plain).getByRole("button", { name: "Cancel" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit admin" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Admin" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const take = await screen.findByRole("alertdialog", { name: "Take the admin role from admin?" });
+  expect(roles()).toContain("admin: Admin");
+  await type(take, "Save");
+  await vi.waitFor(() => expect(roles()).not.toContain("admin: Admin"));
+  expect(changed).toHaveBeenCalledTimes(2);
+
+  await act(() => api.changeAccount("a4", { admin: true, servers: {} }));
+  cleanup();
+  as("owner", 0);
+  useStore.setState({ session: null, servers: [], loaded: false });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Remove admin" }));
+  const gone = await screen.findByRole("alertdialog", { name: "Remove admin?" });
+  expect(removed).not.toHaveBeenCalled();
+  await type(gone, "Remove account");
+  await vi.waitFor(() => expect(row("admin")).toBeUndefined());
+});
+
+test("the question says what happens, also when someone became an admin after the page loaded", async () => {
+  as("owner");
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Edit mira" }));
+  await screen.findByRole("switch", { name: "Admin" });
+  await act(() => api.changeAccount("a2", { admin: true, servers: {} }));
+  dev!.expirePassword();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("alertdialog", { name: "Take the admin role from mira?" });
+});
+
 test("the own account page says Owner, and Admin once it is handed over", async () => {
   as("owner");
   await open("/account");

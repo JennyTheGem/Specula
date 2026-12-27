@@ -17,7 +17,7 @@ import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { toast } from "../components/beyond/primitives/toast";
 import { useAccount, useStore } from "../store";
-import { askPassword } from "../sure";
+import { askPassword, askSure } from "../sure";
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void; onHandOver: () => void };
 
@@ -90,15 +90,15 @@ export default function Accounts() {
     redrawn.current = null;
   }, [accounts]);
 
-  const remove = async (from: Element, { id, name }: Account) => {
-    const sure = await confirm({
+  const remove = async (from: Element, { id, name, admin }: Account) => {
+    const question = {
       title: t("servers.removeTitle", { name }),
       description: t("accounts.removeHint"),
       confirmLabel: t("accounts.remove"),
-      cancelLabel: t("power.cancel"),
       destructive: true,
-    });
-    if (sure) await attemptInRow(from, () => api.removeAccount(id).finally(load), { done: t("accounts.removed", { name }) });
+    };
+    const sure = await (admin ? askSure(question) : confirm({ ...question, cancelLabel: t("power.cancel") }));
+    if (sure) await attemptInRow(from, () => api.removeAccount(id).finally(load), { done: t("accounts.removed", { name }), question });
   };
 
   const handOver = async ({ id, name }: Account) => {

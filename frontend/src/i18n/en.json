@@ -68,6 +68,8 @@
     "removed": "{{name}}'s account was removed",
     "makeAdmin": "Make {{name}} an admin?",
     "makeAdminHint": "Admins can do everything on every server and manage the accounts.",
+    "takeAdmin": "Take the admin role from {{name}}?",
+    "takeAdminHint": "They are signed out and keep only the roles you picked.",
     "adminPassword": "Change {{name}}'s password?",
     "handOver": "Hand over ownership",
     "handOverConfirm": "Hand over",

@@ -862,11 +862,11 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const { own, other } = someoneElse(id);
       if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
-      if (other.admin ? password !== undefined : admin) needPassword();
       const changed = { ...other, admin, servers: realRoles(roles) };
       // Roles on servers that are gone do not count.
       const parts = changedParts({ ...other, servers: realRoles(other.servers) }, changed, password !== undefined);
       if (!parts.length) return;
+      if (other.admin ? password !== undefined || !admin : admin) needPassword();
       endSessions(id);
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       activity.add(own, { kind: "accountChanged", account: other.name, parts });
@@ -874,6 +874,7 @@ export function createSample(changed = () => {}) {
     async removeAccount(id) {
       await wait(400);
       const { own, other } = someoneElse(id);
+      if (other.admin) needPassword();
       endSessions(id);
       removedNames.add(other.name.toLowerCase());
       accounts = accounts.filter((a) => a.id !== id);

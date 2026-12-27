@@ -167,7 +167,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
   - A password set by an admin or with the reset script ends all sessions of that account.
   - A session ends by itself after 14 days without use, and 30 days after its sign in.
   - Sign in: slower after wrong tries, per account and per address. An unknown name and a wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula.
-  - Dangerous actions ask for the password again after 10 minutes, the backend decides: removing a server, making an admin or setting an admin's password, changing the Discord token, downloading or deleting backups, keeping fewer of them. Handing over ownership asks every time and checks the password in that request. Wrong tries slow down as at the sign in. A download gets an address that works once and only shortly.
+  - Dangerous actions ask for the password again after 10 minutes, the backend decides: removing a server, making, changing or removing an admin, changing the Discord token, downloading or deleting backups, keeping fewer of them. Handing over ownership asks every time and checks the password in that request. Wrong tries slow down as at the sign in. A download gets an address that works once and only shortly.
   - Every page sends a strict Content-Security-Policy. Every change has a CSRF check, WebSocket and SSE check the origin. Uploads and the map can never run code as Specula.
   - Every change by a person lands in the activity log, without passwords or tokens.
   - Containers run without root and extra rights. Each Minecraft server has its own network. RCON and the socket proxy never get a public port.

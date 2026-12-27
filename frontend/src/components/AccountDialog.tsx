@@ -51,8 +51,8 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       done: t(account ? "accounts.changed" : "accounts.added", { name: wanted }),
       failed: t(account ? "accounts.changeFailed" : "accounts.addFailed"),
       question: {
-        title: t(account?.admin ? "accounts.adminPassword" : "accounts.makeAdmin", { name: wanted }),
-        description: t("accounts.makeAdminHint"),
+        title: t(!admin ? "accounts.takeAdmin" : account?.admin && password ? "accounts.adminPassword" : "accounts.makeAdmin", { name: wanted }),
+        description: t(admin ? "accounts.makeAdminHint" : "accounts.takeAdminHint"),
         confirmLabel: t(account ? "accounts.save" : "accounts.add"),
       },
     });
