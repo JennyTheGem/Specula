@@ -435,11 +435,11 @@
       "title": "See your open sessions and end them",
       "body": "Sessions are stored on the server, so each can be ended at once, short idle limit, HttpOnly, Secure and SameSite cookies. A page shows where you are signed in, with sign out everywhere. Changing the password ends all others. A signed JWT alone cannot be taken back.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-27T13:28:35.408Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Your account page: open sessions, end one or all others, change password. Session length is a proposal"
     },
     {
       "id": "activity-log",
