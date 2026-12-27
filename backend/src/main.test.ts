@@ -4,6 +4,7 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
 import { SECRET_KEY } from "./testParts.ts";
 
@@ -46,11 +47,17 @@ test("it answers, and ends within 5 s with the database closed, even with a conn
   expect(existsSync(join(folder, "specula.db-wal"))).toBe(false);
 }, 30_000);
 
-test("the log names the route and never the address, which can hold the token of a link", async () => {
-  const { port, output } = await run();
+test("the log has a line only for what failed, with the route and never the address, which can hold the token of a link", async () => {
+  const { port, folder, output } = await run();
   for (const path of ["join/a-mark?token=a-mark", "%a-mark", "api/health?a-mark"]) await fetch(`http://127.0.0.1:${port}/${path}`);
-  await expect.poll(output).toContain('"route":"/api/health"');
-  expect(output()).not.toContain("a-mark");
+  const db = new Database(join(folder, "specula.db"));
+  db.exec("DROP TABLE sessions");
+  db.close();
+  const { status } = await fetch(`http://127.0.0.1:${port}/api/session?a-mark`, { headers: { cookie: `specula=${"a".repeat(43)}` } });
+  expect(status).toBe(500);
+  await expect.poll(output).toContain('"req":{"method":"GET","address":"127.0.0.1","route":"/api/session"}');
+  expect(output().match(/"level":/g)).toHaveLength(2);
+  expect(output()).not.toMatch(/a-mark|aaaa/);
 }, 30_000);
 
 test("a wrong setting stops the start with one plain sentence", async () => {

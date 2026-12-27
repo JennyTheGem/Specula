@@ -15,7 +15,8 @@ const PUBLIC = readConfig({ PUBLIC_URL: "https://specula.example.org", TRUSTED_P
 
 /** The shield with routes that stand for the later ones. Behind it a gate that notes who gets that far and refuses /private. */
 function shielded(config: Partial<Config> = {}) {
-  const parts = testParts({ config });
+  let now = 5000;
+  const parts = testParts({ config, steady: () => now });
   const lines: string[] = [];
   const reached: string[] = [];
   const app = Fastify({ ...STRICT, ...shieldOptions(parts.config), logger: { ...LOGGER, stream: { write: (line: string) => void lines.push(line) } } });
@@ -31,13 +32,14 @@ function shielded(config: Partial<Config> = {}) {
     reply.header("cache-control", "max-age=5");
     throw new Refusal("unknown");
   });
+  app.get("/broken/:token", { config: { access } }, () => Promise.reject(new Error("broken")));
   app.post("/api/change", { config: { access } }, () => ({ ok: true }));
   app.delete("/api/thing", { config: { access } }, () => ({ ok: true }));
   notFound(app);
   errors(app);
   // An undefined header is one that is missing.
   const ask = async ({ headers = {}, ...options }: InjectOptions) => (await app.inject({ ...options, headers: Object.fromEntries(Object.entries(headers).filter(([, value]) => value !== undefined)) })).statusCode;
-  return { app, ask, lines, reached };
+  return { app, ask, lines, reached, move: (ms: number) => void (now += ms) };
 }
 
 const HOST = "localhost:9000";
@@ -133,7 +135,7 @@ test("the address stays known when the browser is gone before the answer", async
 });
 
 test("with a proxy only that one connects, and its last forwarded address counts", async () => {
-  const { app, ask, lines, reached } = shielded(PUBLIC);
+  const { app, ask, lines, reached, move } = shielded(PUBLIC);
   const send = (remoteAddress: string, forwarded?: string | string[], url = "/api/open") => ask({ url, remoteAddress, headers: { host: "specula.example.org", "x-forwarded-for": forwarded } });
   expect(await send("203.0.113.66", PROXY)).toBe(403);
   expect(reached).toEqual([]);
@@ -142,6 +144,13 @@ test("with a proxy only that one connects, and its last forwarded address counts
   expect(told[0]).toContain("203.0.113.66");
   expect(told[0]).toContain("TRUSTED_PROXY");
   expect(await send("203.0.113.66", undefined, "/api/health")).toBe(200);
+  // At most one line a minute, however often they come.
+  const warnings = () => lines.filter((line) => line.includes("TRUSTED_PROXY")).length;
+  move(59_999);
+  for (let i = 0; i < 20; i++) expect(await send("203.0.113.67")).toBe(403);
+  expect(warnings()).toBe(1);
+  move(1);
+  expect([await send("203.0.113.67"), warnings()]).toEqual([403, 2]);
   reached.length = 0;
 
   for (const forwarded of ["203.0.113.7", "evil, 203.0.113.7", "::ffff:203.0.113.7", `203.0.113.8, ${PROXY}`]) expect(await send(`::ffff:${PROXY}`, forwarded)).toBe(200);
@@ -150,7 +159,10 @@ test("with a proxy only that one connects, and its last forwarded address counts
   for (const forwarded of ["evil", "203.0.113.9:80", "", undefined, "203.0.113.7, unknown"]) expect(await send(PROXY, forwarded)).toBe(200);
   expect(reached).toEqual(Array(5).fill(PROXY));
   expect(lines.filter((line) => line.includes("X-Forwarded-For"))).toHaveLength(1);
-  expect(lines.some((line) => line.includes('"address":"203.0.113.7"'))).toBe(true);
+  // An error says where it came from.
+  expect(await send(PROXY, "203.0.113.7", "/broken/a-mark?a-mark")).toBe(500);
+  expect(JSON.parse(lines.at(-1)!)).toMatchObject({ level: 50, req: { method: "GET", address: "203.0.113.7", route: "/broken/:token" }, err: { message: "broken" } });
+  expect(lines.join()).not.toContain("a-mark");
   await app.close();
 });
 
@@ -195,7 +207,7 @@ test("over https browsers are told to stay there", async () => {
   expect(headers["strict-transport-security"]).toBe("max-age=31536000");
 });
 
-test("what is no HTTP gets a short answer with the headers, and the log holds nothing of any request", async () => {
+test("what is no HTTP gets a short answer with the headers, and the log holds nothing of ordinary requests", async () => {
   const { app, lines } = shielded();
   onTestFinished(() => app.close());
   await app.listen({ port: 0, host: "127.0.0.1" });
@@ -217,9 +229,16 @@ test("what is no HTTP gets a short answer with the headers, and the log holds no
   for (const url of ["/join/a-mark?token=a-mark", "/a-mark", "/%a-mark", "/api/open?a-mark"]) await app.inject({ url, headers: own });
   await app.inject({ url: "/a-mark", headers: { ...own, host: "a-mark", origin: "a-mark" } });
   await app.inject({ method: "POST", url: "/api/change", headers: { ...own, ...OWN, ...JSON_ }, payload: '{"password":"a-mark"' });
-  expect(lines.filter((line) => line.includes("incoming request")).length).toBeGreaterThan(5);
-  expect(lines.filter((line) => line.includes("a-mark"))).toEqual([]);
-  expect(lines.some((line) => line.includes('"route":"/join/:token"'))).toBe(true);
+  // Gone in the middle of a body, or a broken one.
+  const change = `POST /api/change HTTP/1.1\r\n${Object.entries({ ...OWN, ...JSON_ }).map(([name, value]) => `${name}: ${value}\r\n`).join("")}`;
+  await raw(`${change}Transfer-Encoding: chunked\r\n\r\na-mark`);
+  await new Promise<void>((resolve) => {
+    app.server.once("request", (request) => request.once("close", resolve).once("data", () => socket.destroy()));
+    const socket = connect(port, "127.0.0.1", () => socket.write(`${change}Content-Length: 100\r\n\r\n{"a-mark`));
+  });
+  await app.inject({ url: "/api/open", headers: own });
+  // Or strangers could fill the disk with it.
+  expect(lines.filter((line) => !line.includes("Server listening"))).toEqual([]);
 });
 
 test("a request has a minute to arrive", () => {

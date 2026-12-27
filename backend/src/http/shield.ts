@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest, FastifyServerOptions } from "fastify";
+import { LogController, type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { addressForm } from "../auth/limits.ts";
 import type { Config } from "../config.ts";
 import type { Parts } from "../parts.ts";
@@ -11,7 +11,7 @@ declare module "fastify" {
   }
 }
 
-/** What the log writes. Never the address that was called: it can hold the token of a link. Only main.ts turns the log on. */
+/** What the log writes of a request that failed. Never the address that was called: it can hold the token of a link. Only main.ts turns the log on. */
 export const LOGGER = {
   // A request that Fastify itself refuses has no address yet.
   serializers: { req: ({ method, address, ip, routeOptions }: FastifyRequest) => ({ method, address: address ?? ip, route: routeOptions.url }) },
@@ -46,12 +46,14 @@ const headersOf = ({ https }: Config): Record<string, string> => ({
   ...(https && { "strict-transport-security": "max-age=31536000" }),
 });
 
-/** What Fastify needs at its start: a time limit, and the answers no hook runs for. */
+/** What Fastify needs at its start: a time limit, no log line for each request, and the answers no hook runs for. */
 export function shieldOptions(config: Config): FastifyServerOptions {
   const headers = headersOf(config);
   return {
     // For receiving a request, not for the answer.
     requestTimeout: 60_000,
+    // Strangers could fill the disk with them.
+    logController: new LogController({ disableRequestLogging: true }),
     // An address it cannot read, such as /%.
     frameworkErrors: (error, _request, reply: FastifyReply) => void reply.headers(headers).code(error.statusCode ?? 400).send({ error: "invalid" }),
     // No HTTP at all, or it took too long.
@@ -68,7 +70,7 @@ export function shieldOptions(config: Config): FastifyServerOptions {
 }
 
 /** Headers on every answer, and which Host, Origin and address may call. Before the gate, so nothing reads a session for a request from elsewhere. It adds no route: the gate would not see it. */
-export function shield(app: FastifyInstance, { config }: Parts) {
+export function shield(app: FastifyInstance, { config, steady }: Parts) {
   const { publicUrl, https, trustedProxy } = config;
   const headers = headersOf(config);
   const hosts = publicUrl && [new URL(publicUrl).host, `${new URL(publicUrl).hostname}:${https ? 443 : 80}`];
@@ -76,6 +78,7 @@ export function shield(app: FastifyInstance, { config }: Parts) {
   /** Only the last one is from our proxy, the ones before it anyone can send. */
   const forwarded = ({ headers }: FastifyRequest) => addressForm(String(headers["x-forwarded-for"] ?? "").split(",").at(-1)!);
   let toldMissing = false;
+  let toldRefused = -Infinity;
 
   app.decorateRequest("address", {
     getter() {
@@ -96,7 +99,10 @@ export function shield(app: FastifyInstance, { config }: Parts) {
     const from = addressForm(request.ip ?? "");
     if (trustedProxy) {
       if (from !== trustedProxy) {
-        request.log.warn(`Refused ${from}: only TRUSTED_PROXY may connect. If this is your proxy, set TRUSTED_PROXY to this address.`);
+        if (steady() - toldRefused >= 60_000) {
+          toldRefused = steady();
+          request.log.warn(`Refused ${from}: only TRUSTED_PROXY may connect. If this is your proxy, set TRUSTED_PROXY to this address.`);
+        }
         refuse();
       }
       if (!toldMissing && !forwarded(request)) {

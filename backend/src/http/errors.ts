@@ -32,7 +32,9 @@ export function errors(app: FastifyInstance) {
     if (error instanceof Refusal) return reply.code(STATUS[error.code]).send({ error: error.code, waitFor: error.waitFor });
     const status = error?.statusCode ?? 500;
     if (status >= 400 && status < 500 && error?.code?.startsWith("FST_")) return reply.code(status).send({ error: "invalid" });
-    request.log.error(error);
+    // The body never came whole. No error of ours, and strangers could fill the disk with it.
+    if (error && error === request.raw.errored) return reply.code(400).send({ error: "invalid" });
+    request.log.error({ err: error, req: request });
     return reply.code(500).send({ error: "Something went wrong" });
   });
 }
