@@ -1,7 +1,7 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { isBanTime } from "../banTime";
-import { checkAnnounce, plain, type PlannedAction } from "../countdown";
+import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
 import { isPlayerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
@@ -11,7 +11,7 @@ import type { By, Deed } from "./activity";
 import { ConfirmError } from "./confirm";
 import { isBotToken, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
-import type { JoinPage } from "./joinPage";
+import { MAX_NOTE, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { changedParts, createActivity } from "./sampleActivity";
@@ -316,6 +316,7 @@ export function createSample(changed = () => {}) {
     const server = servers.find((s) => s.id === invite?.server);
     if (!invite || !server) return { status: "expired" };
     if (invite.used) return { status: "used" };
+    if (!takesRequests(discord.read(), discord.of(server.id))) return { status: "expired" };
     invite.until ||= Date.now() + INVITE;
     const expiresIn = invite.until - Date.now();
     return expiresIn > 0 ? { status: "open", server: server.name, accent: server.accent, discord: invite.discord, expiresIn, page: { ...joinPage(server.id), look: publicLook(joinPage(server.id).look) } } : { status: "expired" };
@@ -1016,6 +1017,8 @@ export function createSample(changed = () => {}) {
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
       countdowns.saveAnnounce(id, texts);
       pages.save(id, checked, before);
+      // A link belongs to someone in the Discord server it came from.
+      if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
@@ -1168,6 +1171,7 @@ export function createSample(changed = () => {}) {
     },
     async requestJoin(token, name, note) {
       realName(name);
+      if (typeof note !== "string") throw new Error("A note is text");
       await wait(500);
       const invite = readInvite(token);
       if (invite.status !== "open") return invite.status;
@@ -1177,7 +1181,7 @@ export function createSample(changed = () => {}) {
       open.used = true;
       // One open request per Discord user, the newest counts.
       const others = requests.filter((r) => r.discord !== open.discord);
-      change(open.server, { requests: [{ id: `r${Date.now()}`, name, discord: open.discord, at: Date.now(), note: (joinPage(open.server).askNote && note) || undefined }, ...others] });
+      change(open.server, { requests: [{ id: `r${Date.now()}`, name, discord: open.discord, at: Date.now(), note: (joinPage(open.server).askNote && plainLines(note, MAX_NOTE)) || undefined }, ...others] });
       return "sent";
     },
   };

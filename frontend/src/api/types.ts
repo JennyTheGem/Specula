@@ -258,7 +258,7 @@ export type Api = {
   status(id: string): Promise<PublicStatus | null>;
   /** For everyone who can see the server, with the players on it. For the rest as status. */
   map(id: string): Promise<PublicMap | null>;
-  /** These two need no session, the token is the key. Looking at an invite does not use it up. */
+  /** These two need no session, the token is the key. Looking at an invite does not use it up. It counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
   invite(token: string): Promise<Invite>;
   requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "expired" | "used">;
 };

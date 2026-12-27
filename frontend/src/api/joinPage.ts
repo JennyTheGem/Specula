@@ -3,6 +3,8 @@ import { checkTexts, type PageTexts } from "./pageTexts";
 
 /** The texts of the whitelist page and their most characters. */
 export const JOIN_TEXTS = { heading: 60, intro: 300, question: 120, button: 30, sent: 300 } as const;
+/** Of the note a player writes. */
+export const MAX_NOTE = 200;
 export type JoinText = keyof typeof JOIN_TEXTS;
 export type JoinPage = { look: PageLook; askNote: boolean; texts: PageTexts<JoinText> };
 

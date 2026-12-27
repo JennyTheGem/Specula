@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "r
 import { useTranslation } from "react-i18next";
 
 import type { Api, Invite } from "../api";
-import { fillText, type JoinText } from "../api/joinPage";
+import { fillText, MAX_NOTE, type JoinText } from "../api/joinPage";
 import { isPlayerName } from "../playerName";
 import Alert from "./beyond/primitives/alert";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -108,7 +108,7 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
       </Field>
       {page.askNote && (
         <Field label={own("question") ?? t("join.note")} hint={own("question") ? t("joinPage.optional") : t("join.noteHint")}>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} minRows={3} maxRows={6} remainingLabel={(count) => t("join.remaining", { count })} />
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE} minRows={3} maxRows={6} remainingLabel={(count) => t("join.remaining", { count })} />
         </Field>
       )}
       <Button type={preview ? "button" : "submit"} tone="solid" size="lg" fullWidth status={busy ? "loading" : "idle"}>

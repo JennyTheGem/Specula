@@ -21,12 +21,15 @@ const MAX_STEPS = 20;
 // From here on the chat only counts.
 export const LAST = 3;
 
-/** One line of plain text. */
-export const plain = (text: string, max: number) =>
-  Array.from(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim())
+const cut = (text: string, max: number) =>
+  Array.from(text.trim().slice(0, 2 * max))
     .slice(0, max)
     .join("")
     .trimEnd();
+/** One line of plain text. */
+export const plain = (text: string, max: number) => cut(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "), max);
+/** The same, but line breaks stay. */
+export const plainLines = (text: string, max: number) => cut(text.replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/(?:(?!\n)\p{Cc})+/gu, " "), max);
 
 export const isWait = (seconds: number) => Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_WAIT;
 
