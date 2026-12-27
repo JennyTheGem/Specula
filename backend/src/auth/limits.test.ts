@@ -41,8 +41,8 @@ test("an address has 5 free, then the wait doubles up to 5 minutes", () => {
 test("an account has 10 free, then the wait doubles up to 30 s, the same for one that does not exist", () => {
   const walk = (name: (i: number) => string) => {
     const { attempt, waits } = limits();
-    // Each address is spent once, so none gets its free first try.
-    for (let i = 0; i < 20; i++) attempt(from(v4(i), "someone-else"));
+    // Each address has three wrong ones, so none goes by its own last one.
+    for (let i = 0; i < 60; i++) attempt(from(v4(i % 20), `else${i}`));
     return waits((i) => from(v4(i), name(i)), 17);
   };
   const real = walk(() => "owner");
@@ -51,7 +51,7 @@ test("an account has 10 free, then the wait doubles up to 30 s, the same for one
   expect(walk((i) => (i % 2 ? "Owner" : "OWNER"))).toEqual(real);
 });
 
-test("while an account waits, an address without a wrong try in 24 hours still gets its first one, and a known browser too", () => {
+test("while an account waits, an address with fewer than 3 wrong ones in 24 hours goes by its own last one, and a known browser never waits for it", () => {
   const { attempt, pass } = limits();
   for (let i = 0; i < 40; i++) attempt(from(v4(i)));
   expect(attempt(from(v4(0)))).toBe(30_000);
@@ -64,10 +64,40 @@ test("while an account waits, an address without a wrong try in 24 hours still g
   expect(attempt(from("203.0.113.2"))).toBe("wrong");
   expect(attempt(from("203.0.113.2"))).toBe(30_000);
   pass(24 * HOUR - 1);
+  // Its third one, and from then on it waits for everyone's.
+  for (let i = 0; i < 2; i++) {
+    expect(attempt(from("203.0.113.2"))).toBe("wrong");
+    pass(30 * SECOND);
+  }
   for (let i = 100; i < 111; i++) attempt(from(v4(i)));
   expect(attempt(from("203.0.113.2"))).toBe(30_000);
-  pass(1);
+  pass(24 * HOUR);
+  for (let i = 200; i < 211; i++) attempt(from(v4(i)));
   expect(attempt(from("203.0.113.2"))).toBe("wrong");
+});
+
+test("strangers who go on without end do not keep out someone who mistypes twice", () => {
+  const { attempt, pass } = limits();
+  let stranger = 0;
+  const next = () => attempt(from(v4(stranger++)));
+  for (let i = 0; i < 40; i++) next();
+  const me = from("203.0.113.1");
+  for (const typed of ["wrong", "wrong", "finished"] as const) {
+    expect(attempt(me, typed)).toBe(typed);
+    if (typed === "finished") break;
+    expect(attempt(me)).toBe(30_000);
+    pass(20 * SECOND);
+    expect(next()).toBe("wrong");
+    pass(10 * SECOND);
+  }
+});
+
+test("a wrong one for another name makes nobody wait longer than the account does", () => {
+  const { attempt, pass } = limits();
+  for (let i = 0; i < 40; i++) attempt(from(v4(i)));
+  pass(HOUR);
+  expect(attempt(from("203.0.113.1", "me"))).toBe("wrong");
+  expect(attempt(from("203.0.113.1"))).toBe("wrong");
 });
 
 test("IPv6 counts per /64, and per /48 with 50 free", () => {
@@ -192,7 +222,7 @@ test("a counter is forgotten 24 hours after its last wrong try", () => {
   expect(attempt(from("192.0.2.1", "b"))).toBe(1000);
 });
 
-test("at most 10,000 are kept, and the one tried longest ago goes first", () => {
+test("at most 10,000 of a kind are kept, and the one tried longest ago goes first", () => {
   const { attempt, pass } = limits();
   const spent = (session: string) => {
     for (let i = 0; i < 5; i++) attempt({ session });
@@ -207,6 +237,13 @@ test("at most 10,000 are kept, and the one tried longest ago goes first", () => 
   expect(attempt({ session: "used" })).toBe(2000);
   // Gone, so it has all its free ones again.
   for (let i = 0; i < 5; i++) expect(attempt({ session: "old" })).toBe("wrong");
+});
+
+test("invented names push out no address, or it would count as fresh again", () => {
+  const { attempt } = limits();
+  for (let i = 0; i < 5; i++) attempt(from("192.0.2.1", `name${i}`));
+  for (let i = 0; i < MOST; i++) expect(attempt(from(v4(i % 2500), `invented${i}`))).toBe("wrong");
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
 });
 
 test("a long name does not stay in memory", () => {

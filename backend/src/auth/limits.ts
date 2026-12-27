@@ -20,13 +20,15 @@ export type Limits = {
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-/** How many counters are kept. */
+/** How many counters of each kind are kept. */
 export const MOST = 10_000;
 /** A try whose done never came counts as wrong and holds up the next one only this long. */
 export const LOST = MINUTE;
 const FORGOTTEN = 24 * 60 * MINUTE;
 /** So many wrong ones in a row end a session. */
 const LAST = 20;
+/** With fewer wrong ones than this an address waits for an account at most from its own last one. */
+const FEW = 3;
 
 /** How many wrong ones are free. After them the wait starts at a second and doubles up to longest. */
 type Rule = { free: number; longest: number };
@@ -42,10 +44,10 @@ const shortOf = (name: string) => Buffer.from(name.slice(0, 100).toLowerCase()).
 
 /** Counts in memory. steady is the monotonic clock. */
 export function createLimits(steady: Clock): Limits {
-  // The one whose last try is oldest comes first.
-  const counters = new Map<string, Counter>();
+  // The one whose last try is oldest comes first. Each kind on its own, or invented names push out the addresses, which then count as fresh.
+  const kept = { session: new Map<string, Counter>(), browser: new Map<string, Counter>(), address: new Map<string, Counter>(), net: new Map<string, Counter>(), name: new Map<string, Counter>() };
 
-  const find = (key: string, now: number): Counter => {
+  const find = (counters: Map<string, Counter>, key: string, now: number): Counter => {
     const found = counters.get(key);
     return found && now - found.last < FORGOTTEN ? found : { wrong: 0, last: -Infinity, running: null };
   };
@@ -56,37 +58,34 @@ export function createLimits(steady: Clock): Limits {
     begin(who) {
       const now = steady();
       // The first one is whoever tries, one at a time.
-      const rules: [key: string, rule: Rule][] = [];
-      if ("session" in who) rules.push([`session ${who.session}`, ONE]);
-      else if (who.knownBrowser !== null) rules.push([`browser ${who.knownBrowser}`, ONE]);
+      const rules: [counters: Map<string, Counter>, key: string, rule: Rule][] = [];
+      if ("session" in who) rules.push([kept.session, who.session, ONE]);
+      else if (who.knownBrowser !== null) rules.push([kept.browser, who.knownBrowser, ONE]);
       else {
         const { one, net } = placesOf(who.address);
-        rules.push([`one ${one}`, ONE], [`name ${shortOf(who.name)}`, ACCOUNT]);
-        if (net) rules.push([`net ${net}`, NET]);
+        rules.push([kept.address, one, ONE], [kept.name, shortOf(who.name), ACCOUNT]);
+        if (net) rules.push([kept.net, net, NET]);
       }
-      const used = rules.map(([key, rule]) => ({ key, rule, counter: find(key, now) }));
+      const used = rules.map(([counters, key, rule]) => ({ counters, key, rule, counter: find(counters, key, now) }));
       const [{ counter: own }] = used;
 
       if (own.running && now - own.running.since < LOST) return { waitFor: SECOND };
-      // Else a stranger who knows a name could keep everyone with that name out.
-      const fresh = own.wrong === 0;
-      const waitFor = Math.max(...used.map(({ rule, counter }) => (rule === ACCOUNT && fresh ? 0 : waitOf(counter, rule, now))));
+      // Else strangers who know a name and never stop could keep everyone with that name out.
+      const latest = own.wrong < FEW ? own.last : Infinity;
+      const waitFor = Math.max(...used.map(({ rule, counter }) => waitOf(rule === ACCOUNT ? { ...counter, last: Math.min(counter.last, latest) } : counter, rule, now)));
       if (waitFor > 0) return { waitFor: Math.ceil(waitFor) };
 
       const mine = { since: now };
-      const before = used.map(({ key, counter }) => {
+      const before = used.map(({ counters, key, counter }) => {
         const { last } = counter;
         counter.wrong++;
         counter.last = now;
         counters.delete(key);
         counters.set(key, counter);
+        if (counters.size > MOST) counters.delete(counters.keys().next().value!);
         return last;
       });
       own.running = mine;
-      for (const key of counters.keys()) {
-        if (counters.size <= MOST) break;
-        counters.delete(key);
-      }
 
       let open = true;
       return {
@@ -100,7 +99,7 @@ export function createLimits(steady: Clock): Limits {
             for (const { counter } of used) counter.last = steady();
             return { over: "session" in who && own.wrong >= LAST };
           }
-          used.forEach(({ key, rule, counter }, i) => {
+          used.forEach(({ counters, key, rule, counter }, i) => {
             counter.wrong = Math.max(0, counter.wrong - 1);
             if (counter.last === now) counter.last = before[i];
             // An address keeps its own, or a right sign in would buy more tries for another name.
