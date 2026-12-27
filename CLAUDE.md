@@ -67,7 +67,7 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - Every answer is `no-store` unless its route sets another `cache-control`.
 - A new route says who may call it: `config: { access }`, the values are `RouteAccess` in `backend/src/auth/gate.ts`. Without it the start stops. A route of one server has `:server` in its address and `{ right }` as access. It also gets its line in `LINES` of `gate.test.ts`, and a body gets a schema with `additionalProperties: false`.
 - `request.me` is who asked when the call came, good for reading only. A change runs in `sessions.change`, calls `askAgain(parts, request)` first and reads its target there too, after everything slow. A dangerous one passes `{ confirmed: true }`, one that needs the password every time goes through `withPassword` (`signIn.ts`). To refuse, throw a `Refusal`: it undoes the change.
-- A session ends only through `end` in `sessions.change`, so that `onEnd` closes what it has open. The log entry goes into the same change.
+- A session ends only through `end` in `sessions.change`, so that `onEnd` closes what it has open. The log entry goes into the same change (`parts.log.add`). It keeps only what `FIELDS` in `backend/src/activity.ts` names for its kind.
 - What is stored encrypted goes through `parts.secrets` into the table `secrets` and nowhere else.
 - Tests get a filled app and a browser with cookies from `testAccounts.ts`.
 

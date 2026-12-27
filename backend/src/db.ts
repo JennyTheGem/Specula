@@ -71,6 +71,23 @@ const migrations = [
     sealed BLOB NOT NULL
   ) STRICT;
   `,
+  // Who did what, see activity.ts. account is null when nobody signed in did it, name then holds the word for it. Names are text and stay when the account or the server goes.
+  // AUTOINCREMENT: a page asks for what is older than an id, so none may come back.
+  `
+  CREATE TABLE activity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    account TEXT,
+    name TEXT NOT NULL,
+    server TEXT,
+    serverName TEXT,
+    details TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX activityByTime ON activity (at);
+  CREATE INDEX activityByPerson ON activity (name);
+  CREATE INDEX activityByServer ON activity (server) WHERE server IS NOT NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
