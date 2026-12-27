@@ -1,0 +1,240 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { expect, test } from "vitest";
+import { addressForm, createLimits, LOST, MOST, type Outcome, type Who } from "./limits.ts";
+
+const SECOND = 1000;
+const HOUR = 3_600_000;
+
+/** Limits on a clock that stands still until the test moves it. */
+function limits() {
+  let now = 5000;
+  const { begin } = createLimits(() => now);
+  /** Its wait when it is not let in, else how it ended. */
+  const attempt = (who: Who, outcome: Outcome = "wrong") => {
+    const tried = begin(who);
+    if (!tried.done) return tried.waitFor;
+    return tried.done(outcome).over ? "over" : outcome;
+  };
+  /** The waits after each of so many wrong ones, each taken as soon as it may be. */
+  const waits = (who: (i: number) => Who, count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      expect(attempt(who(i))).toBe("wrong");
+      const next = begin(who(i + 1));
+      if (next.done) next.done("none");
+      else now += next.waitFor - 1;
+      if (!next.done) expect(attempt(who(i + 1)), "a ms too early").toBe(1);
+      now += next.done ? 0 : 1;
+      return next.waitFor;
+    });
+  return { begin, attempt, waits, pass: (ms: number) => void (now += ms) };
+}
+const from = (address: string, name = "owner", knownBrowser: string | null = null): Who => ({ address, name, knownBrowser });
+const v4 = (i: number) => `198.51.${100 + (i >> 8)}.${i & 255}`;
+const doubling = (count: number, longest: number) => Array.from({ length: count }, (_, i) => Math.min(SECOND * 2 ** i, longest));
+
+test("an address has 5 free, then the wait doubles up to 5 minutes", () => {
+  // A new name each time, so only the address counts.
+  expect(limits().waits((i) => from("192.0.2.1", `name${i}`), 16)).toEqual([0, 0, 0, 0, ...doubling(12, 300 * SECOND)]);
+});
+
+test("an account has 10 free, then the wait doubles up to 30 s, the same for one that does not exist", () => {
+  const walk = (name: (i: number) => string) => {
+    const { attempt, waits } = limits();
+    // Each address is spent once, so none gets its free first try.
+    for (let i = 0; i < 20; i++) attempt(from(v4(i), "someone-else"));
+    return waits((i) => from(v4(i), name(i)), 17);
+  };
+  const real = walk(() => "owner");
+  expect(real).toEqual([...Array(9).fill(0), 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000]);
+  expect(walk(() => "nobody-here")).toEqual(real);
+  expect(walk((i) => (i % 2 ? "Owner" : "OWNER"))).toEqual(real);
+});
+
+test("while an account waits, an address without a wrong try in 24 hours still gets its first one, and a known browser too", () => {
+  const { attempt, pass } = limits();
+  for (let i = 0; i < 40; i++) attempt(from(v4(i)));
+  expect(attempt(from(v4(0)))).toBe(30_000);
+  expect(attempt(from("203.0.113.1"))).toBe("wrong");
+  expect(attempt(from("203.0.113.1"))).toBe(30_000);
+  expect(attempt(from("203.0.113.1", "owner", "phone"), "finished")).toBe("finished");
+  // What was right leaves the address as fresh as it was.
+  expect(attempt(from("203.0.113.2"), "right")).toBe("right");
+  expect(attempt(from("203.0.113.2"), "none")).toBe("none");
+  expect(attempt(from("203.0.113.2"))).toBe("wrong");
+  expect(attempt(from("203.0.113.2"))).toBe(30_000);
+  pass(24 * HOUR - 1);
+  for (let i = 100; i < 111; i++) attempt(from(v4(i)));
+  expect(attempt(from("203.0.113.2"))).toBe(30_000);
+  pass(1);
+  expect(attempt(from("203.0.113.2"))).toBe("wrong");
+});
+
+test("IPv6 counts per /64, and per /48 with 50 free", () => {
+  const { attempt, waits } = limits();
+  // One /64, another address each time.
+  expect(waits((i) => from(`2001:db8:1:1::${i + 1}`, `name${i}`), 7).slice(3)).toEqual([0, 1000, 2000, 4000]);
+  const many = limits();
+  expect(many.waits((i) => from(`2001:db8:2:${i.toString(16)}::1`, `name${i}`), 60)).toEqual([...Array(49).fill(0), ...doubling(11, 300 * SECOND)]);
+  // Neither another /48, nor IPv4, nor a known browser waits for it.
+  many.attempt(from("2001:db8:2:ffff::1"));
+  expect(many.attempt(from("2001:db8:2:fffe::1"))).toBeGreaterThan(1000);
+  for (const who of [from("2001:db8:3::1"), from("192.0.2.1"), from("2001:db8:2:fffe::1", "owner", "phone")]) expect(many.attempt(who, "finished")).toBe("finished");
+  expect(attempt(from("::ffff:192.0.2.9"))).toBe("wrong");
+});
+
+test("one address in several forms is one", () => {
+  const { attempt } = limits();
+  for (const form of ["192.0.2.1", "::ffff:192.0.2.1", "::ffff:c000:201", "::FFFF:192.0.2.1%eth0", "0:0:0:0:0:ffff:192.0.2.1"]) expect(attempt(from(form, form))).toBe("wrong");
+  expect(attempt(from("192.0.2.1", "another"))).toBe(1000);
+  expect(attempt(from("::ffff:192.0.2.2", "another"))).toBe("wrong");
+});
+
+test("50 at once: one is let in for each address, browser and session, and it is counted before it ends", () => {
+  for (const who of [from("192.0.2.1"), from("192.0.2.1", "owner", "phone"), { session: "s1" }]) {
+    const { begin } = limits();
+    const tries = Array.from({ length: 50 }, () => begin(who));
+    expect(tries.filter((one) => one.done)).toHaveLength(1);
+    expect(tries.slice(1).every((one) => one.waitFor === 1000)).toBe(true);
+  }
+  // From many addresses the account counts them all, before a single one ended. Each still has its first one.
+  const { begin, attempt } = limits();
+  for (let i = 0; i < 30; i++) attempt(from(v4(i), "someone-else"));
+  expect(Array.from({ length: 30 }, (_, i) => begin(from(v4(i)))).filter((one) => one.done)).toHaveLength(10);
+});
+
+test("a right password takes its own try back, and nothing else", () => {
+  const { attempt, pass } = limits();
+  for (let i = 0; i < 5; i++) attempt(from("192.0.2.1", `name${i}`));
+  pass(1000);
+  // The own account in between buys the address nothing, and costs it nothing.
+  for (let i = 0; i < 3; i++) expect(attempt(from("192.0.2.1", "mine"), "finished")).toBe("finished");
+  expect(attempt(from("192.0.2.1"))).toBe("wrong");
+  expect(attempt(from("192.0.2.1", "mine"), "finished")).toBe(2000);
+});
+
+test("only a finished sign in clears the account, one from a known browser clears that browser", () => {
+  const { attempt } = limits();
+  const spend = () => {
+    for (let i = 0; i < 10; i++) attempt(from(v4(i)));
+  };
+  spend();
+  const waiting = from(v4(0));
+  attempt(from("203.0.113.1"), "right");
+  expect(attempt(waiting)).toBe(1000);
+  attempt(from("203.0.113.1", "owner", "phone"), "finished");
+  expect(attempt(waiting)).toBe(1000);
+  attempt(from("203.0.113.1"), "finished");
+  expect(attempt(waiting)).toBe("wrong");
+
+  for (let i = 0; i < 4; i++) attempt(from("203.0.113.9", "owner", "phone"));
+  attempt(from("203.0.113.9", "owner", "phone"), "finished");
+  for (let i = 0; i < 5; i++) expect(attempt(from("203.0.113.9", "owner", "phone"))).toBe("wrong");
+  expect(attempt(from("203.0.113.9", "owner", "phone"))).toBe(1000);
+  expect(attempt(from("203.0.113.9", "owner", "tablet"))).toBe("wrong");
+});
+
+test("a session waits alone and is over after 20 wrong ones in a row", () => {
+  const { attempt, waits, pass } = limits();
+  const session = { session: "s1" };
+  expect(waits(() => session, 19).slice(3, 7)).toEqual([0, 1000, 2000, 4000]);
+  expect(attempt({ session: "s2" })).toBe("wrong");
+  expect(attempt(from("192.0.2.1"))).toBe("wrong");
+  expect(attempt(session)).toBe("over");
+  // In a row: one that was right starts again.
+  for (let i = 0; i < 19; i++, pass(300 * SECOND)) expect(attempt({ session: "s3" })).toBe("wrong");
+  expect(attempt({ session: "s3" }, "finished")).toBe("finished");
+  for (let i = 0; i < 19; i++, pass(300 * SECOND)) expect(attempt({ session: "s3" })).toBe("wrong");
+  expect(attempt({ session: "s3" })).toBe("over");
+});
+
+test("a try that never ends counts as wrong, and holds its address up for a minute only", () => {
+  const { begin, attempt, pass } = limits();
+  const lost = begin(from("192.0.2.1"));
+  pass(LOST - 1);
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
+  pass(1);
+  const second = begin(from("192.0.2.1"));
+  // The late end of the first does not let a third one in beside the second.
+  lost.done!("wrong");
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
+  second.done!("wrong");
+  for (let i = 0; i < 3; i++) expect(attempt(from("192.0.2.1"))).toBe("wrong");
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
+});
+
+test("done counts once", () => {
+  const { begin, attempt } = limits();
+  for (let i = 0; i < 4; i++) attempt(from("192.0.2.1", `name${i}`));
+  const { done } = begin(from("192.0.2.1"));
+  done!("wrong");
+  done!("finished");
+  done!("right");
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
+});
+
+test("the wait starts with the answer, however long scrypt took", () => {
+  const { begin, attempt, pass } = limits();
+  for (let i = 0; i < 4; i++) attempt(from("192.0.2.1", `name${i}`));
+  const { done } = begin(from("192.0.2.1"));
+  pass(20 * SECOND);
+  done!("wrong");
+  expect(attempt(from("192.0.2.1"))).toBe(1000);
+});
+
+test("a counter is forgotten 24 hours after its last wrong try", () => {
+  const { attempt, pass } = limits();
+  for (let i = 0; i < 9; i++, pass(300 * SECOND)) attempt(from("192.0.2.1", `name${i}`));
+  pass(24 * HOUR - 300 * SECOND - 1);
+  expect(attempt(from("192.0.2.1", "a"), "right")).toBe("right");
+  pass(1);
+  for (let i = 0; i < 5; i++) expect(attempt(from("192.0.2.1", `again${i}`))).toBe("wrong");
+  expect(attempt(from("192.0.2.1", "b"))).toBe(1000);
+});
+
+test("at most 10,000 are kept, and the one tried longest ago goes first", () => {
+  const { attempt, pass } = limits();
+  const spent = (session: string) => {
+    for (let i = 0; i < 5; i++) attempt({ session });
+  };
+  spent("old");
+  spent("used");
+  for (let i = 0; i < MOST - 2; i++) attempt({ session: `s${i}` });
+  expect([attempt({ session: "old" }), attempt({ session: "used" })]).toEqual([1000, 1000]);
+  pass(1000);
+  attempt({ session: "used" });
+  for (const session of ["one more", "and another"]) attempt({ session });
+  expect(attempt({ session: "used" })).toBe(2000);
+  // Gone, so it has all its free ones again.
+  for (let i = 0; i < 5; i++) expect(attempt({ session: "old" })).toBe("wrong");
+});
+
+test("a long name does not stay in memory", () => {
+  setFlagsFromString("--expose-gc");
+  const collect = runInNewContext("gc") as () => void;
+  const used = () => (collect(), process.memoryUsage().heapUsed);
+  const { attempt } = limits();
+  const before = used();
+  for (let i = 0; i < 500; i++) attempt(from(v4(i), `${i}-`.padEnd(60_000, "ab")));
+  // They would be 30 MB.
+  expect(used() - before).toBeLessThan(5_000_000);
+  // Used until here, else nothing of it is left to measure.
+  expect(attempt(from(v4(499), "499-".padEnd(60_000, "ab")))).toBe("wrong");
+});
+
+test.each([
+  ["192.0.2.4", "192.0.2.4"],
+  ["::ffff:192.0.2.4", "192.0.2.4"],
+  ["::ffff:c000:204", "192.0.2.4"],
+  ["::ffff:198.51.100.8", "198.51.100.8"],
+  [" 192.0.2.4 ", "192.0.2.4"],
+  ["2001:db8::1%eth0", "2001:db8::1"],
+  ["2001:DB8:0:0:0:0:0:1", "2001:db8::1"],
+  ["::", "::"],
+  ["", ""],
+  ["evil", ""],
+  ["203.0.113.9:80", ""],
+  ["[::1]", ""],
+  ["192.0.2.4/24", ""],
+  ["192.0.2.04", ""],
+])("the form of %s is %s", (address, form) => expect(addressForm(address)).toBe(form));
