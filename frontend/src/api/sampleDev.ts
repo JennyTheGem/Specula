@@ -5,7 +5,7 @@ import type { Api, Server, Session } from "./types";
 
 export type Look = "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
-export const PUBLIC_KINDS = ["status", "statusFull", "statusOff"] as const;
+export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
 const NAMES: Record<Look, string | null> = { admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
@@ -134,9 +134,14 @@ export function createSampleDev() {
     },
     /** Sets a server's public pages for one state and says where to look. */
     publicPage(kind: PublicKind, server: string) {
+      if (kind.startsWith("map")) {
+        sample.hands.setPages(server, { map: { public: kind === "map" || kind === "mapNoPlayers", players: kind === "map" } });
+        return `/map/${server}`;
+      }
       const full = kind === "statusFull";
       sample.hands.setPages(server, {
         status: { ...DEFAULT_STATUS_PAGE, public: kind !== "statusOff", ...(full && { parts: ALL_PARTS, discord: "https://discord.gg/example" }) },
+        map: { public: full, players: full },
       });
       return `/status/${server}`;
     },

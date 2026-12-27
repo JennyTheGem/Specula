@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DEFAULT_JOIN_PAGE } from "./joinPage";
+import { DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createSample } from "./sample";
 import { createSampleDev } from "./sampleDev";
@@ -104,7 +105,7 @@ test("each page has its own file: saving one leaves the other's alone, and stran
 test("a server that is removed and a new setup leave no page and no file", async () => {
   const { api, hands, save, upload } = setup();
   const background = await upload("status");
-  await save("survival", { status: { look: { form: "side", background } } });
+  await save("survival", { status: { look: { form: "side", background } }, map: { public: true } });
   hands.change("survival", { state: "offline" });
   await api.removeServer("survival");
   expect(revoked).toEqual([background.url]);
@@ -112,7 +113,46 @@ test("a server that is removed and a new setup leave no page and no file", async
   await settle(api.finishSetup({ user: "admin", password: "", discordToken: "", server: { name: "Survival", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(hands.servers()[0].id).toBe("survival");
   expect(await api.status("survival")).toBeNull();
-  expect((await api.settings("survival")).status).toEqual(DEFAULT_STATUS_PAGE);
+  expect(await api.settings("survival")).toMatchObject({ status: DEFAULT_STATUS_PAGE, map: DEFAULT_MAP_PAGE });
+});
+
+test("the map is for people who can see the server, until it is public", async () => {
+  const { api, save } = setup();
+  as("jonas");
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival&players", member: true });
+  // jonas has no role there, so for him it is like a server that does not exist.
+  for (const id of ["creative", "no-such-server"]) expect(await api.map(id)).toBeNull();
+  as("");
+  expect(await api.map("survival")).toBeNull();
+  as("admin");
+  expect(await api.map("no-such-server")).toBeNull();
+  await save("survival", { map: { public: true } });
+  as("");
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival", member: false });
+});
+
+test("strangers see players on a map only when that is switched on, on both pages", async () => {
+  const { api, save } = setup();
+  expect(await api.status("survival")).not.toHaveProperty("mapPage");
+  await save("survival", { map: { public: true } });
+  // The link to the map is one switch, the map on the status page another.
+  expect(await api.status("survival")).toMatchObject({ mapPage: true });
+  expect(await api.status("survival")).not.toHaveProperty("map");
+  await save("survival", { status: { parts: all(true) } });
+  as("");
+  expect((await api.status("survival"))!.map).toBe("/sample-map.html?survival");
+  as("admin");
+  await save("survival", { map: { players: true } });
+  as("");
+  expect((await api.status("survival"))!.map).toContain("players");
+  expect((await api.map("survival"))!.map).toContain("players");
+});
+
+test("only admins save the map page, and only real switches", async () => {
+  const { save } = setup();
+  for (const map of [{ public: "yes" }, { players: null }]) expect(await save("survival", { map: map as never })).toBeInstanceOf(Error);
+  as("mira");
+  expect(await save("survival", { map: { public: true } })).toBeInstanceOf(Error);
 });
 
 test("each dev button shows the state it names", async () => {
@@ -122,6 +162,15 @@ test("each dev button shows the state it names", async () => {
     return api.status("creative");
   };
   expect(await status("status")).not.toHaveProperty("join");
-  expect(await status("statusFull")).toMatchObject({ map: null, join: { discord: "https://discord.gg/example" } });
+  expect(await status("statusFull")).toMatchObject({ map: null, mapPage: true, join: { discord: "https://discord.gg/example" } });
   expect(await status("statusOff")).toBeNull();
+
+  const map = (kind: "map" | "mapNoPlayers" | "mapPrivate") => {
+    expect(dev.publicPage(kind, "survival")).toBe("/map/survival");
+    dev.lookAs("signedOut");
+    return api.map("survival");
+  };
+  expect((await map("map"))!.map).toContain("players");
+  expect((await map("mapNoPlayers"))!.map).not.toContain("players");
+  expect(await map("mapPrivate")).toBeNull();
 });

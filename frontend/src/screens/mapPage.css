@@ -1,0 +1,50 @@
+/* The map fills the window under one bar. */
+.mapPage {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  block-size: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--glass);
+}
+
+.mapPage > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-block-size: 3.25rem;
+  padding-inline: var(--padding-md);
+  border-block-end: 1px solid var(--surface-border);
+}
+
+.mapPage h1 {
+  overflow: hidden;
+  min-inline-size: 0;
+  font-size: var(--type-bar-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapPage > main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  outline: none;
+}
+
+.mapPage > main > :not(.map, p) {
+  margin: var(--padding-lg);
+}
+
+.mapPage > main > p {
+  margin: auto;
+  padding: var(--padding-lg);
+  text-align: center;
+}
+
+.mapPage .map {
+  flex: 1;
+  aspect-ratio: auto;
+}

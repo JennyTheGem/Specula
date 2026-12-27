@@ -306,7 +306,7 @@
     "title": "World map",
     "hint": "Drag to look around",
     "off": "Shows once the server runs",
-    "open": "Open the map in a new tab",
+    "open": "Open the full map",
     "frame": "Map of {{name}}"
   },
   "menu": {
@@ -469,7 +469,11 @@
     "publicPage": {
       "status": "Status page",
       "statusFull": "Status page with everything",
-      "statusOff": "Status page switched off"
+      "statusOff": "Status page switched off",
+      "map": "Public map with players",
+      "mapNoPlayers": "Public map without players",
+      "mapPrivate": "Private map, signed out",
+      "mapMember": "Map, signed in"
     }
   },
   "countdown": {
@@ -679,7 +683,7 @@
       "address": "The address to join in Minecraft",
       "version": "The version they need to join",
       "names": "The names and faces of everyone online",
-      "map": "Your world as it looks right now",
+      "map": "Your world as it looks right now, even when the map page is not public",
       "join": "How to get on the whitelist through your Discord"
     },
     "invite": "Invite to your Discord",
@@ -689,5 +693,16 @@
     "isPublic": "Anyone can open it",
     "isOff": "Off",
     "textsHint": "Without a heading the page shows the server's name, without a text below it nothing. {server} becomes the server's name."
+  },
+  "mapPage": {
+    "title": "Map page",
+    "loading": "Loading the map",
+    "off": "The map shows once the server runs.",
+    "back": "Back to the dashboard",
+    "signInHint": "Do you have an account here? Sign in to see your servers' maps.",
+    "publicHint": "Anyone can open the map without signing in. The status page then links to it.",
+    "players": "Players on the map",
+    "playersHint": "Strangers see the names and where everyone is right now, also on the status page's map.",
+    "isPrivate": "Only people with access to this server can open it"
   }
 }

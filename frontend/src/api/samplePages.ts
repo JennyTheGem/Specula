@@ -1,12 +1,13 @@
 import { checkJoinPage, DEFAULT_JOIN_PAGE } from "./joinPage";
+import { checkMapPage, DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createUploads } from "./sampleUploads";
 import { checkStatusPage, DEFAULT_STATUS_PAGE } from "./statusPage";
 import type { PublicPageName, ServerSettings, SettingsChanges } from "./types";
 
-export type Pages = Pick<ServerSettings, "join" | "status">;
+export type Pages = Pick<ServerSettings, "join" | "status" | "map">;
 
-const FIRST: Pages = { join: DEFAULT_JOIN_PAGE, status: DEFAULT_STATUS_PAGE };
+const FIRST: Pages = { join: DEFAULT_JOIN_PAGE, status: DEFAULT_STATUS_PAGE, map: DEFAULT_MAP_PAGE };
 const WITH_FILES: PublicPageName[] = ["join", "status"];
 
 /** The public pages of each server, with their uploaded files. The caller asks for the right. */
@@ -19,11 +20,12 @@ export function createSamplePages() {
     of,
     files: (id: string) => WITH_FILES.flatMap((page) => uploads.of(`${id}/${page}`)),
     /** The pages as they would be saved. Throws when something is wrong. */
-    check(id: string, { join, status }: Pick<SettingsChanges, keyof Pages>): Partial<Pages> {
+    check(id: string, { join, status, map }: Pick<SettingsChanges, keyof Pages>): Partial<Pages> {
       const now = of(id);
       return {
         ...(join && { join: checkJoinPage({ ...now.join, ...join }, uploads.of(`${id}/join`)) }),
         ...(status && { status: checkStatusPage({ ...now.status, ...status }, uploads.of(`${id}/status`)) }),
+        ...(map && { map: checkMapPage({ ...now.map, ...map }) }),
       };
     },
     /** Lets the files in `before` go that a saved page no longer has. One that arrived since waits for the next save. */

@@ -4,6 +4,7 @@ import { checkAnnounce, type PlannedAction } from "../countdown";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import type { JoinPage } from "./joinPage";
+import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
@@ -45,7 +46,7 @@ const nightly = (now: number, count: number, size: number) => {
 };
 export const crashLines = (at = Date.now()) =>
   ["Encountered an unexpected exception", "java.lang.OutOfMemoryError: Java heap space", "This crash report has been saved to: /data/crash-reports"].map((message) => line(message, "error", "Server thread", at));
-const mapOf = (id: string) => `/sample-map.html?${id}`;
+const mapOf = (id: string) => `/sample-map.html?${id}&players`;
 
 function samples(now: number): Server[] {
   return [
@@ -678,14 +679,14 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {}, join, status }) {
+    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {}, join, status, map }) {
       const before = pages.files(id);
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
       const wrong = Object.entries({ general, game, rules, backups }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
-      const checked = pages.check(id, { join, status });
+      const checked = pages.check(id, { join, status, map });
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
@@ -759,8 +760,15 @@ export function createSample(changed = () => {}) {
     },
     async status(id) {
       const server = servers.find((s) => s.id === id);
-      const { status } = pages.of(id);
-      return server && status.public ? publicStatus(server, status) : null;
+      const { status, map } = pages.of(id);
+      return server && status.public ? publicStatus(server, status, map) : null;
+    },
+    async map(id) {
+      const server = servers.find((s) => s.id === id);
+      const page = pages.of(id).map;
+      const member = can(signedIn(), id, "answer");
+      if (!server || !(member || page.public)) return null;
+      return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page), member };
     },
     async invite(token) {
       await wait(300);

@@ -1,3 +1,4 @@
+import { strangersMap, type MapPage } from "./mapPage";
 import { checkPageLook, DEFAULT_PAGE_LOOK, publicLook, type Media, type PageLook } from "./pageLook";
 import { checkTexts, type PageTexts } from "./pageTexts";
 import type { Server } from "./types";
@@ -31,6 +32,8 @@ export type PublicStatus = {
   names?: string[];
   /** Null while there is none. */
   map?: string | null;
+  /** The map has a page of its own that is public too. */
+  mapPage?: true;
   join?: { discord: string | null };
 };
 
@@ -59,7 +62,7 @@ export function checkStatusPage(page: StatusPage, uploaded: Media[]): StatusPage
   };
 }
 
-export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage): PublicStatus {
+export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage): PublicStatus {
   const online = server.state === "online";
   return {
     name: server.name,
@@ -70,7 +73,8 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     ...(parts.address && { address: server.address }),
     ...(parts.version && { version: server.version }),
     ...(parts.join && { join: { discord: discord || null } }),
-    ...(parts.map && { map: online ? server.map : null }),
+    ...(parts.map && { map: online ? strangersMap(server, mapPage) : null }),
+    ...(mapPage.public && { mapPage: true }),
     ...(online && {
       ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
       ...(parts.since && { since: server.since }),

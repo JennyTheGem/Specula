@@ -1,0 +1,34 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import App from "../App";
+import i18n from "../i18n";
+import { showDev } from "./open";
+
+beforeEach(async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  await i18n.changeLanguage("en");
+  localStorage.setItem("specula-sample-session", "admin");
+});
+afterEach(() => {
+  cleanup();
+  showDev(false);
+  vi.unstubAllGlobals();
+});
+
+// From the dashboard on purpose: signing out there redirects, which must not win over the page asked for.
+test("the dev tools open a public page as a stranger sees it, and the dev button stays", async () => {
+  showDev(true);
+  render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
+  // Looking by role is slow enough to keep the panel from ever showing up.
+  await vi.waitFor(() => expect(document.querySelector(".devPanel")).not.toBeNull(), 10_000);
+  fireEvent.click(screen.getByRole("button", { name: "Private map, signed out" }));
+  await screen.findByRole("heading", { name: "There is no page here" }, { timeout: 5000 });
+  screen.getByRole("button", { name: "Dev tools" });
+  fireEvent.click(screen.getByRole("button", { name: "Status page with everything" }));
+  await screen.findByRole("link", { name: "Open the full map" }, { timeout: 5000 });
+  screen.getByText("Mossfox");
+}, 40_000);

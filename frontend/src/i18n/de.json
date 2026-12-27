@@ -306,7 +306,7 @@
     "title": "Weltkarte",
     "hint": "Ziehen zum Umsehen",
     "off": "Erscheint, sobald der Server läuft",
-    "open": "Karte in neuem Tab öffnen",
+    "open": "Karte groß öffnen",
     "frame": "Karte von {{name}}"
   },
   "menu": {
@@ -469,7 +469,11 @@
     "publicPage": {
       "status": "Statusseite",
       "statusFull": "Statusseite mit allem",
-      "statusOff": "Statusseite ausgeschaltet"
+      "statusOff": "Statusseite ausgeschaltet",
+      "map": "Öffentliche Karte mit Spielern",
+      "mapNoPlayers": "Öffentliche Karte ohne Spieler",
+      "mapPrivate": "Private Karte, abgemeldet",
+      "mapMember": "Karte, angemeldet"
     }
   },
   "countdown": {
@@ -679,7 +683,7 @@
       "address": "Die Adresse, mit der man in Minecraft beitritt",
       "version": "Die Version, die man zum Beitreten braucht",
       "names": "Namen und Gesichter von allen, die online sind",
-      "map": "Deine Welt, wie sie gerade aussieht",
+      "map": "Deine Welt, wie sie gerade aussieht, auch wenn die Kartenseite nicht öffentlich ist",
       "join": "Wie man über euren Discord auf die Whitelist kommt"
     },
     "invite": "Einladung zu eurem Discord",
@@ -689,5 +693,16 @@
     "isPublic": "Alle können sie öffnen",
     "isOff": "Aus",
     "textsHint": "Ohne Überschrift steht dort der Servername, ohne Text darunter nichts. {server} wird zum Namen des Servers."
+  },
+  "mapPage": {
+    "title": "Kartenseite",
+    "loading": "Karte wird geladen",
+    "off": "Die Karte erscheint, sobald der Server läuft.",
+    "back": "Zurück zum Dashboard",
+    "signInHint": "Hast du hier ein Konto? Melde dich an, um die Karten deiner Server zu sehen.",
+    "publicHint": "Alle können die Karte ohne Anmeldung öffnen. Die Statusseite verlinkt sie dann.",
+    "players": "Spieler auf der Karte",
+    "playersHint": "Fremde sehen die Namen und wo alle gerade sind, auch auf der Karte der Statusseite.",
+    "isPrivate": "Nur wer Zugriff auf diesen Server hat, kann sie öffnen"
   }
 }

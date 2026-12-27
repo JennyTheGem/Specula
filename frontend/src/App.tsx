@@ -13,6 +13,7 @@ import Accounts from "./screens/Accounts";
 import Console from "./screens/Console";
 import Join from "./screens/Join";
 import Login from "./screens/Login";
+import MapPage from "./screens/MapPage";
 import Overview from "./screens/Overview";
 import Players from "./screens/Players";
 import Servers from "./screens/Servers";
@@ -65,9 +66,11 @@ function Pages() {
 export default function App() {
   const { t, i18n } = useTranslation();
   const { accent, glass } = useLook();
-  const opened = useMatch("/servers/:id/*")?.params.id;
+  const inApp = useMatch("/servers/:id/*")?.params.id;
+  const onMap = useMatch("/map/:id")?.params.id;
+  const opened = inApp ?? onMap;
   const publicAccent = usePublicAccent((s) => s.accent);
-  const serverAccent = useStore((s) => s.servers.find((server) => server.id === opened)?.accent ?? null) ?? publicAccent;
+  const serverAccent = useStore((s) => publicAccent ?? s.servers.find((server) => server.id === opened)?.accent ?? null);
   const tokens = useMemo(() => ({ ...pageTokens(accent, serverAccent), "--see-through": String(glass) }), [accent, serverAccent, glass]);
   useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent)), [accent, serverAccent]);
   return (
@@ -77,6 +80,7 @@ export default function App() {
         <Routes>
           <Route path="/join/:token" element={<Join />} />
           <Route path="/status/:id" element={<StatusPage />} />
+          <Route path="/map/:id" element={<MapPage />} />
           <Route path="*" element={<Pages />} />
         </Routes>
       </Stage>

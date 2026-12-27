@@ -1,10 +1,11 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
+import type { MapPage, PublicMap } from "./mapPage";
 import type { Media } from "./pageLook";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
-export type { JoinPage, Media, PublicStatus, StatusPage };
+export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
@@ -62,6 +63,8 @@ export type ServerSettings = Game & {
   join: JoinPage;
   /** The page anyone can open. Its background as for join. */
   status: StatusPage;
+  /** The map on its own page. Whoever can see the server can always open it. */
+  map: MapPage;
 };
 /** Only the fields that change. */
 export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };
@@ -145,6 +148,8 @@ export type Api = {
   uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;
   /** Needs no session. Null for a page that is off, exactly as for a server that is not there. */
   status(id: string): Promise<PublicStatus | null>;
+  /** For everyone who can see the server, with the players on it. For the rest as status. */
+  map(id: string): Promise<PublicMap | null>;
   /** These two need no session, the token is the key. Looking at an invite does not use it up. */
   invite(token: string): Promise<Invite>;
   requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "expired" | "used">;

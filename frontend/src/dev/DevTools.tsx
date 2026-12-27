@@ -96,7 +96,13 @@ export default function DevTools() {
 
   const visitPublic = (kind: PublicKind) => {
     go(dev.publicPage(kind, server?.id ?? ""));
-    restage();
+    // A status page looks the same to everyone.
+    if (kind.startsWith("status")) return restage();
+    // Only once the page is there: a new session on the old one would be sent elsewhere.
+    setTimeout(() => {
+      startSession(dev.lookAs(kind === "mapMember" ? "admin" : "signedOut"));
+      restage();
+    });
   };
 
   const page = (label: string, to: string, onClick: () => void, current = pathname === to) => (

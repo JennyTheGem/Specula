@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { api, type PublicStatus } from "../api";
 import { DEFAULT_PAGE_LOOK } from "../api/pageLook";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { server as serverIcon } from "../components/beyond/icons/plain";
+import { fullscreen, server as serverIcon } from "../components/beyond/icons/plain";
 import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import ListRow from "../components/beyond/primitives/listRow";
@@ -20,9 +20,9 @@ import { useLive } from "../useLive";
 import { useTitle } from "../useTitle";
 import "./statusPage.css";
 
-function Status({ status }: { status: PublicStatus }) {
+function Status({ id, status }: { id: string; status: PublicStatus }) {
   const { t, i18n } = useTranslation();
-  const { name, online, texts, players, since, address, version, names, map, join } = status;
+  const { name, online, texts, players, since, address, version, names, map, mapPage, join } = status;
   const own = texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
   const fill = (text: string) => text.replaceAll("{server}", () => name);
   const named = t(online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
@@ -90,10 +90,16 @@ function Status({ status }: { status: PublicStatus }) {
           </ListRow.Group>
         </section>
       )}
-      {map !== undefined && (
+      {(map !== undefined || mapPage) && (
         <section className="statusPart">
           <h2>{t("map.title")}</h2>
-          {map ? <MapFrame name={name} src={map} /> : <p>{t("map.off")}</p>}
+          {map && <MapFrame name={name} src={map} />}
+          {map === null && <p>{t("map.off")}</p>}
+          {mapPage && (
+            <Button tone="secondary" icon={<DrawnIcon icon={fullscreen} />} asChild>
+              <Link to={`/map/${id}`}>{t("map.open")}</Link>
+            </Button>
+          )}
         </section>
       )}
       {join && (
@@ -126,7 +132,7 @@ function Live({ id }: { id: string }) {
           {status ? t("statusPage.old", { time: new Date(at).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) }) : t("statusPage.unreachable")}
         </Alert>
       )}
-      {status && <Status status={status} />}
+      {status && <Status id={id} status={status} />}
     </PublicPage>
   );
 }

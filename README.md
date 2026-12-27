@@ -26,9 +26,9 @@ The page can look like your server: your own picture, GIF or video behind it, th
 
 ![Left: the form a player fills in. Right: the same request waiting in the dashboard](docs/images/join.webp)
 
-## A page for everyone
+## Pages for everyone
 
-An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It is off until you make it public, and it can have its own background and texts too.
+An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It can have its own background and texts too. The map also has a page of its own, for the people with access to the server or for everyone. Both are private until you make them public.
 
 ## Who may do what
 
@@ -58,7 +58,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status page, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status and map pages, settings |
 | Backend | Starts, answers a health check and has its database. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |

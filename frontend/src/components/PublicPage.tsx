@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { PageLook } from "../api";
 import { coverBackdrop } from "../backdropCover";
-import { usePublicAccent } from "../publicAccent";
+import { useGiveAccent } from "../publicAccent";
 import { useReduceMotion } from "./beyond/animate/useReduceMotion";
 import MediaBackground, { mediaKindOf } from "./beyond/backgrounds/media";
 import Gate from "./Gate";
@@ -31,11 +31,7 @@ export default function PublicPage({ look, accent = null, preview, children }: P
     return () => coverBackdrop(false);
   }, [covers]);
 
-  useLayoutEffect(() => {
-    if (!accent) return;
-    usePublicAccent.setState({ accent });
-    return () => usePublicAccent.setState({ accent: null });
-  }, [accent]);
+  useGiveAccent(accent);
 
   return (
     <div className="publicPage" data-form={look.form} data-media={media ? "" : undefined} data-preview={preview ? "" : undefined}>

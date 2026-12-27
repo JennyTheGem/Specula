@@ -18,6 +18,7 @@ import BackupsSection from "../components/settings/BackupsSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import JoinPageSection from "../components/settings/JoinPageSection";
+import MapPageSection from "../components/settings/MapPageSection";
 import PageFold from "../components/settings/PageFold";
 import RemoveSection from "../components/settings/RemoveSection";
 import RulesSection from "../components/settings/RulesSection";
@@ -33,7 +34,7 @@ const TABS = [
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
   { path: "backups", label: "backups", sections: ["backups"] },
   { path: "countdown", label: "countdown", sections: ["announce"] },
-  { path: "pages", label: "pages", sections: ["join", "status"] },
+  { path: "pages", label: "pages", sections: ["join", "status", "map"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
 type Tab = (typeof TABS)[number];
 
@@ -92,6 +93,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     announce: {},
     join: {},
     status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
+    map: {},
   };
   const hasError = (section: keyof Settings) => Object.values(errors[section]).some(Boolean);
   const isWrong = ({ sections }: Tab) => sections.some(hasError);
@@ -143,7 +145,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     errors: isChecked(section) ? errors[section] : {},
     onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
   });
-  const fold = (section: "join" | "status") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
+  const fold = (section: "join" | "status" | "map") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
   // Hidden, not gone: a number that is half typed stays too.
   const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
 
@@ -171,6 +173,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
             <StatusPageSection {...part("status")} />
+          </PageFold>
+          <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
+            <MapPageSection {...part("map")} />
           </PageFold>
         </Accordion>
       </div>
