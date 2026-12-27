@@ -11,14 +11,16 @@ type Props = {
   changed: boolean;
   busy: boolean;
   onDiscard: () => void;
+  /** The form's address. The ones below it are its tabs, and moving between them is not leaving. */
+  base: string;
   /** Asked at the moment of leaving. False lets everyone go, such as after signing out. */
   holds: () => boolean;
 };
 
 /** The foot of a form that is saved as a whole: only there while something is changed, and leaving asks first. */
-export default function SaveBar({ changed, busy, onDiscard, holds }: Props) {
+export default function SaveBar({ changed, busy, onDiscard, base, holds }: Props) {
   const { t } = useTranslation();
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => changed && currentLocation.pathname !== nextLocation.pathname && holds());
+  const blocker = useBlocker(({ nextLocation: { pathname } }) => changed && pathname !== base && !pathname.startsWith(`${base}/`) && holds());
 
   // Saved while the question was open.
   useEffect(() => {

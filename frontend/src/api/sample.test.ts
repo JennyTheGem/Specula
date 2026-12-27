@@ -427,3 +427,49 @@ test("what waits for a restart outlives a crash", async () => {
   await started;
   expect(server()).toMatchObject({ state: "online", version: "1.21.11", restartNeeded: false });
 });
+
+/** Saves and waits until it is through. */
+const saver = (api: ReturnType<typeof setup>["api"]) => async (id: string, changes: object) => {
+  const work = api.saveSettings(id, changes).then(() => "saved", (error: Error) => error.message);
+  await vi.advanceTimersByTimeAsync(500);
+  return work;
+};
+
+test("Minecraft settings: admins only, checked again, and only what is sent changes", async () => {
+  const { api, get } = setup();
+  const save = saver(api);
+  const before = await api.settings("creative");
+  for (const game of [{ viewDistance: 33 }, { messageTop: "a\nb" }, { messageBottom: "a\u0007" }, { seed: "1" }, { hardcore: true }, { onlineMode: false }]) expect(await save("creative", { general: { memory: 4 }, game: { pvp: true, ...game } })).toContain("is not valid");
+  expect(await save("creative", { general: { memory: 99 }, game: { pvp: true } })).toContain("is not valid");
+  expect(await api.settings("creative")).toEqual(before);
+
+  // A stopped server takes them at once, and the dashboard has the same player limit.
+  expect(await save("creative", { game: { maxPlayers: 30 } })).toBe("saved");
+  expect(await save("creative", { game: { pvp: true } })).toBe("saved");
+  expect(get("creative")).toMatchObject({ maxPlayers: 30, restartNeeded: false });
+  expect(await api.settings("creative")).toEqual({ ...before, game: { ...before.game, maxPlayers: 30, pvp: true } });
+
+  for (const name of ["mira", "jonas"]) {
+    as(name);
+    expect(await save("survival", { game: { pvp: false } })).toBe("Not allowed");
+  }
+});
+
+test("Minecraft settings of a running server wait for a restart, and taking them back does not", async () => {
+  const { api, get } = setup();
+  const save = saver(api);
+  await save("survival", { game: { maxPlayers: 40, pvp: false } });
+  expect(get("survival")).toMatchObject({ maxPlayers: 20, restartNeeded: true });
+  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, pvp: false });
+  await save("survival", { game: { maxPlayers: 20 } });
+  expect(get("survival").restartNeeded).toBe(true);
+  await save("survival", { game: { pvp: true } });
+  expect(get("survival").restartNeeded).toBe(false);
+
+  await save("survival", { general: { memory: 8 }, game: { maxPlayers: 40, pvp: false } });
+  const restarted = api.restart("survival");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await restarted;
+  expect(get("survival")).toMatchObject({ maxPlayers: 40, restartNeeded: false, memory: { limit: 8 } });
+  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, pvp: false, difficulty: "normal" });
+});

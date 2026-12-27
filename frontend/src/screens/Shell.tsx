@@ -30,6 +30,7 @@ export default function Shell() {
   const server = useServer(id);
   const manage = useCan()("manage");
   const base = `/servers/${server?.id}`;
+  const inSettings = pathname.startsWith(`${base}/settings`);
   const [unfolded, setUnfolded] = useState(false);
   // Folded, the open server stays in sight.
   const folds = servers.length > NAV_SERVERS;
@@ -45,7 +46,7 @@ export default function Shell() {
 
   const sidebar = (
     <Sidebar
-      value={pathname}
+      value={inSettings ? `${base}/settings` : pathname}
       drawerBelow={flat ? 1025 : 641}
       label={t("nav.label")}
       storageKey="specula-nav"
@@ -117,7 +118,7 @@ export default function Shell() {
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>
           {manage && (
-            <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={pathname === `${base}/settings`} />} asChild>
+            <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>
               <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
             </Sidebar.Item>
           )}

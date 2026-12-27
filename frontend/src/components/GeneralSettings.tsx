@@ -30,7 +30,7 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
 
   return (
     <section className="settings" aria-labelledby="settings-general">
-      <h2 id="settings-general">{t("settings.server.general")}</h2>
+      <h2 id="settings-general" className="sr-only">{t("settings.server.general")}</h2>
       <Field label={t("setup.serverName")} error={errors.name} layout="inline">
         <Input value={values.name} maxLength={32} autoComplete="off" onChange={(e) => onChange({ name: e.target.value })} />
       </Field>

@@ -1,0 +1,16 @@
+/* Digits keep one width, so the value does not shift as it steps. */
+.beyNumber .beyInput__control {
+    font-variant-numeric: tabular-nums;
+}
+
+.beyNumber__steps {
+    display: flex;
+    gap: var(--gap-2xs);
+}
+
+/* Nested radius: the box's corner minus the gap and edge around the buttons. A held
+   press shows no callout or selection on touch. */
+.beyNumber__step {
+    --bey-btn-radius: max(var(--radius-xs), calc(var(--radius-sm) - var(--padding-xs) - 1px));
+    -webkit-touch-callout: none;
+}

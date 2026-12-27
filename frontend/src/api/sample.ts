@@ -1,7 +1,8 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import type { PlannedAction } from "../countdown";
-import { isAddress, nameProblem } from "../serverRules";
+import { differing, isAddress, nameProblem } from "../serverRules";
+import { isGameValue, type Game, type GameSettings } from "./game";
 import { createCountdowns } from "./sampleCountdown";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
@@ -160,6 +161,40 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
   restartAfterCrash: (value) => typeof value === "boolean",
 };
 
+const isRight = (section: string, key: string, value: unknown) =>
+  section === "general" ? Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value) : isGameValue(section as keyof Game, key, value);
+
+type StoredGame = { game: Omit<GameSettings, "maxPlayers"> };
+const newGame = (game: Partial<GameSettings> = {}): StoredGame => ({
+  game: {
+    whitelist: true,
+    messageTop: "A Minecraft Server",
+    messageBottom: "",
+    resourcePack: "",
+    resourcePackRequired: false,
+    idleKick: 0,
+    difficulty: "easy",
+    gameMode: "survival",
+    forceGameMode: false,
+    pvp: true,
+    monsters: true,
+    nether: true,
+    spawnProtection: 16,
+    worldBorder: 29_999_984,
+    viewDistance: 10,
+    simulationDistance: 10,
+    seed: "-4172144997902289642",
+    hardcore: false,
+    ...game,
+  },
+});
+const firstGames = () =>
+  new Map([
+    ["survival", newGame({ messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 })],
+    ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, spawnProtection: 0, seed: "2151901553968352745" })],
+    ["modded", newGame({ messageTop: "Modded hardcore", difficulty: "hard", hardcore: true, viewDistance: 8, simulationDistance: 6, seed: "8678942899319966093" })],
+  ]);
+
 /** What an account gets of a server it can see. */
 const partOf = (account: Account, server: Server): Server => ({
   ...server,
@@ -191,7 +226,9 @@ export function createSample(changed = () => {}) {
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
   // Saved while the server ran: used once it stopped or starts again.
-  const waiting = new Map<string, SettingsChanges["general"]>();
+  const waiting = new Map<string, Pick<SettingsChanges, "general" | "game">>();
+  // Without the player limit, that one is Server.maxPlayers.
+  const games = firstGames();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
@@ -296,19 +333,23 @@ export function createSample(changed = () => {}) {
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
   };
+  const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
-    const { type, version, memory } = get(id);
-    return { type, version, memory: memory.limit, cpu: cores.get(id) ?? null };
+    const { type, version, memory, maxPlayers } = get(id);
+    return { general: { type, version, memory: memory.limit, cpu: cores.get(id) ?? null }, game: { ...gameOf(id).game, maxPlayers } };
   };
   const settingsOf = (id: string): ServerSettings => {
     const { name, accent, address, restartAfterCrash } = get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...running(id), ...waiting.get(id) } };
+    const runs = running(id);
+    const later = waiting.get(id);
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game } };
   };
   const takeWaiting = (id: string): Partial<Server> => {
-    const { cpu, memory: limit, ...rest } = waiting.get(id) ?? {};
+    const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
     waiting.delete(id);
     if (cpu !== undefined) cores.set(id, cpu);
-    return { ...rest, ...(limit !== undefined && { memory: { ...get(id).memory, limit } }), restartNeeded: false };
+    games.set(id, { game: { ...gameOf(id).game, ...game } });
+    return { ...rest, maxPlayers, ...(limit !== undefined && { memory: { ...get(id).memory, limit } }), restartNeeded: false };
   };
   const log = (id: string, ...lines: LogLine[]) => {
     get(id);
@@ -525,6 +566,7 @@ export function createSample(changed = () => {}) {
       folders.clear();
       cores.clear();
       waiting.clear();
+      games.clear();
       addServer(values.server);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
@@ -626,20 +668,21 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {} }) {
+    async saveSettings(id, { general = {}, game = {} }) {
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
-      const wrong = Object.entries(general).find(([key, value]) => !Object.hasOwn(CHECKS, key) || !CHECKS[key as keyof typeof CHECKS](value));
-      if (wrong) throw new Error(`${wrong[0]} is not valid`);
+      const wrong = Object.entries({ general, game }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
+      if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
       // Back at what runs is nothing to wait for.
       const runs = running(id);
-      const later = Object.entries({ ...waiting.get(id), ...rest }).filter(([key, value]) => value !== runs[key as keyof typeof runs]);
-      waiting.set(id, Object.fromEntries(later));
-      change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: later.length > 0 }) });
+      const held = waiting.get(id);
+      const later = { general: differing({ ...held?.general, ...rest }, runs.general), game: differing({ ...held?.game, ...game }, runs.game) };
+      waiting.set(id, later);
+      change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       send({ type: "settings", serverId: id });
       return settingsOf(id);
     },

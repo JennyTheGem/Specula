@@ -2,6 +2,11 @@ import type { Server } from "./api/types";
 
 // The forms and the backend ask the same questions.
 
+/** The values that are not the same in `from`. */
+export function differing<T extends object>(values: Partial<T>, from: T) {
+  return Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== from[key as keyof T])) as Partial<T>;
+}
+
 /** The text that says what is wrong with a server's name. */
 export function nameProblem(name: string, others: Pick<Server, "name">[]) {
   const wanted = name.trim().toLowerCase();

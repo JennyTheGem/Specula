@@ -121,6 +121,7 @@ export default function DevTools() {
               {page(t("nav.console"), `${base}/console`, () => visit(`${base}/console`, (a) => can(a, server.id, "manage")))}
               {page(t("nav.players"), `${base}/players`, () => visit(`${base}/players`, (a) => can(a, server.id, "answer")))}
               {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
+              {page(t("settings.server.minecraft"), `${base}/settings/minecraft`, () => visit(`${base}/settings/minecraft`, (a) => can(a, server.id, "manage")))}
             </>
           )}
           {page(t("nav.servers"), "/servers", () => visit("/servers"))}

@@ -21,8 +21,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(id: string) {
-  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", `/servers/${id}/settings`] });
+async function open(id: string, page = "settings") {
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers", `/servers/${id}/${page}`] });
   render(<RouterProvider router={router} useTransitions={false} />);
   const name = await screen.findByLabelText<HTMLInputElement>("Name");
   const type = (value: string) => fireEvent.change(name, { target: { value } });
@@ -60,7 +60,7 @@ test("a save under way is sent once, keeps what is typed meanwhile and answers t
   const save = vi.spyOn(api, "saveSettings").mockImplementation(async (id, { general }) => {
     if (!(await new Promise<boolean>((resolve) => answers.push(resolve)))) throw new Error("no");
     const now = await api.settings(id);
-    return { general: { ...now.general, ...general } };
+    return { ...now, general: { ...now.general, ...general } };
   });
   const { name, type, path } = await open("modded");
   const submit = () => fireEvent.submit(name.closest("form")!);
@@ -87,6 +87,84 @@ test("a save under way is sent once, keeps what is typed meanwhile and answers t
   await act(async () => answers[2](true));
   await screen.findByRole("heading", { name: "Servers" });
   expect([path(), question()]).toEqual(["/servers", null]);
+});
+
+const tab = (name: RegExp) => screen.getByRole("link", { name });
+const pvp = () => screen.getByRole("switch", { name: "Players can hurt each other" });
+
+test("one draft and one save for all tabs, and moving between them never asks", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const { name, type, path, back } = await open("creative");
+  expect(tab(/^General/).getAttribute("aria-current")).toBe("page");
+  type("Creative 5");
+  expect(tab(/^General/).textContent).toContain("Unsaved changes");
+  fireEvent.click(tab(/^Minecraft/));
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings/minecraft"));
+  expect(question()).toBeNull();
+  expect(tab(/^Minecraft/).textContent).toBe("Minecraft");
+  expect(screen.getByRole("link", { name: "Server settings" }).getAttribute("aria-current")).toBe("page");
+  // Not left yet, so half typed.
+  const players = screen.getByLabelText<HTMLInputElement>("Most players at once");
+  fireEvent.change(players, { target: { value: "33" } });
+  fireEvent.click(pvp());
+  back();
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings"));
+  expect(name.value).toBe("Creative 5");
+  fireEvent.click(tab(/^Minecraft/));
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings/minecraft"));
+  expect(players.value).toBe("33");
+  fireEvent.blur(players);
+
+  fireEvent.click(screen.getByRole("link", { name: "All servers" }));
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  press("Stay");
+  await vi.waitFor(() => expect(question()).toBeNull());
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  expect(save.mock.calls).toEqual([["creative", { general: { name: "Creative 5" }, game: { maxPlayers: 33, pvp: true } }]]);
+  expect(tab(/^General/).textContent).toBe("General");
+});
+
+test("a mistake on another tab opens that tab, marks it and gets focus, each time", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const { name, type, path } = await open("modded");
+  fireEvent.click(tab(/^Minecraft/));
+  await vi.waitFor(() => expect(path()).toBe("/servers/modded/settings/minecraft"));
+  const pack = screen.getByLabelText<HTMLInputElement>("Resource pack address");
+  fireEvent.change(pack, { target: { value: "http://packs.example.org/a.zip" } });
+  expect(pack.getAttribute("aria-invalid")).toBeNull();
+  expect(tab(/^Minecraft/).textContent).not.toContain("Has an error");
+  fireEvent.click(tab(/^General/));
+  await vi.waitFor(() => expect(tab(/^Minecraft/).textContent).toContain("Has an error"));
+  type("Modded 9");
+  for (let i = 0; i < 2; i++) {
+    press("Save");
+    await vi.waitFor(() => expect(document.activeElement).toBe(pack));
+    expect(path()).toBe("/servers/modded/settings/minecraft");
+    act(() => pack.blur());
+  }
+  expect(pack.getAttribute("aria-invalid")).toBe("true");
+  // The open tab comes first.
+  type("");
+  fireEvent.click(tab(/^General/));
+  await vi.waitFor(() => expect(path()).toBe("/servers/modded/settings"));
+  press("Save");
+  await vi.waitFor(() => expect(document.activeElement).toBe(name));
+  expect([path(), save.mock.calls]).toEqual(["/servers/modded/settings", []]);
+});
+
+test("a message keeps the spaces in front", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  await open("creative");
+  fireEvent.change(screen.getByLabelText("Second line"), { target: { value: "   Hello  " } });
+  press("Save");
+  await vi.waitFor(() => expect(save.mock.calls).toEqual([["creative", { game: { messageBottom: "   Hello" } }]]));
+});
+
+test("an unknown tab goes to the first one", async () => {
+  const { path } = await open("creative", "settings/nope");
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings"));
+  expect(tab(/^General/).getAttribute("aria-current")).toBe("page");
 });
 
 test("a wrong field is marked, gets focus and is not sent", async () => {
@@ -153,9 +231,9 @@ test("signing out and leaving in the moment a server goes away ask nothing", asy
   expect([again.path(), question()]).toEqual(["/login", null]);
 });
 
-test("a moderator is sent to the dashboard and gets no link", async () => {
+test.each(["settings", "settings/minecraft"])("a moderator who opens %s is sent to the dashboard and gets no link", async (page) => {
   localStorage.setItem("specula-sample-session", "mira");
-  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers/survival/settings"] });
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [`/servers/survival/${page}`] });
   render(<RouterProvider router={router} useTransitions={false} />);
   await screen.findByRole("heading", { name: "Survival" });
   expect(router.state.location.pathname).toBe("/servers/survival");

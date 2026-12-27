@@ -397,7 +397,9 @@
       "leaveTitle": "Leave without saving?",
       "leaveHint": "Your changes to this server will be lost.",
       "leave": "Leave",
-      "stay": "Stay"
+      "stay": "Stay",
+      "minecraft": "Minecraft",
+      "tabs": "Parts of the settings"
     }
   },
   "serverAccent": {
@@ -509,5 +511,69 @@
       "cancelled": "When it is cancelled",
       "reads": "Players read:"
     }
+  },
+  "game": {
+    "join": "Join and play",
+    "world": "World",
+    "performance": "Performance",
+    "restart": "Minecraft settings apply after the next restart. Only the world rules work at once.",
+    "range": "A whole number from {{min, number}} to {{max, number}}",
+    "less": "{{label}}: less",
+    "more": "{{label}}: more",
+    "on": "On",
+    "off": "Off",
+    "alwaysOn": "Always on",
+    "maxPlayers": "Most players at once",
+    "maxPlayersHint": "Nobody else gets in once the server is full.",
+    "whitelist": "Whitelist only",
+    "whitelistHint": "When off, anyone who knows the address can join.",
+    "accounts": "Account check",
+    "accountsHint": "Without it (online mode off) anyone could join under someone else's name, and the whitelist would be worthless.",
+    "messageTop": "Message in the server list",
+    "messageBottom": "Second line",
+    "messageError": "At most 59 characters, all on one line",
+    "preview": "Preview",
+    "resourcePack": "Resource pack address",
+    "resourcePackHint": "Players are asked to load it when they join. Leave it empty for none.",
+    "resourcePackError": "Enter a full address that starts with https://",
+    "resourcePackRequired": "Resource pack required",
+    "resourcePackRequiredHint": "Whoever declines it cannot play here.",
+    "idleKick": "Kick idle players",
+    "idleKickHint": "After this many minutes without doing anything. 0 never kicks.",
+    "difficulty": "Difficulty",
+    "difficultyFixed": "Hardcore worlds are always hard.",
+    "difficulties": {
+      "peaceful": "Peaceful",
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard"
+    },
+    "gameMode": "Game mode",
+    "gameModeHint": "For players who join for the first time",
+    "gameModes": {
+      "survival": "Survival",
+      "creative": "Creative",
+      "adventure": "Adventure",
+      "spectator": "Spectator"
+    },
+    "forceGameMode": "Reset the game mode on every join",
+    "forceGameModeHint": "Everyone starts in the game mode above again.",
+    "pvp": "Players can hurt each other",
+    "monsters": "Monsters",
+    "monstersHint": "On peaceful there are none either way.",
+    "nether": "Nether",
+    "netherHint": "When off, portals to it do not work.",
+    "spawnProtection": "Spawn protection",
+    "spawnProtectionHint": "Only operators can build within this many blocks of spawn. At 0 everyone can.",
+    "worldBorder": "World border",
+    "worldBorderHint": "How far players can go from the centre in each direction, in blocks",
+    "hardcore": "Hardcore",
+    "hardcoreHint": "One life each. Fixed when the world is made.",
+    "seed": "Seed",
+    "seedHint": "The number this world is made from. It cannot change.",
+    "viewDistance": "View distance",
+    "viewDistanceHint": "How far players can see, in chunks. More uses a lot more memory and CPU.",
+    "simulationDistance": "Active distance",
+    "simulationDistanceHint": "Animals, plants and machines keep going within this many chunks of a player. More uses a lot more CPU."
   }
 }

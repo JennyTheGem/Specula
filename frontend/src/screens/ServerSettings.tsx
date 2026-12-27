@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Navigate, useNavigate, useParams } from "react-router";
 
 import { attempt } from "../actions";
 import { api, type Server, type ServerSettings as Settings, type SettingsChanges, type SetupInfo } from "../api";
@@ -10,20 +11,33 @@ import GeneralSettings from "../components/GeneralSettings";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
-import { isAddress, nameProblem } from "../serverRules";
+import { gameErrors } from "../components/settings/gameErrors";
+import GameSection from "../components/settings/GameSection";
+import SettingsTabs from "../components/settings/SettingsTabs";
+import { differing, isAddress, nameProblem } from "../serverRules";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
 
-/** What differs from the saved values. */
-function differing<T extends object>(values: Partial<T>, saved: T) {
-  return Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== saved[key as keyof T])) as Partial<T>;
-}
+/** Each has its own address. A new one needs its line here and its content in Form. */
+const TABS = [
+  { path: "", label: "general", sections: ["general"] },
+  { path: "minecraft", label: "minecraft", sections: ["game"] },
+] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
+type Tab = (typeof TABS)[number];
+
+const useTab = () => {
+  const { tab = "" } = useParams();
+  return { tab: TABS.find(({ path }) => path === tab) ?? TABS[0], known: TABS.some(({ path }) => path === tab) };
+};
+
+// Spaces in front of a message centre it in Minecraft's list.
+const tidied = (key: string, value: unknown) => (typeof value !== "string" ? value : key.startsWith("message") ? value.trimEnd() : value.trim());
 
 /** What gets sent: only the sections and fields that someone changed. */
 function changesOf(draft: SettingsChanges, saved: Settings): SettingsChanges {
   const sections = (Object.keys(draft) as (keyof Settings)[]).map((section) => {
-    const tidy = Object.entries(draft[section] ?? {}).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]);
-    return [section, differing(Object.fromEntries(tidy), saved[section])] as const;
+    const tidy = Object.entries(draft[section] ?? {}).map(([key, value]) => [key, tidied(key, value)]);
+    return [section, differing<object>(Object.fromEntries(tidy), saved[section])] as const;
   });
   return Object.fromEntries(sections.filter(([, fields]) => Object.keys(fields).length > 0));
 }
@@ -36,7 +50,17 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const form = useRef<HTMLFormElement>(null);
   // Only what someone changed. Everything else follows the saved values.
   const [draft, setDraft] = useState<SettingsChanges>({});
-  const [checked, setChecked] = useState(false);
+  const navigate = useNavigate();
+  const base = `/servers/${id}/settings`;
+  const { tab } = useTab();
+  const [seen, setSeen] = useState(tab);
+  // The tabs that show what is wrong: once they are left, or all of them after a try to save.
+  const [checked, setChecked] = useState<readonly Tab[]>([]);
+  if (seen !== tab) {
+    setSeen(tab);
+    setChecked([...checked, seen]);
+  }
+  const findsWrong = useRef(false);
   const [busy, setBusy] = useState(false);
   const servers = useStore((s) => s.servers);
 
@@ -44,10 +68,22 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const changed = Object.keys(changes).length > 0;
   const { name, address } = changes.general ?? {};
   const wrongName = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
-  const errors = {
-    name: wrongName && t(wrongName),
-    address: address === undefined || isAddress(address) ? undefined : t("settings.server.addressError"),
+  const errors: { [Section in keyof Settings]: { [Key in keyof Settings[Section]]?: string } } = {
+    general: {
+      name: wrongName && t(wrongName),
+      address: address === undefined || isAddress(address) ? undefined : t("settings.server.addressError"),
+    },
+    game: gameErrors(t, "game", changes.game),
   };
+  const isWrong = ({ sections }: Tab) => sections.some((section) => Object.values(errors[section]).some(Boolean));
+
+  // The tab with the wrong field may have to open first.
+  useEffect(() => {
+    const field = findsWrong.current && [...(form.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]") ?? [])].find((one) => !one.closest("[hidden]"));
+    if (!field) return;
+    findsWrong.current = false;
+    requestAnimationFrame(() => field.focus());
+  });
 
   const edit = <Section extends keyof Settings>(section: Section, patch: Partial<Settings[Section]>) =>
     setDraft((now) => {
@@ -59,8 +95,10 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy || !changed) return;
-    setChecked(true);
-    if (Object.values(errors).some(Boolean)) return void requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+    const wrong = isWrong(tab) ? tab : TABS.find(isWrong);
+    findsWrong.current = Boolean(wrong);
+    setChecked([...TABS]);
+    if (wrong) return void (wrong !== tab && navigate(`${base}/${wrong.path}`));
     setBusy(true);
     const sent = draft;
     const worked = await attempt(async () => onSaved(await api.saveSettings(id, changes)), { failed: t("accounts.changeFailed") });
@@ -68,21 +106,39 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     if (!worked) return;
     // What was typed meanwhile stays.
     setDraft((now) => Object.fromEntries((Object.keys(now) as (keyof Settings)[]).map((section) => [section, differing<object>(now[section]!, sent[section] ?? {})])));
-    setChecked(false);
+    setChecked([]);
     const waits = useStore.getState().servers.some((s) => s.id === id && s.restartNeeded);
     toast.success(t(waits ? "settings.server.savedWaits" : "settings.server.saved"));
   };
 
+  const part = <Section extends keyof Settings>(section: Section) => ({
+    server,
+    host,
+    saved: saved[section],
+    values: { ...saved[section], ...draft[section] },
+    errors: checked.some(({ sections }) => (sections as readonly string[]).includes(section)) ? errors[section] : {},
+    onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
+  });
+  // Hidden, not gone: a number that is half typed stays too.
+  const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
+
   return (
     <form ref={form} className="settingsForm" onSubmit={save} noValidate>
-      <GeneralSettings server={server} host={host} saved={saved.general} values={{ ...saved.general, ...draft.general }} errors={checked ? errors : {}} onChange={(patch) => edit("general", patch)} />
+      <SettingsTabs base={base} current={tab.path} tabs={TABS.map((one) => ({ path: one.path, label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
+      <div {...at("")}>
+        <GeneralSettings {...part("general")} />
+      </div>
+      <div {...at("minecraft")}>
+        <GameSection {...part("game")} />
+      </div>
       <SaveBar
         changed={changed}
         busy={busy}
         onDiscard={() => {
           setDraft({});
-          setChecked(false);
+          setChecked([]);
         }}
+        base={base}
         holds={() => useStore.getState().servers.some((s) => s.id === id)}
       />
     </form>
@@ -96,7 +152,8 @@ function View({ server }: { server: Server }) {
   const [saved, setSaved] = useState<Settings | null>(null);
   const [failed, setFailed] = useState(false);
   const settingsChanged = useStore((s) => s.settingsChanged);
-  useTitle(t("settings.server.title"), name);
+  const { tab, known } = useTab();
+  useTitle(tab.path && t(`settings.server.${tab.label}`), t("settings.server.title"), name);
 
   useEffect(() => {
     let current = true;
@@ -116,6 +173,7 @@ function View({ server }: { server: Server }) {
 
   return (
     <div className="settingsPage">
+      {!known && <Navigate to={`/servers/${id}/settings`} replace />}
       <header className="pageHead">
         <div>
           <h1 tabIndex={-1}>{t("settings.server.title")}</h1>

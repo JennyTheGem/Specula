@@ -51,7 +51,7 @@ function Pages() {
         <Route path="/servers/:id" element={<Overview />} />
         <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/players" element={<Players />} />
-        <Route path="/servers/:id/settings" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
+        <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         {manage && <Route path="/accounts" element={<Accounts />} />}
         <Route path="/settings" element={<Settings />} />
       </Route>

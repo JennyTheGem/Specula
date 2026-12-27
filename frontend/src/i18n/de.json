@@ -397,7 +397,9 @@
       "leaveTitle": "Ohne Speichern verlassen?",
       "leaveHint": "Deine Änderungen an diesem Server gehen verloren.",
       "leave": "Verlassen",
-      "stay": "Bleiben"
+      "stay": "Bleiben",
+      "minecraft": "Minecraft",
+      "tabs": "Bereiche der Einstellungen"
     }
   },
   "serverAccent": {
@@ -509,5 +511,69 @@
       "cancelled": "Beim Abbrechen",
       "reads": "Die Spieler lesen:"
     }
+  },
+  "game": {
+    "join": "Beitreten und spielen",
+    "world": "Welt",
+    "performance": "Leistung",
+    "restart": "Die Minecraft-Einstellungen gelten ab dem nächsten Neustart. Nur die Weltregeln wirken sofort.",
+    "range": "Eine ganze Zahl von {{min, number}} bis {{max, number}}",
+    "less": "{{label}}: weniger",
+    "more": "{{label}}: mehr",
+    "on": "An",
+    "off": "Aus",
+    "alwaysOn": "Immer an",
+    "maxPlayers": "Spieler gleichzeitig",
+    "maxPlayersHint": "Ist der Server voll, kommt niemand mehr dazu.",
+    "whitelist": "Nur mit Whitelist",
+    "whitelistHint": "Wenn aus, kann jeder beitreten, der die Adresse kennt.",
+    "accounts": "Kontoprüfung",
+    "accountsHint": "Ohne sie (Online-Modus aus) könnte jeder unter fremdem Namen beitreten, und die Whitelist wäre wertlos.",
+    "messageTop": "Nachricht in der Serverliste",
+    "messageBottom": "Zweite Zeile",
+    "messageError": "Höchstens 59 Zeichen, alles in einer Zeile",
+    "preview": "Vorschau",
+    "resourcePack": "Adresse des Ressourcenpakets",
+    "resourcePackHint": "Spieler werden beim Beitreten gefragt, ob sie es laden wollen. Leer lassen für keins.",
+    "resourcePackError": "Gib eine vollständige Adresse ein, die mit https:// beginnt",
+    "resourcePackRequired": "Ressourcenpaket ist Pflicht",
+    "resourcePackRequiredHint": "Wer es ablehnt, kann hier nicht spielen.",
+    "idleKick": "Untätige Spieler kicken",
+    "idleKickHint": "Nach so vielen Minuten ohne Aktion. Bei 0 wird nie gekickt.",
+    "difficulty": "Schwierigkeit",
+    "difficultyFixed": "Hardcore-Welten sind immer schwer.",
+    "difficulties": {
+      "peaceful": "Friedlich",
+      "easy": "Einfach",
+      "normal": "Normal",
+      "hard": "Schwer"
+    },
+    "gameMode": "Spielmodus",
+    "gameModeHint": "Für alle, die zum ersten Mal beitreten",
+    "gameModes": {
+      "survival": "Überleben",
+      "creative": "Kreativ",
+      "adventure": "Abenteuer",
+      "spectator": "Zuschauer"
+    },
+    "forceGameMode": "Spielmodus bei jedem Beitritt zurücksetzen",
+    "forceGameModeHint": "Alle starten wieder im Spielmodus von oben.",
+    "pvp": "Spieler können sich gegenseitig verletzen",
+    "monsters": "Monster",
+    "monstersHint": "Auf Friedlich gibt es so oder so keine.",
+    "nether": "Nether",
+    "netherHint": "Wenn aus, funktionieren Portale dorthin nicht.",
+    "spawnProtection": "Spawnschutz",
+    "spawnProtectionHint": "Im Umkreis von so vielen Blöcken um den Spawn können nur Operatoren bauen. Bei 0 können es alle.",
+    "worldBorder": "Weltgrenze",
+    "worldBorderHint": "So weit kommen Spieler von der Mitte aus in jede Richtung, in Blöcken",
+    "hardcore": "Hardcore",
+    "hardcoreHint": "Jeder hat nur ein Leben. Steht fest, sobald es die Welt gibt.",
+    "seed": "Seed",
+    "seedHint": "Aus dieser Zahl ist die Welt entstanden. Sie bleibt, wie sie ist.",
+    "viewDistance": "Sichtweite",
+    "viewDistanceHint": "So weit sehen Spieler, in Chunks. Mehr braucht deutlich mehr Arbeitsspeicher und CPU.",
+    "simulationDistance": "Aktive Umgebung",
+    "simulationDistanceHint": "In so vielen Chunks um jeden Spieler leben Tiere, wachsen Pflanzen und laufen Maschinen. Mehr braucht deutlich mehr CPU."
   }
 }

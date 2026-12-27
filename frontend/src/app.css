@@ -728,6 +728,44 @@ dt {
   flex-direction: column;
 }
 
+/* Links, so each part has its address. Too many for a phone scroll sideways. */
+.settingsTabs {
+  position: relative;
+  display: flex;
+  gap: var(--gap-2xs);
+  padding-inline: calc(var(--padding-xl) - var(--padding-lg));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.settingsTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.settingsTabs .beyBtn {
+  --bey-btn-fg: var(--color-fg-secondary);
+
+  flex: none;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.settingsTabs .beyBtn:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.settingsTabs .beyBtn[aria-current] {
+  --bey-btn-fg: var(--color-foreground);
+
+  box-shadow: inset 0 -2px var(--color-accent-solid);
+}
+
+/* A border also shows in forced colours. */
+.settingsTabs__changed {
+  border: 0.2em solid;
+  border-radius: var(--radius-pill);
+}
+
 .settingsNotice .beyAlert {
   max-inline-size: 44rem;
   margin: 0 var(--padding-xl) var(--padding-lg);
@@ -778,6 +816,89 @@ html:has(.saveBar) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-sm);
+}
+
+.settings__note {
+  max-inline-size: 44rem;
+  padding-block-end: var(--padding-sm);
+}
+
+.settings > .settings__note + .beyField {
+  border-block-start: 0;
+}
+
+/* A value that is only shown. */
+.settings__fact {
+  gap: var(--gap-lg);
+}
+
+.settings__fact dt {
+  display: grid;
+  flex: 1;
+  gap: var(--gap-2xs);
+  color: var(--color-foreground);
+}
+
+.settings__fact :is(p, dd) {
+  font-weight: var(--weight-body);
+}
+
+.settings__fact dd {
+  flex: none;
+  max-inline-size: 60%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Fields that take the whole width. */
+.settings__block {
+  display: grid;
+  gap: var(--gap-lg);
+  max-inline-size: 44rem;
+  padding: var(--padding-md) 0;
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.settings .settings__block .beyInput {
+  inline-size: 100%;
+}
+
+/* A server as Minecraft lists it. */
+.serverEntry {
+  display: grid;
+  gap: var(--gap-xs);
+  margin: 0;
+  color: var(--color-fg-secondary);
+}
+
+.serverEntry > div {
+  display: flex;
+  gap: var(--gap-md);
+  padding: var(--padding-md);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-deep);
+}
+
+.serverEntry > div > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.serverEntry__name {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  color: var(--color-foreground);
+  font-weight: var(--weight-heading);
+  overflow-wrap: anywhere;
+}
+
+/* Both lines keep their place when they are empty, and spaces count. */
+.serverEntry p {
+  min-block-size: 1lh;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* Before the app: sign in, setup and the whitelist link. A panel docked to the side, the light has the rest. */
@@ -1000,6 +1121,10 @@ html:has(.saveBar) {
 
   .settingsNotice .beyAlert {
     margin-inline: var(--padding-lg);
+  }
+
+  .settingsTabs {
+    padding-inline: 0;
   }
 
   :root .saveBar.beySticky {

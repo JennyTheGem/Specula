@@ -1,4 +1,5 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
+import type { Game } from "./game";
 
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
@@ -20,7 +21,7 @@ export type Server = {
   /** When it entered this state. */
   since: number;
   restartAfterCrash: boolean;
-  /** True while a saved type, version, memory or cpu differs from what runs. Those four stay as they run until it stops or starts. */
+  /** True while a saved type, version, memory, cpu or Minecraft setting differs from what runs. Those stay as they run until it stops or starts, maxPlayers too. */
   restartNeeded: boolean;
   maxPlayers: number;
   /** In GB. */
@@ -44,7 +45,7 @@ export type Server = {
 };
 
 /** Only admins load and change them. One key per section of the page. */
-export type ServerSettings = {
+export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
 };
