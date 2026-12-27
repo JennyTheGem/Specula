@@ -179,6 +179,12 @@
   padding-inline-start: var(--padding-md);
 }
 
+/* A stranger has no other way to read a name that is too long. */
+.statusNames .playerRow .beyListRow__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Room for three rows, so someone who joins rarely moves what is below. */
 .statusNames {
   min-block-size: 12rem;
@@ -202,6 +208,8 @@
 
 .statusMap .map {
   flex: 1;
+  /* It takes every swipe, so a phone held sideways needs room above it to scroll back. */
+  max-block-size: calc(var(--page-height) * 0.6);
 }
 
 /* What it looked like when nobody answers any more. It lies over the page, so nothing moves. */
@@ -315,6 +323,11 @@
     contain: size;
   }
 
+  /* The last names scroll out from under it too. */
+  .statusView:has(+ .statusOld) > .statusNames {
+    padding-block-end: 4.5rem;
+  }
+
   .statusView[data-map] > .statusMap {
     /* The row that takes the rest, also without the chart above it. */
     grid-row: 3;
@@ -324,6 +337,7 @@
 
   .statusMap .map {
     min-block-size: 0;
+    max-block-size: none;
     aspect-ratio: auto;
   }
 
@@ -337,12 +351,14 @@
   }
 }
 
-/* The end of a phone's page can still be scrolled out from under it. */
-@container public-page (max-width: 45rem) {
+/* The end of a page that scrolls can still be scrolled out from under it. */
+@container public-page (max-width: 67.99rem) {
   .statusView:has(+ .statusOld) {
     padding-block-end: 6rem;
   }
+}
 
+@container public-page (max-width: 45rem) {
   .uptime > .beySkeleton--text:last-child {
     margin-block-end: 1.6em;
   }
