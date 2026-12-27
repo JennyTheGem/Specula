@@ -5,6 +5,8 @@ import LanguagePicker from "./LanguagePicker";
 
 /** The frame around the pages before the app: sign in, setup and the whitelist link. */
 export default function Gate({ wide, preview, children }: { wide?: boolean; preview?: boolean; children: ReactNode }) {
+  // The preview stands inside a page that has its own main.
+  const Body = preview ? "div" : "main";
   return (
     <div className="gate">
       <header>
@@ -17,7 +19,7 @@ export default function Gate({ wide, preview, children }: { wide?: boolean; prev
           <LanguagePicker />
         </span>
       </header>
-      <main className={wide ? "gateMain gateMain--wide" : "gateMain"}>{children}</main>
+      <Body className={wide ? "gateMain gateMain--wide" : "gateMain"}>{children}</Body>
     </div>
   );
 }

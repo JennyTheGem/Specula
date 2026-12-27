@@ -98,7 +98,7 @@ export default function LookFields({ serverId, page, value, formLabel, onChange 
       </Field>
       {background && (
         <div className="pageFile">
-          <DrawnIcon icon={background.kind === "video" ? video : image} />
+          <DrawnIcon icon={background.kind === "video" ? video : image} play="off" />
           <TruncateMiddle text={background.name} />
           <Button tone="ghost" shape="square" label={t("joinPage.removeFile", { name: background.name })} icon={<DrawnIcon icon={trash} />} onClick={remove} />
           {background.kind === "video" ? <video key={background.url} {...trial} muted preload="metadata" /> : <img key={background.url} {...trial} alt="" />}

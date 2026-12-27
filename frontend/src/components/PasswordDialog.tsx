@@ -92,7 +92,7 @@ export default function PasswordDialog() {
       role="alertdialog"
       title={asked.title}
       description={asked.description}
-      icon={asked.destructive ? <DrawnIcon icon={alertCircle} filled /> : undefined}
+      icon={asked.destructive ? <DrawnIcon icon={alertCircle} filled play="off" /> : undefined}
       className={asked.destructive ? "beyDialog__card--danger" : undefined}
     >
       {/* What was typed never goes to a newer question. */}

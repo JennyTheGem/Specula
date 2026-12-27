@@ -41,7 +41,7 @@ function Status({ id, status }: { id: string; status: PublicStatus }) {
       </div>
       <div className="statusState" data-online={online}>
         <span className="outcome__icon">
-          <DrawnIcon icon={serverIcon} filled={online} dashed={!online} />
+          <DrawnIcon icon={serverIcon} filled={online} dashed={!online} play="off" />
         </span>
         <div>
           <strong>{own.heading ? named : t(online ? "state.online" : "state.offline")}</strong>

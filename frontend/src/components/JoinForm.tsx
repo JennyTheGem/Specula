@@ -28,7 +28,7 @@ export function JoinOutcome({ end, invite }: { end: JoinEnd; invite?: OpenInvite
   const own = useOwnText(invite);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const icon: Record<JoinEnd, ReactNode> = { sent: <DrawnIcon icon={check} />, expired: <DrawnIcon icon={hourglass} dashed />, used: <DrawnIcon icon={link} dashed /> };
+  const icon: Record<JoinEnd, ReactNode> = { sent: <DrawnIcon icon={check} play="off" />, expired: <DrawnIcon icon={hourglass} dashed />, used: <DrawnIcon icon={link} dashed /> };
   return (
     <div className="outcome" data-end={end}>
       <span className="outcome__icon">{icon[end]}</span>

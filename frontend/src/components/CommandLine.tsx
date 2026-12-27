@@ -39,7 +39,7 @@ export default function CommandLine({ server }: { server: Server }) {
     <form className="inlineForm commandLine" onSubmit={send}>
       <Input
         label={t("console.command")}
-        icon={<DrawnIcon icon={chevronRight} dashed={off} size="1em" />}
+        icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={recall}

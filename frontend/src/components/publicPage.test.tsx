@@ -52,3 +52,11 @@ test("the light rests behind a background, not for a preview, and returns when t
   expect(container.querySelector(".beyMedia")).toBeNull();
   expect(useBackdropCovered.getState()).toBe(false);
 });
+
+test("the preview brings no second main part", () => {
+  stub(false);
+  expect(show(picture).container.querySelector("main.gateMain")).not.toBeNull();
+  cleanup();
+  const { container } = show(picture, true);
+  expect([container.querySelector("main"), container.querySelector("div.gateMain")?.textContent]).toEqual([null, "x"]);
+});
