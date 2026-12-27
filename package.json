@@ -16,11 +16,12 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "concurrently -k -n backend,frontend -c green,cyan \"npm run dev -w @specula/backend\" \"npm run dev -w @specula/frontend\"",
+    "dev": "node scripts/make-key.mjs && concurrently -k -n backend,frontend -c green,cyan \"npm run dev -w @specula/backend\" \"npm run dev -w @specula/frontend\"",
     "dev:bot": "npm run dev -w @specula/bot",
     "build": "npm run build --workspaces",
     "lint": "eslint .",
     "test": "vitest run",
+    "make-key": "node scripts/make-key.mjs",
     "check:public": "node scripts/check-public.mjs",
     "hooks": "node scripts/hooks.mjs",
     "bump": "node scripts/bump.mjs"
