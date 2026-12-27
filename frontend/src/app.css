@@ -1190,3 +1190,8 @@ html:has(.saveBar) {
     padding-block-end: 0;
   }
 }
+
+/* Only the control itself reacts, not its name or the space beside it. */
+.beyField__label {
+  pointer-events: none;
+}

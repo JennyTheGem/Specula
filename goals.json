@@ -454,9 +454,10 @@
       "id": "password-again-before-dangerous-actions",
       "section": 1,
       "title": "Password again before dangerous actions",
-      "body": "Removing a server, making someone an admin, changing the Discord token, downloading or deleting backups and turning off two-factor ask for the password or a code again if the last one is older than about 10 minutes. A session left open or stolen then does less damage.",
-      "phase": "next",
+      "body": "Removing a server, making someone an admin, changing the Discord token, downloading or deleting backups and turning off two-factor ask for the password or a code again if the last one is older than about 10 minutes. A session left open or stolen then does less damage. Decided 2026-12-27: keeping fewer backups in the settings asks too, since it deletes old ones later.",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T02:21:57.391Z",
       "size": "S",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -550,6 +551,7 @@
       "body": "On the server settings page, per server: a list of planned jobs, each with what (backup or restart), days, time, on or off, and how long before players are told. Replaces the single automatic backup time in the Backups section, how many to keep stays there. The dashboard shows the next one. Uses the countdown of announce-restart-stop-and-backup-in-the-game. A stopped server gets its backup without a countdown and no restart. Two jobs at the same time: backup first, and its restart counts for both. Times are the server machine's time zone, shown next to them. Frontend first on sample data. Backend later: jobs live in SQLite and survive a restart of Specula, a missed one is skipped and shown, not run late.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T02:21:57.881Z",
       "size": "M",
       "created": "2026-12-26",
       "updated": "2026-12-27"

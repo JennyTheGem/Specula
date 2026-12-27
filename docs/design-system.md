@@ -103,7 +103,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 
-**Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows.
+**Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows. Only the control reacts to a click, never its name or the space beside it (in all forms).
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
 

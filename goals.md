@@ -43,7 +43,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `protection-against-password-guessing` Protection against password guessing (next)
 - `see-your-open-sessions-and-end-them` See your open sessions and end them (next)
 - `activity-log` Activity log (next)
-- `password-again-before-dangerous-actions` Password again before dangerous actions (next)
+- `password-again-before-dangerous-actions` Password again before dangerous actions (now, working on)
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
@@ -53,7 +53,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 - `server-properties-editor` server.properties editor (later)
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
-- `scheduled-backups-restarts` Schedule backups and restarts per server, announced in the game (now)
+- `scheduled-backups-restarts` Schedule backups and restarts per server, announced in the game (now, working on)
 - `ops-management` Ops management (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
 - `customizable-dashboard-layout-widgets-rearrange` Customizable dashboard layout/widgets (rearrange/add/remove panels) (later)
