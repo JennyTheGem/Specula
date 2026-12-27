@@ -15,6 +15,9 @@ const LINES: Record<string, string> = {
   "DELETE /api/session": "in in in in in - in",
   "POST /api/session/confirm": "signedOut in in in in - signedOut",
   "POST /api/session/password": "signedOut in in in in - signedOut",
+  "GET /api/sessions": "signedOut in in in in - signedOut",
+  "DELETE /api/sessions": "signedOut in in in in - signedOut",
+  "DELETE /api/sessions/:id": "signedOut unknown unknown unknown unknown - signedOut",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
@@ -42,7 +45,7 @@ test("every route lets in exactly who its line says", async () => {
 test("the list of routes misses none", () => {
   const app = buildApp(testParts());
   const before = routesOf(app).map(String);
-  const added = ["GET,/api/sessions", "GET,/api/sessions/:id", "DELETE,/api/sessions/:id", "PATCH,/api/servers/:server/players/:name", "POST,/api/servers/:server/players/:name/kick", "GET,/map/:id/*"];
+  const added = ["GET,/api/things", "GET,/api/things/:id", "DELETE,/api/things/:id", "PATCH,/api/servers/:server/players/:name", "POST,/api/servers/:server/players/:name/kick", "GET,/map/:id/*"];
   for (const line of added) {
     const [method, url] = line.split(",");
     app.route({ method, url, config: { access: url.includes(":server") ? { right: "manage" } : "public" }, handler: () => "in" });
