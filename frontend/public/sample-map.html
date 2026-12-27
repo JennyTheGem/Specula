@@ -14,7 +14,7 @@
     const BLOCK = 2;
     const canvas = document.querySelector("canvas");
     const ctx = canvas.getContext("2d");
-    const seed = [...location.hash].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) | 0, 7);
+    const seed = [...location.search].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) | 0, 7);
     let x = 0, y = 0, queued = false, held = null;
 
     const at = (ix, iy) => {

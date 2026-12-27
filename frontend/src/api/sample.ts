@@ -36,7 +36,7 @@ const nightly = (now: number, count: number, size: number) => {
 };
 export const crashLines = (at = Date.now()) =>
   ["Encountered an unexpected exception", "java.lang.OutOfMemoryError: Java heap space", "This crash report has been saved to: /data/crash-reports"].map((message) => line(message, "error", "Server thread", at));
-const mapOf = (id: string) => `/sample-map.html#${id}`;
+const mapOf = (id: string) => `/sample-map.html?${id}`;
 
 function samples(now: number): Server[] {
   return [
