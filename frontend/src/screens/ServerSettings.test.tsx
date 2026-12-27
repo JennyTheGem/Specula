@@ -361,7 +361,9 @@ test("a countdown time that is taken out and put back is no change, and only wha
 test("the whitelist page is saved with everything else, and its texts back as they were are no change", async () => {
   const save = vi.spyOn(api, "saveSettings");
   await open("survival", "settings/pages");
-  const heading = screen.getByLabelText<HTMLInputElement>("Heading");
+  fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+  const page = within(screen.getByRole("region", { name: /^Whitelist page/ }));
+  const heading = page.getByLabelText<HTMLInputElement>("Heading");
   const type = (value: string) => fireEvent.change(heading, { target: { value } });
   const bar = () => screen.queryByRole("button", { name: "Save" });
   type("Hi");
@@ -369,9 +371,52 @@ test("the whitelist page is saved with everything else, and its texts back as th
   type("");
   expect(bar()).toBeNull();
   type("Hi");
-  fireEvent.click(screen.getByRole("radio", { name: "Centred" }));
+  fireEvent.click(page.getByRole("radio", { name: "Centred" }));
   press("Save");
   await vi.waitFor(() => expect(bar()).toBeNull());
   expect(save.mock.calls).toMatchObject([["survival", { join: { look: { form: "center" }, texts: { en: { heading: "Hi" } } } }]]);
   expect(heading.value).toBe("Hi");
+});
+
+test("the status page is saved the same way, and a wrong invite unfolds it, each time", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const { path } = await open("survival", "settings/pages");
+  const fold = () => screen.getByRole("button", { name: /^Status page/ });
+  expect(fold().getAttribute("aria-expanded")).toBe("false");
+  // An upload that failed further up is not what stops the save.
+  vi.spyOn(api, "uploadBackground").mockRejectedValue(new Error("no"));
+  fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+  fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "sky.png", { type: "image/png" })] } });
+  await screen.findByText("This file did not work. Try another one.");
+  fireEvent.click(fold());
+  const page = within(screen.getByRole("region", { name: /^Status page/ }));
+  fireEvent.click(page.getByRole("switch", { name: "How to join" }));
+  const invite = page.getByLabelText<HTMLInputElement>("Invite to your Discord");
+  fireEvent.change(invite, { target: { value: "https://example.org" } });
+  expect(page.queryByText("Enter a link like https://discord.gg/abc")).toBeNull();
+  fireEvent.click(fold());
+  fireEvent.click(tab(/^General/));
+  for (let round = 0; round < 2; round++) {
+    press("Save");
+    await vi.waitFor(() => expect(document.activeElement).toBe(invite));
+    expect([path(), fold().getAttribute("aria-expanded")]).toEqual(["/servers/survival/settings/pages", "true"]);
+    page.getByText("Enter a link like https://discord.gg/abc");
+    fireEvent.click(fold());
+  }
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.change(invite, { target: { value: " https://discord.gg/abc " } });
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  expect(save.mock.calls).toMatchObject([["survival", { status: { discord: "https://discord.gg/abc", parts: { join: true } } }]]);
+  expect(Object.keys(save.mock.calls[0][1])).toEqual(["status"]);
+}, 60_000);
+
+test("opening a public page with changes asks first", async () => {
+  const { path } = await open("survival", "settings/pages");
+  fireEvent.click(screen.getByRole("button", { name: /^Status page/ }));
+  fireEvent.click(screen.getByRole("switch", { name: "Who is playing" }));
+  fireEvent.click(screen.getByRole("link", { name: "Open" }));
+  await vi.waitFor(() => expect(question()).not.toBeNull());
+  press("Leave");
+  await vi.waitFor(() => expect(path()).toBe("/status/survival"));
 });

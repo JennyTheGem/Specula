@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 
 import type { JoinPage, Server } from "../../api";
-import type { Language } from "../../api/joinPage";
+import type { Language } from "../../api/pageTexts";
 import { inLanguage } from "../../i18n/inLanguage";
 import Button from "../beyond/primitives/button";
 import { SWITCHER_LOOK } from "../beyond/primitives/button/groupContext";
@@ -14,10 +14,10 @@ const DEVICES = ["computer", "phone"] as const;
 const LEFT = 5 * 60_000;
 const nothing = () => {};
 
-type Props = { page: JoinPage; server: Pick<Server, "name" | "accent">; language: Language; onBroken: (url: string) => void };
+type Props = { page: JoinPage; server: Pick<Server, "name" | "accent">; language: Language };
 
 /** The real page with sample values, drawn smaller. Nothing in it can be pressed. */
-export default function JoinPreview({ page, server, language, onBroken }: Props) {
+export default function JoinPreview({ page, server, language }: Props) {
   const { t } = useTranslation();
   const [device, setDevice] = useState<(typeof DEVICES)[number]>(() => (window.innerWidth < 720 ? "phone" : "computer"));
   const [step, setStep] = useState<"form" | "sent">("form");
@@ -59,7 +59,7 @@ export default function JoinPreview({ page, server, language, onBroken }: Props)
       <div ref={box} className="joinPreview__box" data-device={device} style={{ blockSize: size.height }}>
         <div ref={inner} className="joinPreview__page" lang={language} inert style={{ transform: `scale(${size.scale})` }}>
           <I18nextProvider i18n={inLanguage(language)}>
-            <PublicPage look={page.look} preview onBroken={onBroken}>
+            <PublicPage look={page.look} preview>
               {step === "form" ? <JoinForm preview invite={invite} left={LEFT} onSend={() => Promise.resolve("listed")} onEnd={nothing} /> : <JoinOutcome end="sent" invite={invite} />}
             </PublicPage>
           </I18nextProvider>

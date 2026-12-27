@@ -56,6 +56,13 @@ test("removing the background keeps the focus on the page, a failed upload says 
   await screen.findByText("This file did not work. Try another one.");
 });
 
+test("a file the browser cannot show says so", async () => {
+  const { container } = render(<Host onUpload={() => Promise.resolve(sky)} />);
+  await act(async () => pick(container));
+  fireEvent.error(container.querySelector(".pageFile > img")!);
+  screen.getByText("Your browser cannot show this file. Try another one.");
+});
+
 test("the preview shows the picked language, empty texts as Specula's own, and leaves the page's language alone", async () => {
   const { container } = render(<Host onUpload={() => Promise.resolve(sky)} />);
   const preview = within(container.querySelector<HTMLElement>(".joinPreview__page")!);

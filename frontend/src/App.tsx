@@ -20,6 +20,7 @@ import ServerSettings from "./screens/ServerSettings";
 import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
+import StatusPage from "./screens/StatusPage";
 import { connect, setSession, useAccount, useCan, useStore } from "./store";
 
 const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
@@ -75,6 +76,7 @@ export default function App() {
       <Stage>
         <Routes>
           <Route path="/join/:token" element={<Join />} />
+          <Route path="/status/:id" element={<StatusPage />} />
           <Route path="*" element={<Pages />} />
         </Routes>
       </Stage>

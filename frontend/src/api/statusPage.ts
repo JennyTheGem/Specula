@@ -1,0 +1,80 @@
+import { checkPageLook, DEFAULT_PAGE_LOOK, publicLook, type Media, type PageLook } from "./pageLook";
+import { checkTexts, type PageTexts } from "./pageTexts";
+import type { Server } from "./types";
+
+/** The texts of the status page and their most characters. {server} becomes the server's name. */
+export const STATUS_TEXTS = { heading: 60, intro: 300 } as const;
+export type StatusTexts = PageTexts<keyof typeof STATUS_TEXTS>;
+export const STATUS_PARTS = ["players", "since", "address", "version", "names", "map", "join"] as const;
+export type StatusPart = (typeof STATUS_PARTS)[number];
+
+export type StatusPage = {
+  public: boolean;
+  parts: Record<StatusPart, boolean>;
+  texts: StatusTexts;
+  look: PageLook;
+  /** An invite to the Discord server for the join part, or empty. */
+  discord: string;
+};
+
+/** What a stranger gets. A part that is switched off is not in it, nor is a crash: that is offline. */
+export type PublicStatus = {
+  name: string;
+  accent: string | null;
+  online: boolean;
+  texts: StatusTexts;
+  look: PageLook;
+  players?: { online: number; max: number };
+  since?: number;
+  address?: string;
+  version?: string;
+  names?: string[];
+  /** Null while there is none. */
+  map?: string | null;
+  join?: { discord: string | null };
+};
+
+const EMPTY = { heading: "", intro: "" };
+export const DEFAULT_STATUS_PAGE: StatusPage = {
+  public: false,
+  parts: { players: true, since: true, address: true, version: true, names: false, map: false, join: false },
+  texts: { en: EMPTY, de: EMPTY },
+  look: DEFAULT_PAGE_LOOK,
+  discord: "",
+};
+
+/** Empty is fine, it is optional. */
+export const okDiscord = (url: string) => url.length <= 100 && /^$|^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+$/.test(url.trim());
+
+export function checkStatusPage(page: StatusPage, uploaded: Media[]): StatusPage {
+  const { parts, texts, look, discord } = page;
+  if (typeof discord !== "string" || !okDiscord(discord)) throw new Error("Not a Discord invite");
+  if ([page.public, ...STATUS_PARTS.map((part) => parts[part])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
+  return {
+    public: page.public,
+    parts: Object.fromEntries(STATUS_PARTS.map((part) => [part, parts[part]])) as StatusPage["parts"],
+    texts: checkTexts(STATUS_TEXTS, texts),
+    look: checkPageLook(look, uploaded),
+    discord: discord.trim(),
+  };
+}
+
+export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage): PublicStatus {
+  const online = server.state === "online";
+  return {
+    name: server.name,
+    accent: server.accent,
+    online,
+    texts,
+    look: publicLook(look),
+    ...(parts.address && { address: server.address }),
+    ...(parts.version && { version: server.version }),
+    ...(parts.join && { join: { discord: discord || null } }),
+    ...(parts.map && { map: online ? server.map : null }),
+    ...(online && {
+      ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
+      ...(parts.since && { since: server.since }),
+      ...(parts.names && { names: server.online.map((p) => p.name) }),
+    }),
+  };
+}

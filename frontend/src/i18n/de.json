@@ -464,6 +464,12 @@
     "joinLook": {
       "side": "Link mit eigenem Look an der Seite",
       "center": "Link mit eigenem Look in der Mitte"
+    },
+    "publicPages": "Öffentliche Seiten von {{name}}",
+    "publicPage": {
+      "status": "Statusseite",
+      "statusFull": "Statusseite mit allem",
+      "statusOff": "Statusseite ausgeschaltet"
     }
   },
   "countdown": {
@@ -603,7 +609,7 @@
   },
   "joinPage": {
     "title": "Whitelist-Seite",
-    "hint": "Das sieht ein Spieler nach /whitelist in Discord.",
+    "hint": "Das sieht ein Spieler nach /whitelist in Discord",
     "background": "Hintergrund",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 oder WebM, bis {{size}} MB. Videos laufen in Schleife und ohne Ton.",
     "drop": "Datei hier ablegen",
@@ -636,5 +642,52 @@
     "stepForm": "Formular",
     "stepSent": "Gesendet",
     "optional": "Optional"
+  },
+  "statusPage": {
+    "title": "Statusseite",
+    "loading": "Status wird geladen",
+    "nameOnline": "{{name}} ist online",
+    "nameOffline": "{{name}} ist offline",
+    "playersValue": "{{online}} von {{max}}",
+    "join": "So spielst du mit",
+    "joinHint": "Schreib /whitelist in unserem Discord. Der Bot schickt dir einen Link, dort trägst du deinen Minecraft-Namen ein.",
+    "discord": "Discord öffnen",
+    "newTab": "öffnet einen neuen Tab",
+    "old": "Specula ist nicht erreichbar. Das ist der Stand von {{time}} Uhr.",
+    "unreachable": "Specula ist nicht erreichbar. Die Seite versucht es weiter.",
+    "missing": "Hier gibt es keine Seite",
+    "missingHint": "Prüf den Link oder frag die Leute, die den Server betreiben.",
+    "public": "Öffentlich",
+    "publicHint": "Alle können sie ohne Anmeldung öffnen. Den Namen und ob der Server online ist, sehen sie immer.",
+    "link": "Link",
+    "linkOff": "Er funktioniert, sobald die Seite öffentlich und gespeichert ist.",
+    "copy": "Kopieren",
+    "open": "Öffnen",
+    "shows": "Was Fremde sehen",
+    "part": {
+      "players": "Spielerzahl",
+      "since": "Läuft seit",
+      "address": "Adresse",
+      "version": "Minecraft-Version",
+      "names": "Wer gerade spielt",
+      "map": "Weltkarte",
+      "join": "Wie man mitspielt"
+    },
+    "hint": {
+      "players": "Wie viele gerade spielen und wie viele Platz haben",
+      "since": "Wann der Server zuletzt gestartet wurde",
+      "address": "Die Adresse, mit der man in Minecraft beitritt",
+      "version": "Die Version, die man zum Beitreten braucht",
+      "names": "Namen und Gesichter von allen, die online sind",
+      "map": "Deine Welt, wie sie gerade aussieht",
+      "join": "Wie man über euren Discord auf die Whitelist kommt"
+    },
+    "invite": "Einladung zu eurem Discord",
+    "inviteHint": "Freiwillig. Daraus wird ein Knopf auf der Seite.",
+    "inviteError": "Gib einen Link wie https://discord.gg/abc ein",
+    "place": "Position",
+    "isPublic": "Alle können sie öffnen",
+    "isOff": "Aus",
+    "textsHint": "Ohne Überschrift steht dort der Servername, ohne Text darunter nichts. {server} wird zum Namen des Servers."
   }
 }

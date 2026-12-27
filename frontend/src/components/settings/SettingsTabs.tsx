@@ -2,9 +2,8 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 
-import DrawnIcon from "../beyond/icons/DrawnIcon";
-import { warning } from "../beyond/icons/plain";
 import Button from "../beyond/primitives/button";
+import ChangeMark from "./ChangeMark";
 
 type Props = { base: string; current: string; tabs: { path: string; label: string; changed: boolean; wrong: boolean }[] };
 
@@ -24,7 +23,7 @@ export default function SettingsTabs({ base, current, tabs }: Props) {
   return (
     <nav ref={nav} className="settingsTabs" aria-label={t("settings.server.tabs")}>
       {tabs.map(({ path, label, changed, wrong }) => (
-        <Button key={path} asChild tone="ghost" iconEnd={wrong ? <DrawnIcon icon={warning} /> : changed && <span className="settingsTabs__changed" />}>
+        <Button key={path} asChild tone="ghost" iconEnd={(wrong || changed) && <ChangeMark changed={changed} wrong={wrong} />}>
           <NavLink to={path ? `${base}/${path}` : base} end>
             {label}
             {(wrong || changed) && <span className="sr-only">{t(wrong ? "setup.invalid" : "settings.server.unsaved")}</span>}

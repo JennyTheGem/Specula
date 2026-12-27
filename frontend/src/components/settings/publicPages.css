@@ -1,0 +1,148 @@
+/* The Pages tab of a server's settings: one fold per public page, and what their options share. */
+:root .pageFolds {
+  --bey-accordion-pad-x: var(--padding-xl);
+  --bey-accordion-pad-y: 0px;
+
+  border-block: 1px solid var(--surface-border);
+}
+
+:root .pageFolds > .beyAccordion__item + .beyAccordion__item {
+  border-color: var(--surface-border);
+}
+
+:root .pageFolds .beyAccordion__trigger {
+  padding-block: var(--padding-lg);
+  border-radius: 0;
+}
+
+:root .pageFolds .beyAccordion__content {
+  padding: 0;
+  color: inherit;
+  line-height: inherit;
+}
+
+.pageFold__title {
+  display: grid;
+  gap: var(--gap-2xs);
+}
+
+.pageFold__title > :first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  font-size: var(--type-bar-title);
+  font-weight: var(--weight-heading);
+  letter-spacing: var(--tracking-bar-title);
+}
+
+.pageFold__title > .meta {
+  font-weight: var(--weight-body);
+  color: var(--color-fg-secondary);
+}
+
+.pageFolds .settings {
+  border-block-start: 0;
+}
+
+.pageFolds h3 {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-tight);
+}
+
+.pageFolds .settings > h3 {
+  max-inline-size: 44rem;
+  padding: var(--padding-xl) 0 var(--padding-sm);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.pageFolds .stack > .beyField .beyInput {
+  inline-size: 100%;
+}
+
+.pageLink {
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+}
+
+.pageLink > div:first-child {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.pageLink p {
+  font-weight: var(--weight-body);
+  overflow-wrap: anywhere;
+}
+
+.pageLink__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.pageStack {
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: 44rem;
+  padding-block-start: var(--padding-lg);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.pageFile {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: var(--padding-2xs) var(--padding-2xs) var(--padding-2xs) var(--padding-md);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+}
+
+.pageFile > :nth-child(2) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.pageChoice {
+  display: grid;
+  gap: var(--gap-xs);
+}
+
+.formPicture {
+  inline-size: 6rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(to top, var(--light-2), var(--light-1));
+  fill: var(--color-fg-secondary);
+}
+
+.formPicture__panel {
+  fill: var(--color-background);
+}
+
+.formPicture__button {
+  fill: var(--color-accent-solid);
+}
+
+.ownTexts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding-block-start: var(--padding-lg);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.ownTexts > h3 {
+  flex: 1;
+}
+
+.ownTexts > p {
+  flex-basis: 100%;
+}
+
+@media (max-width: 45rem) {
+  :root .pageFolds {
+    --bey-accordion-pad-x: var(--padding-lg);
+  }
+}

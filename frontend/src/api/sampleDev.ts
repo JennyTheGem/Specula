@@ -1,9 +1,12 @@
 import type { JoinPage } from "./joinPage";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
+import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
 import type { Api, Server, Session } from "./types";
 
 export type Look = "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
+export const PUBLIC_KINDS = ["status", "statusFull", "statusOff"] as const;
+export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
 const NAMES: Record<Look, string | null> = { admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
 
@@ -28,6 +31,8 @@ const OWN_TEXTS: JoinPage["texts"] = {
   en: { heading: "Come build with us", intro: "Hi {name}, you are one step from {server}.\nWe answer within a day.", question: "What do you like to build?", button: "Ask to join", sent: "Thanks {name}. We will message you in Discord." },
   de: { heading: "Bau mit uns", intro: "Hallo {name}, nur noch ein Schritt bis {server}.\nWir antworten innerhalb eines Tages.", question: "Was baust du gern?", button: "Anfrage schicken", sent: "Danke {name}. Wir schreiben dir in Discord." },
 };
+
+const ALL_PARTS = Object.fromEntries(STATUS_PARTS.map((part) => [part, true])) as StatusPage["parts"];
 
 /** The sample with a second way in for the dev tools, past the rights. The api itself keeps them. */
 export function createSampleDev() {
@@ -126,6 +131,14 @@ export function createSampleDev() {
     joinLook(server: string, form: JoinPage["look"]["form"]) {
       const file = new File([Uint8Array.from(atob(PICTURE), (c) => c.charCodeAt(0))], "hills.png");
       return sample.hands.showJoinPage(server, { look: { background: null, form }, askNote: form === "side", texts: OWN_TEXTS }, file);
+    },
+    /** Sets a server's public pages for one state and says where to look. */
+    publicPage(kind: PublicKind, server: string) {
+      const full = kind === "statusFull";
+      sample.hands.setPages(server, {
+        status: { ...DEFAULT_STATUS_PAGE, public: kind !== "statusOff", ...(full && { parts: ALL_PARTS, discord: "https://discord.gg/example" }) },
+      });
+      return `/status/${server}`;
     },
     triggers,
     answers: () => answers,

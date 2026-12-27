@@ -26,6 +26,10 @@ The page can look like your server: your own picture, GIF or video behind it, th
 
 ![Left: the form a player fills in. Right: the same request waiting in the dashboard](docs/images/join.webp)
 
+## A page for everyone
+
+An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It is off until you make it public, and it can have its own background and texts too.
+
 ## Who may do what
 
 An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them.
@@ -54,7 +58,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status page, settings |
 | Backend | Starts, answers a health check and has its database. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |
@@ -74,7 +78,7 @@ npm run dev
 
 Open http://localhost:5700. The first visit walks you through the setup. After that, any name and password sign you in as an admin. `mira` is a moderator and `jonas` a helper, so you can see what they see. The password `wrong` shows what a failed sign-in looks like.
 
-To see the page a player gets from Discord, open http://localhost:5700/join/demo.
+To see the page a player gets from Discord, open http://localhost:5700/join/demo. The sample's status page is at http://localhost:5700/status/survival.
 
 **Dev tools** in the nav switches between the roles, opens every page and makes things happen, such as a crash or a join request. It is only there in development.
 

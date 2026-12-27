@@ -10,8 +10,8 @@ const stub = (reduced: boolean) => {
   vi.stubGlobal("matchMedia", () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   for (const name of ["ResizeObserver", "IntersectionObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
 };
-const show = (background: typeof picture | { url: string; kind: "video"; name: string }, preview?: boolean, onBroken?: (url: string) => void) =>
-  render(<PublicPage look={{ background, form: "side" }} preview={preview} onBroken={onBroken}>x</PublicPage>);
+const show = (background: typeof picture | { url: string; kind: "video"; name: string }, preview?: boolean) =>
+  render(<PublicPage look={{ background, form: "side" }} preview={preview}>x</PublicPage>);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -47,10 +47,8 @@ test("the light rests behind a background, not for a preview, and returns when t
   expect(useBackdropCovered.getState()).toBe(false);
   cleanup();
 
-  const onBroken = vi.fn();
-  const { container } = show(picture, false, onBroken);
+  const { container } = show(picture);
   act(() => void fireEvent.error(container.querySelector(".beyMedia img")!));
   expect(container.querySelector(".beyMedia")).toBeNull();
   expect(useBackdropCovered.getState()).toBe(false);
-  expect(onBroken).toHaveBeenCalledWith("blob:1");
 });

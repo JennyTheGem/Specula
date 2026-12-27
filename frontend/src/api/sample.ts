@@ -3,10 +3,11 @@ import { can, isPassword, isUserName, type Right } from "../access";
 import { checkAnnounce, type PlannedAction } from "../countdown";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
-import { checkJoinPage, DEFAULT_JOIN_PAGE, type JoinPage } from "./joinPage";
+import type { JoinPage } from "./joinPage";
 import { publicLook } from "./pageLook";
 import { createCountdowns } from "./sampleCountdown";
-import { createUploads } from "./sampleUploads";
+import { createSamplePages, type Pages } from "./samplePages";
+import { publicStatus } from "./statusPage";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
@@ -237,13 +238,8 @@ export function createSample(changed = () => {}) {
   const games = firstGames();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
 
-  const joinPages = new Map<string, JoinPage>();
-  const joinPage = (id: string) => joinPages.get(id) ?? DEFAULT_JOIN_PAGE;
-  const uploads = createUploads();
-  const dropPages = (id: string) => {
-    joinPages.delete(id);
-    uploads.keep(`${id}/join`, []);
-  };
+  const pages = createSamplePages();
+  const joinPage = (id: string) => pages.of(id).join;
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
@@ -356,7 +352,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, announce: countdowns.announce(id), join: joinPage(id) };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, announce: countdowns.announce(id), ...pages.of(id) };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -535,7 +531,7 @@ export function createSample(changed = () => {}) {
     logs.clear();
     for (const { id } of gone) {
       countdowns.forget(id);
-      dropPages(id);
+      pages.forget(id);
       send({ type: "removed", serverId: id });
     }
   };
@@ -646,7 +642,7 @@ export function createSample(changed = () => {}) {
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
       countdowns.forget(id);
-      dropPages(id);
+      pages.forget(id);
       send({ type: "removed", serverId: id });
     },
     async start(id) {
@@ -682,14 +678,14 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {}, join }) {
-      const before = uploads.of(`${id}/join`);
+    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {}, join, status }) {
+      const before = pages.files(id);
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
       const wrong = Object.entries({ general, game, rules, backups }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
-      const page = join && checkJoinPage({ ...joinPage(id), ...join }, uploads.of(`${id}/join`));
+      const checked = pages.check(id, { join, status });
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
@@ -702,11 +698,7 @@ export function createSample(changed = () => {}) {
       games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
       countdowns.saveAnnounce(id, texts);
-      if (page) {
-        joinPages.set(id, page);
-        // A file that arrived meanwhile waits for the next save.
-        uploads.keep(`${id}/join`, [page.look.background, ...uploads.of(`${id}/join`).filter((media) => !before.includes(media))]);
-      }
+      pages.save(id, checked, before);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       send({ type: "settings", serverId: id });
       return settingsOf(id);
@@ -763,11 +755,12 @@ export function createSample(changed = () => {}) {
     async uploadBackground(id, page, file) {
       need("manage", id);
       await wait(600);
-      return uploads.add(`${id}/${page}`, file, () => {
-        need("manage", id);
-        get(id);
-        return joinPage(id).look.background;
-      });
+      return pages.upload(id, page, file, () => void (need("manage", id) && get(id)));
+    },
+    async status(id) {
+      const server = servers.find((s) => s.id === id);
+      const { status } = pages.of(id);
+      return server && status.public ? publicStatus(server, status) : null;
     },
     async invite(token) {
       await wait(300);
@@ -809,16 +802,16 @@ export function createSample(changed = () => {}) {
     cancelPlan: (id: string) => countdowns.cancel(get(id)),
     /** A whitelist page as if an admin had saved it, its file uploaded the same way. */
     async showJoinPage(id: string, page: JoinPage, file?: File) {
-      const background = file ? await uploads.add(`${id}/join`, file, () => joinPage(id).look.background) : null;
-      joinPages.set(id, { ...page, look: { ...page.look, background } });
-      uploads.keep(`${id}/join`, [background]);
+      const background = file ? await pages.upload(id, "join", file, () => {}) : null;
+      pages.save(id, { join: { ...page, look: { ...page.look, background } } }, pages.files(id));
     },
+    setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */
     end() {
       streams.clear();
       for (const { id } of servers) {
         countdowns.end(id);
-        dropPages(id);
+        pages.forget(id);
       }
     },
   };

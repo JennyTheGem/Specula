@@ -4,7 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Account, type Session } from "../api";
-import { lookOf, type InviteKind, type Look } from "../api/sampleDev";
+import { lookOf, type InviteKind, type Look, type PublicKind } from "../api/sampleDev";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { close as closeIcon } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
@@ -14,6 +14,7 @@ import ScrollArea from "../components/beyond/primitives/scrollArea";
 import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
 import { startSession, useStore } from "../store";
+import DevPublic from "./DevPublic";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
 
@@ -93,6 +94,11 @@ export default function DevTools() {
 
   const visitOwnLook = (form: "side" | "center") => server && void dev.joinLook(server.id, form).then(() => visitInvite("fresh"));
 
+  const visitPublic = (kind: PublicKind) => {
+    go(dev.publicPage(kind, server?.id ?? ""));
+    restage();
+  };
+
   const page = (label: string, to: string, onClick: () => void, current = pathname === to) => (
     <Press key={to} className={current ? "beyBtn--active" : undefined} aria-current={current ? "page" : undefined} onClick={onClick}>
       {label}
@@ -136,6 +142,11 @@ export default function DevTools() {
           {server && (["side", "center"] as const).map((form) => page(t(`dev.joinLook.${form}`), form, () => visitOwnLook(form), false))}
         </Buttons>
       </Part>
+      {server && (
+        <Part title={t("dev.publicPages", { name: server.name })}>
+          <DevPublic onOpen={visitPublic} />
+        </Part>
+      )}
       <Part title={server ? t("dev.triggerOn", { name: server.name }) : t("dev.trigger")}>
         <Buttons>
           {TRIGGERS.map((key) => {

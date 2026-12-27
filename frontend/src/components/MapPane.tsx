@@ -4,6 +4,7 @@ import type { Server } from "../api";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { externalLink } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
+import MapFrame from "./MapFrame";
 import Pane from "./Pane";
 
 export default function MapPane({ server: { name, map } }: { server: Server }) {
@@ -21,7 +22,7 @@ export default function MapPane({ server: { name, map } }: { server: Server }) {
         )
       }
     >
-      {map && <iframe className="map" src={map} title={t("map.frame", { name })} sandbox="allow-scripts" loading="lazy" />}
+      {map && <MapFrame name={name} src={map} />}
     </Pane>
   );
 }

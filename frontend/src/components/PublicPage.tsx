@@ -14,14 +14,13 @@ type Props = {
   accent?: string | null;
   /** Drawn inside another page. */
   preview?: boolean;
-  /** The browser cannot show the background. The page then keeps Specula's light. */
-  onBroken?: (url: string) => void;
   children: ReactNode;
 };
 
 /** The frame of the pages anyone with the link can open. */
-export default function PublicPage({ look, accent = null, preview, onBroken, children }: Props) {
+export default function PublicPage({ look, accent = null, preview, children }: Props) {
   const still = useReduceMotion();
+  // The browser cannot show it, so the page keeps Specula's light.
   const [broken, setBroken] = useState<string | null>(null);
   const media = look.background?.url === broken ? null : look.background;
   const covers = !preview && media !== null;
@@ -49,10 +48,7 @@ export default function PublicPage({ look, accent = null, preview, onBroken, chi
               kind={media.kind === "video" ? "video" : mediaKindOf(media.name) === "gif" ? "gif" : "image"}
               // A webp or avif can move too. Drawn at less than its full size it holds still.
               resolution={still ? 0.99 : 1}
-              onError={() => {
-                setBroken(media.url);
-                onBroken?.(media.url);
-              }}
+              onError={() => setBroken(media.url)}
             />
           </div>
         </div>

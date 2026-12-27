@@ -101,13 +101,15 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page.
 
-**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate. A server's own background replaces the light, under a darker panel, at the side or as a full height column in the middle. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
+**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate, with the server's accent. One that is off and one that never was are both `NoPage`. A server's own background replaces the light, under a darker panel, at the side or as a full height column in the middle. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 
 **Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows. Only the control reacts to a click, never its name or the space beside it (in all forms).
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
+
+**Folds** (`PageFold.tsx`). For long parts of one tab that are rarely needed together, such as the public pages: BeyondUI's accordion from edge to edge, several can be open. The folded row says the name, one quiet line about its state, and carries the tab's marks. Saving with a mistake unfolds its part.
 
 **Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
 

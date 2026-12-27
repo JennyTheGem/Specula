@@ -1,0 +1,72 @@
+.statusHead {
+  display: grid;
+  gap: var(--gap-sm);
+  overflow-wrap: anywhere;
+}
+
+.statusState {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.statusState .outcome__icon {
+  flex: none;
+  margin: 0;
+}
+
+.statusState[data-online="true"] .outcome__icon {
+  border-color: transparent;
+  background: var(--color-accent-strong);
+  color: var(--color-pure-white);
+}
+
+.statusState > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.statusState strong {
+  font-size: var(--type-bar-title);
+  font-weight: var(--weight-heading);
+}
+
+.statusFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--gap-sm) var(--gap-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusFacts dd {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.statusPart {
+  display: grid;
+  gap: var(--gap-sm);
+  justify-items: start;
+  padding-block-start: var(--padding-lg);
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.statusPart .beyListRowGroup {
+  gap: 0;
+  inline-size: 100%;
+}
+
+.statusPart .playerRow .beyListRow__main {
+  padding-inline-start: 0;
+}
+
+@media (pointer: coarse) {
+  .statusFacts {
+    align-items: center;
+  }
+
+  .statusFacts .beyCopyText {
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+}

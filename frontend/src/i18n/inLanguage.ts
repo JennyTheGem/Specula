@@ -1,6 +1,6 @@
 import i18next, { createInstance } from "i18next";
 
-import type { Language } from "../api/joinPage";
+import type { Language } from "../api/pageTexts";
 
 const make = (lng: Language) => {
   const { resources, supportedLngs, interpolation } = i18next.options;

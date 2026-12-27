@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { Server } from "../../api";
+import type { Language } from "../../api/pageTexts";
+import { okDiscord, STATUS_PARTS, STATUS_TEXTS } from "../../api/statusPage";
+import { Switch } from "../beyond/primitives/button";
+import Field from "../beyond/primitives/field";
+import Input from "../beyond/primitives/input";
+import type { SectionProps } from "../GeneralSettings";
+import LookFields from "./LookFields";
+import { OwnTextField, OwnTextsHead } from "./OwnTexts";
+import PageLink from "./PageLink";
+import "./publicPages.css";
+
+type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onChange"> & { server: Pick<Server, "id" | "name"> };
+
+/** What the public status page of one server shows, says and looks like. */
+export default function StatusPageSection({ server, saved, values, errors, onChange }: Props) {
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
+  const { parts, texts, look, discord } = values;
+  const textField = (key: keyof typeof STATUS_TEXTS) => (
+    <OwnTextField
+      label={t(`joinPage.${key}`)}
+      language={language}
+      value={texts[language][key]}
+      placeholder={key === "heading" ? server.name : undefined}
+      limit={STATUS_TEXTS[key]}
+      long={key === "intro"}
+      onChange={(text) => onChange({ texts: { ...texts, [language]: { ...texts[language], [key]: text } } })}
+    />
+  );
+
+  return (
+    <div className="settings">
+      <Field label={t("statusPage.public")} hint={t("statusPage.publicHint")} layout="inline">
+        <Switch checked={values.public} onCheckedChange={(on) => onChange({ public: on })} />
+      </Field>
+      <PageLink path={`/status/${server.id}`} works={saved.public} hint={saved.public ? undefined : t("statusPage.linkOff")} />
+      <h3>{t("statusPage.shows")}</h3>
+      {STATUS_PARTS.map((part) => (
+        <Field key={part} label={t(`statusPage.part.${part}`)} hint={t(`statusPage.hint.${part}`)} layout="inline">
+          <Switch
+            checked={parts[part]}
+            onCheckedChange={(on) => {
+              // A wrong link would block saving with its field out of sight.
+              const dropLink = part === "join" && !on && !okDiscord(discord);
+              onChange({ parts: { ...parts, [part]: on }, ...(dropLink && { discord: saved.discord }) });
+            }}
+          />
+        </Field>
+      ))}
+      {parts.join && (
+        <Field label={t("statusPage.invite")} hint={t("statusPage.inviteHint")} error={errors.discord} layout="inline">
+          <Input type="url" value={discord} maxLength={100} placeholder="https://discord.gg/..." autoCapitalize="off" autoComplete="off" spellCheck={false} onChange={(e) => onChange({ discord: e.target.value })} />
+        </Field>
+      )}
+      <div className="stack pageStack">
+        <LookFields serverId={server.id} page="status" value={look} formLabel={t("statusPage.place")} onChange={(next) => onChange({ look: next })} />
+        <OwnTextsHead language={language} onLanguage={setLanguage} hint={t("statusPage.textsHint")} />
+        {textField("heading")}
+        {textField("intro")}
+      </div>
+    </div>
+  );
+}

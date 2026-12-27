@@ -4,6 +4,8 @@ import { Navigate, useNavigate, useParams } from "react-router";
 
 import { attempt } from "../actions";
 import { api, type Server, type ServerSettings as Settings, type SettingsChanges, type SetupInfo } from "../api";
+import { okDiscord } from "../api/statusPage";
+import Accordion from "../components/beyond/primitives/accordion";
 import Alert from "../components/beyond/primitives/alert";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { toast } from "../components/beyond/primitives/toast";
@@ -16,9 +18,11 @@ import BackupsSection from "../components/settings/BackupsSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import JoinPageSection from "../components/settings/JoinPageSection";
+import PageFold from "../components/settings/PageFold";
 import RemoveSection from "../components/settings/RemoveSection";
 import RulesSection from "../components/settings/RulesSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
+import StatusPageSection from "../components/settings/StatusPageSection";
 import { differing, isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
@@ -29,7 +33,7 @@ const TABS = [
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
   { path: "backups", label: "backups", sections: ["backups"] },
   { path: "countdown", label: "countdown", sections: ["announce"] },
-  { path: "pages", label: "pages", sections: ["join"] },
+  { path: "pages", label: "pages", sections: ["join", "status"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
 type Tab = (typeof TABS)[number];
 
@@ -68,6 +72,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     setSeen(tab);
     setChecked([...checked, seen]);
   }
+  const [openPages, setOpenPages] = useState<string[]>([]);
   const findsWrong = useRef(false);
   const [busy, setBusy] = useState(false);
   const servers = useStore((s) => s.servers);
@@ -86,15 +91,20 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
     announce: {},
     join: {},
+    status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
   };
-  const isWrong = ({ sections }: Tab) => sections.some((section) => Object.values(errors[section]).some(Boolean));
+  const hasError = (section: keyof Settings) => Object.values(errors[section]).some(Boolean);
+  const isWrong = ({ sections }: Tab) => sections.some(hasError);
 
-  // The tab with the wrong field may have to open first.
+  // The wrong field's tab or fold may have to open first. A file that did not work never holds up a save.
   useEffect(() => {
-    const field = findsWrong.current && [...(form.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]") ?? [])].find((one) => !one.closest("[hidden]"));
+    const field = findsWrong.current && [...(form.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]:not(.beyFileBtn *)") ?? [])].find((one) => !one.closest("[hidden]"));
     if (!field) return;
     findsWrong.current = false;
-    requestAnimationFrame(() => field.focus());
+    const fold = field.closest<HTMLElement>(".beyAccordion__panel");
+    // Before the fold is all the way open, the page would scroll to the wrong place.
+    const show = () => void (fold?.style.overflow === "hidden" && fold.isConnected ? requestAnimationFrame(show) : field.focus());
+    requestAnimationFrame(show);
   });
 
   const edit = <Section extends keyof Settings>(section: Section, patch: Partial<Settings[Section]>) =>
@@ -110,6 +120,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     const wrong = isWrong(tab) ? tab : TABS.find(isWrong);
     findsWrong.current = Boolean(wrong);
     setChecked([...TABS]);
+    if (wrong) setOpenPages((now) => [...now, ...wrong.sections.filter(hasError)]);
     if (wrong) return void (wrong !== tab && navigate(`${base}/${wrong.path}`));
     setBusy(true);
     const sent = draft;
@@ -123,14 +134,16 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     toast.success(t(waits ? "settings.server.savedWaits" : "settings.server.saved"));
   };
 
+  const isChecked = (section: keyof Settings) => checked.some(({ sections }) => (sections as readonly string[]).includes(section));
   const part = <Section extends keyof Settings>(section: Section) => ({
     server,
     host,
     saved: saved[section],
     values: { ...saved[section], ...draft[section] },
-    errors: checked.some(({ sections }) => (sections as readonly string[]).includes(section)) ? errors[section] : {},
+    errors: isChecked(section) ? errors[section] : {},
     onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
   });
+  const fold = (section: "join" | "status") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
   // Hidden, not gone: a number that is half typed stays too.
   const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
 
@@ -152,7 +165,14 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         <AnnounceSection {...part("announce")} />
       </div>
       <div {...at("pages")}>
-        <JoinPageSection {...part("join")} />
+        <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
+          <PageFold {...fold("join")} title={t("joinPage.title")} note={t("joinPage.hint")}>
+            <JoinPageSection {...part("join")} />
+          </PageFold>
+          <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
+            <StatusPageSection {...part("status")} />
+          </PageFold>
+        </Accordion>
       </div>
       <SaveBar
         changed={changed}
