@@ -13,8 +13,8 @@
 }
 
 /* Its arrow stands where the text starts. */
-.playerHead > a.beyBtn {
-  margin-inline-start: calc(-1 * var(--padding-sm));
+.playerHead > .beyBtn {
+  margin-inline-start: calc(-1 * var(--padding-md));
 }
 
 .playerHead__who {
