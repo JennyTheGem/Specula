@@ -385,3 +385,73 @@ test("who chose their own password sees no such line, and another open page of t
   act(() => applyEvent({ type: "password", own: true }));
   expect(screen.queryByText(LINE)).toBeNull();
 });
+
+const nameField = () => screen.getByRole("textbox", { name: "Minecraft name" });
+const typeName = (value: string) => {
+  fireEvent.change(nameField(), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+};
+
+test("an admin changes the Minecraft name in its row, a wrong or taken one says so in the field", async () => {
+  await open();
+  screen.getByText("Nachtfalter");
+  press("Change name");
+  expect(document.activeElement).toBe(nameField());
+  typeName("a b");
+  screen.getByText("A Minecraft name has 3 to 16 letters, digits or underscores");
+  typeName("KUPFERKESSEL");
+  await screen.findByText("Another account already uses KUPFERKESSEL");
+  expect(document.activeElement).toBe(nameField());
+  expect(screen.queryByText(/Your Minecraft name is/)).toBeNull();
+  typeName(" Birkenrinde ");
+  await screen.findByText("Your Minecraft name is Birkenrinde");
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change name" })));
+  screen.getByText("Birkenrinde");
+  press("Change name");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change name" }));
+});
+
+test("a removed Minecraft name leaves at once, comes back when that fails, and with undo", async () => {
+  await open();
+  const real = api.setMinecraftName;
+  let fail = () => {};
+  const spy = vi.spyOn(api, "setMinecraftName").mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error("no")))));
+  press("Remove");
+  screen.getByText("Not set");
+  await act(async () => fail());
+  await screen.findByText("Your Minecraft name was not removed");
+  screen.getByText("Nachtfalter");
+  spy.mockImplementation(real);
+  press("Remove");
+  await screen.findByText("Your Minecraft name is removed");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Enter name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await screen.findByText("Nachtfalter");
+});
+
+test("a name that was not saved stays typed", async () => {
+  await open();
+  press("Change name");
+  vi.spyOn(api, "setMinecraftName").mockRejectedValue(new Error("no"));
+  typeName("Birkenrinde");
+  await screen.findByText("Your Minecraft name was not saved");
+  expect((nameField() as HTMLInputElement).value).toBe("Birkenrinde");
+});
+
+test("the owner has the row too", async () => {
+  await open("owner");
+  screen.getByText("Kupferkessel");
+  screen.getByText("Minecraft name");
+});
+
+test.each(["mira", "jonas"])("%s has no use for a Minecraft name, so there is no row", async (name) => {
+  await open(name);
+  expect(screen.queryByText("Minecraft name")).toBeNull();
+});
+
+test("a name set on another device shows here", async () => {
+  await open();
+  act(() => applyEvent({ type: "minecraftName", name: "Birkenrinde" }));
+  screen.getByText("Birkenrinde");
+});

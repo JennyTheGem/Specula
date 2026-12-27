@@ -12,7 +12,7 @@ export type AccountPart = (typeof ACCOUNT_PARTS)[number];
 
 /** What happened and what its sentence needs, never a password, token, code or link. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountAdded" | "accountRemoved" | "handedOver"; account: string }
   | { kind: "accountChanged"; account: string; parts: AccountPart[] }
@@ -30,7 +30,7 @@ export type Deed =
   /** lasts in ms, left out for forever. */
   | { kind: "banned"; player: string; reason: string; lasts?: number }
   /** banEnded: its time ran out, by the server itself. */
-  | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined"; player: string }
+  | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined" | "minecraftNameSet"; player: string }
   /** `of` is when the backup was made. */
   | { kind: "backupDeleted" | "backupDownloaded"; of: number };
 export type ActivityKind = Deed["kind"];
@@ -45,6 +45,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   sessionEnded: "accounts",
   otherSessionsEnded: "accounts",
   passwordChanged: "accounts",
+  minecraftNameSet: "accounts",
+  minecraftNameRemoved: "accounts",
   accountAdded: "accounts",
   accountChanged: "accounts",
   accountRemoved: "accounts",

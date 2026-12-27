@@ -72,6 +72,7 @@ function useWords() {
       case "unlisted":
       case "accepted":
       case "declined":
+      case "minecraftNameSet":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }) };
       case "backupDeleted":
       case "backupDownloaded":

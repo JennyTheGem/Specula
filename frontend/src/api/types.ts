@@ -138,6 +138,8 @@ export type ServerEvent =
   | { type: "accounts" }
   /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */
   | { type: "password"; own: boolean }
+  /** The Minecraft name of this account changed. Also sent at the start, as owner. Admins only. */
+  | { type: "minecraftName"; name: string | null }
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
@@ -166,6 +168,8 @@ export type Api = {
   endOtherSessions(): Promise<void>;
   /** Ends all other sessions, and the password is the person's own from then on. Fails with a SamePasswordError when it is the current one again. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
   changePassword(current: string, next: string): Promise<number | null>;
+  /** The own Minecraft name, null removes it. Admins only, who loses that role loses the name. False when another account has it, ignoring case. isPlayerName has the rule. */
+  setMinecraftName(name: string | null): Promise<boolean>;
   /** These two and finishSetup fail once there is an admin. */
   setupAccess(): Promise<SetupAccess>;
   /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones from this address none from it counts until the wait is over. */

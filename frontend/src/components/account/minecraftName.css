@@ -1,0 +1,13 @@
+.minecraftName .beyInput {
+  max-inline-size: 30rem;
+}
+
+.minecraftName__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.minecraftName__value {
+  color: var(--color-foreground);
+}

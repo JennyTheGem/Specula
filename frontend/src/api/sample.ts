@@ -182,13 +182,13 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
 }
 
 /** Who the owner is stands beside the accounts, so there can never be two. */
-type Kept = Access & Pick<Account, "id" | "name" | "ownPassword">;
+type Kept = Access & Pick<Account, "id" | "name" | "ownPassword" | "minecraftName">;
 const OWNER = "a1";
 const people = (): Kept[] => [
-  { id: "a1", name: "owner", admin: true, servers: {}, ownPassword: true },
+  { id: "a1", name: "owner", admin: true, servers: {}, ownPassword: true, minecraftName: "Kupferkessel" },
   { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" }, ownPassword: true },
   { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" }, ownPassword: false },
-  { id: "a4", name: "admin", admin: true, servers: {}, ownPassword: true },
+  { id: "a4", name: "admin", admin: true, servers: {}, ownPassword: true, minecraftName: "Nachtfalter" },
   { id: "a5", name: "lotte", admin: true, servers: {}, ownPassword: false },
 ];
 
@@ -330,11 +330,11 @@ export function createSample(changed = () => {}) {
   const store = stored(SESSION_KEY);
   const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access; owns?: boolean; ownPassword: boolean; typedAt: number; signedInAt?: number } => {
+  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; ownPassword: boolean; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, owns: value.admin === true && value.owner === true, ownPassword: value.ownPassword !== false, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, ownPassword: value.ownPassword !== false, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
@@ -343,7 +343,7 @@ export function createSample(changed = () => {}) {
   const savedName = () => saved().name;
   const saveSession = (name: string | null, typedAt = Date.now(), signedInAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, ownPassword: account.ownPassword, typedAt, signedInAt }) : name);
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, ownPassword: account.ownPassword, minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
   };
   const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
   /** The password was typed again in the same session. */
@@ -351,13 +351,19 @@ export function createSample(changed = () => {}) {
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
   // Any name works on sample data. An unknown one is a new admin.
-  const accountFor = (name: string, access: Access = { admin: true, servers: {} }, owns = false, ownPassword = true): Kept | null => {
+  const accountFor = (name: string, access: Access & Pick<Account, "minecraftName"> = { admin: true, servers: {} }, owns = false, ownPassword = true): Kept | null => {
     const known = named(name);
     if (known || removedNames.has(name.toLowerCase())) return known ?? null;
     const account: Kept = { id: `a${nextAccount++}`, name, ...access, ownPassword };
     accounts = [...accounts, account];
+    oneNameEach([name]);
     if (owns) owner = account.id;
     return account;
+  };
+  /** These keep their Minecraft name, whoever else has the same one loses it. */
+  const oneNameEach = (names: string[]) => {
+    const taken = accounts.flatMap(({ name, minecraftName }) => (minecraftName && names.includes(name) ? [minecraftName] : []));
+    accounts = accounts.map((a) => (names.includes(a.name) || !taken.some((player) => same(player)(a.minecraftName ?? "")) ? a : { ...a, minecraftName: undefined }));
   };
   const signedIn = () => {
     const { name, access, owns, ownPassword } = saved();
@@ -387,7 +393,7 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "activity" || event.type === "discord" || event.type === "owner" || event.type === "accounts") {
+    } else if (event.type === "activity" || event.type === "discord" || event.type === "owner" || event.type === "accounts" || event.type === "minecraftName") {
       if (can(account, undefined, "manage")) onEvent(event);
     } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
@@ -810,6 +816,20 @@ export function createSample(changed = () => {}) {
       activity.add(account, { kind: "passwordChanged" });
       return confirmedFor();
     },
+    async setMinecraftName(name) {
+      if (name !== null) realName(name);
+      const before = need("manage").id;
+      await wait(400);
+      const by = need("manage");
+      if (by.id !== before) throw new Error("Another session started");
+      if (name !== null && accounts.some(({ id, minecraftName }) => id !== by.id && minecraftName && same(name)(minecraftName))) return false;
+      if ((by.minecraftName ?? null) === name) return true;
+      accounts = accounts.map((a) => (a.id === by.id ? { ...a, minecraftName: name ?? undefined } : a));
+      typedAgain(saved().typedAt);
+      tellAccount(by.id, { type: "minecraftName", name });
+      activity.add(by, name === null ? { kind: "minecraftNameRemoved" } : { kind: "minecraftNameSet", player: name });
+      return true;
+    },
     async setupAccess() {
       needNoAdmin();
       return setup.access();
@@ -887,7 +907,7 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const { own, other } = someoneElse(id);
       if (password !== undefined && !isPassword(password, other.name)) throw new Error("The password is too short");
-      const changed = { ...other, admin, servers: realRoles(roles), ownPassword: password === undefined && other.ownPassword };
+      const changed = { ...other, admin, servers: realRoles(roles), ownPassword: password === undefined && other.ownPassword, ...(!admin && { minecraftName: undefined }) };
       // Roles on servers that are gone do not count.
       const parts = changedParts({ ...other, servers: realRoles(other.servers) }, changed, password !== undefined);
       if (!parts.length) return;
@@ -954,6 +974,7 @@ export function createSample(changed = () => {}) {
       }
       tell(stream, { type: "owner", id: owner });
       tell(stream, { type: "password", own: account.ownPassword });
+      tell(stream, { type: "minecraftName", name: account.minecraftName ?? null });
       tell(stream, { type: "ready" });
       const timer = setInterval(tick, 2500);
       return () => {
@@ -1286,6 +1307,7 @@ export function createSample(changed = () => {}) {
       names.forEach((one) => removedNames.delete(one));
       accounts = [...accounts.filter((a) => !names.some((one) => same(one)(a.name))), ...people().filter((a) => names.includes(a.name))];
       if (names.includes(first)) owner = OWNER;
+      oneNameEach(names);
       saveSession(name);
     },
     invites,
@@ -1326,6 +1348,14 @@ export function createSample(changed = () => {}) {
   for (const [id, jobs] of firstJobs()) schedules.save(id, jobs, [{ job: SKIPPED.id, at: lastWeek, why: "countdown" }]);
 
   for (const { id } of servers) bans.watch(id);
+
+  // The Minecraft name of one of the first accounts outlasts a reload too.
+  const { name: here, access, nameless } = saved();
+  const mine = here ? named(here) : undefined;
+  if (mine?.admin && (access.minecraftName || nameless)) {
+    accounts = accounts.map((a) => (a === mine ? { ...a, minecraftName: access.minecraftName } : a));
+    oneNameEach([mine.name]);
+  }
 
   // A production build drops them.
   return { api, hands: import.meta.env.DEV ? hands : (null as never) };

@@ -58,6 +58,10 @@ test("no action leaves a password, token, code or link in the log", async () => 
     confirmPassword: () => api.confirmPassword(S),
     endSession: async () => api.endSession((await api.sessions())[1].id),
     endOtherSessions: () => api.endOtherSessions(),
+    setMinecraftName: async () => {
+      await api.setMinecraftName("Birkenrinde");
+      await api.setMinecraftName(null);
+    },
     changePassword: () => api.changePassword(S, `${S} long enough`),
     addAccount: () => api.addAccount({ name: "nils", password: `${S} long enough`, admin: false, servers: {} }),
     changeAccount: () => api.changeAccount("a3", { password: `${S} long enough`, admin: false, servers: {} }),
@@ -121,7 +125,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
   expect(text).not.toMatch(/:\/\/|data:/);

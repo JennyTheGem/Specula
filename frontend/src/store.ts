@@ -89,6 +89,7 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "owner") return { ownerChanged: s.ownerChanged + 1, session: withOwner(s.session, event.id) };
     if (event.type === "accounts") return { accountsChanged: s.accountsChanged + 1 };
     if (event.type === "password") return { session: s.session?.status === "signedIn" ? { ...s.session, account: { ...s.session.account, ownPassword: event.own } } : s.session };
+    if (event.type === "minecraftName") return { session: withMinecraftName(s.session, event.name) };
     if (event.type === "ready") return { loaded: true, lost: false, connecting: false };
     if (event.type === "lost") return { lost: true, connecting: false };
     if (event.type === "removed") {
@@ -133,6 +134,8 @@ const withOwner = (session: Session | null, id: string): Session | null => {
   const { owner: _, ...account } = session.account;
   return { ...session, account: account.id === id ? { ...account, admin: true, owner: true } : account };
 };
+
+const withMinecraftName = (session: Session | null, name: string | null): Session | null => (session?.status === "signedIn" ? { ...session, account: { ...session.account, minecraftName: name ?? undefined } } : session);
 
 export const reconnect = () => useStore.setState((s) => ({ connects: s.connects + 1, connecting: true }));
 

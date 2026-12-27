@@ -4,11 +4,12 @@ import { useShallow } from "zustand/react/shallow";
 
 import { useAccessText } from "../accessText";
 import ChangePassword from "../components/account/ChangePassword";
+import MinecraftName from "../components/account/MinecraftName";
 import Sessions from "../components/account/Sessions";
 import Button from "../components/beyond/primitives/button";
 import Spinner from "../components/beyond/primitives/spinner";
 import Failed from "../components/Failed";
-import { reconnect, useAccount, useStore } from "../store";
+import { reconnect, useAccount, useCan, useStore } from "../store";
 
 /** The person's own account. What only applies to this browser is on the settings page. */
 export default function Account() {
@@ -16,6 +17,7 @@ export default function Account() {
   const account = useAccount();
   const { loaded, lost, connecting } = useStore(useShallow((s) => ({ loaded: s.loaded, lost: s.lost, connecting: s.connecting })));
   const accessText = useAccessText();
+  const can = useCan();
   const [changing, setChanging] = useState(false);
 
   if (!account) return null;
@@ -33,6 +35,7 @@ export default function Account() {
           <dd>{known ? accessText(account) : !lost && <Spinner size="sm" delay={150} label={t("servers.loading")} />}</dd>
         </dl>
         {!known && lost && <Failed again={reconnect} trying={connecting} />}
+        {can("manage") && <MinecraftName />}
         <div className="settings__row settings__remove">
           <div>
             <div className="settings__name">{t("account.password")}</div>
