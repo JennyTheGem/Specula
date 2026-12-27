@@ -36,14 +36,24 @@
   --color-ui: rgba(25, 23, 28, 0.82);
   --color-ui-solid: #18161a;
   --color-foreground: #ecebef;
+  --color-fg-secondary: color-mix(in srgb, var(--color-foreground) 73%, transparent);
   --color-accent-solid: #1f9d65;
   --color-accent-secondary: #69b673;
   --color-accent: color-mix(in srgb, var(--color-accent-solid) 26%, transparent);
   /* How much of the accent a fill under white text has, the rest is black. */
   --accent-depth: 78%;
   --color-accent-strong: color-mix(in srgb, var(--color-accent-solid) var(--accent-depth), var(--color-pure-black));
-  --color-switch-on: var(--color-accent-solid);
+  /* The accent where it is a mark on the glass and not under white text: switches, radios, bars. */
+  --accent-mark: oklch(from var(--color-accent-solid) calc(l + 0.05) c h);
+  --color-switch-on: var(--accent-mark);
   --color-success: #4fb87a;
+  /* As ink, so light enough for text over the hottest light. */
+  --color-danger: #ff9b91;
+  --color-hold-fill-danger: rgb(239 68 68 / 0.8);
+
+  /* The edge of a field or a switch, 3:1 there too. */
+  --color-border-subtle: color-mix(in srgb, var(--color-foreground) 48%, transparent);
+  --color-border-subtle-hover: color-mix(in srgb, var(--color-foreground) 62%, transparent);
 
   /* The light in Backdrop.tsx, from its far end to its hottest part. Any accent gets the same lightness, so text stays readable over it. */
   --light-1: oklch(from var(--color-accent-solid) 0.32 calc(c * 0.6) calc(h + 25));
@@ -114,6 +124,7 @@
   --color-accent: color-mix(in srgb, var(--color-accent-solid) 20%, transparent);
   --color-accent-hover: color-mix(in srgb, var(--color-accent-solid) 32%, transparent);
   --accent-depth: 100%;
+  --accent-mark: var(--color-accent-solid);
   --color-hold-fill: color-mix(in srgb, var(--color-accent-solid) 34%, transparent);
 
   --color-success: oklch(0.48 0.12 150);
@@ -210,7 +221,7 @@
 }
 
 /* Lines inside a menu are hairlines, not the edge of a field. */
-:root.light .beyMenu {
+:root .beyMenu {
   --color-border-subtle: var(--surface-border);
 }
 
@@ -356,7 +367,15 @@ dt {
 }
 
 .bad {
-  color: color-mix(in srgb, var(--color-danger) 50%, var(--color-foreground));
+  color: var(--color-danger);
+}
+
+:root .beyBarChart {
+  --bey-bar-chart-color: var(--accent-mark);
+}
+
+:root :is(.beyRadio__input:checked, .beyRadio:hover .beyRadio__input:checked:not(:disabled)) {
+  border-color: var(--accent-mark);
 }
 
 .meta {

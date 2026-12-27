@@ -59,7 +59,7 @@ So that a colour works in both:
 - Lay a tint over `--pane`. Over the green ground red and pink turn grey.
 - A colour from `accent.ts` has a value for each mode: `drawnAccent` for CSS, `solidOf` with the mode for a plain hex.
 - `--light-1` to `--light-4` are for the canvas, which tones them down. A picture of the light uses `--light-near` and `--light-far`.
-- In light mode a field is lighter than its pane and its edge has 3:1 (`--color-border-subtle`). A line that only parts things is `--surface-border`.
+- The edge of a field or a switch has 3:1 in both modes (`--color-border-subtle`), so do a switch that is on, a picked radio and the bars of a chart (`--accent-mark`). In light mode a field is lighter than its pane too. A line that only parts things is `--surface-border`.
 
 ## Glass and light
 
