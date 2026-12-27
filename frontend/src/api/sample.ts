@@ -375,7 +375,7 @@ export function createSample(changed = () => {}) {
   const needPassword = () => {
     if (confirmedFor() === 0) throw new ConfirmError();
   };
-  const isRightPassword = (password: string) => password !== "" && password !== "wrong";
+  const isRightPassword = (password: unknown) => typeof password === "string" && password !== "" && password !== "wrong";
 
   const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
     const account = accounts.find((a) => a.id === id);
@@ -860,15 +860,17 @@ export function createSample(changed = () => {}) {
       accounts = accounts.filter((a) => a.id !== id);
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
-    async handOver(id) {
+    async handOver(id, password) {
       const before = own();
       await wait(400);
       const by = me();
       if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
       const { other } = someoneElse(id);
       if (!other.admin) throw new Error("Only an admin can become the owner");
-      needPassword();
+      if (!isRightPassword(password)) return null;
+      typedAgain();
       giveTo(other, by);
+      return confirmedFor();
     },
     async discord() {
       need("manage");

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { api } from "../api";
-import { passwordConfirmed, useAccount } from "../store";
+import { accountId, passwordConfirmed, useAccount } from "../store";
 import { useSure } from "../sure";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { alertCircle } from "./beyond/icons/plain";
@@ -11,10 +11,11 @@ import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import PasswordInput from "./beyond/primitives/passwordInput";
+import { toast } from "./beyond/primitives/toast";
 
-type Props = { busy: boolean; onBusy: (busy: boolean) => void };
+type Props = { busy: boolean; onBusy: () => void; onDone: () => void };
 
-function Form({ busy, onBusy }: Props) {
+function Form({ busy, onBusy, onDone }: Props) {
   const { t } = useTranslation();
   const asked = useSure((s) => s.asked)!;
   const name = useAccount()?.name;
@@ -28,26 +29,33 @@ function Form({ busy, onBusy }: Props) {
     field.current?.focus();
     if (!password) return setProblem(t("login.passwordMissing"));
     setProblem(undefined);
-    onBusy(true);
+    onBusy();
+    const from = accountId();
+    const fail = (text: string) => {
+      const now = useSure.getState();
+      if (now.open && now.asked === asked) setProblem(text);
+      // Left meanwhile, with the back button. What was sent still has to say how it went.
+      else if (asked.failed && accountId() === from) toast.error(asked.failed);
+    };
     try {
-      const left = await api.confirmPassword(password);
+      const left = await (asked.send ?? api.confirmPassword)(password);
       setPassword("");
-      if (left === null) setProblem(t("confirm.wrong"));
+      if (left === null) fail(t("confirm.wrong"));
       else {
         passwordConfirmed(left);
         asked.answer(true);
       }
     } catch {
-      setProblem(t("login.failed"));
+      fail(asked.failed ?? t("login.failed"));
     }
-    onBusy(false);
+    onDone();
   };
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
       {/* Tells a password manager whose password it is. */}
       <input hidden readOnly name="username" autoComplete="username" value={name ?? ""} />
-      <Field label={t("confirm.password")} hint={problem ? undefined : t("confirm.hint")} error={problem}>
+      <Field label={t("confirm.password")} hint={problem ? undefined : t(asked.send ? "confirm.always" : "confirm.hint")} error={problem}>
         <PasswordInput
           ref={field}
           autoFocus
@@ -77,13 +85,16 @@ function Form({ busy, onBusy }: Props) {
 /** A question that only the password answers. askSure and attempt open it. */
 export default function PasswordDialog() {
   const { asked, open } = useSure();
-  const [busy, setBusy] = useState(false);
+  // Which question waits for its answer. An old one never holds up a newer one.
+  const [waiting, setWaiting] = useState<number | null>(null);
   const account = useAccount()?.id;
   const { pathname } = useLocation();
   // Signed out, someone else signed in, or on another page (the back button).
   useEffect(() => () => useSure.getState().asked?.answer(false), [account, pathname]);
 
   if (!asked) return null;
+  const { id } = asked;
+  const busy = waiting === id;
   return (
     <Dialog
       open={open}
@@ -96,7 +107,7 @@ export default function PasswordDialog() {
       className={asked.destructive ? "beyDialog__card--danger" : undefined}
     >
       {/* What was typed never goes to a newer question. */}
-      <Form key={asked.id} busy={busy} onBusy={setBusy} />
+      <Form key={id} busy={busy} onBusy={() => setWaiting(id)} onDone={() => setWaiting((now) => (now === id ? null : now))} />
     </Dialog>
   );
 }

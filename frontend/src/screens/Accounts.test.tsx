@@ -6,6 +6,7 @@ import App from "../App";
 import { api, dev } from "../api";
 import i18n from "../i18n";
 import { useStore } from "../store";
+import { askPassword } from "../sure";
 
 const as = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", JSON.stringify({ name, admin: true, typedAt }));
 
@@ -27,6 +28,7 @@ async function open(path = "/accounts") {
   const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] });
   render(<RouterProvider router={router} useTransitions={false} />);
   if (path === "/accounts") await screen.findByText("mira");
+  return router;
 }
 const rows = () => screen.getAllByRole("listitem").filter((row) => row.closest(".serverList"));
 const row = (name: string) => rows().find((one) => one.querySelector(".beyListRow__title")?.textContent === name)!;
@@ -49,7 +51,7 @@ test("an admin sees the owner first, without any action", async () => {
 });
 
 test("the owner can hand over to an admin only, a cancel changes nothing, and the page follows", async () => {
-  as("owner", 0);
+  as("owner");
   await open();
   expect(buttons("admin")).toEqual(["Edit admin", "Make admin the owner", "Remove admin"]);
   expect(buttons("mira")).toEqual(["Edit mira", "Remove mira"]);
@@ -71,26 +73,74 @@ test("the owner can hand over to an admin only, a cancel changes nothing, and th
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Accounts" })));
 });
 
-test("while it is handed over the button shows it and none can be pressed again", async () => {
+test("the hand over asks for the password right after it was typed too, and says in the question what went wrong", async () => {
   as("owner");
-  await api.addAccount({ name: "nils", password: "long enough", admin: true, servers: {} });
   await open();
-  const crown = (name: string) => screen.getByRole("button", { name: `Make ${name} the owner` });
-  let finish = () => {};
-  const call = vi.spyOn(api, "handOver").mockImplementation(() => new Promise((_, reject) => (finish = () => reject(new Error("no")))));
-  fireEvent.click(crown("admin"));
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Hand over" }));
-  await vi.waitFor(() => expect(crown("admin").getAttribute("data-bey-status")).toBe("loading"));
+  const crown = screen.getByRole("button", { name: "Make admin the owner" });
+  const call = vi.spyOn(api, "handOver");
+  crown.focus();
+  fireEvent.click(crown);
+  const dialog = within(await screen.findByRole("alertdialog", { name: "Make admin the owner?" }));
+  const field = dialog.getByLabelText<HTMLInputElement>("Your password");
+  dialog.getByText("This always needs your password.");
+  const send = (password: string) => {
+    fireEvent.change(field, { target: { value: password } });
+    fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  };
+  send("");
+  expect(call).not.toHaveBeenCalled();
+  send("wrong");
+  await dialog.findByText("This password is wrong");
+  expect(roles()[0]).toBe("owner: Owner");
+  let fail = () => {};
+  call.mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error("no")))));
+  send("long enough");
+  // One press is one hand over.
+  fireEvent.submit(field.form!);
+  expect(call.mock.calls).toEqual([["a4", "wrong"], ["a4", "long enough"]]);
+  fail();
+  await dialog.findByText("admin did not become the owner. Try again.");
+  expect(field.value).toBe("long enough");
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(crown("nils").getAttribute("aria-disabled")).toBe("true");
-  for (const name of ["admin", "nils"]) fireEvent.click(crown(name));
-  expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(call).toHaveBeenCalledTimes(1);
-  finish();
-  await screen.findByText("admin did not become the owner. Try again.");
-  await vi.waitFor(() => expect(crown("admin").getAttribute("data-bey-status")).toBeNull());
-  expect(crown("nils").getAttribute("aria-disabled")).not.toBe("true");
+  await vi.waitFor(() => expect(document.activeElement).toBe(crown));
+  expect(roles()[0]).toBe("owner: Owner");
   call.mockRestore();
+});
+
+test("a hand over that was left with the back button still says how it went, and holds up no other question", async () => {
+  as("owner");
+  const router = await open();
+  const ends: Record<string, () => void> = {};
+  vi.spyOn(api, "handOver").mockImplementation((_, password) => new Promise((resolve, reject) => {
+    ends[password] = () => (password === "works" ? resolve(600_000) : password === "typo" ? resolve(null) : reject(new Error("no")));
+  }));
+  const send = async (password: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: "Make admin the owner" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Make admin the owner?" }));
+    fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: password } });
+    fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+    await vi.waitFor(() => expect(ends[password]).toBeTruthy());
+  };
+  const texts = { fails: "admin did not become the owner. Try again.", typo: "admin did not become the owner. Try again.", works: "admin is the owner now" };
+  for (const [password, text] of Object.entries(texts)) {
+    const said = screen.queryAllByText(text).length;
+    await send(password);
+    await act(() => router.navigate("/settings"));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // Another question can be answered while the old one still waits.
+    let other!: Promise<boolean>;
+    act(() => void (other = askPassword({ title: "Other" })));
+    const cancel = within(await screen.findByRole("alertdialog", { name: "Other" })).getByRole<HTMLButtonElement>("button", { name: "Cancel" });
+    expect(cancel.disabled).toBe(false);
+    await act(async () => ends[password]());
+    await vi.waitFor(() => expect(screen.queryAllByText(text).length, password).toBeGreaterThan(said));
+    expect(screen.getByRole("alertdialog", { name: "Other" })).toBeTruthy();
+    fireEvent.click(cancel);
+    expect(await other).toBe(false);
+    await act(() => router.navigate("/accounts"));
+  }
+  vi.mocked(api.handOver).mockRestore();
 });
 
 test("the open page of the new owner follows without a reload", async () => {
@@ -98,7 +148,7 @@ test("the open page of the new owner follows without a reload", async () => {
   await open();
   expect(buttons("owner")).toEqual([]);
   as("owner");
-  await act(() => api.handOver("a4"));
+  await act(() => api.handOver("a4", "long enough"));
   await vi.waitFor(() => expect(roles()[0]).toBe("admin: Owner"));
   expect(buttons("owner")).toEqual(["Edit owner", "Make owner the owner", "Remove owner"]);
 });
@@ -113,13 +163,13 @@ test("the open form of someone who becomes the owner closes for good, and no foc
   fireEvent.click(edit);
   await screen.findByRole("dialog", { name: "Edit nils" });
   as("owner");
-  await act(() => api.handOver(id));
+  await act(() => api.handOver(id, "long enough"));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await vi.waitFor(() => expect(document.activeElement?.closest(".serverList")).toBeTruthy());
   // The button in focus goes with the owner's row.
   screen.getByRole("button", { name: "Edit owner" }).focus();
   as("nils");
-  await act(() => api.handOver("a1"));
+  await act(() => api.handOver("a1", "long enough"));
   await screen.findByRole("button", { name: "Edit nils" });
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Accounts" })));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -130,6 +180,6 @@ test("the own account page says Owner, and Admin once it is handed over", async 
   await open("/account");
   await screen.findByRole("heading", { name: "Your account" });
   await vi.waitFor(() => expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Owner"));
-  await act(() => api.handOver("a4"));
+  await act(() => api.handOver("a4", "long enough"));
   expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Admin");
 });

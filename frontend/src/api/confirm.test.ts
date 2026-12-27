@@ -28,7 +28,6 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
     ["a moderator becomes an admin", () => api.changeAccount("a2", { ...access, admin: true })],
     ["an admin's password", () => api.changeAccount("a2", { ...access, admin: true, password: "long enough" })],
-    ["a new owner", () => api.handOver("a4")],
     ["a backup's address", () => api.backupLink("survival", backup.id)],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],

@@ -889,6 +889,7 @@
     "title": "Gib dein Passwort ein",
     "password": "Dein Passwort",
     "hint": "Du hast es zuletzt vor mehr als 10 Minuten eingegeben.",
+    "always": "Dafür brauchst du immer dein Passwort.",
     "submit": "Bestätigen",
     "wrong": "Das Passwort stimmt nicht"
   },

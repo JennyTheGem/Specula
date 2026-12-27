@@ -62,7 +62,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     addAccount: () => api.addAccount({ name: "nils", password: `${S} long enough`, admin: false, servers: {} }),
     changeAccount: () => api.changeAccount("a3", { password: `${S} long enough`, admin: false, servers: {} }),
     removeAccount: () => api.removeAccount("a3"),
-    handOver: () => { justSignedIn("owner"); return api.handOver("a4").finally(() => justSignedIn()); },
+    handOver: () => { justSignedIn("owner"); return api.handOver("a4", `${S} long enough`).finally(() => justSignedIn()); },
     addServer: () => api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 2 }),
     removeServer: () => api.removeServer("new"),
     start: () => api.start("creative"),

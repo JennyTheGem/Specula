@@ -193,8 +193,8 @@ export type Api = {
   /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
-  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Asks. */
-  handOver(id: string): Promise<void>;
+  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts like a wrong one in signIn. */
+  handOver(id: string, password: string): Promise<number | null>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
   /** The one bot of the install, null without a token. Admins only, as the next two. */

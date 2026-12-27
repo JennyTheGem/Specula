@@ -889,6 +889,7 @@
     "title": "Enter your password",
     "password": "Your password",
     "hint": "You last typed it more than 10 minutes ago.",
+    "always": "This always needs your password.",
     "submit": "Confirm",
     "wrong": "This password is wrong"
   },

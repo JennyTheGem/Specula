@@ -31,8 +31,11 @@ function asker<Q extends object, A>(no: A) {
   return [use, ask] as const;
 }
 
+/** send: the action itself takes the password, every time. It answers like api.confirmPassword, failed is said when it throws. */
+type PasswordQuestion = Question & { send?: (password: string) => Promise<number | null>; failed?: string };
+
 /** PasswordDialog's: true once the password was right. */
-export const [useSure, askPassword] = asker<Question, boolean>(false);
+export const [useSure, askPassword] = asker<PasswordQuestion, boolean>(false);
 
 /** BanDialog's: the reason, it can be empty, and how long in ms, null is forever. No ban: the whole answer is null. */
 export const [useBan, askBan] = asker<{ name: string }, { reason: string; lasts: number | null } | null>(null);
