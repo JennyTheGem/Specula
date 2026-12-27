@@ -146,7 +146,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
             <JoinPageSection {...part("join")} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} whitelist={whitelist} />
+            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />

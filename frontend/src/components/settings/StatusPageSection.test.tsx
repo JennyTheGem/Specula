@@ -3,12 +3,21 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, type Media, type StatusPage } from "../../api";
+import { api, type MapPage, type Media, type Server, type StatusPage } from "../../api";
+import { DEFAULT_MAP_PAGE } from "../../api/mapPage";
 import { DEFAULT_STATUS_PAGE } from "../../api/statusPage";
 import i18n from "../../i18n";
 import StatusPageSection from "./StatusPageSection";
 
+let server: Server;
 beforeEach(async () => {
+  localStorage.setItem("specula-sample-session", "admin");
+  await new Promise<void>((done) => {
+    const stop = api.connect((event) => {
+      if (event.type === "server" && event.server.id === "survival") server = event.server;
+      if (event.type === "ready") setTimeout(() => (stop(), done()));
+    });
+  });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -24,7 +33,7 @@ const media: Media = { url: "blob:1", kind: "image", name: "castle.png" };
 const seen = vi.fn<(page: StatusPage) => void>();
 const value = () => seen.mock.lastCall![0];
 
-function Page({ saved = DEFAULT_STATUS_PAGE }: { saved?: StatusPage }) {
+function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE }: { saved?: StatusPage; map?: MapPage }) {
   const [page, setPage] = useState(saved);
   const change = (patch: Partial<StatusPage>) => {
     seen({ ...page, ...patch });
@@ -32,10 +41,34 @@ function Page({ saved = DEFAULT_STATUS_PAGE }: { saved?: StatusPage }) {
   };
   return (
     <MemoryRouter>
-      <StatusPageSection whitelist server={{ id: "survival", name: "Survival" }} saved={saved} values={page} errors={{}} onChange={change} />
+      <StatusPageSection whitelist map={map} server={server} saved={saved} values={page} errors={{}} onChange={change} />
     </MemoryRouter>
   );
 }
+
+test("the preview follows the switches, as wide as the page is, and there is no position to pick", () => {
+  const { container } = render(<Page saved={{ ...DEFAULT_STATUS_PAGE, look: { form: "center", background: null } }} />);
+  const preview = () => container.querySelector(".joinPreview__page")!;
+  expect(preview().hasAttribute("inert")).toBe(true);
+  expect(preview().querySelector(".publicPage")!.getAttribute("data-form")).toBe("full");
+  expect(screen.queryByRole("radio", { name: "Centred" })).toBeNull();
+  expect(preview().querySelector(".uptime")).not.toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Uptime" }));
+  expect(value().parts.uptime).toBe(false);
+  expect(preview().querySelector(".uptime")).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Who is playing" }));
+  expect(preview().textContent).toContain("Waldkauz");
+});
+
+test("the preview shows players on the map only when the map page does", () => {
+  const saved = { ...DEFAULT_STATUS_PAGE, parts: { ...DEFAULT_STATUS_PAGE.parts, map: true } };
+  const src = () => document.querySelector(".joinPreview__page .map")!.getAttribute("src");
+  const { rerender } = render(<Page saved={saved} />);
+  expect(src()).not.toContain("players");
+  rerender(<Page saved={saved} map={{ public: true, players: true }} />);
+  expect(src()).toContain("players");
+  screen.getByText("Open the full map");
+});
 
 test("the page opens only once it is saved as public", () => {
   render(<Page />);

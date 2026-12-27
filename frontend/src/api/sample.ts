@@ -1187,7 +1187,7 @@ export function createSample(changed = () => {}) {
     async status(id) {
       const server = servers.find((s) => s.id === id);
       const { status, map } = pages.of(id);
-      return server && status.public ? publicStatus(server, status, map, takesRequests(discord.read(), discord.of(id))) : null;
+      return server && status.public ? publicStatus(server, status, map, takesRequests(discord.read(), discord.of(id)), () => hours.uptime(id)) : null;
     },
     async map(id) {
       const server = servers.find((s) => s.id === id);

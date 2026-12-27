@@ -54,7 +54,7 @@ export function wallTime(at: number, timeZone: string) {
 }
 
 /** The first moment the clock shows it. When it jumps over it, the first one after the jump. */
-function momentOf(wall: number, timeZone: string): number {
+export function momentOf(wall: number, timeZone: string): number {
   const found = [wall - DAY, wall + DAY].map((near) => wall - (wallTime(near, timeZone) - near)).filter((at) => wallTime(at, timeZone) === wall);
   return found.length ? Math.min(...found) : momentOf(wall + MINUTE, timeZone);
 }

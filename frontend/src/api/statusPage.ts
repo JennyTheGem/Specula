@@ -1,18 +1,20 @@
 import { strangersMap, type MapPage } from "./mapPage";
 import { checkPageLook, DEFAULT_PAGE_LOOK, publicLook, type Media, type PageLook } from "./pageLook";
 import { checkTexts, type PageTexts } from "./pageTexts";
+import type { UptimeDay } from "../uptime";
 import type { Server } from "./types";
 
 /** The texts of the status page and their most characters. {server} becomes the server's name. */
 export const STATUS_TEXTS = { heading: 60, intro: 300 } as const;
 export type StatusTexts = PageTexts<keyof typeof STATUS_TEXTS>;
-export const STATUS_PARTS = ["players", "since", "address", "version", "names", "map", "join"] as const;
+export const STATUS_PARTS = ["players", "since", "address", "version", "names", "uptime", "map", "join"] as const;
 export type StatusPart = (typeof STATUS_PARTS)[number];
 
 export type StatusPage = {
   public: boolean;
   parts: Record<StatusPart, boolean>;
   texts: StatusTexts;
+  /** The page is as wide as the window, so look.form does nothing here. */
   look: PageLook;
   /** An invite to the Discord server for the join part, or empty. */
   discord: string;
@@ -31,7 +33,10 @@ export type PublicStatus = {
   since?: number;
   address?: string;
   version?: string;
+  /** Empty while it is offline. */
   names?: string[];
+  /** The last 90 days, today last. Only how long, never when or why. */
+  uptime?: UptimeDay[];
   /** Null while there is none. */
   map?: string | null;
   /** The map has a page of its own that is public too. */
@@ -43,11 +48,14 @@ export type PublicStatus = {
 const EMPTY = { heading: "", intro: "" };
 export const DEFAULT_STATUS_PAGE: StatusPage = {
   public: false,
-  parts: { players: true, since: true, address: true, version: true, names: false, map: false, join: false },
+  parts: { players: true, since: true, address: true, version: true, names: false, uptime: true, map: false, join: false },
   texts: { en: EMPTY, de: EMPTY },
   look: DEFAULT_PAGE_LOOK,
   discord: "",
 };
+
+/** A page saved before a part existed gets that part as it is by default. */
+export const readStatusPage = (saved: StatusPage): StatusPage => ({ ...saved, parts: { ...DEFAULT_STATUS_PAGE.parts, ...saved.parts } });
 
 /** Empty is fine, it is optional. */
 export const okDiscord = (url: string) => url.length <= 100 && /^$|^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+$/.test(url.trim());
@@ -65,7 +73,7 @@ export function checkStatusPage(page: StatusPage, uploaded: Media[]): StatusPage
   };
 }
 
-export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage, whitelist: boolean): PublicStatus {
+export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage, whitelist: boolean, uptime: () => UptimeDay[]): PublicStatus {
   const online = server.state === "online";
   return {
     name: server.name,
@@ -77,13 +85,14 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     ...(parts.address && { address: server.address }),
     ...(parts.version && { version: server.version }),
     ...(parts.join && (discord || whitelist) && { join: { discord: discord || null, whitelist } }),
+    ...(parts.names && { names: online ? server.online.map((p) => p.name) : [] }),
+    ...(parts.uptime && { uptime: uptime() }),
     ...(parts.map && { map: online ? strangersMap(server, mapPage) : null }),
     ...(mapPage.public && { mapPage: true }),
     ...(online && {
       ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
       // Beside maintenance it would read as when that started.
       ...(parts.since && !server.maintenance && { since: server.since }),
-      ...(parts.names && { names: server.online.map((p) => p.name) }),
     }),
   };
 }

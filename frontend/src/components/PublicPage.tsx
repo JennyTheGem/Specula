@@ -10,6 +10,8 @@ import "../publicPage.css";
 
 type Props = {
   look: PageLook;
+  /** As wide as the window, whatever the look says about the form. */
+  full?: boolean;
   /** The server's own colour. */
   accent?: string | null;
   /** Drawn inside another page. */
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** The frame of the pages anyone with the link can open. */
-export default function PublicPage({ look, accent = null, preview, children }: Props) {
+export default function PublicPage({ look, full, accent = null, preview, children }: Props) {
   const still = useReduceMotion();
   // The browser cannot show it, so the page keeps Specula's light.
   const [broken, setBroken] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export default function PublicPage({ look, accent = null, preview, children }: P
   useGiveAccent(accent);
 
   return (
-    <div className="publicPage" data-form={look.form} data-media={media ? "" : undefined} data-preview={preview ? "" : undefined}>
+    <div className="publicPage" data-form={full ? "full" : look.form} data-media={media ? "" : undefined} data-preview={preview ? "" : undefined}>
       {media && (
         <div className="publicPage__media">
           <div>

@@ -82,6 +82,26 @@
   }
 }
 
+/* The preview stands beside the settings, in line with their first row. */
+.statusSettings {
+  gap: 0;
+  padding-block-start: 0;
+}
+
+.statusSettings > .joinPreview {
+  padding: var(--padding-lg) var(--padding-xl) var(--padding-xl);
+}
+
+@container join-settings (min-width: 62rem) {
+  .statusSettings {
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+  }
+
+  .statusSettings > .joinPreview {
+    padding-inline-start: 0;
+  }
+}
+
 @container join-settings (max-width: 30rem) {
   .joinPreview__head > h3 {
     flex-basis: 100%;

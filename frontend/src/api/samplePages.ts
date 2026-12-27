@@ -2,7 +2,7 @@ import { checkJoinPage, DEFAULT_JOIN_PAGE } from "./joinPage";
 import { checkMapPage, DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createUploads } from "./sampleUploads";
-import { checkStatusPage, DEFAULT_STATUS_PAGE } from "./statusPage";
+import { checkStatusPage, DEFAULT_STATUS_PAGE, readStatusPage } from "./statusPage";
 import type { PublicPageName, ServerSettings, SettingsChanges } from "./types";
 
 export type Pages = Pick<ServerSettings, "join" | "status" | "map">;
@@ -14,7 +14,10 @@ const WITH_FILES: PublicPageName[] = ["join", "status"];
 export function createSamplePages() {
   const kept = new Map<string, Pages>([["survival", { ...FIRST, status: { ...FIRST.status, public: true } }]]);
   const uploads = createUploads();
-  const of = (id: string) => kept.get(id) ?? FIRST;
+  const of = (id: string): Pages => {
+    const pages = kept.get(id) ?? FIRST;
+    return { ...pages, status: readStatusPage(pages.status) };
+  };
 
   return {
     of,

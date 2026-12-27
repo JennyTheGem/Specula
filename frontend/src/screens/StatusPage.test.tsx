@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -29,7 +29,7 @@ test("anyone opens the status page, and an unknown server looks like one that is
   as("");
   open("/status/survival");
   await screen.findByRole("heading", { name: "Survival" });
-  screen.getByText("5 of 20");
+  screen.getByText("5 of 20 playing");
   expect(screen.queryByText("Mossfox")).toBeNull();
   cleanup();
   const texts = [];
@@ -55,7 +55,7 @@ test("the page asks every 15 seconds, rests in a hidden tab, and keeps the last 
   ask.mockResolvedValue({ ...status, online: false });
   await pass(15_000);
   expect(ask.mock.calls.length).toBe(before + 1);
-  screen.getByText("Offline");
+  screen.getByText("Offline", { selector: "strong" });
 
   hidden = true;
   await pass(60_000);
@@ -65,12 +65,12 @@ test("the page asks every 15 seconds, rests in a hidden tab, and keeps the last 
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   await pass(10_000);
   screen.getByText(/^Specula cannot be reached. This is how it was/);
-  screen.getByText("Offline");
+  screen.getByText("Offline", { selector: "strong" });
 
   ask.mockResolvedValue(status);
   await pass(15_000);
   expect(screen.queryByText(/cannot be reached/)).toBeNull();
-  screen.getByText("Online");
+  screen.getByText("Online", { selector: "strong" });
 });
 
 test("a map at a new address comes in a new frame, so the back button still leaves the page", async () => {
@@ -101,6 +101,41 @@ test("the focus starts on the heading, and goes back there when the map in use i
   ask.mockResolvedValue({ ...status, map: null });
   await act(() => vi.advanceTimersByTimeAsync(15_000));
   expect(document.activeElement).toBe(heading);
+});
+
+test("the chart says how each day went, also in words, and is gone when its part is off", async () => {
+  const day = (day: string, on: number, off: number, maintenance = 0) => ({ day, on, off, maintenance });
+  const uptime = [day("2026-03-01", 0, 0), day("2026-03-02", 1440, 0), day("2026-03-03", 1439, 1), day("2026-03-04", 0, 0, 1440), day("2026-03-05", 300, 100)];
+  const status = { ...(await api.status("survival"))!, uptime };
+  const ask = vi.spyOn(api, "status").mockResolvedValue(status);
+  open("/status/survival");
+  await screen.findByRole("heading", { name: "96.9% online since March 2" });
+  const rows = [...document.querySelectorAll(".uptime tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent));
+  expect(rows).toEqual([
+    ["Sunday, March 1", "Not measured"],
+    ["Monday, March 2", "100% online"],
+    ["Tuesday, March 3", "99.9% online"],
+    ["Wednesday, March 4", "Maintenance"],
+    ["Thursday, March 5, so far", "75% online"],
+  ]);
+  fireEvent.keyDown(screen.getByRole("group", { name: "Uptime" }), { key: "End" });
+  expect(document.querySelector(".beyBarChart__readout")!.textContent).toBe("75% onlineThursday, March 5, so far");
+  cleanup();
+  const { uptime: _, ...without } = status;
+  ask.mockResolvedValue(without);
+  open("/status/survival");
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(document.querySelector(".uptime")).toBeNull();
+});
+
+test("while it loads and when it never comes, the page says so", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(api, "status").mockImplementation(() => new Promise(() => {}));
+  open("/status/survival");
+  screen.getByRole("status", { name: "Loading the status" });
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  screen.getByText("Specula cannot be reached. This page keeps trying.");
+  expect(screen.queryByRole("status", { name: "Loading the status" })).toBeNull();
 });
 
 test("own texts replace the heading, whatever the server is called", async () => {

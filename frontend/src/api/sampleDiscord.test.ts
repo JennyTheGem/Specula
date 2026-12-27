@@ -100,7 +100,7 @@ test("a server is tied only to a Discord server the bot is in, several can share
 
 test("the status page tells strangers about /whitelist only while the bot takes it", async () => {
   const { api, hands, settle } = setup();
-  const parts = { players: true, since: true, address: true, version: true, names: false, map: false, join: true };
+  const parts = { players: true, since: true, address: true, version: true, names: false, uptime: false, map: false, join: true };
   const join = async () => (await api.status("survival"))!.join;
   await settle(api.saveSettings("survival", { status: { public: true, parts } }));
   expect(await join()).toEqual({ discord: null, whitelist: true });

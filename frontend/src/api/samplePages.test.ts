@@ -17,7 +17,7 @@ const settle = async <T,>(work: Promise<T>) => {
   await vi.advanceTimersByTimeAsync(1000);
   return result;
 };
-const all = (on: boolean) => ({ players: on, since: on, address: on, version: on, names: on, map: on, join: on });
+const all = (on: boolean) => ({ players: on, since: on, address: on, version: on, names: on, uptime: on, map: on, join: on });
 
 const revoked: string[] = [];
 let made = 0;
@@ -49,7 +49,7 @@ test("strangers only get what is switched on, and names, map and Discord start o
     as("admin");
     return answer;
   };
-  expect(await keys()).toEqual(["accent", "address", "look", "name", "online", "players", "since", "texts", "version"]);
+  expect(await keys()).toEqual(["accent", "address", "look", "name", "online", "players", "since", "texts", "uptime", "version"]);
   await save("survival", { status: { parts: all(false), discord: "https://discord.gg/abc" } });
   expect(await keys()).toEqual(["accent", "look", "name", "online", "texts"]);
   await save("survival", { general: { accent: "#ff8800" }, status: { parts: all(true) } });
@@ -59,7 +59,49 @@ test("strangers only get what is switched on, and names, map and Discord start o
   hands.change("survival", { state: "crashed", since: 5 });
   const down = (await api.status("survival"))!;
   expect(down.online).toBe(false);
-  for (const part of ["since", "names", "players"]) expect(down).not.toHaveProperty(part);
+  for (const part of ["since", "players"]) expect(down).not.toHaveProperty(part);
+  expect(down.names).toEqual([]);
+});
+
+test("the uptime is only lengths per day: no reason, no crash, no time, and maintenance hides what happened in it", async () => {
+  const { api, hands, save } = setup();
+  await save("survival", { status: { parts: { ...all(false), uptime: true } } });
+  as("");
+  const uptime = async () => (await api.status("survival"))!.uptime!;
+  const before = (await uptime()).at(-1)!;
+  // A crash and a stop somebody chose are the same thing.
+  const after = async (state: "crashed" | "offline") => {
+    hands.change("survival", { state, since: Date.now() });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    hands.change("survival", { state: "online", since: Date.now() });
+    return (await uptime()).at(-1)!;
+  };
+  const crashed = await after("crashed");
+  const stopped = await after("offline");
+  expect([crashed.off - before.off, stopped.off - crashed.off]).toEqual([10, 10]);
+  for (const day of await uptime()) {
+    expect(Object.keys(day).sort()).toEqual(["day", "maintenance", "off", "on"]);
+    expect(day.day).toMatch(/^\d{4}-\d\d-\d\d$/);
+  }
+  expect(JSON.stringify(await api.status("survival"))).not.toMatch(/crash|stopp|reason|"(at|from|to|since)"/i);
+  hands.change("survival", { maintenance: { since: Date.now() } });
+  await after("crashed");
+  hands.change("survival", { maintenance: null });
+  expect((await uptime()).at(-1)).toMatchObject({ off: stopped.off, maintenance: 10 });
+  as("admin");
+  await save("survival", { status: { parts: all(false) } });
+  as("");
+  expect(await api.status("survival")).not.toHaveProperty("uptime");
+});
+
+test("a status page saved before the uptime was there, with its form in the middle, still loads and saves", async () => {
+  const { api, hands, save } = setup();
+  const { uptime: _, ...parts } = all(false);
+  const old = { ...DEFAULT_STATUS_PAGE, public: true, look: { form: "center", background: null }, parts } as unknown as StatusPage;
+  hands.setPages("survival", { status: old });
+  expect(await api.status("survival")).toMatchObject({ look: { form: "center" }, uptime: expect.any(Array) });
+  expect((await api.settings("survival")).status.parts).toEqual({ ...parts, uptime: true });
+  expect(await save("survival", { status: { discord: "https://discord.gg/abc" } })).toMatchObject({ status: { discord: "https://discord.gg/abc", parts: { uptime: true, names: false } } });
 });
 
 test("a page that is off and a server that is not there give the same answer, also to an admin", async () => {

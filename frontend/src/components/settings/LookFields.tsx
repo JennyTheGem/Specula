@@ -30,12 +30,12 @@ type Props = {
   serverId: string;
   page: PublicPageName;
   value: PageLook;
-  /** What the choice of the position is called. */
-  formLabel: string;
+  /** What the choice of the position is called. Without it there is none. */
+  formLabel?: string;
   onChange: (value: PageLook) => void;
 };
 
-/** The background of a public page, and where its form or panel stands. */
+/** The background of a public page, and where its form stands. */
 export default function LookFields({ serverId, page, value, formLabel, onChange }: Props) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
@@ -104,22 +104,24 @@ export default function LookFields({ serverId, page, value, formLabel, onChange 
           {background.kind === "video" ? <video key={background.url} {...trial} muted preload="metadata" /> : <img key={background.url} {...trial} alt="" />}
         </div>
       )}
-      <Field label={formLabel}>
-        <RadioGroup
-          orientation="horizontal"
-          value={form}
-          onValueChange={(place) => change({ form: place as PageLook["form"] })}
-          options={(["side", "center"] as const).map((place) => ({
-            value: place,
-            label: (
-              <span className="pageChoice">
-                <FormPicture form={place} />
-                {t(`joinPage.${place}`)}
-              </span>
-            ),
-          }))}
-        />
-      </Field>
+      {formLabel && (
+        <Field label={formLabel}>
+          <RadioGroup
+            orientation="horizontal"
+            value={form}
+            onValueChange={(place) => change({ form: place as PageLook["form"] })}
+            options={(["side", "center"] as const).map((place) => ({
+              value: place,
+              label: (
+                <span className="pageChoice">
+                  <FormPicture form={place} />
+                  {t(`joinPage.${place}`)}
+                </span>
+              ),
+            }))}
+          />
+        </Field>
+      )}
     </>
   );
 }

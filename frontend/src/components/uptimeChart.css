@@ -1,0 +1,84 @@
+/* A bar per day. Online is the accent, offline the colour of text, which every accent stands apart from. No red: strangers do not learn that something crashed. */
+.uptime {
+  --uptime-on: var(--accent-mark);
+  --uptime-off: var(--color-foreground);
+  --uptime-maintenance: repeating-linear-gradient(to top, var(--accent-mark) 0 2px, transparent 2px 5px);
+  --uptime-unknown: linear-gradient(to top, var(--color-border-subtle) 3px, transparent 0);
+  --uptime-height: 4.5rem;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-md);
+  min-inline-size: 0;
+}
+
+:root .uptime .beyBarChart {
+  --bey-bar-chart-thickness: 1.5rem;
+
+  block-size: var(--uptime-height);
+}
+
+:root .uptime .beyBarChart__readout {
+  background: var(--color-ui-solid);
+}
+
+:root .uptime .beyBarChart__zero {
+  display: none;
+}
+
+.uptime__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--gap-2xs) var(--gap-lg);
+  color: var(--color-fg-secondary);
+}
+
+.uptime__foot > ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-2xs) var(--gap-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uptime__foot li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+}
+
+.uptime__foot i {
+  inline-size: 0.625rem;
+  block-size: 0.875rem;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+}
+
+@container public-page (max-width: 45rem) {
+  /* The names of the colours under the dates. */
+  .uptime__foot > ul {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: start;
+  }
+}
+
+@media (forced-colors: active) {
+  .uptime {
+    --uptime-on: CanvasText;
+    --uptime-off: GrayText;
+    --uptime-maintenance: repeating-linear-gradient(to top, CanvasText 0 2px, transparent 2px 5px);
+    --uptime-unknown: linear-gradient(to top, GrayText 3px, transparent 0);
+  }
+
+  :root .uptime .beyBarChart .beyBarChart__bar {
+    background: var(--bey-bar-chart-color);
+    forced-color-adjust: none;
+  }
+
+  .uptime__foot i {
+    forced-color-adjust: none;
+  }
+}
