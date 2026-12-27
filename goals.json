@@ -402,6 +402,7 @@
       "body": "The setup wizard is open to whoever reaches it first, and before a proxy is set up that is plain HTTP on the public IP. The backend prints a random one-time code at first boot, the wizard asks for it before anything else, attempts are limited. Without it a stranger could create the first admin.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-27T03:56:27.346Z",
       "size": "S",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -569,11 +570,32 @@
       "title": "Decorative icons are no Tab stops, the whitelist preview is no second main part",
       "body": "BeyondUI's DrawnIcon makes an icon that stands alone a Tab stop in Chromium: set play=off on decorative ones. The preview of the whitelist page draws a second main element inside the settings page (Gate.tsx).",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "pointers": {
         "files": [
           "frontend/src/components/Gate.tsx"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Decorative icons hold still, the preview is a div, focus stays after saving"
+    },
+    {
+      "id": "light-and-dark-mode-in-the-settings-dark-is-the",
+      "section": 1,
+      "title": "Light and dark mode in the settings, dark is the default",
+      "body": "User wish 2026-12-27: the display settings get light and dark mode. Dark is the default, the system setting is not used.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T04:15:10.048Z",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "Decided 2026-12-27: light mode gets a palette of its own, not the light colours of BeyondUI. Two choices, no system option."
+        ],
+        "check": [
+          "Every page in both modes, contrast measured, no flash on reload."
         ]
       },
       "created": "2026-12-27",

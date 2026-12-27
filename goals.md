@@ -34,7 +34,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
-- `setup-code-from-the-server-s-log` Setup code from the server's log (next)
+- `setup-code-from-the-server-s-log` Setup code from the server's log (next, working on)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
 - `protection-against-password-guessing` Protection against password guessing (next)
 - `see-your-open-sessions-and-end-them` See your open sessions and end them (next)
@@ -44,7 +44,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
 - `player-page-with-stats` Player page with stats (now, working on)
-- `decorative-icons-are-no-tab-stops-the-whitelist` Decorative icons are no Tab stops, the whitelist preview is no second main part (now)
+- `light-and-dark-mode-in-the-settings-dark-is-the` Light and dark mode in the settings, dark is the default (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 
