@@ -2,7 +2,7 @@ import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
-import { MAX_REASON } from "../playerName";
+import { isPlayerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
@@ -403,6 +403,10 @@ export function createSample(changed = () => {}) {
     return account;
   };
   const own = () => me().id;
+  /** Names end up in commands, files and the log. As a name, @a would be everyone. */
+  const realName = (name: unknown) => {
+    if (!isPlayerName(name)) throw new Error("Not a player name");
+  };
   const someoneElse = (id: string) => {
     const own = need("manage");
     if (own.id === id) throw new Error("Not your own account");
@@ -723,6 +727,7 @@ export function createSample(changed = () => {}) {
     async signOut() {
       const account = signedIn();
       saveSession("");
+      for (const stream of streams) if (stream.account === account?.id) streams.delete(stream);
       if (account) activity.add(account, { kind: "signOut" });
     },
     sessions: async () => sessions.of(own(), signedInAt()),
@@ -1038,6 +1043,7 @@ export function createSample(changed = () => {}) {
     },
     async ban(id, player, reason, lasts = null) {
       const by = need("players", id);
+      realName(player);
       if (!isBanTime(lasts)) throw new Error("Not a length for a ban");
       const why = plain(reason, MAX_REASON);
       const is = (ban: Ban) => same(player)(ban.player);
@@ -1064,6 +1070,7 @@ export function createSample(changed = () => {}) {
     },
     async allow(id, player) {
       const by = need("players", id);
+      realName(player);
       const { whitelist } = get(id);
       const first = !whitelist.some(same(player));
       if (first) players.list(id, player, by.name);
@@ -1132,6 +1139,7 @@ export function createSample(changed = () => {}) {
       return readInvite(token);
     },
     async requestJoin(token, name, note) {
+      realName(name);
       await wait(500);
       const invite = readInvite(token);
       if (invite.status !== "open") return invite.status;

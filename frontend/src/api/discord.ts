@@ -38,7 +38,7 @@ export const DEFAULT_SERVER_DISCORD: ServerDiscord = {
 };
 
 /** Three parts with dots between them. Only Discord knows whether it works. */
-export const isBotToken = (token: string) => token.length <= 200 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
+export const isBotToken = (token: unknown) => typeof token === "string" && token.length <= 200 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
 
 export const isIn = (bot: DiscordBot | null | undefined, guild: string | null) => bot?.guilds.some(({ id }) => id === guild) ?? false;
 
