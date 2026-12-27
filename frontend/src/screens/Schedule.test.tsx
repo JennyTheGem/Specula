@@ -32,20 +32,27 @@ const rows = () => screen.getAllByRole("listitem").filter((row) => row.classList
 const sentences = () => rows().map((row) => row.getByRole("heading").textContent);
 const saved = () => vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), { timeout: 3000 });
 
-test("a job is added, changed, switched off, saved and removed, and focus stays near", async () => {
+const form = (name: string) => within(screen.getByRole("dialog", { name }));
+const closed = () => vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+test("a job is put together in a popover, joins the list with Add, is switched off, saved and removed", async () => {
   const save = vi.spyOn(api, "saveSettings");
   go("/servers/modded/settings/schedule");
   await screen.findByText("Nothing planned yet", undefined, { timeout: 5000 });
   press("Add a job");
-  expect(sentences()).toEqual(["Backup, every day, 04:00"]);
-  expect(document.activeElement?.textContent).toBe("Backup");
-  const [row] = rows();
-  expect(row.getByText("Europe/Berlin")).toBeTruthy();
-  fireEvent.click(row.getByRole("radio", { name: "Restart" }));
-  for (const day of ["Saturday", "Sunday"]) press(day, row);
-  fireEvent.click(row.getByRole("switch", { name: "Restart, Mon to Fri, 04:00" }));
+  const add = form("Add a job");
+  expect(screen.queryByText("Nothing planned yet")).toBeTruthy();
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Backup"));
+  expect(add.getByText("Europe/Berlin")).toBeTruthy();
+  fireEvent.click(add.getByRole("radio", { name: "Restart" }));
+  for (const day of ["Saturday", "Sunday"]) press(day, add);
   // Drawn on every chosen day, not only on the last one.
-  expect(row.getByRole("group", { name: "Days" }).querySelectorAll(".beyBtn--active:not(.beyBtn--pilled)").length).toBe(5);
+  expect(add.getByRole("group", { name: "Days" }).querySelectorAll(".beyBtn--active:not(.beyBtn--pilled)").length).toBe(5);
+  press("Add", add);
+  expect(sentences()).toEqual(["Restart, Mon to Fri, 04:00"]);
+  await closed();
+  expect(document.activeElement?.textContent).toBe("Add a job");
+  fireEvent.click(rows()[0].getByRole("switch", { name: "Restart, Mon to Fri, 04:00" }));
   press("Save");
   await saved();
   expect(save.mock.calls[0][1].schedule?.jobs).toMatchObject([{ action: "restart", days: [1, 2, 3, 4, 5], time: "04:00", on: false, wait: 900 }]);
@@ -56,26 +63,39 @@ test("a job is added, changed, switched off, saved and removed, and focus stays 
   await saved();
 });
 
-test("no day is said at the field, is not saved, and opens the row that has it", async () => {
-  const save = vi.spyOn(api, "saveSettings");
+test("one that is not finished is not added, and leaving the popover drops it", async () => {
   go("/servers/creative/settings/schedule");
   await screen.findByText("Backup, Wed, Sun, 04:00", undefined, { timeout: 5000 });
-  const row = rows()[0];
-  expect(row.getByText("Players are not told")).toBeTruthy();
-  press("Edit", row);
-  for (const day of ["Wednesday", "Sunday"]) press(day, row);
-  expect(row.getByRole("group", { name: "Days" }).getAttribute("aria-describedby")).toBeTruthy();
-  expect(row.getByText("Pick at least one day")).toBeTruthy();
-  press("Edit", row);
-  expect(row.queryByRole("group", { name: "Days" })).toBeNull();
-  expect(row.getByText("Pick at least one day")).toBeTruthy();
-  press("Save");
-  await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Monday"));
-  expect(save).not.toHaveBeenCalled();
-  press("Monday", row);
-  expect(sentences()).toEqual(["Backup, Mon, 04:00"]);
-  // Fixing it does not close the fields under the finger.
+  press("Add a job");
+  const add = form("Add a job");
+  for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]) press(day, add);
+  press("Add", add);
+  expect(add.getByText("Pick at least one day")).toBeTruthy();
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Monday");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await closed();
+  expect(sentences()).toEqual(["Backup, Wed, Sun, 04:00"]);
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("an edit shows in the row at once, but never half a job", async () => {
+  go("/servers/creative/settings/schedule");
+  await screen.findByText("Backup, Wed, Sun, 04:00", undefined, { timeout: 5000 });
+  expect(rows()[0].getByText("Players are not told")).toBeTruthy();
+  press("Edit", rows()[0]);
+  const edit = form("Edit job");
+  press("Sunday", edit);
+  expect(sentences()).toEqual(["Backup, Wed, 04:00"]);
+  press("Wednesday", edit);
+  expect(edit.getByRole("group", { name: "Days" }).getAttribute("aria-describedby")).toBeTruthy();
+  expect(edit.getByText("Pick at least one day")).toBeTruthy();
+  expect(sentences()).toEqual(["Backup, Wed, 04:00"]);
+  press("Done", edit);
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Monday");
+  press("Monday", edit);
+  expect(sentences()).toEqual(["Backup, Mon, 04:00"]);
+  press("Done", edit);
+  await closed();
   press("Discard");
   expect(sentences()).toEqual(["Backup, Wed, Sun, 04:00"]);
 });

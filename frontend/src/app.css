@@ -1132,13 +1132,30 @@ html:has(.saveBar) {
 .job__fields {
   display: grid;
   gap: var(--gap-lg);
-  padding-block: var(--padding-lg) var(--padding-sm);
+  padding-block-start: var(--padding-xs);
+}
+
+.job__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: start;
+  gap: var(--gap-lg) var(--gap-md);
+}
+
+.job__submit.beyBtn {
+  justify-self: end;
+}
+
+/* Seven days in one line. */
+.ui-content-container.beyAnchoredPanel.beyPopover:has(.job__fields) {
+  inline-size: 26rem;
+  max-inline-size: calc(100vw - 2 * var(--bey-panel-margin));
+  padding: var(--padding-lg);
 }
 
 .job__days.beyBtnGroup {
   display: grid;
-  grid-template-columns: repeat(7, minmax(2.75rem, 1fr));
-  max-inline-size: 26rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .job__days > .beyBtn {
