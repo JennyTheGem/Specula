@@ -16,6 +16,7 @@ import AccentPicker from "../components/settings/AccentPicker";
 import { DEFAULT_LOOK, setLook, useLook } from "../look";
 import { useTitle } from "../useTitle";
 
+const SUPPORT = "https://ko-fi.com/jennythegem";
 const TEXT_SIZES = { small: 0.9, normal: 1, large: 1.15, larger: 1.3 } as const;
 const SPACINGS = { compact: 0.85, normal: 1, roomy: 1.15 } as const;
 
@@ -94,6 +95,9 @@ export default function Settings() {
           {/* The license asks for this link. A changed version links to its own code. */}
           <Button tone="link" size="sm" className="roomyLink" href={SOURCE} external newTabLabel={t("statusPage.newTab")}>
             {t("settings.source")}
+          </Button>
+          <Button tone="link" size="sm" className="roomyLink" href={SUPPORT} external newTabLabel={t("statusPage.newTab")}>
+            {t("settings.support")}
           </Button>
         </p>
       </section>
