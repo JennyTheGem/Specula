@@ -782,11 +782,11 @@
       "title": "The map keeps the nav",
       "body": "Decided 2026-12-27: opening the world map hides the nav. Signed in, the map becomes a page of the server like the others, with nav and top bar. The public map page stays as it is.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T17:02:06.478Z",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "The world map is a page of the server at /servers/:id/map beside the nav, the public link /map/:id stays without it (0.16.2)."
     },
     {
       "id": "every-action-answers-at-once-everywhere",
@@ -851,6 +851,20 @@
       "status": "planned",
       "working": "2026-12-27T17:28:40.149Z",
       "size": "L",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "the-real-map-software-must-handle-touch-and",
+      "section": 1,
+      "title": "The real map software must handle touch and zoom itself",
+      "body": "Found while building the map page on 2026-12-27: with a frame that handles no touch, two fingers zoom the whole browser page. The sample map sets touch-action none and does not. Check with the real BlueMap: pinch, wheel, a real phone, Firefox and Safari.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "related": [
+        "specula:the-map-keeps-the-nav"
+      ],
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
