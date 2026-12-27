@@ -41,7 +41,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
 - `specula-runs-on-linux-and-windows` Specula runs on Linux and Windows (now, working on)
-- `every-action-answers-at-once-everywhere` Every action answers at once, everywhere (now, working on)
 - `backend-checks-every-player-name-before-a` Backend checks every player name before a command, file or log (next)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend (next)
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)

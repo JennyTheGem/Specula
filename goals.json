@@ -817,8 +817,7 @@
       "title": "Every action answers at once, everywhere",
       "body": "Decided 2026-12-27: with slow answers, accepting a player shows nothing until it is done. Small things show their result at once and go back when they fail, big or dangerous ones show that they run, everything that loads has a loading, empty and failed look. Rule: CLAUDE.md, Every action answers at once.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T17:14:26.988Z",
+      "status": "done",
       "size": "L",
       "pointers": {
         "check": [
@@ -826,7 +825,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Small things show at once and come back with Try again when they fail, everything else shows that it runs, every page has a loading and a failed look, and lost live data has one line and reconnects by itself (0.16.16 to 0.16.18)."
     },
     {
       "id": "backend-checks-every-player-name-before-a",
