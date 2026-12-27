@@ -680,24 +680,6 @@ dt {
   padding-inline-start: var(--padding-xl);
 }
 
-.setupServer {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0 0 var(--padding-xl);
-  border: 0;
-  border-block-end: 1px solid var(--surface-border);
-}
-
-.setupServer legend {
-  padding: 0 0 var(--padding-md);
-  font-family: var(--font-mono);
-  font-weight: var(--weight-heading);
-}
-
-.setupServer__memory {
-  grid-column: 1 / -1;
-}
-
 /* Wide: the board fills the window. */
 @media (min-width: 75.01rem) {
   .beyAppShell:has(.board) .beyAppShell__column {
@@ -775,10 +757,6 @@ dt {
 
   .board:not(.board--one) > .column.column:not(.column--lead) {
     border-block-start: 1px solid var(--surface-border);
-  }
-
-  .setupServer {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .gate {

@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type SetupInfo, type SetupServer } from "../api";
+import { api, type SetupInfo } from "../api";
 import Alert from "../components/beyond/primitives/alert";
 import Field from "../components/beyond/primitives/field";
 import Input from "../components/beyond/primitives/input";
 import PasswordInput from "../components/beyond/primitives/passwordInput";
 import RadioGroup from "../components/beyond/primitives/radioGroup";
-import Select from "../components/beyond/primitives/select";
-import Slider from "../components/beyond/primitives/slider";
 import { Wizard } from "../components/beyond/primitives/stepper";
 import CopyText from "../components/beyond/text/copyText";
 import Gate from "../components/Gate";
+import ServerFields from "../components/ServerFields";
+import { firstValues } from "../newServer";
 import { setSession } from "../store";
 import { useTitle } from "../useTitle";
 
@@ -23,12 +23,11 @@ function Steps({ info }: { info: SetupInfo }) {
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
-  const [servers, setServers] = useState<SetupServer[]>(info.servers);
+  const [server, setServer] = useState(() => firstValues(info, "Survival"));
   const [access, setAccess] = useState<Access>("own");
   // Steps whose errors show, once Next was pressed on them.
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
-  const edit = (id: string, patch: Partial<SetupServer>) => setServers((all) => all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const check = (step: string, ok: boolean) => () => {
     setChecked((now) => ({ ...now, [step]: true }));
     return ok || t("setup.fix");
@@ -37,7 +36,7 @@ function Steps({ info }: { info: SetupInfo }) {
   const userOk = user.trim().length >= 3;
   const passwordOk = password.length >= 10;
   const tokenOk = TOKEN.test(token.trim());
-  const planned = servers.reduce((sum, s) => sum + s.memory, 0);
+  const serverOk = server.name.trim() !== "";
 
   return (
     <Wizard
@@ -46,7 +45,7 @@ function Steps({ info }: { info: SetupInfo }) {
           user: user.trim(),
           password,
           discordToken: skipped.includes("discord") ? "" : token.trim(),
-          servers: servers.map((s) => ({ ...s, name: s.name.trim() })),
+          server: { ...server, name: server.name.trim() },
         });
         setSession({ status: "signedIn", user: signedIn });
       }}
@@ -111,33 +110,13 @@ function Steps({ info }: { info: SetupInfo }) {
           ),
         },
         {
-          id: "servers",
-          title: t("setup.servers"),
-          validate: check(
-            "servers",
-            servers.every((s) => s.name.trim()),
-          ),
+          id: "server",
+          title: t("setup.server"),
+          validate: check("server", serverOk),
           content: (
             <div className="stack">
-              <p>{t("setup.serversHint")}</p>
-              {servers.map((server) => (
-                <fieldset key={server.id} className="setupServer pair">
-                  <legend>{server.id}</legend>
-                  <Field label={t("setup.serverName")} error={checked.servers && !server.name.trim() ? t("setup.serverNameError") : undefined}>
-                    <Input value={server.name} maxLength={32} onChange={(e) => edit(server.id, { name: e.target.value })} />
-                  </Field>
-                  <Field label={t("setup.version")}>
-                    <Select value={server.version} options={info.versions.map((version) => ({ value: version, label: version }))} onValueChange={(version) => edit(server.id, { version })} />
-                  </Field>
-                  <Field label={t("setup.memory")} className="setupServer__memory">
-                    <Slider value={server.memory} min={1} max={info.hostMemory} step={1} variant="classic" tone="accent" format={(value) => t("setup.gb", { value })} onValueChange={(memory) => edit(server.id, { memory })} />
-                  </Field>
-                </fieldset>
-              ))}
-              <p>{t("setup.total", { used: planned, total: info.hostMemory })}</p>
-              <Alert tone="warning" open={planned > info.hostMemory}>
-                {t("setup.tooMuch")}
-              </Alert>
+              <p>{t("setup.serverHint")}</p>
+              <ServerFields host={info} value={server} onChange={setServer} nameError={checked.server && !serverOk ? t("setup.serverNameError") : undefined} />
             </div>
           ),
         },

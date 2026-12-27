@@ -59,7 +59,7 @@ Discord-integrated dashboard and Minecraft server management platform. Self-host
 
 Goal: self-hosted equivalent of a paid MC server provider, not just a dashboard. Setup on a new VPS should be "stand up the Docker stack, done." No manual MC server install/config.
 
-- `docker-compose` brings up the whole stack: dashboard (frontend+backend), bot, and the MC server(s).
+- `docker-compose` brings up the whole stack: dashboard (frontend+backend) and bot. The backend creates the MC servers, the first one from the setup wizard.
 - MC server runs in its own container using `itzg/docker-minecraft-server` as the base image; server type is **Fabric** by default (decided 2026-12-26), version and other types stay selectable via its env vars, rather than hand-rolling MC install/version-switching logic.
 - This Docker story is a dependency for the rest of Phase 1, not a separate phase. Server start/stop/RCON/console all assume the MC server is the Docker-managed one.
 - Target host: VPS, not home/behind-router. No port-forwarding problem to design around.
@@ -71,7 +71,7 @@ Goal: self-hosted equivalent of a paid MC server provider, not just a dashboard.
 
 Specula manages multiple MC server instances from one dashboard, not just one. A real hosting-panel experience, not a single-server admin tool. Every server-management feature is per-server: pick the target server in the dashboard, or name it in the bot command, before acting.
 
-- Provisioning: servers are added and removed in the dashboard (decided 2026-12-27, replaces "fixed at deploy"). A default install starts with the ones in docker-compose. The backend reaches Docker only through a `docker-socket-proxy` sidecar (no raw socket mount) and creates every container from one fixed template. The client sends only a display name, server type, Minecraft version, memory and CPU caps and an env allowlist, all validated. The backend alone decides image, container name, id, network, host port (next free one of a range set in `.env`) and mount path (`data/servers/<id>/`), and touches only containers that carry its own label.
+- Provisioning: servers are added and removed in the dashboard (decided 2026-12-27, replaces "fixed at deploy"). A fresh install has none: the setup wizard creates the first one the same way, exactly one. The backend reaches Docker only through a `docker-socket-proxy` sidecar (no raw socket mount) and creates every container from one fixed template. The client sends only a display name, server type, Minecraft version, memory and CPU caps and an env allowlist, all validated. The backend alone decides image, container name, id, network, host port (next free one of a range set in `.env`) and mount path (`data/servers/<id>/`), and touches only containers that carry its own label.
 - Adding: the id comes from the name and is never one that exists, or whose folder is still there, so a new server cannot pick up an old world by accident. It starts stopped. Changes to an existing server recreate its container and apply on the next start, not live.
 - Removing: only a stopped or crashed server with no backup running, after a confirm. It removes the container and hides the server. World and backups stay in `data/`, deleting those is not part of it.
 - Trust boundary: the socket proxy gates by endpoint and method, not by request body, so with create allowed the backend itself is the security boundary: whoever takes it over can start any container on the VPS. Containment is "prevent backend RCE" (validate all RCON and file-manager inputs) and one code path that builds the template. Acceptable for a single-tenant self-hosted box, and adding or removing needs the admin role.
@@ -95,8 +95,8 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 Guided web wizard, not a hand-edited `.env` file. Matches "anyone without knowledge can do it." The Discord step shows/explains the bot's required invite-link permission scope (e.g. Manage Channels, for the auto-created status/notification channels) before asking for the token, not just a bare token field.
 
 Boundary between install-time and the browser wizard:
-- Host-side, in `.env`/compose before first boot (can't be done from a browser): the servers of the default install, the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (one server, no proxy) so a default install boots without hand-editing.
-- Browser wizard (first boot): admin account creation; Discord bot token + per-server guild mapping; and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
+- Host-side, in `.env`/compose before first boot (can't be done from a browser): the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (no proxy) so a default install boots without hand-editing.
+- Browser wizard (first boot, works once): admin account creation; the first server (name, type, version, memory); Discord bot token + per-server guild mapping; and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
 
 ## Discord bot (decided)
 

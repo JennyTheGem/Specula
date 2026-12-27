@@ -62,13 +62,26 @@ test("a name in other letter case is the same player", async () => {
   expect(get("survival").whitelist.filter((name) => name.toLowerCase() === "haselmaus")).toEqual(["Haselmaus"]);
 });
 
-test("a limit changed during a start is kept", async () => {
+test("a setting changed during a start is kept", async () => {
   const { api, get } = setup();
   const started = api.start("creative");
-  const saved = api.finishSetup({ user: "admin", password: "", discordToken: "", servers: [{ id: "creative", name: "Creative", version: "1.20.1", memory: 5 }] });
+  await api.setRestartAfterCrash("creative", false);
   await vi.advanceTimersByTimeAsync(5000);
-  await Promise.all([started, saved]);
-  expect(get("creative").memory.limit).toBe(5);
+  await started;
+  expect(get("creative")).toMatchObject({ state: "online", restartAfterCrash: false });
+});
+
+test("the setup leaves one stopped server, and works once", async () => {
+  localStorage.clear();
+  const { api, get } = setup();
+  api.start("creative").catch(() => {});
+  const values = { user: "admin", password: "", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
+  const done = api.finishSetup(values);
+  await vi.advanceTimersByTimeAsync(10_000);
+  await done;
+  expect(get("creative")).toMatchObject({ state: "offline", memory: { limit: 5 } });
+  expect(get("survival")).toBeUndefined();
+  await expect(api.finishSetup(values)).rejects.toThrow("Already set up");
 });
 
 test("a command to a stopped server fails", async () => {

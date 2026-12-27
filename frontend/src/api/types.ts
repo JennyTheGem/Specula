@@ -43,10 +43,9 @@ export type ServerEvent =
 export type User = { name: string };
 export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; user: User };
 
-export type SetupServer = Pick<Server, "id" | "name" | "version"> & { memory: number };
-export type SetupInfo = { hostMemory: number; types: ServerType[]; versions: string[]; servers: SetupServer[] };
+export type SetupInfo = { hostMemory: number; types: ServerType[]; versions: string[] };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
-export type SetupValues = { user: string; password: string; discordToken: string; servers: SetupServer[] };
+export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
 /** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. */
 export type Invite = { status: "open"; server: string; discord: string; expiresIn: number } | { status: "expired" | "used" };
@@ -59,6 +58,7 @@ export type Api = {
   signOut(): Promise<void>;
   /** For the setup, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
+  /** Creates the first admin and the first server. Fails once there is an admin. */
   finishSetup(values: SetupValues): Promise<User>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;

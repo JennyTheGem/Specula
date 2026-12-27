@@ -1,4 +1,4 @@
-import type { Api, Backup, Invite, LogLine, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
+import type { Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -164,6 +164,7 @@ export function createSampleApi(): Api {
     send({ type: "server", server });
   };
   const log = (id: string, ...lines: LogLine[]) => {
+    get(id);
     logs.set(id, [...(logs.get(id) ?? []), ...lines].slice(-2000));
     send({ type: "log", serverId: id, lines });
   };
@@ -173,6 +174,8 @@ export function createSampleApi(): Api {
     if (current) return current.to === to ? current.done : current.done.then(() => move(id, to, run));
     if (get(id).state === to) return Promise.resolve();
     const done = run().finally(() => moves.delete(id));
+    // Its server can be gone before it is through, and not every caller waits.
+    done.catch(() => {});
     moves.set(id, { to, done });
     return done;
   };
@@ -263,6 +266,41 @@ export function createSampleApi(): Api {
     }
   };
 
+  const addServer = ({ name, type, version, memory }: NewServer) => {
+    const base = slug(name);
+    let id = base;
+    for (let n = 2; folders.has(id); n++) id = `${base}-${n}`;
+    folders.add(id);
+    const server: Server = {
+      id,
+      name,
+      type,
+      version,
+      address: `${id}.example.org`,
+      state: "offline",
+      since: Date.now(),
+      restartAfterCrash: true,
+      maxPlayers: 20,
+      memory: { used: 0, limit: memory },
+      cpu: 0,
+      online: [],
+      whitelist: [],
+      banned: [],
+      requests: [],
+      backups: [],
+      map: null,
+    };
+    servers = [...servers, server];
+    send({ type: "server", server });
+  };
+
+  const removeServers = () => {
+    const gone = servers;
+    servers = [];
+    logs.clear();
+    for (const { id } of gone) send({ type: "removed", serverId: id });
+  };
+
   const readSession = (): Session => {
     try {
       const saved = localStorage.getItem(SESSION_KEY);
@@ -271,6 +309,9 @@ export function createSampleApi(): Api {
     } catch {
       return { status: "setup" };
     }
+  };
+  const needNoAdmin = () => {
+    if (readSession().status !== "setup") throw new Error("Already set up");
   };
   const saveSession = (name: string) => {
     try {
@@ -293,14 +334,16 @@ export function createSampleApi(): Api {
       hostMemory: HOST_MEMORY,
       types: TYPES,
       versions: VERSIONS,
-      servers: servers.map(({ id, name, version, memory }) => ({ id, name, version, memory: memory.limit })),
     }),
     async finishSetup(values) {
+      needNoAdmin();
       await wait(600);
-      for (const { id, name, version, memory } of values.servers) {
-        const { used } = get(id).memory;
-        change(id, { name, version, memory: { used: Math.min(used, memory * 0.9), limit: memory } });
-      }
+      needNoAdmin();
+      removeServers();
+      await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);
+      needNoAdmin();
+      folders.clear();
+      addServer(values.server);
       saveSession(values.user);
       return { name: values.user };
     },
@@ -318,33 +361,9 @@ export function createSampleApi(): Api {
         listeners.delete(onEvent);
       };
     },
-    async addServer({ name, type, version, memory }) {
+    async addServer(values) {
       await wait(600);
-      const base = slug(name);
-      let id = base;
-      for (let n = 2; folders.has(id); n++) id = `${base}-${n}`;
-      folders.add(id);
-      const server: Server = {
-        id,
-        name,
-        type,
-        version,
-        address: `${id}.example.org`,
-        state: "offline",
-        since: Date.now(),
-        restartAfterCrash: true,
-        maxPlayers: 20,
-        memory: { used: 0, limit: memory },
-        cpu: 0,
-        online: [],
-        whitelist: [],
-        banned: [],
-        requests: [],
-        backups: [],
-        map: null,
-      };
-      servers = [...servers, server];
-      send({ type: "server", server });
+      addServer(values);
     },
     async removeServer(id) {
       const { name, state } = get(id);
