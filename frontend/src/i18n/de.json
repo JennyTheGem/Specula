@@ -137,7 +137,11 @@
     "autoRestart": "Nach Absturz neu starten",
     "staysDown": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis du ihn startest.",
     "staysDownWait": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis ein Admin ihn startet.",
-    "controls": "Steuerung"
+    "controls": "Steuerung",
+    "next": {
+      "backup": "Nächstes Backup",
+      "restart": "Nächster Neustart"
+    }
   },
   "console": {
     "title": "Konsole",
@@ -257,7 +261,7 @@
     "tokenError": "Das sieht nicht nach einem Bot-Token aus. Er hat drei Teile mit Punkten dazwischen.",
     "tokenMissing": "Füge den Token ein oder überspringe den Schritt",
     "server": "Erster Server",
-    "serverHint": "Specula legt ihn für dich an. Weitere kannst du später hinzufügen.",
+    "serverHint": "Specula legt ihn für dich an, mit einem Backup jeden Tag um 04:00. Du kannst das später ändern und weitere Server hinzufügen.",
     "serverName": "Name",
     "serverNameError": "Gib dem Server einen Namen",
     "version": "Minecraft-Version",
@@ -406,7 +410,10 @@
       "keepGone_other": "Beim nächsten erfolgreichen Backup werden deine {{count}} ältesten Backups gelöscht.",
       "backups": "Backups",
       "countdown": "Countdown",
-      "pages": "Seiten"
+      "pages": "Seiten",
+      "keepSchedule": "Wann Backups von allein laufen:",
+      "toSchedule": "Zeitplan",
+      "schedule": "Zeitplan"
     }
   },
   "serverAccent": {
@@ -452,7 +459,9 @@
       "backup": "Backup startet",
       "countdown": "Countdown, 12 Sekunden",
       "countdownLong": "Countdown mit Nachricht, 10 Minuten",
-      "countdownCancel": "Countdown abbrechen"
+      "countdownCancel": "Countdown abbrechen",
+      "job": "Nächste geplante Aufgabe in 20 Sekunden",
+      "jobMissed": "Nächste geplante Aufgabe fällt aus"
     },
     "answers": "Antworten",
     "fail": "Jede Aktion schlägt fehl",
@@ -704,5 +713,39 @@
     "players": "Spieler auf der Karte",
     "playersHint": "Fremde sehen die Namen und wo alle gerade sind, auch auf der Karte der Statusseite.",
     "isPrivate": "Nur wer Zugriff auf diesen Server hat, kann sie öffnen"
+  },
+  "schedule": {
+    "title": "Geplante Backups und Neustarts",
+    "hint": "Die Zeiten gelten für {{zone}}, die Zeitzone des Rechners, auf dem die Server laufen. Auch ein gestoppter Server bekommt sein Backup, bleibt aber aus.",
+    "emptyTitle": "Noch nichts geplant",
+    "emptyHint": "Sichere die Welt jede Nacht oder starte jeden Morgen neu. Die Spieler lesen es vorher im Chat.",
+    "add": "Aufgabe hinzufügen",
+    "full": "Mehr als {{max}} Aufgaben gehen pro Server nicht.",
+    "backup": "Backup",
+    "restart": "Neustart",
+    "everyDay": "jeden Tag",
+    "range": "{{from}} bis {{to}}",
+    "told": "Die Spieler erfahren es {{time}} vorher",
+    "untold": "Die Spieler erfahren es nicht",
+    "edit": "Bearbeiten",
+    "remove": "Entfernen",
+    "what": "Was",
+    "days": "Tage",
+    "daysError": "Wähle mindestens einen Tag",
+    "time": "Uhrzeit",
+    "timeError": "Gib eine Uhrzeit ein",
+    "hour": "Stunde",
+    "minute": "Minute",
+    "empty": "Leer",
+    "pick": "Uhrzeit wählen",
+    "notice": "Ankündigung im Chat",
+    "none": "Keine",
+    "before": "{{time}} vorher",
+    "skipped": {
+      "countdown": "Zuletzt ausgefallen, {{when}}: Es lief schon ein Countdown",
+      "backup": "Zuletzt ausgefallen, {{when}}: Es lief schon ein Backup",
+      "stopped": "Zuletzt ausgefallen, {{when}}: Der Server war aus",
+      "missed": "Zuletzt ausgefallen, {{when}}: Specula lief nicht"
+    }
   }
 }

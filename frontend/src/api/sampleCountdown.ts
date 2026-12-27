@@ -23,7 +23,7 @@ export function createCountdowns({ set, say, run }: Hands) {
   return {
     announce,
     saveAnnounce: (id: string, values: Announce) => void settings.set(id, values),
-    plan({ id, name, state, countdown }: Server, action: PlannedAction, seconds: number, message: string) {
+    plan({ id, name, state, countdown }: Server, action: PlannedAction, seconds: number, message: string, act = () => run(id, action)) {
       if (!ACTIONS.includes(action) || !isWait(seconds)) throw new Error("A countdown takes 1 second to 30 minutes");
       if (state !== "online") throw new Error(`${name} is not running`);
       if (countdown) throw new Error(`${name} has a countdown already`);
@@ -35,7 +35,7 @@ export function createCountdowns({ set, say, run }: Hands) {
       const last = setTimeout(() => {
         end(id);
         set(id, null);
-        run(id, action).catch(() => {});
+        act().catch(() => {});
       }, seconds * 1000);
       running.set(id, { announce: texts, timers: [...timers, last] });
     },

@@ -1,6 +1,7 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { checkAnnounce, type PlannedAction } from "../countdown";
+import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import type { JoinPage } from "./joinPage";
@@ -9,6 +10,7 @@ import { publicLook } from "./pageLook";
 import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
 import { publicStatus } from "./statusPage";
+import { createSchedules } from "./sampleSchedule";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
@@ -16,6 +18,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const HOST_MEMORY = 16;
 const HOST_CORES = 8;
+const TIME_ZONE = "Europe/Berlin";
 const INVITE = 5 * MINUTE;
 const TYPES: ServerType[] = ["Fabric", "NeoForge", "Forge", "Vanilla"];
 const VERSIONS = ["26.4.1", "1.21.11", "1.20.1"];
@@ -84,6 +87,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: mapOf("survival"),
       countdown: null,
+      nextJob: null,
     },
     {
       id: "creative",
@@ -108,6 +112,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: null,
       countdown: null,
+      nextJob: null,
     },
     {
       id: "modded",
@@ -132,6 +137,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: null,
       countdown: null,
+      nextJob: null,
     },
   ];
 }
@@ -167,8 +173,25 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
   restartAfterCrash: (value) => typeof value === "boolean",
 };
 
-const isRight = (section: string, key: string, value: unknown) =>
-  section === "general" ? Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value) : section === "backups" ? key === "keep" && isKeep(value) : isGameValue(section as keyof Game, key, value);
+const isRight = (section: string, key: string, value: unknown) => {
+  if (section === "general") return Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value);
+  if (section === "backups") return key === "keep" && isKeep(value);
+  if (section === "schedule") return key === "jobs" && areJobs(value);
+  return isGameValue(section as keyof Game, key, value);
+};
+
+const SKIPPED: Job = { id: "j2", action: "restart", days: [6], time: "12:00", on: true, wait: 5 * 60 };
+const firstJobs = (): [string, Job[]][] => [
+  [
+    "survival",
+    [
+      { id: "j1", ...DAILY_BACKUP },
+      SKIPPED,
+      { id: "j3", action: "restart", days: [1, 2, 3, 4, 5], time: "06:00", on: false, wait: 15 * 60 },
+    ],
+  ],
+  ["creative", [{ id: "j1", ...DAILY_BACKUP, days: [3, 7], wait: 0 }]],
+];
 
 type StoredGame = { game: Omit<GameSettings, "maxPlayers">; rules: WorldRules };
 const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
@@ -205,7 +228,7 @@ const firstGames = () =>
 /** What an account gets of a server it can see. */
 const partOf = (account: Account, server: Server): Server => ({
   ...server,
-  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false }),
+  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null }),
   ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
 });
 
@@ -337,12 +360,16 @@ export function createSample(changed = () => {}) {
   };
   const change = (id: string, patch: Partial<Server>) => {
     const server = { ...get(id), ...patch };
-    if (server.state !== "online" && server.countdown) {
+    const interrupted = server.state !== "online" && server.countdown !== null;
+    if (interrupted) {
       countdowns.end(id);
       server.countdown = null;
     }
+    const cameOnline = server.state === "online" && get(id).state !== "online";
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
+    if (interrupted) schedules.interrupted(id);
+    if (cameOnline) schedules.look(id);
   };
   const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
@@ -353,7 +380,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, announce: countdowns.announce(id), ...pages.of(id) };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, schedule: schedules.of(id), announce: countdowns.announce(id), ...pages.of(id) };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -413,7 +440,7 @@ export function createSample(changed = () => {}) {
   // The world must not change while it is copied.
   const start = (id: string) => writing.get(id)?.then(() => boot(id)) ?? boot(id);
 
-  const writeBackup = async (id: string) => {
+  const writeBackup = async (id: string, automatic: boolean) => {
     // One done move can be followed by a queued one.
     while (moves.has(id)) await moves.get(id)!.done;
     const running = get(id).state === "online";
@@ -421,16 +448,17 @@ export function createSample(changed = () => {}) {
     await wait(STEP * 3);
     const { backups } = get(id);
     // Old ones go only now that the new one is there.
-    change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, false), ...backups].slice(0, keeps.get(id) ?? KEEP) });
+    change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, automatic), ...backups].slice(0, keeps.get(id) ?? KEEP) });
     if (running) void boot(id);
   };
 
   // A second press joins the backup that is being written.
-  const backUp = (id: string) => {
+  const backUp = (id: string, automatic = false) => {
     get(id);
     let done = writing.get(id);
     if (!done) {
-      done = writeBackup(id).finally(() => {
+      schedules.cancelled(id);
+      done = writeBackup(id, automatic).finally(() => {
         writing.delete(id);
         // The dev tools can remove it meanwhile.
         if (servers.some((s) => s.id === id)) change(id, { backingUp: false });
@@ -450,6 +478,22 @@ export function createSample(changed = () => {}) {
     set: (id, countdown) => change(id, { countdown }),
     say: (id, text) => log(id, line(`[Server] ${text}`)),
     run: (id, action) => ({ restart, stop, backup: backUp })[action](id),
+  });
+  const cancelPlan = (id: string) => {
+    countdowns.cancel(get(id));
+    schedules.cancelled(id);
+  };
+
+  const runJob = (id: string, action: Job["action"]) => (action === "backup" ? backUp(id, true) : restart(id));
+  const schedules = createSchedules(TIME_ZONE, {
+    get,
+    isWriting: (id) => writing.has(id),
+    count: (id, { action }, seconds) => countdowns.plan(get(id), action, seconds, "", () => runJob(id, action)),
+    act: (id, { action }) => void runJob(id, action).catch(() => {}),
+    setNext(id, nextJob) {
+      if (JSON.stringify(nextJob) !== JSON.stringify(get(id).nextJob)) change(id, { nextJob });
+    },
+    skippedChanged: (id) => send({ type: "settings", serverId: id }),
   });
 
   const leave = (id: string, player: string, message: string) => {
@@ -521,9 +565,11 @@ export function createSample(changed = () => {}) {
       backingUp: false,
       map: null,
       countdown: null,
+      nextJob: null,
     };
     servers = [...servers, server];
     send({ type: "server", server });
+    return id;
   };
 
   const removeServers = () => {
@@ -532,6 +578,7 @@ export function createSample(changed = () => {}) {
     logs.clear();
     for (const { id } of gone) {
       countdowns.forget(id);
+      schedules.forget(id);
       pages.forget(id);
       send({ type: "removed", serverId: id });
     }
@@ -564,6 +611,7 @@ export function createSample(changed = () => {}) {
       return {
         hostMemory: HOST_MEMORY,
         hostCores: HOST_CORES,
+        timeZone: TIME_ZONE,
         types: TYPES,
         versions: VERSIONS,
       };
@@ -581,7 +629,7 @@ export function createSample(changed = () => {}) {
       waiting.clear();
       games.clear();
       keeps.clear();
-      addServer(values.server);
+      schedules.save(addServer(values.server), [{ id: "j1", ...DAILY_BACKUP }]);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
       saveSession(admin.name);
@@ -643,6 +691,7 @@ export function createSample(changed = () => {}) {
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
       countdowns.forget(id);
+      schedules.forget(id);
       pages.forget(id);
       send({ type: "removed", serverId: id });
     },
@@ -664,7 +713,7 @@ export function createSample(changed = () => {}) {
     },
     async cancelPlan(id) {
       need("manage", id);
-      countdowns.cancel(get(id));
+      cancelPlan(id);
     },
     async announce(id) {
       need("manage", id);
@@ -679,12 +728,12 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, announce = {}, join, status, map }) {
+    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map }) {
       const before = pages.files(id);
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
-      const wrong = Object.entries({ general, game, rules, backups }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
+      const wrong = Object.entries({ general, game, rules, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const checked = pages.check(id, { join, status, map });
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
@@ -701,6 +750,8 @@ export function createSample(changed = () => {}) {
       countdowns.saveAnnounce(id, texts);
       pages.save(id, checked, before);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      // Last: a job can begin at once, with what was saved here.
+      if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
       return settingsOf(id);
     },
@@ -807,7 +858,8 @@ export function createSample(changed = () => {}) {
     addServer,
     removeServers,
     plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message),
-    cancelPlan: (id: string) => countdowns.cancel(get(id)),
+    cancelPlan,
+    hurry: schedules.hurry,
     /** A whitelist page as if an admin had saved it, its file uploaded the same way. */
     async showJoinPage(id: string, page: JoinPage, file?: File) {
       const background = file ? await pages.upload(id, "join", file, () => {}) : null;
@@ -819,10 +871,14 @@ export function createSample(changed = () => {}) {
       streams.clear();
       for (const { id } of servers) {
         countdowns.end(id);
+        schedules.forget(id);
         pages.forget(id);
       }
     },
   };
+  const lastWeek = nextRun(SKIPPED, Date.now() - 7 * DAY, TIME_ZONE);
+  for (const [id, jobs] of firstJobs()) schedules.save(id, jobs, [{ job: SKIPPED.id, at: lastWeek, why: "countdown" }]);
+
   // A production build drops them.
   return { api, hands: import.meta.env.DEV ? hands : (null as never) };
 }

@@ -1,4 +1,5 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
+import type { Job, NextJob, Skipped } from "../schedule";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
@@ -49,6 +50,8 @@ export type Server = {
   map: string | null;
   /** One at a time, only on a running server. Everyone who sees the server sees it. */
   countdown: Countdown | null;
+  /** The first of the planned jobs. Always null without the right to manage. */
+  nextJob: NextJob | null;
 };
 
 /** Only admins load and change them. One key per section of the page. */
@@ -57,6 +60,8 @@ export type ServerSettings = Game & {
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
   /** After a new backup only the newest this many stay. */
   backups: { keep: number };
+  /** Jobs run in the time zone of the host. The countdown starts early enough for the job to be on time. Skipped has the jobs whose last run did not happen, only the backend writes it. */
+  schedule: { jobs: Job[]; skipped: Skipped[] };
   /** What the chat says in a countdown. A running one keeps what it started with. */
   announce: Announce;
   /** The look and texts of the page a sign-up link leads to. Its background is null or one that was uploaded for it. A replaced file is deleted. */
@@ -86,7 +91,8 @@ export type Account = { id: string; name: string; admin: boolean; servers: Recor
 export type Access = Pick<Account, "admin" | "servers">;
 export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; account: Account };
 
-export type SetupInfo = { hostMemory: number; hostCores: number; types: ServerType[]; versions: string[] };
+/** timeZone is a name like Europe/Berlin. */
+export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
 export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
@@ -104,7 +110,7 @@ export type Api = {
   signOut(): Promise<void>;
   /** For the setup, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
-  /** Creates the first admin and the first server. Fails once there is an admin. */
+  /** Creates the first admin and the first server, with one daily backup planned. Fails once there is an admin. */
   finishSetup(values: SetupValues): Promise<Account>;
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. */

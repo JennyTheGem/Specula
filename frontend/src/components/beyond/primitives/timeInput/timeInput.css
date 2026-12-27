@@ -1,0 +1,127 @@
+/* The box and its rings come from input.css. The segments carry the padding, so the
+   field is as tall as an Input beside it. */
+.beyTimeInput {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2xs);
+    padding-inline-end: var(--padding-2xs);
+}
+
+.beyTimeInput__segments {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    min-width: 0;
+    padding: var(--padding-sm) var(--padding-md);
+    padding-inline-end: 0;
+    color: var(--color-foreground);
+    font-family: inherit;
+    font-size: var(--text-control);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+}
+
+/* A time reads left to right on any page, AM and PM go beside it the way the page reads. */
+.beyTimeInput__time {
+    display: inline-flex;
+    align-items: baseline;
+    direction: ltr;
+}
+
+.beyTimeInput__part {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.beyTimeInput__separator {
+    color: var(--color-fg-secondary);
+    white-space: pre;
+}
+
+/* Sized to two digits, or its text where the browser can measure it. */
+.beyTimeInput__segment {
+    box-sizing: content-box;
+    inline-size: 2.5ch;
+    min-inline-size: 2ch;
+    margin: 0;
+    padding: 0 var(--padding-2xs);
+    border: 0;
+    border-radius: var(--radius-2xs);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    caret-color: transparent;
+    outline: none;
+}
+
+.beyTimeInput__segment--period {
+    inline-size: 3ch;
+}
+
+@supports (field-sizing: content) {
+    .beyTimeInput__segment,
+    .beyTimeInput__segment--period {
+        inline-size: auto;
+        field-sizing: content;
+    }
+}
+
+.beyTimeInput__segment::placeholder {
+    color: var(--color-fg-secondary);
+    opacity: 1;
+}
+
+/* The segment being typed into, shown as a selection. */
+.beyTimeInput__segment:focus-visible {
+    background: var(--color-accent-strong);
+    color: var(--color-on-accent);
+}
+
+.beyTimeInput__segment:focus-visible::placeholder {
+    color: var(--color-on-accent);
+}
+
+.beyTimeInput__segment:disabled {
+    cursor: not-allowed;
+}
+
+.beyTimeInput__open {
+    flex: none;
+}
+
+/* Without the clock button the status mark joins the row in its place. */
+.beyTimeInput > .beyInput__status {
+    position: static;
+    flex: none;
+    transform: none;
+    margin-inline: var(--gap-xs) var(--padding-sm);
+}
+
+/* About seven rows, scrolling inside the panel. */
+.beyTimeInput__slots {
+    position: relative;
+    min-inline-size: 8rem;
+    max-block-size: 16rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+    .beyTimeInput__segments {
+        font-size: max(16px, var(--text-control));
+    }
+}
+
+/* Forced colours drop the fill, so the active segment takes the system highlight. */
+@media (forced-colors: active) {
+    .beyTimeInput__segment:focus-visible {
+        forced-color-adjust: none;
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    .beyTimeInput__segment:focus-visible::placeholder {
+        color: HighlightText !important;
+    }
+}

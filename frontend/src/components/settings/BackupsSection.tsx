@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { isKeep, KEEP_LIMITS } from "../../serverRules";
 import Alert from "../beyond/primitives/alert";
+import Button from "../beyond/primitives/button";
 import type { SectionProps } from "../GeneralSettings";
 import { NumberField } from "./fields";
 
@@ -18,6 +20,12 @@ export default function BackupsSection({ server, saved, values, onChange }: Sect
       <Alert tone="warning" open={gone > 0}>
         {t("settings.server.keepGone", { count: gone })}
       </Alert>
+      <p className="settings__row settings__more">
+        {t("settings.server.keepSchedule")}{" "}
+        <Button asChild tone="link" className="roomyLink">
+          <Link to={`/servers/${server.id}/settings/schedule`}>{t("settings.server.toSchedule")}</Link>
+        </Button>
+      </p>
     </section>
   );
 }

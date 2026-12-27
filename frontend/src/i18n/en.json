@@ -137,7 +137,11 @@
     "autoRestart": "Restart after a crash",
     "staysDown": "Restart after a crash is off, so {{name}} stays down until you start it.",
     "staysDownWait": "Restart after a crash is off, so {{name}} stays down until an admin starts it.",
-    "controls": "Controls"
+    "controls": "Controls",
+    "next": {
+      "backup": "Next backup",
+      "restart": "Next restart"
+    }
   },
   "console": {
     "title": "Console",
@@ -257,7 +261,7 @@
     "tokenError": "This does not look like a bot token. It has three parts with dots between them.",
     "tokenMissing": "Paste the token, or skip this step",
     "server": "First server",
-    "serverHint": "Specula creates it for you. You can add more later.",
+    "serverHint": "Specula creates it for you, with a backup every day at 04:00. You can change that and add more servers later.",
     "serverName": "Name",
     "serverNameError": "Give the server a name",
     "version": "Minecraft version",
@@ -406,7 +410,10 @@
       "keepGone_other": "The next successful backup deletes the {{count}} oldest backups you have now.",
       "backups": "Backups",
       "countdown": "Countdown",
-      "pages": "Pages"
+      "pages": "Pages",
+      "keepSchedule": "When backups happen on their own:",
+      "toSchedule": "Schedule",
+      "schedule": "Schedule"
     }
   },
   "serverAccent": {
@@ -452,7 +459,9 @@
       "backup": "Backup starts",
       "countdown": "Countdown, 12 seconds",
       "countdownLong": "Countdown with a message, 10 minutes",
-      "countdownCancel": "Cancel the countdown"
+      "countdownCancel": "Cancel the countdown",
+      "job": "Next planned job in 20 seconds",
+      "jobMissed": "Next planned job gets missed"
     },
     "answers": "Answers",
     "fail": "Every action fails",
@@ -704,5 +713,39 @@
     "players": "Players on the map",
     "playersHint": "Strangers see the names and where everyone is right now, also on the status page's map.",
     "isPrivate": "Only people with access to this server can open it"
+  },
+  "schedule": {
+    "title": "Planned backups and restarts",
+    "hint": "Times are {{zone}}, the time zone of the machine the servers run on. A stopped server is backed up too, but stays stopped.",
+    "emptyTitle": "Nothing planned yet",
+    "emptyHint": "Back up the world every night, or restart every morning. Players can read it in the chat before it happens.",
+    "add": "Add a job",
+    "full": "{{max}} jobs are the most a server can have.",
+    "backup": "Backup",
+    "restart": "Restart",
+    "everyDay": "every day",
+    "range": "{{from}} to {{to}}",
+    "told": "Players are told {{time}} before",
+    "untold": "Players are not told",
+    "edit": "Edit",
+    "remove": "Remove",
+    "what": "What",
+    "days": "Days",
+    "daysError": "Pick at least one day",
+    "time": "Time",
+    "timeError": "Enter a time",
+    "hour": "Hour",
+    "minute": "Minute",
+    "empty": "Empty",
+    "pick": "Pick a time",
+    "notice": "Notice in the chat",
+    "none": "None",
+    "before": "{{time}} before",
+    "skipped": {
+      "countdown": "Last run skipped, {{when}}: another countdown was running",
+      "backup": "Last run skipped, {{when}}: another backup was running",
+      "stopped": "Last run skipped, {{when}}: the server was not running",
+      "missed": "Last run skipped, {{when}}: Specula was not running"
+    }
   }
 }

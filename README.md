@@ -14,6 +14,8 @@ The switch, the players, the whitelist, the backups, the console and the map sha
 
 If people are still playing, restart, stop and backup ask first: do it right away, or after a countdown of up to 30 minutes that players read in the game chat, with your own message if you like. A backup stops the server, copies the world and starts it again.
 
+Backups and restarts can also happen on their own, on the days and at the time you pick per server. The countdown starts early enough for them to be on time.
+
 Several servers run side by side. Right-click one for everything you can do with it.
 
 ![The list of servers with the right-click menu of one of them](docs/images/servers.webp)

@@ -153,10 +153,12 @@ test("each server has its own texts, a running countdown keeps what it started w
 
 test("a new sample in the dev tools leaves no countdown behind", () => {
   const { dev } = createSampleDev();
+  // The planned jobs keep a timer each.
+  const planned = vi.getTimerCount();
   dev.triggers.countdownLong.run(dev.servers()[0]);
-  expect(vi.getTimerCount()).toBeGreaterThan(0);
+  expect(vi.getTimerCount()).toBeGreaterThan(planned);
   dev.reset();
-  expect(vi.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(planned);
 });
 
 test("the dev tools start and cancel a countdown, past the rights", () => {

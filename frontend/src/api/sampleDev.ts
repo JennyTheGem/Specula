@@ -99,6 +99,8 @@ export function createSampleDev() {
     countdown: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "restart", 12) },
     countdownLong: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "backup", 10 * 60, "Finish your builds, the backup takes a moment") },
     countdownCancel: { when: ({ countdown }: Server) => countdown !== null, run: ({ id }: Server) => sample.hands.cancelPlan(id) },
+    job: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, 20) },
+    jobMissed: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, -5 * 60) },
     online: {
       when: ({ state }: Server) => state !== "online" && state !== "starting",
       run: ({ id }: Server) => void sample.hands.start(id).catch(() => {}),

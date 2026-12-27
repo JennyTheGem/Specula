@@ -47,6 +47,7 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - Icons: only BeyondUI's animated plain pack, `<DrawnIcon icon={trash} />` from `components/beyond/icons`. `filled` for the current page, `dashed` for anything disabled or not there. If the pack lacks an icon, do not take one from elsewhere: ask the maintainer to add it to BeyondUI.
 - A server's accent (`Server.accent`) goes through `src/accent.ts`: `isAccent` checks it, `ServerTile` draws its tile. Never draw a server's letters with a bare `Avatar`.
 - Restart, stop and backup go through `askWhen` (`src/when.ts`): with players online it asks right away or after a countdown, else it just runs. While a countdown runs it always asks, because doing it now ends that one. The countdown is `Server.countdown` with `api.plan` and `cancelPlan` (admins), its rules are in `src/countdown.ts`. Steps and chat texts are per server, on the Countdown tab of its settings (`components/settings/AnnounceSection.tsx`).
+- Planned backups and restarts (`src/schedule.ts` has the rules): `schedule` in the server settings, `Server.nextJob` for the dashboard, `api/sampleSchedule.ts` runs them. Times are in the time zone of the host (`SetupInfo.timeZone`).
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
 
 ## What it is

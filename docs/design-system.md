@@ -97,6 +97,8 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list.
 
+**Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit opens the fields under the row, never in a dialog. A row with a mistake opens itself on Save. Why a run was skipped is a quiet line with a warning sign.
+
 **Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.
 
 **Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page.

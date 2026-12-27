@@ -46,7 +46,7 @@ export default function CountdownNote({ server: { id }, countdown }: { server: S
 
   return (
     <div ref={root} className="countdown">
-      <DrawnIcon icon={stopwatch} />
+      <DrawnIcon icon={stopwatch} play="off" />
       <div>
         <p className="countdown__left">
           <CountdownText countdown={countdown} />

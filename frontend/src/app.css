@@ -190,7 +190,7 @@ dd {
 h1,
 h2,
 .chatPreview__title,
-.announceSteps h3 {
+:is(.announceSteps, .job) h3 {
   margin: 0;
   font-size: var(--type-body);
   font-weight: var(--weight-heading);
@@ -833,6 +833,95 @@ html:has(.saveBar) {
   border-block-start: 0;
 }
 
+:root .settings > .settings__more {
+  display: block;
+  color: var(--color-fg-secondary);
+  font-weight: var(--weight-body);
+}
+
+/* A link in a line of text, with room for a finger around it. */
+.roomyLink::after {
+  position: absolute;
+  inset: calc(-1 * var(--padding-md)) calc(-1 * var(--padding-sm));
+  content: "";
+}
+
+/* Planned jobs: a sentence each, its fields under it. */
+.jobs {
+  max-inline-size: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job {
+  padding: var(--padding-md) 0;
+}
+
+.job + .job {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.job__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.job__row > svg {
+  flex: none;
+}
+
+.job__text {
+  display: grid;
+  flex: 1;
+  gap: var(--gap-2xs);
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.job.job--off h3 {
+  color: var(--color-fg-secondary);
+}
+
+.job__note {
+  display: flex;
+  gap: var(--gap-xs);
+}
+
+.job__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-xs);
+}
+
+.job__fields {
+  display: grid;
+  gap: var(--gap-lg);
+  padding-block: var(--padding-lg) var(--padding-sm);
+}
+
+.job__days.beyBtnGroup {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(2.75rem, 1fr));
+  max-inline-size: 26rem;
+}
+
+.job__days > .beyBtn {
+  padding-inline: 0;
+}
+
+.jobs__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-md);
+  max-inline-size: 44rem;
+  padding-block-start: var(--padding-md);
+  border-block-start: 1px solid var(--surface-border);
+}
+
 /* A value that is only shown. */
 .settings__fact {
   gap: var(--gap-lg);
@@ -1129,6 +1218,21 @@ html:has(.saveBar) {
     margin-inline: var(--padding-lg);
   }
 
+  .job__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    row-gap: 0;
+  }
+
+  .job__actions {
+    grid-column: 2;
+  }
+
+  .job__actions > .beySwitch {
+    margin-inline-end: auto;
+  }
+
   .settingsTabs {
     padding-inline: 0;
   }
@@ -1170,6 +1274,14 @@ html:has(.saveBar) {
 
 /* The smallest phones: a server's name gets its own line, and no button cuts its words. */
 @media (max-width: 22.5rem) {
+  .job__days.beyBtnGroup {
+    grid-template-columns: repeat(4, minmax(2.75rem, 1fr));
+  }
+
+  .job .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .waits.beyBtnGroup {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

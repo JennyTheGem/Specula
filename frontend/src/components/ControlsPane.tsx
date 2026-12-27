@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { attempt, restart } from "../actions";
 import { api, type Server } from "../api";
+import { momentText } from "../schedule";
 import { useCan } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { restart as restartIcon } from "./beyond/icons/plain";
@@ -17,7 +19,7 @@ import StateText from "./StateText";
 
 export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
-  const { id, name, state, memory, cpu } = server;
+  const { id, name, state, memory, cpu, nextJob } = server;
   const running = state === "online";
   const manage = useCan(id)("manage");
 
@@ -60,6 +62,19 @@ export default function ControlsPane({ server }: { server: Server }) {
         </dd>
         <dt>{t("overview.version")}</dt>
         <dd className="selectable">{`${server.type} ${server.version}`}</dd>
+        {manage && nextJob && (
+          <>
+            <dt>{t(`overview.next.${nextJob.action}`)}</dt>
+            <dd>
+              <Button asChild tone="link" className="roomyLink">
+                <Link to={`/servers/${id}/settings/schedule`}>
+                  {momentText(nextJob.at, nextJob.timeZone, i18n.resolvedLanguage)}
+                  {nextJob.timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone && ` (${nextJob.timeZone})`}
+                </Link>
+              </Button>
+            </dd>
+          </>
+        )}
       </dl>
 
       {manage && (

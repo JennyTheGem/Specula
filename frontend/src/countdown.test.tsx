@@ -170,3 +170,7 @@ test("the settings add and remove steps, and go back to the standard", () => {
   fireEvent.change(screen.getByLabelText("At the start"), { target: { value: "Watch out, {action} in {time}" } });
   screen.getByText("Watch out, restart in 30 minutes");
 });
+
+test("a countdown with odd seconds is announced in whole minutes", () => {
+  expect(chatLines(STANDARD, "restart", 643, "")[0]).toEqual({ left: 643, text: "Server restart in 11 minutes" });
+});

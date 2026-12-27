@@ -67,7 +67,8 @@ export type ChatLine = { left: number; text: string };
 export function chatLines(announce: Announce, action: PlannedAction, seconds: number, message: string): ChatLine[] {
   const own = plain(message, MAX_MESSAGE);
   return [
-    { left: seconds, text: gameText(announce, "start", action, seconds) },
+    // A planned job that starts late has odd seconds left. Nobody reads "in 643 seconds".
+    { left: seconds, text: gameText(announce, "start", action, seconds > 60 ? Math.ceil(seconds / 60) * 60 : seconds) },
     ...(own ? [{ left: seconds, text: own }] : []),
     ...announce.steps.filter((left) => left < seconds).map((left) => ({ left, text: left <= LAST ? String(left) : gameText(announce, "countdown", action, left) })),
   ];

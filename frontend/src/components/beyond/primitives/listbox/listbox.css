@@ -1,0 +1,297 @@
+/* Listbox. The list scrolls inside its own box: give it a height or max-height. */
+
+.beyListbox {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    min-width: 0;
+    /* Concentric corners: an option's radius is the list's minus its padding and edge. */
+    --bey-listbox-inner: max(var(--radius-xs), calc(var(--radius-sm) - var(--padding-2xs) - 1px));
+    padding: var(--padding-2xs);
+    overflow: hidden auto;
+    background: var(--fill-subtle);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    line-height: 1.4;
+    transition: box-shadow var(--duration-fast) var(--ease-default);
+}
+
+.beyListbox[data-bey-status="success"],
+.beyListbox[data-bey-status="error"] {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--bey-status);
+}
+
+.beyListbox[aria-invalid="true"] {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+/* Read only: still focusable and navigable, the dashed edge says nothing will change. */
+.beyListbox[aria-readonly="true"] {
+    border-style: dashed;
+    border-color: var(--color-fg-secondary);
+}
+
+.beyListbox--busy {
+    cursor: progress;
+}
+
+/* Virtual: each mounted option sits at its measured offset inside the padding, placed by
+   Listbox.tsx. The ::before is the only row in flow and holds the full scroll height. */
+.beyListbox[data-virtual] {
+    position: relative;
+}
+
+/* On the rows, not the list: what grows above the list still moves the page along. */
+.beyListbox[data-virtual] > * {
+    overflow-anchor: none;
+}
+
+.beyListbox[data-virtual]::before {
+    content: "";
+    flex: none;
+    height: var(--bey-listbox-rows);
+}
+
+.beyListbox[data-virtual] > .beyListbox__option {
+    position: absolute;
+}
+
+.beyListbox__option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-xs);
+    padding: var(--padding-xs) var(--padding-sm);
+    border-radius: var(--bey-listbox-inner, var(--radius-xs));
+    outline: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.beyListbox:is([aria-readonly="true"], .beyListbox--busy, .deactive) .beyListbox__option {
+    cursor: inherit;
+}
+
+/* `.deactive *` covers every option of a disabled list. */
+@media (hover: hover) {
+    .beyListbox__option:hover:not(.deactive, .deactive *) {
+        background-color: var(--fill-subtle-hover);
+    }
+}
+
+/* Feedback on press down, before the release selects. */
+.beyListbox__option:active:not(.deactive, .deactive *) {
+    background-color: var(--fill-subtle-hover);
+    transition-duration: var(--duration-instant);
+}
+
+/* The tint is backed by the check, so selection never rests on colour alone. */
+.beyListbox__option[aria-selected="true"],
+.beyListbox__option[aria-selected="true"]:active {
+    background-color: var(--color-accent);
+}
+
+@media (hover: hover) {
+    .beyListbox__option[aria-selected="true"]:hover:not(.deactive, .deactive *) {
+        background-color: var(--color-accent-hover);
+    }
+}
+
+.beyListbox__option:focus-visible {
+    box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-focus-ring);
+}
+
+/* One line tall, so it sits on the label's first line when a hint wraps below. */
+.beyListbox__mark {
+    display: grid;
+    place-items: center;
+    width: var(--icon-size);
+    height: 1.4em;
+    flex-shrink: 0;
+}
+
+.beyListbox__mark > svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+}
+
+/* Success keeps the check in the label colour: green on the accent tint is under 3:1. The list ring says it. */
+.beyListbox__option:is([data-bey-status="loading"], [data-bey-status="error"]) .beyListbox__mark {
+    color: var(--bey-status);
+}
+
+.beyListbox__mark > .beySpinner {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+}
+
+.beyListbox__check {
+    display: grid;
+    place-items: center;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+.beyListbox__check > svg {
+    width: 100%;
+    height: 100%;
+}
+
+.beyListbox__option[aria-selected="true"] .beyListbox__check {
+    opacity: 1;
+    transform: none;
+}
+
+/* Multiple: an empty box on every row says more than one can be picked, before any click. */
+.beyListbox--multiple .beyListbox__check {
+    box-sizing: border-box;
+    opacity: 1;
+    transform: none;
+    border: 2px solid var(--color-fg-secondary);
+    border-radius: var(--radius-2xs);
+    color: var(--color-on-accent);
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default);
+}
+
+.beyListbox--multiple .beyListbox__check > svg {
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+.beyListbox--multiple .beyListbox__option[aria-selected="true"] .beyListbox__check {
+    background-color: var(--color-accent-solid);
+    border-color: var(--color-accent-solid);
+}
+
+.beyListbox--multiple .beyListbox__option[aria-selected="true"] .beyListbox__check > svg {
+    opacity: 1;
+    transform: none;
+}
+
+.beyListbox__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.beyListbox__label {
+    overflow-wrap: anywhere;
+}
+
+.beyListbox__hint {
+    color: var(--color-fg-secondary);
+}
+
+@media (pointer: coarse) {
+    .beyListbox__option {
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
+/* Reduce motion: tints still fade, the check appears without growing. */
+html[data-reduce-motion] .beyListbox__option {
+    transition: background-color var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beyListbox__check,
+html[data-reduce-motion] .beyListbox__check > svg {
+    transform: none;
+    transition: opacity var(--duration-reduced), background-color var(--duration-reduced), border-color var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyListbox__option {
+        transition: background-color var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beyListbox__check,
+    html:not([data-full-motion]) .beyListbox__check > svg {
+        transform: none;
+        transition: opacity var(--duration-reduced), background-color var(--duration-reduced), border-color var(--duration-reduced);
+    }
+}
+
+/* Forced colours strip the fills and the rings: selection becomes the system
+   highlight, focus and status an outline, the box an edge in the text colour. */
+@media (forced-colors: active) {
+    .beyListbox {
+        border: 1px solid CanvasText !important;
+    }
+
+    .beyListbox[data-bey-status="success"],
+    .beyListbox[data-bey-status="error"],
+    .beyListbox[aria-invalid="true"] {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    .beyListbox__mark,
+    .beyListbox__option[data-bey-status] .beyListbox__mark {
+        color: CanvasText !important;
+    }
+
+    .beyListbox__option[aria-selected="true"] {
+        forced-color-adjust: none;
+        background-color: SelectedItem !important;
+        color: SelectedItemText !important;
+    }
+
+    .beyListbox__option[aria-selected="true"] :is(.beyListbox__mark, .beyListbox__hint) {
+        color: SelectedItemText !important;
+    }
+
+    .beyListbox--multiple .beyListbox__check,
+    .beyListbox--multiple .beyListbox__option[aria-selected="true"] .beyListbox__check {
+        background-color: transparent !important;
+        border-color: currentColor !important;
+        color: inherit !important;
+    }
+
+    .beyListbox__option:focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+    }
+
+    /* The highlight fill would swallow a Highlight ring. */
+    .beyListbox__option[aria-selected="true"]:focus-visible {
+        outline-color: SelectedItemText !important;
+    }
+
+    .beyListbox__option.deactive,
+    .beyListbox.deactive .beyListbox__option {
+        color: GrayText;
+    }
+
+    /* Disabled reads before selected: grey text, with a grey edge where the fill was. */
+    .beyListbox__option.deactive[aria-selected="true"],
+    .beyListbox.deactive .beyListbox__option[aria-selected="true"] {
+        background-color: Canvas !important;
+        color: GrayText !important;
+        outline: 2px solid GrayText !important;
+        outline-offset: -2px;
+    }
+
+    .beyListbox__option.deactive :is(.beyListbox__mark, .beyListbox__hint),
+    .beyListbox.deactive .beyListbox__option :is(.beyListbox__mark, .beyListbox__hint) {
+        color: GrayText !important;
+    }
+
+    /* An option disabled while it holds focus keeps a visible ring. */
+    .beyListbox__option.deactive[aria-selected="true"]:focus-visible,
+    .beyListbox.deactive .beyListbox__option[aria-selected="true"]:focus-visible {
+        outline-color: Highlight !important;
+    }
+}

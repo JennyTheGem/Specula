@@ -22,8 +22,10 @@ import MapPageSection from "../components/settings/MapPageSection";
 import PageFold from "../components/settings/PageFold";
 import RemoveSection from "../components/settings/RemoveSection";
 import RulesSection from "../components/settings/RulesSection";
+import ScheduleSection from "../components/settings/ScheduleSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
 import StatusPageSection from "../components/settings/StatusPageSection";
+import { areJobs } from "../schedule";
 import { differing, isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
@@ -33,6 +35,7 @@ const TABS = [
   { path: "", label: "general", sections: ["general"] },
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
   { path: "backups", label: "backups", sections: ["backups"] },
+  { path: "schedule", label: "schedule", sections: ["schedule"] },
   { path: "countdown", label: "countdown", sections: ["announce"] },
   { path: "pages", label: "pages", sections: ["join", "status", "map"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
@@ -90,6 +93,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     game: gameErrors(t, "game", changes.game),
     rules: gameErrors(t, "rules", changes.rules),
     backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
+    schedule: { jobs: areJobs(changes.schedule?.jobs ?? []) ? undefined : t("setup.fix") },
     announce: {},
     join: {},
     status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
@@ -100,7 +104,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
 
   // The wrong field's tab or fold may have to open first. A file that did not work never holds up a save.
   useEffect(() => {
-    const field = findsWrong.current && [...(form.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]:not(.beyFileBtn *)") ?? [])].find((one) => !one.closest("[hidden]"));
+    const field = findsWrong.current && [...(form.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]:not(.beyFileBtn *), [data-invalid] button:not(.beyFileBtn *)") ?? [])].find((one) => !one.closest("[hidden]"));
     if (!field) return;
     findsWrong.current = false;
     const fold = field.closest<HTMLElement>(".beyAccordion__panel");
@@ -162,6 +166,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       </div>
       <div {...at("backups")}>
         <BackupsSection {...part("backups")} />
+      </div>
+      <div {...at("schedule")}>
+        <ScheduleSection {...part("schedule")} />
       </div>
       <div {...at("countdown")}>
         <AnnounceSection {...part("announce")} />

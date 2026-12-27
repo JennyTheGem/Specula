@@ -135,7 +135,7 @@ export default function DevTools() {
               {page(t("nav.console"), `${base}/console`, () => visit(`${base}/console`, (a) => can(a, server.id, "manage")))}
               {page(t("nav.players"), `${base}/players`, () => visit(`${base}/players`, (a) => can(a, server.id, "answer")))}
               {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
-              {(["minecraft", "backups", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
+              {(["minecraft", "backups", "schedule", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
             </>
           )}
           {page(t("nav.servers"), "/servers", () => visit("/servers"))}
