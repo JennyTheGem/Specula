@@ -73,6 +73,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     },
     game: gameErrors(t, "game", changes.game),
     rules: gameErrors(t, "rules", changes.rules),
+    maintenance: {},
     backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
     schedule: { jobs: areJobs(changes.schedule?.jobs ?? []) ? undefined : t("setup.fix") },
     announce: {},
@@ -125,7 +126,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map((one) => ({ to: to(one.path), label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
         <GeneralSettings {...part("general")} />
-        <MaintenanceSection server={server} />
+        <MaintenanceSection {...part("maintenance")} />
         <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>

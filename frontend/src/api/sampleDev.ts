@@ -124,7 +124,7 @@ export function createSampleDev() {
     countdown: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "restart", 12) },
     countdownLong: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "backup", 10 * 60, "Finish your builds, the backup takes a moment") },
     countdownCancel: { when: ({ countdown }: Server) => countdown !== null, run: ({ id }: Server) => sample.hands.cancelPlan(id) },
-    maintenance: { when: () => true, run: ({ id, maintenance }: Server) => sample.hands.change(id, { maintenance: maintenance ? null : { since: Date.now() } }) },
+    maintenance: { when: () => true, run: ({ id }: Server) => sample.hands.maintain(id) },
     job: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, 20) },
     jobMissed: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, -5 * 60) },
     online: {

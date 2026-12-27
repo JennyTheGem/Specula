@@ -46,7 +46,7 @@ function Form({ name, onDone }: { name?: string; onDone: () => void }) {
 
   return (
     <form className="stack minecraftName" onSubmit={(event) => void save(event)} noValidate>
-      <Field label={t("account.player")} error={error}>
+      <Field label={t("account.player")} hint={error ? undefined : t("account.playerHint")} error={error}>
         <Input
           ref={field}
           autoFocus
@@ -116,6 +116,7 @@ export default function MinecraftName() {
       <div>
         <div className="settings__name">{t("account.player")}</div>
         <p className={name && "selectable minecraftName__value"}>{name ?? t("account.playerNone")}</p>
+        <p className="meta">{t("account.playerHint")}</p>
       </div>
       <div className="minecraftName__actions">
         <Button ref={edit} tone="secondary" disabled={running?.late} focusableWhenDisabled status={running?.act === "save" ? "loading" : "idle"} onClick={() => setEditing(!running)}>

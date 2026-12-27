@@ -1,11 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
 
 import { run } from "../actions";
 import { api, type Server } from "../api";
-import { MAX_PLAYERS, mayJoin, standardMessage, type MaintenancePlan } from "../maintenance";
+import { guests, MAX_PLAYERS, mayJoin, once, standardMessage, type MaintenancePlan } from "../maintenance";
 import { isPlayerName, MAX_REASON, samePlayer } from "../playerName";
+import { useAccount, useStore } from "../store";
 import { useLive } from "../useLive";
 import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
@@ -24,7 +26,9 @@ type Props = { server: Server; change: boolean; busy: boolean; onClose: () => vo
 export default function MaintenanceForm({ server, change, busy, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const { id, name, type, state, online, whitelist, banned } = server;
-  const { data, failed, again, trying } = useLive(useCallback(() => api.maintenance(id), [id]), undefined, null);
+  const { data, failed, again, trying } = useLive(useCallback(() => api.maintenance(id), [id]), String(useStore((s) => s.settingsChanged)), null);
+  const { pathname } = useLocation();
+  const own = useAccount()?.minecraftName;
   // Only what someone changed.
   const [edited, setEdited] = useState<Partial<MaintenancePlan>>({});
   const [kick, setKick] = useState(false);
@@ -35,12 +39,46 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
     if (data && document.activeElement === document.body) form.current?.querySelector("input")?.focus();
   }, [data]);
 
-  const plan = { players: [], message: "", operators: [], language: "en" as const, ...data, ...edited };
-  const { players, message, operators, language } = plan;
+  const plan = { players: [], message: "", always: { operators: true, admins: true }, operators: [], admins: [], language: "en" as const, ...data, ...edited };
+  const { players, message, always, operators, admins, language } = plan;
   const list = (names: string[]) => new Intl.ListFormat(i18n.resolvedLanguage).format(names.length > SHOWN + 1 ? [...names.slice(0, SHOWN), t("maintenance.more", { count: names.length - SHOWN })] : names);
   const isBanned = (player: string) => banned.some((ban) => samePlayer(ban.player, player));
-  const strangers = state === "online" ? online.map((p) => p.name).filter((player) => !mayJoin(plan, player)) : [];
-  const known = [...new Set([...online.map((p) => p.name), ...whitelist])].filter((player) => !operators.some((other) => samePlayer(other, player)) && !isBanned(player));
+  const strangers = state === "online" ? online.map((p) => p.name).filter((player) => !mayJoin(plan, banned, player)) : [];
+  const invited = guests({ ...plan, players: [] }, banned);
+  const among = (names: string[]) => list(names.filter((player) => invited.some((other) => samePlayer(other, player))));
+  const known = once([...online.map((p) => p.name), ...whitelist, ...operators, ...admins]).filter((player) => !invited.some((other) => samePlayer(other, player)) && !isBanned(player));
+
+  /** A link leaves the dialog, unless it opens a new tab. */
+  const leave = (event: MouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Already on that page: only the dialog leaves, the focus goes back above these settings.
+    if (event.currentTarget.getAttribute("href") === pathname) event.preventDefault();
+    onClose();
+  };
+  const link = (to: string, text: string) => (
+    <Button asChild tone="link" className="roomyLink">
+      <Link to={to} state={{ toTitle: true }} onClick={leave}>
+        {text}
+      </Link>
+    </Button>
+  );
+  const toSettings = <span>{link(`/servers/${id}/settings`, t("maintenance.toSettings"))}</span>;
+  const [byGame, bySpecula] = [among(operators), among(admins)];
+  // Never two links in lines next to each other: the room for a finger of one would cover the other.
+  const hint = (
+    <span className="maintenanceWho">
+      {!always.operators ? <span>{t("maintenance.operatorsOff")}</span> : !operators.length ? <span>{t("maintenance.noOperators")}</span> : byGame && <span>{t("maintenance.operators", { names: byGame })}</span>}
+      {!always.operators && always.admins && toSettings}
+      {!always.admins ? <span>{t("maintenance.adminsOff")}</span> : !admins.length ? <span>{t("maintenance.noAdmins")}</span> : bySpecula && <span>{t("maintenance.admins", { names: bySpecula })}</span>}
+      {!always.admins && toSettings}
+      {always.admins && !own && (
+        <span>
+          {t("maintenance.ownName")} {link("/account", t("maintenance.toAccount"))}
+        </span>
+      )}
+      {invited.length === 0 && <span>{t("maintenance.nobody")}</span>}
+    </span>
+  );
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -67,7 +105,7 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
       <p>{t("maintenance.intro")}</p>
       {data ? (
         <>
-          <Field label={t("maintenance.players")} hint={operators.length ? t("maintenance.operators", { names: list(operators) }) : t("maintenance.noOperators")}>
+          <Field label={t("maintenance.players")} hint={hint}>
             <TagInput
               value={players}
               onChange={(next) => setEdited({ ...edited, players: next })}

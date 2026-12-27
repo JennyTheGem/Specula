@@ -1,6 +1,6 @@
 import type { Access, Account, NewServer, OpenSession, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 import type { Announce, Countdown, PlannedAction } from "../countdown";
-import type { Maintenance, MaintenancePlan } from "../maintenance";
+import type { AlwaysJoin, Maintenance, MaintenancePlan } from "../maintenance";
 import type { PlayHours } from "../playHours";
 import type { CommandValues } from "../savedCommands";
 import type { Job, NextJob, Skipped } from "../schedule";
@@ -88,8 +88,8 @@ export type Server = {
   map: string | null;
   /** One at a time, only on a running server. Everyone who sees the server sees it. */
   countdown: Countdown | null;
-  /** Since when only operators and picked players can join. In any state, and a restart does not end it. Everyone who sees the server sees it. */
-  maintenance: { since: number } | null;
+  /** Since when only some can join, and which groups do without being picked. In any state, and a restart does not end it. Everyone who sees the server sees it. */
+  maintenance: { since: number; always: AlwaysJoin } | null;
   /** Shared by everyone with the console. Always empty without the right to manage. */
   commands: SavedCommand[];
   /** The first of the planned jobs. Always null without the right to manage. */
@@ -100,6 +100,8 @@ export type Server = {
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
+  /** Counts at once, also while maintenance is on. Both are on until someone saves something else. */
+  maintenance: AlwaysJoin;
   /** After a new backup only the newest this many stay. backupsAfter has the rule, one by hand spares the old ones, so one more can stay. */
   backups: { keep: number };
   /** Jobs run in the time zone of the host. The countdown starts early enough for the job to be on time. Skipped has the jobs whose last run did not happen, only the backend writes it. */

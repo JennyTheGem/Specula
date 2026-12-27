@@ -35,3 +35,9 @@
     padding-block-end: 0;
   }
 }
+
+.maintenanceWho {
+  display: grid;
+  gap: var(--gap-2xs);
+  overflow-wrap: anywhere;
+}

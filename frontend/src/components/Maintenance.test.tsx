@@ -11,6 +11,8 @@ beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // Nobody comes or goes on their own.
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
   await i18n.changeLanguage("en");
   dev!.reset();
   useStore.setState({ session: null, servers: [], loaded: false });
@@ -37,11 +39,12 @@ test("it asks who can join and what happens to the rest, a half typed name holds
   open("admin");
   const { dialog, names } = await ask();
   dialog.getByText("Operators can always join: Mossfox");
-  dialog.getByText("Online and not picked: Kupferkessel, lena_baut, TinkerTom, and Nachtfalter");
+  dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  dialog.getByText("Online and not picked: lena_baut and TinkerTom");
   expect(survival().maintenance).toBeNull();
 
-  fireEvent.change(names, { target: { value: "Kupferkessel, a b," } });
-  dialog.getByText("Online and not picked: lena_baut, TinkerTom, and Nachtfalter");
+  fireEvent.change(names, { target: { value: "lena_baut, a b," } });
+  dialog.getByText("Online and not picked: TinkerTom");
   fireEvent.click(dialog.getByRole("radio", { name: /Kick them now/ }));
   fireEvent.click(dialog.getByRole("button", { name: "Turn on" }));
   expect(document.activeElement).toBe(names);
@@ -49,8 +52,8 @@ test("it asks who can join and what happens to the rest, a half typed name holds
 
   fireEvent.change(names, { target: { value: "" } });
   fireEvent.click(dialog.getByRole("button", { name: "Turn on" }));
-  await waitFor(() => expect(survival().online.map((p) => p.name)).toEqual(["Mossfox", "Kupferkessel"]));
-  await screen.findByText("Only operators and picked players can join.");
+  await waitFor(() => expect(survival().online.map((p) => p.name)).toEqual(["Mossfox", "Kupferkessel", "lena_baut", "Nachtfalter"]));
+  await screen.findByText("Only operators, admins of Specula and picked players can join.");
   expect((await toggle()).getAttribute("aria-checked")).toBe("true");
 });
 
@@ -81,14 +84,14 @@ test("a kick does not promise that they can come back at once", async () => {
   dev!.triggers.maintenance.run(survival());
   open("mira", "/servers/survival/players");
   fireEvent.click(await screen.findByRole("button", { name: "Kick TinkerTom" }));
-  await screen.findByText("During maintenance only operators and picked players can join again.");
+  await screen.findByText("During maintenance only operators, admins of Specula and picked players can join again.");
 });
 
 test("the status page of a stopped server does not say that anyone can join", async () => {
   dev!.triggers.maintenance.run(survival());
   const ask = vi.spyOn(api, "status");
   open("", "/status/survival");
-  await screen.findByText("Only a few picked players can join right now.");
+  await screen.findByText("Only a few players can join right now.");
   const status = (await ask.mock.results[0].value)!;
   cleanup();
   ask.mockResolvedValue({ ...status, online: false });
@@ -133,7 +136,7 @@ test("on the settings page it does not save what else was typed there", async ()
 test("a helper reads it but has no switch, and accepting someone does not promise that they can join now", async () => {
   dev!.triggers.maintenance.run(survival());
   open("jonas");
-  await screen.findByText("Only operators and picked players can join.");
+  await screen.findByText("Only operators, admins of Specula and picked players can join.");
   expect(screen.queryByRole("switch", { name: "Maintenance" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Change who can join" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Accept.*Haselmaus|Haselmaus.*accept/i }));
@@ -144,4 +147,90 @@ test("the server list says it", async () => {
   dev!.triggers.maintenance.run(survival());
   open("jonas", "/servers");
   expect((await screen.findByText(", maintenance")).parentElement?.textContent).toBe("5 of 20 players, maintenance");
+});
+
+test("the settings turn each group off and on again, the dialog and who is not picked follow", async () => {
+  open("admin", "/servers/survival/settings");
+  const save = async (...names: string[]) => {
+    for (const name of names) fireEvent.click(await screen.findByRole("switch", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Discard" })).toBeNull());
+  };
+  const [OPERATORS, ADMINS] = ["Operators of this Minecraft server", "Admins of Specula"];
+  expect((await screen.findByRole("switch", { name: OPERATORS })).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("switch", { name: ADMINS }).getAttribute("aria-checked")).toBe("true");
+
+  await save(OPERATORS);
+  const first = await ask();
+  first.dialog.getByText("Operators can only join if you pick them.");
+  first.dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  first.dialog.getByText("Online and not picked: Mossfox, lena_baut, and TinkerTom");
+  // It is on this page: only the dialog leaves.
+  fireEvent.click(first.dialog.getByRole("link", { name: "Change this in the server settings" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const maintenance = await toggle();
+  await waitFor(() => expect(document.activeElement).toBe(maintenance));
+
+  await save(ADMINS);
+  const second = await ask();
+  second.dialog.getByText("Admins of Specula can only join if you pick them.");
+  second.dialog.getByText("If you pick nobody, nobody can join.");
+  second.dialog.getByText("Online and not picked: Mossfox, Kupferkessel, lena_baut, TinkerTom, and Nachtfalter");
+  fireEvent.click(second.dialog.getByRole("button", { name: "Cancel" }));
+
+  await save(OPERATORS, ADMINS);
+  const third = await ask();
+  third.dialog.getByText("Operators can always join: Mossfox");
+  expect(third.dialog.queryByRole("link")).toBeNull();
+});
+
+test("a change of the settings during maintenance is in the note at once, and in an open dialog", async () => {
+  dev!.triggers.maintenance.run(survival());
+  open("admin");
+  await screen.findByText("Only operators, admins of Specula and picked players can join.");
+  fireEvent.click(await screen.findByRole("button", { name: "Change who can join" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByText("Operators can always join: Mossfox");
+  await act(() => api.saveSettings("survival", { maintenance: { operators: false } }));
+  await dialog.findByText("Operators can only join if you pick them.");
+  screen.getByText("Only admins of Specula and picked players can join.");
+  await act(() => api.saveSettings("survival", { maintenance: { admins: false } }));
+  await screen.findByText("Only picked players can join.");
+});
+
+test("an admin without a Minecraft name is not in the dialog and finds the way to enter it", async () => {
+  open("nils");
+  const { dialog } = await ask();
+  dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  dialog.getByText("Your own Minecraft name is missing.");
+  fireEvent.click(dialog.getByRole("link", { name: "Enter it in your account" }));
+  await screen.findByText("Not set");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a link in the dialog that opens a new tab leaves it open, with what was typed", async () => {
+  localStorage.setItem("specula-sample-session", "nils");
+  await api.saveSettings("survival", { maintenance: { operators: false } });
+  open("nils", "/servers/survival/settings");
+  const { dialog, names } = await ask();
+  fireEvent.change(names, { target: { value: "lena_baut," } });
+  const links = dialog.getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual(["Change this in the server settings", "Enter it in your account"]);
+  // On a phone the room around one would cover the other.
+  expect(links[0].parentElement?.nextElementSibling).not.toBe(links[1].parentElement);
+  // True: nothing stopped the browser's own way.
+  for (const link of links) for (const held of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) expect(fireEvent.click(link, held)).toBe(true);
+  // A dialog that closes is gone from the tree a moment later.
+  await new Promise((done) => setTimeout(done, 400));
+  dialog.getByText("Online and not picked: Mossfox and TinkerTom");
+});
+
+test("an operator who can only join when picked is among the suggestions", async () => {
+  localStorage.setItem("specula-sample-session", "admin");
+  await api.saveSettings("survival", { maintenance: { operators: false } });
+  open("admin");
+  const { names } = await ask();
+  act(() => names.focus());
+  fireEvent.change(names, { target: { value: "Moss" } });
+  await screen.findByRole("option", { name: /Mossfox/ });
 });

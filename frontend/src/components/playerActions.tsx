@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { copy, instant, playerKey, run } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { spanText } from "../banTime";
+import { openTo } from "../maintenance";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { useCan, useRunning, useServer } from "../store";
 import { askBan } from "../sure";
@@ -58,7 +59,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   const kick = async (from: Element, name: string) => {
     const reason = await prompt({
       title: t("players.kickTitle", { name }),
-      description: t(maintenance ? "maintenance.kickOne" : "players.kickHint"),
+      description: maintenance ? t("maintenance.kickOne", { who: t(`maintenance.who.${openTo(maintenance.always)}`) }) : t("players.kickHint"),
       label: t("players.reason"),
       submitLabel: t("players.kick"),
       cancelLabel: t("power.cancel"),

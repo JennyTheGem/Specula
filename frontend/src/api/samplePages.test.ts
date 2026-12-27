@@ -84,7 +84,7 @@ test("the uptime is only lengths per day: no reason, no crash, no time, and main
     expect(day.day).toMatch(/^\d{4}-\d\d-\d\d$/);
   }
   expect(JSON.stringify(await api.status("survival"))).not.toMatch(/crash|stopp|reason|"(at|from|to|since)"/i);
-  hands.change("survival", { maintenance: { since: Date.now() } });
+  hands.change("survival", { maintenance: { since: Date.now(), always: { operators: true, admins: true } } });
   await after("crashed");
   hands.change("survival", { maintenance: null });
   expect((await uptime()).at(-1)).toMatchObject({ off: stopped.off, maintenance: 10 });

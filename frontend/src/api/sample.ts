@@ -207,6 +207,7 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
 
 const isRight = (section: string, key: string, value: unknown) => {
   if (section === "general") return Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value);
+  if (section === "maintenance") return (key === "operators" || key === "admins") && typeof value === "boolean";
   if (section === "backups") return key === "keep" && isKeep(value);
   if (section === "schedule") return key === "jobs" && areJobs(value);
   return isGameValue(section as keyof Game, key, value);
@@ -503,7 +504,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, schedule: schedules.of(id), announce: countdowns.announce(id), ...pages.of(id), discord: discord.of(id) };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, maintenance: maintenances.of(id).always, backups: { keep: keeps.get(id) ?? KEEP }, schedule: schedules.of(id), announce: countdowns.announce(id), ...pages.of(id), discord: discord.of(id) };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -630,7 +631,12 @@ export function createSample(changed = () => {}) {
     skippedChanged: (id) => send({ type: "settings", serverId: id }),
   });
 
-  const maintenances = createMaintenances((id) => countdowns.announce(id).language);
+  const maintenances = createMaintenances(
+    (id) => countdowns.announce(id).language,
+    () => accounts.flatMap(({ admin, minecraftName }) => (admin && minecraftName ? [minecraftName] : [])),
+  );
+  /** A name came or went: who can join is part of every server's settings. */
+  const namesChanged = () => servers.forEach(({ id }) => send({ type: "settings", serverId: id }));
 
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
@@ -827,6 +833,7 @@ export function createSample(changed = () => {}) {
       accounts = accounts.map((a) => (a.id === by.id ? { ...a, minecraftName: name ?? undefined } : a));
       typedAgain(saved().typedAt);
       tellAccount(by.id, { type: "minecraftName", name });
+      namesChanged();
       activity.add(by, name === null ? { kind: "minecraftNameRemoved" } : { kind: "minecraftNameSet", player: name });
       return true;
     },
@@ -915,6 +922,7 @@ export function createSample(changed = () => {}) {
       endSessions(id);
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       send({ type: "accounts" });
+      if (other.minecraftName && !admin) namesChanged();
       activity.add(own, { kind: "accountChanged", account: other.name, parts });
     },
     async removeAccount(id) {
@@ -925,6 +933,7 @@ export function createSample(changed = () => {}) {
       removedNames.add(other.name.toLowerCase());
       accounts = accounts.filter((a) => a.id !== id);
       send({ type: "accounts" });
+      if (other.minecraftName) namesChanged();
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
     async handOver(id, password) {
@@ -1047,7 +1056,7 @@ export function createSample(changed = () => {}) {
       const by = need("manage", id);
       const first = !get(id).maintenance;
       const changed = maintenances.save(id, changes);
-      if (first) change(id, { maintenance: { since: Date.now() } });
+      if (first) change(id, { maintenance: { since: Date.now(), always: maintenances.of(id).always } });
       const out = kick ? maintenances.strangers(get(id)) : [];
       for (const player of out) leave(id, player, `Kicked ${player}: ${maintenances.text(id)}`);
       if (first || changed || out.length) activity.add(by, { kind: first ? "maintenanceOn" : "maintenanceChanged", kicked: out.length }, get(id));
@@ -1063,13 +1072,13 @@ export function createSample(changed = () => {}) {
       return settingsOf(id);
     },
     async saveSettings(id, changes) {
-      const { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map, discord: wanted } = changes;
+      const { general = {}, game = {}, rules = {}, maintenance = {}, backups = {}, schedule = {}, announce = {}, join, status, map, discord: wanted } = changes;
       const before = pages.files(id);
       await wait(400);
       const by = need("manage", id);
       const { state, restartAfterCrash: was } = get(id);
       const stopped = ["offline", "crashed"].includes(state);
-      const wrong = Object.entries({ general, game, rules, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
+      const wrong = Object.entries({ general, game, rules, maintenance, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const checked = pages.check(id, { join, status, map });
       const tied = wanted && discord.check(id, wanted);
@@ -1090,11 +1099,13 @@ export function createSample(changed = () => {}) {
       if (backups.keep !== undefined && backups.keep > keep && get(id).backups.length <= backups.keep + 1) fewer.delete(id);
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
       countdowns.saveAnnounce(id, texts);
+      maintenances.saveAlways(id, maintenance);
+      const { maintenance: mode } = get(id);
       pages.save(id, checked, before);
       // A link belongs to someone in the Discord server it came from.
       if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
-      change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      change(id, { ...now, ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
@@ -1315,6 +1326,8 @@ export function createSample(changed = () => {}) {
     log,
     leave,
     guests: maintenances.guests,
+    /** Turns it on or off, as the switch does. */
+    maintain: (id: string) => change(id, { maintenance: get(id).maintenance ? null : { since: Date.now(), always: maintenances.of(id).always } }),
     /** A crashed one comes back by itself. */
     start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
     backUp: (id: string) => backUp(id),

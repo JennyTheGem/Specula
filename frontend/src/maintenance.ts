@@ -5,19 +5,32 @@ import { isPlayerName, MAX_REASON, samePlayer } from "./playerName";
 
 /** Who can join during maintenance, and what everyone else reads. An empty message means the standard one. */
 export type MaintenancePlan = { players: string[]; message: string };
-/** Operators come from the game, they can always join. The language is the one the game's chat uses. */
-export type Maintenance = MaintenancePlan & { operators: string[]; language: Announce["language"] };
+/** Who gets in without being picked: the operators of the Minecraft server, and the admins of Specula by the Minecraft name in their account. */
+export type AlwaysJoin = { operators: boolean; admins: boolean };
+/** operators and admins are all there are, also while they do not get in. The language is the one the game's chat uses. */
+export type Maintenance = MaintenancePlan & { always: AlwaysJoin; operators: string[]; admins: string[]; language: Announce["language"] };
 
 export const MAX_PLAYERS = 50;
 
 export const standardMessage = (language: Announce["language"]) => ({ en, de })[language].maintenance.game;
 
 const has = (names: string[], name: string) => names.some((other) => samePlayer(other, name));
-export const mayJoin = ({ players, operators }: Pick<Maintenance, "players" | "operators">, name: string) => has(operators, name) || has(players, name);
+type Rules = Pick<Maintenance, "players" | "always" | "operators" | "admins">;
+/** The one rule for who can join during maintenance. A ban always wins. */
+export const mayJoin = ({ players, always, operators, admins }: Rules, banned: { player: string }[], name: string) =>
+  !banned.some((ban) => samePlayer(ban.player, name)) && (has(players, name) || (always.operators && has(operators, name)) || (always.admins && has(admins, name)));
+
+/** Each name once, whatever its letter case. */
+export const once = (names: string[]) => names.filter((name, i) => names.findIndex((other) => samePlayer(other, name)) === i);
+/** Everyone who can join. */
+export const guests = (rules: Rules, banned: { player: string }[]) => once([...rules.operators, ...rules.admins, ...rules.players]).filter((name) => mayJoin(rules, banned, name));
+
+/** Which text of maintenance.who fits. */
+export const openTo = ({ operators, admins }: AlwaysJoin) => (operators ? (admins ? "both" : "operators") : admins ? "admins" : "picked");
 
 /** As it is stored. Throws on what no form sends. */
 export function checkPlan({ players, message }: MaintenancePlan): MaintenancePlan {
   if (!Array.isArray(players) || players.length > MAX_PLAYERS || !players.every((name) => typeof name === "string" && isPlayerName(name))) throw new Error("Not a list of player names");
   if (typeof message !== "string") throw new Error("The message is text");
-  return { players: players.filter((name, i) => players.findIndex((other) => samePlayer(other, name)) === i), message: plain(message, MAX_REASON) };
+  return { players: once(players), message: plain(message, MAX_REASON) };
 }
