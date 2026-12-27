@@ -31,10 +31,21 @@ export default function SaveBar({ changed, busy, onDiscard, base, holds }: Props
     if (!changed) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
+    // Where the person was before they went to the bar.
+    let last = document.activeElement as HTMLElement | null;
+    const keep = ({ target }: FocusEvent) => {
+      if (!(target as Element).closest(".saveBar")) last = target as HTMLElement;
+    };
+    document.addEventListener("focusin", keep);
     return () => {
       window.removeEventListener("beforeunload", ask);
+      document.removeEventListener("focusin", keep);
       // The button that had focus went with the bar.
-      requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        if (last?.isConnected) last.focus({ preventScroll: true });
+        if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+      });
     };
   }, [changed]);
 

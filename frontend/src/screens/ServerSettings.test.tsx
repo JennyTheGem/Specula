@@ -55,6 +55,17 @@ test("only changed fields are sent, and the others follow what is saved elsewher
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
+test("after saving, focus goes back to where the person was", async () => {
+  const { name, type } = await open("creative");
+  name.focus();
+  type("Creative 3");
+  const save = screen.getByRole("button", { name: "Save" });
+  save.focus();
+  fireEvent.click(save);
+  await vi.waitFor(() => expect(document.activeElement).toBe(name));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
 test("a save under way is sent once, keeps what is typed meanwhile and answers the question", async () => {
   const answers: ((worked: boolean) => void)[] = [];
   const save = vi.spyOn(api, "saveSettings").mockImplementation(async (id, { general }) => {
