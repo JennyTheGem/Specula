@@ -3,12 +3,18 @@ import { useTranslation } from "react-i18next";
 import type { Server } from "../api";
 import RelativeTime from "./beyond/primitives/relativeTime";
 
-export default function StateText({ server: { state, since } }: { server: Server }) {
+export default function StateText({ server: { state, since, backingUp } }: { server: Server }) {
   const { t } = useTranslation();
-  if (state === "starting" || state === "stopping") return t(`state.${state}`);
   return (
-    <span className={state === "crashed" ? "bad" : undefined}>
-      {t(`since.${state}`)} <RelativeTime date={since} />
-    </span>
+    <>
+      {state === "starting" || state === "stopping" ? (
+        t(`state.${state}`)
+      ) : (
+        <span className={state === "crashed" ? "bad" : undefined}>
+          {t(`since.${state}`)} <RelativeTime date={since} />
+        </span>
+      )}
+      {backingUp && `, ${t("backingUp.beside")}`}
+    </>
   );
 }

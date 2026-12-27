@@ -31,6 +31,8 @@ export type Server = {
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
   backups: Backup[];
+  /** From the start of a backup until it is written or has failed. Always false without the right to manage. */
+  backingUp: boolean;
   /** The live map page, shown in a frame. Null while there is none. */
   map: string | null;
 };
@@ -89,7 +91,7 @@ export type Api = {
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */
   addServer(values: NewServer): Promise<void>;
-  /** Only a stopped server. Its world and backups stay on disk. */
+  /** Only a stopped server with no backup running. Its world and backups stay on disk. */
   removeServer(id: string): Promise<void>;
   /** These three settle once the server got there. */
   start(id: string): Promise<void>;

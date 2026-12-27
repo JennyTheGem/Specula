@@ -70,6 +70,7 @@ function samples(now: number): Server[] {
         { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
       ],
       backups: nightly(now, 7, 2.4),
+      backingUp: false,
       map: mapOf("survival"),
     },
     {
@@ -91,6 +92,7 @@ function samples(now: number): Server[] {
       banned: [],
       requests: [],
       backups: nightly(now, 2, 0.8),
+      backingUp: false,
       map: null,
     },
     {
@@ -112,6 +114,7 @@ function samples(now: number): Server[] {
       banned: [],
       requests: [],
       backups: [],
+      backingUp: false,
       map: null,
     },
   ];
@@ -150,7 +153,7 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
 /** What an account gets of a server it can see. */
 const partOf = (account: Account, server: Server): Server => ({
   ...server,
-  ...(!can(account, server.id, "manage") && { backups: [] }),
+  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false }),
   ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
 });
 
@@ -355,6 +358,22 @@ export function createSample(changed = () => {}) {
     if (running) void boot(id);
   };
 
+  // A second press joins the backup that is being written.
+  const backUp = (id: string) => {
+    get(id);
+    let done = writing.get(id);
+    if (!done) {
+      done = writeBackup(id).finally(() => {
+        writing.delete(id);
+        // The dev tools can remove it meanwhile.
+        if (servers.some((s) => s.id === id)) change(id, { backingUp: false });
+      });
+      writing.set(id, done);
+      change(id, { backingUp: true });
+    }
+    return done;
+  };
+
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
     if (!online.some((p) => p.name === player)) return;
@@ -420,6 +439,7 @@ export function createSample(changed = () => {}) {
       banned: [],
       requests: [],
       backups: [],
+      backingUp: false,
       map: null,
     };
     servers = [...servers, server];
@@ -605,12 +625,9 @@ export function createSample(changed = () => {}) {
       need("players", id);
       change(id, { whitelist: without(get(id).whitelist, player) });
     },
-    // A second press joins the backup that is being written.
     async createBackup(id) {
       need("manage", id);
-      const done = writing.get(id) ?? writeBackup(id).finally(() => writing.delete(id));
-      writing.set(id, done);
-      await done;
+      await backUp(id);
     },
     async deleteBackup(id, backupId) {
       need("manage", id);
@@ -662,6 +679,7 @@ export function createSample(changed = () => {}) {
     log,
     leave,
     start,
+    backUp,
     addServer,
     removeServers,
     /** Nobody hears from this sample again. */

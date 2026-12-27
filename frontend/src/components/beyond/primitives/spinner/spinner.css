@@ -1,0 +1,129 @@
+/* The ring itself and its reduced-motion pace live in state/status.css. */
+
+.beySpinnerBox {
+    --bey-spinner-size: 1.25rem;
+    --bey-spinner-stroke: 2px;
+
+    display: inline-flex;
+    flex-shrink: 0;
+    vertical-align: middle;
+    /* Hidden through the delay, then fades in. */
+    animation: fadeIn var(--duration-fast) var(--ease-default) var(--bey-spinner-delay, 0ms) backwards;
+}
+
+.beySpinnerBox--sm { --bey-spinner-size: 1rem; }
+.beySpinnerBox--lg { --bey-spinner-size: 2rem; --bey-spinner-stroke: 3px; }
+
+.beySpinnerBox > .beySpinner {
+    width: var(--bey-spinner-size);
+    height: var(--bey-spinner-size);
+    border-width: var(--bey-spinner-stroke);
+}
+
+/* Each quarter turn springs past its mark and settles back. */
+.beySpinnerBox--snap > .beySpinner {
+    animation: beySpinSnap calc(var(--duration-very-slow) * 3.2) var(--ease-bounce) infinite;
+}
+
+/* The arc rocks side to side through the bottom like a pendulum, and every
+   second swing carries it over the top for a full turn. */
+.beySpinnerBox--swing > .beySpinner {
+    animation: beySpinSwing calc(var(--duration-very-slow) * 4.2) ease-in-out infinite;
+}
+
+/* Two turns that speed up and brake. */
+.beySpinnerBox--surge > .beySpinner {
+    animation: beySpinSurge calc(var(--duration-very-slow) * 3) ease-in-out infinite;
+}
+
+/* Two rings ripple out from the centre and fade. */
+.beySpinnerBox--pulse > .beySpinner {
+    position: relative;
+    border-width: 0;
+    animation: none;
+}
+
+.beySpinnerBox--pulse > .beySpinner::before,
+.beySpinnerBox--pulse > .beySpinner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: var(--bey-spinner-stroke) solid currentColor;
+    border-radius: inherit;
+    animation: beySpinPulse calc(var(--duration-very-slow) * 3) var(--ease-out) infinite;
+}
+
+.beySpinnerBox--pulse > .beySpinner::after {
+    animation-delay: calc(var(--duration-very-slow) * -1.5);
+}
+
+@keyframes beySpinSnap {
+    25% { transform: rotate(90deg); }
+    50% { transform: rotate(180deg); }
+    75% { transform: rotate(270deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes beySpinSwing {
+    0% { transform: rotate(90deg); }
+    28% { transform: rotate(270deg); }
+    56% { transform: rotate(90deg); }
+    100% { transform: rotate(450deg); }
+}
+
+@keyframes beySpinSurge {
+    to { transform: rotate(720deg); }
+}
+
+@keyframes beySpinPulse {
+    from { transform: scale(0); opacity: 1; }
+    to { transform: scale(1); opacity: 0; }
+}
+
+@keyframes beySpinFade {
+    from { opacity: 0.25; }
+    to { opacity: 1; }
+}
+
+/* Forced colours: the arc alone, so it visibly turns. Pulse keeps whole rings. */
+@media (forced-colors: active) {
+    .beySpinnerBox:not(.beySpinnerBox--pulse) > .beySpinner {
+        border-width: var(--bey-spinner-stroke) 0 0;
+    }
+}
+
+/* Reduced motion: every variant becomes the slow plain spin, pulse a fading ring. */
+html[data-reduce-motion] .beySpinnerBox {
+    animation-duration: var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beySpinnerBox:not(.beySpinnerBox--pulse) > .beySpinner {
+    animation: beySpin calc(var(--duration-very-slow) * 3) linear infinite;
+}
+
+html[data-reduce-motion] .beySpinnerBox--pulse > .beySpinner::before {
+    animation: beySpinFade calc(var(--duration-very-slow) * 3) ease-in-out infinite alternate;
+}
+
+html[data-reduce-motion] .beySpinnerBox--pulse > .beySpinner::after {
+    content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beySpinnerBox {
+        animation-duration: var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beySpinnerBox:not(.beySpinnerBox--pulse) > .beySpinner {
+        animation: beySpin calc(var(--duration-very-slow) * 3) linear infinite;
+    }
+
+    html:not([data-full-motion]) .beySpinnerBox--pulse > .beySpinner::before {
+        animation: beySpinFade calc(var(--duration-very-slow) * 3) ease-in-out infinite alternate;
+    }
+
+    html:not([data-full-motion]) .beySpinnerBox--pulse > .beySpinner::after {
+        content: none;
+    }
+}

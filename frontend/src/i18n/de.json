@@ -296,6 +296,12 @@
     "stopTitle": "{{name}} für ein Backup stoppen?",
     "stopHint": "Danach startet er von selbst wieder."
   },
+  "backingUp": {
+    "label": "Backup läuft",
+    "beside": "Backup\u00a0läuft",
+    "again": "Es läuft schon ein Backup",
+    "remove": "{{name}} lässt sich während eines Backups nicht entfernen"
+  },
   "map": {
     "title": "Weltkarte",
     "hint": "Ziehen zum Umsehen",
@@ -427,7 +433,8 @@
       "load": "Speicher und CPU hoch",
       "restartNeeded": "Neustart nötig",
       "crash": "Absturz",
-      "online": "Wieder online"
+      "online": "Wieder online",
+      "backup": "Backup startet"
     },
     "answers": "Antworten",
     "fail": "Jede Aktion schlägt fehl",

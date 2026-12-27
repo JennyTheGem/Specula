@@ -20,15 +20,16 @@ import { useTitle } from "../useTitle";
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, online, maxPlayers, requests, address } = server;
+  const { id, name, state, online, maxPlayers, requests, address, backingUp } = server;
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
   const running = state === "online";
   const stopped = isStopped(server);
+  const removable = stopped && !backingUp;
 
   const power: MenuEntry[] = [
     stopped
-      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} />, onSelect: () => void start(server) }
+      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={backingUp} />, disabled: backingUp, onSelect: () => void start(server) }
       : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={!running} />, disabled: !running, onSelect: () => void stop(server) },
     { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => void restart(server) },
   ];
@@ -36,7 +37,7 @@ function ServerRow({ server }: { server: Server }) {
   const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };
   const removal = (row: Element): MenuEntry[] => [
     { type: "divider", id: "end" },
-    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!stopped} />, tone: "danger", disabled: !stopped, onSelect: () => void removeServer(row, server) },
+    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!removable} />, tone: "danger", disabled: !removable, onSelect: () => void removeServer(row, server) },
   ];
 
   const menu = (row: Element): MenuEntry[] => [
@@ -78,9 +79,9 @@ function ServerRow({ server }: { server: Server }) {
                     shape="square"
                     size="sm"
                     tone="ghost"
-                    icon={<DrawnIcon icon={trash} dashed={!stopped} />}
-                    label={t(stopped ? "servers.removeName" : "servers.removeStopFirst", { name })}
-                    disabled={!stopped}
+                    icon={<DrawnIcon icon={trash} dashed={!removable} />}
+                    label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : "servers.removeName", { name })}
+                    disabled={!removable}
                     focusableWhenDisabled
                     onClick={(event) => void removeServer(event.currentTarget, server)}
                   />

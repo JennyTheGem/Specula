@@ -296,6 +296,12 @@
     "stopTitle": "Stop {{name}} for a backup?",
     "stopHint": "It starts again on its own."
   },
+  "backingUp": {
+    "label": "Backing up",
+    "beside": "backing\u00a0up",
+    "again": "A backup is already running",
+    "remove": "{{name}} cannot be removed during a backup"
+  },
   "map": {
     "title": "World map",
     "hint": "Drag to look around",
@@ -427,7 +433,8 @@
       "load": "High memory and CPU",
       "restartNeeded": "Restart needed",
       "crash": "Crash",
-      "online": "Back online"
+      "online": "Back online",
+      "backup": "Backup starts"
     },
     "answers": "Answers",
     "fail": "Every action fails",

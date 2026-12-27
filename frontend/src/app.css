@@ -557,6 +557,14 @@ dt {
   clip-path: inset(50%);
 }
 
+.backingUp:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: 0 var(--padding-lg) var(--padding-md);
+  color: var(--color-foreground);
+}
+
 /* Map */
 .map {
   flex: 0 1 auto;

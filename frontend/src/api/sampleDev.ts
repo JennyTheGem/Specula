@@ -66,6 +66,10 @@ export function createSampleDev() {
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },
     load: { when: running, run: ({ id, memory }: Server) => sample.hands.change(id, { cpu: 97, memory: { ...memory, used: memory.limit * 0.95 } }) },
     restartNeeded: { when: (server: Server) => running(server) && !server.restartNeeded, run: ({ id }: Server) => sample.hands.change(id, { restartNeeded: true }) },
+    backup: {
+      when: ({ backingUp }: Server) => !backingUp,
+      run: ({ id }: Server) => void sample.hands.backUp(id).catch(() => {}),
+    },
     crash: {
       when: running,
       run({ id, memory }: Server) {

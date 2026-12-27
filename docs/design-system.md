@@ -107,6 +107,8 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
 
+**Backing up.** Comes from `Server.backingUp`, so it survives a reload. The backups pane shows `BackingUp` (spinner and line) above its list, its button is disabled with the reason as tooltip, `StateText` adds it after the state. The power switch spins until the copy is done, Start and Remove are disabled.
+
 **Roles.** What someone's role does not allow is not shown at all: no button, no menu entry, no pane, no link. Dashed stays for what is not possible right now. Ask `useCan`, and check that the board still fills its width without the part.
 
 **Feedback.** The power switch moves once the server really changed, until then it spins. A finished action says so in a toast, a mistake in a field says so under it.
