@@ -60,6 +60,8 @@ export type Api = {
   /** For the setup, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
   finishSetup(values: SetupValues): Promise<User>;
+  /** The address of a player's face, or null to draw one. It can answer 404. */
+  face(name: string): string | null;
   /** Sends every server and its log once, then ready, then each change. Returns the way to stop. */
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */

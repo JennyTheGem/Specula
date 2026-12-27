@@ -385,6 +385,11 @@ dt {
   max-block-size: 50%;
 }
 
+/* A skin's face is 8 pixels wide. */
+.playerRow .beyAvatar__image {
+  image-rendering: pixelated;
+}
+
 .playerRow .beyListRow__text {
   gap: 0;
 }

@@ -304,6 +304,7 @@ export function createSampleApi(): Api {
       saveSession(values.user);
       return { name: values.user };
     },
+    face: () => null,
     connect(onEvent) {
       listeners.add(onEvent);
       for (const server of servers) {

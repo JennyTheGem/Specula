@@ -6,7 +6,6 @@ import { api, type JoinRequest, type Server } from "../api";
 import { isPlayerName } from "../playerName";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, copy as copyIcon, undo, userAdd, userRemove } from "./beyond/icons/plain";
-import Avatar from "./beyond/primitives/avatar";
 import Button from "./beyond/primitives/button";
 import ContextMenu from "./beyond/primitives/contextMenu";
 import { confirm, prompt } from "./beyond/primitives/dialog";
@@ -17,6 +16,7 @@ import ListRow from "./beyond/primitives/listRow";
 import RelativeTime from "./beyond/primitives/relativeTime";
 import { toast } from "./beyond/primitives/toast";
 import Pane from "./Pane";
+import PlayerFace from "./PlayerFace";
 
 type Row = { name: string; description?: ReactNode; actions: ReactNode; menu: (row: Element) => MenuEntry[]; id?: string };
 
@@ -26,7 +26,7 @@ function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
     <ListRow.Group>
       {rows.map(({ id, name, description, actions, menu }) => (
         <ContextMenu key={id ?? name} items={menu} label={name}>
-          <ListRow className="playerRow" title={name} description={description} leading={<Avatar name={name} shape="rounded" size="sm" decorative />} showActions="always" actionsLabel={name} actions={actions} />
+          <ListRow className="playerRow" title={name} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />
         </ContextMenu>
       ))}
     </ListRow.Group>

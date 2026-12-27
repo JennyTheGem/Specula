@@ -88,6 +88,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 - Live map: one BlueMap instance per server (separate container each), not a shared map view. BlueMap is NOT published on its own host port; it's reachable only via the backend, which forward-auths each request against that server's ACL and live-map feature toggle. So a server's map can't be hit directly by users without access, and it works the same in proxy and no-proxy modes.
 - Status/player-count detection: RCON polling (`list` command), not the separate Minecraft query protocol. A container reporting "running" isn't the same as the MC server being ready: status flips to online, and the "started" Discord notification fires, only once RCON actually connects.
 - Skin cache: downloaded Mojang skins are cached to disk (e.g. `data/skin-cache/`) and refreshed weekly, not re-fetched on every page load.
+- Player faces: the browser gets them only from Specula (`face` in `src/api/types.ts`). The backend cuts the 8 by 8 face plus the hat layer out of the cached skin, and answers 404 when there is none or Mojang lookups are off. The app then shows one of its own drawn default faces (`frontend/src/faces.ts`), because Mojang's texture files may not be shipped in this repo.
 
 ## First-run setup (decided)
 
