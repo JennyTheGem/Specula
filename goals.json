@@ -724,6 +724,11 @@
       "phase": "now",
       "status": "done",
       "size": "S",
+      "pointers": {
+        "how": [
+          "Decided 2026-12-27: lifting a permanent ban does not put a player back on the whitelist, that stays."
+        ]
+      },
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "note": "Switch that lets only operators and picked players in, own text, shown on the status page (0.16.0)."
@@ -902,12 +907,13 @@
       "section": 1,
       "title": "The new owner has a password only they know",
       "body": "From the security review of the owner role on 2026-12-27: an admin who created another admin or set their password knows that password. If the owner hands over to that account, that admin can sign in as the owner. Fix: an account remembers whether its password was last set by someone else, and a hand over is refused until the person chose an own one, with a text that says so. Needs a decision.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T21:30:35.855Z",
       "size": "S",
       "pointers": {
         "how": [
-          "Decided 2026-12-27: a hand over is refused while the password of the target was last set by someone else, with a text that says so. The mark goes away when that person changes it themselves."
+          "Decided 2026-12-27: yes. A hand over is refused while the password of the target was last set by someone else, with a text that says so. The mark goes away when that person changes it themselves."
         ]
       },
       "related": [
@@ -1096,6 +1102,43 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "note": "Role, server and the slow and fail switches on top, tabs Events, Pages and Data with short groups. Every button pressed in a browser."
+    },
+    {
+      "id": "maintenance-choose-which-admins-can-always-join",
+      "section": 1,
+      "title": "Maintenance: choose which admins can always join",
+      "body": "Decided 2026-12-27: two settings per server, both on at first: operators of the Minecraft server, and admins of Specula. An admin is found by the Minecraft name in their own account, a new field there. The dialog says who gets in through them.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T21:30:35.014Z",
+      "size": "M",
+      "pointers": {
+        "files": [
+          "frontend/src/maintenance.ts,frontend/src/components/MaintenanceForm.tsx,frontend/src/screens/Account.tsx"
+        ],
+        "how": [
+          "Operators pass a whitelist by themselves. With that setting off the backend kicks an operator who joins with the text, and never touches ops.json. Admins with a name go into the whitelist.json of the maintenance."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "console-asks-before-a-dangerous-command",
+      "section": 1,
+      "title": "Console asks before a dangerous command",
+      "body": "Decided 2026-12-27: stop, op, whitelist off, save-off, and what hits everyone (@a, @e) ask first and say what will happen. Typed, from the history and saved ones. All others run at once.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/components/CommandLine.tsx"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Asks before stop, op, whitelist off, save-off and what hits everyone: typed, from the history and saved. Rule in dangerousCommand.ts, clicked through at three sizes."
     },
     {
       "id": "server-properties-editor",

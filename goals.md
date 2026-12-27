@@ -44,7 +44,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-checks-every-player-name-before-a` Backend checks every player name before a command, file or log (next)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend (next)
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)
-- `the-new-owner-has-a-password-only-they-know` The new owner has a password only they know (next)
+- `the-new-owner-has-a-password-only-they-know` The new owner has a password only they know (now, working on)
 - `everything-in-a-server-s-folder-is-untrusted` Everything in a server's folder is untrusted (next)
 - `specula-trusts-only-its-own-proxy` Specula trusts only its own proxy (now, working on)
 - `the-map-runs-shut-off-from-specula` The map runs shut off from Specula (next)
@@ -52,6 +52,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-writes-server-properties-and-stores` Backend writes server.properties and stores uploads safely (next)
 - `turn-on-github-s-secret-scanning-when-the-repo` Turn on GitHub's secret scanning when the repo goes public (now)
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
+- `maintenance-choose-which-admins-can-always-join` Maintenance: choose which admins can always join (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 
