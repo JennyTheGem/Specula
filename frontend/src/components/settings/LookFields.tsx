@@ -16,7 +16,7 @@ function FormPicture({ form }: { form: PageLook["form"] }) {
   return (
     <svg className="formPicture" viewBox="0 0 96 60" aria-hidden="true">
       <g transform={form === "center" ? "translate(32)" : undefined}>
-        <rect className="formPicture__panel" width="32" height="60" />
+        <rect className="formPicture__panel" width="32" {...(form === "center" ? { y: 7, height: 50, rx: 3 } : { height: 60 })} />
         <rect x="6" y="14" width="14" height="4" />
         <rect x="6" y="24" width="20" height="6" />
         <rect x="6" y="34" width="20" height="6" />

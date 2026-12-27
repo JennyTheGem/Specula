@@ -94,7 +94,11 @@ export default function DevTools() {
     go(`/join/${token}`);
   };
 
-  const visitOwnLook = (form: "side" | "center") => server && void dev.joinLook(server.id, form).then(() => visitInvite("fresh"));
+  const visitOwnLook = (form: "side" | "center") => {
+    if (!server) return;
+    dev.joinLook(server.id, form);
+    visitInvite("fresh");
+  };
 
   const visitPublic = (kind: PublicKind) => {
     go(dev.publicPage(kind, server?.id ?? ""));

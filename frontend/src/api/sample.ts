@@ -1058,9 +1058,9 @@ export function createSample(changed = () => {}) {
     cancelPlan,
     hurry: schedules.hurry,
     /** A whitelist page as if an admin had saved it, its file uploaded the same way. */
-    async showJoinPage(id: string, page: JoinPage, file?: File) {
-      const background = file ? await pages.upload(id, "join", file, () => {}) : null;
-      pages.save(id, { join: { ...page, look: { ...page.look, background } } }, pages.files(id));
+    showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look">) {
+      const { background } = pages.of(id).join.look;
+      pages.save(id, { join: { ...page, look: { background, form } } }, pages.files(id));
     },
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */

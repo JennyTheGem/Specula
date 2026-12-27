@@ -135,7 +135,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page. The setup starts with a small page of its own for its code (`SetupCode.tsx`), the wide wizard follows.
 
-**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate, with the server's accent. One that is off and one that never was are both `NoPage`. The map page is one bar with the map filling the rest. A server's own background replaces the light, under a darker panel, at the side or as a full height column in the middle. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
+**Public page** (`PublicPage.tsx`, `publicPage.css`). A page anyone with the link can open, in a Gate, with the server's accent. One that is off and one that never was are both `NoPage`. The map page is one bar with the map filling the rest. A server's own background replaces the light, under a darker panel, at the side or as a box in the middle, as tall as what is in it. On a phone the background shows as a strip above. It sizes by its own width, so `preview` draws the same page inside settings, where nothing can be pressed. Video is muted and loops, and everything that moves holds still under reduced motion.
 
 **Form.** Fields under each other, two short ones side by side with `.pair`. A hint under the field, the error takes its place.
 

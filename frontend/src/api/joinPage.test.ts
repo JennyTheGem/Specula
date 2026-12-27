@@ -154,8 +154,10 @@ test("a removed server takes its page and files with it", async () => {
 
 test("the dev tools' own look is one that can be saved again", async () => {
   const { api, dev } = createSampleDev();
-  await dev.joinLook("survival", "center");
+  const media = (await settle(api.uploadBackground("survival", "join", file(PNG)))) as { url: string; kind: "image"; name: string };
+  await settle(api.saveSettings("survival", { join: { ...withText({ heading: "Hi" }), look: { background: media, form: "side" } } }));
+  dev.joinLook("survival", "center");
   const page = (await settle(api.settings("survival").then(({ join }) => join))) as JoinPage;
-  expect(page).toMatchObject({ look: { background: { kind: "image" }, form: "center" }, askNote: false });
+  expect(page).toMatchObject({ look: { background: media, form: "center" }, askNote: false });
   expect(await settle(api.saveSettings("survival", { join: page }))).not.toBeInstanceOf(Error);
 });

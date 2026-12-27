@@ -28,10 +28,19 @@
   min-block-size: var(--page-height);
 }
 
+/* Centred it is a box as tall as what is in it, with some air when that is more than the window. */
+.publicPage[data-form="center"] {
+  display: grid;
+  grid-template: minmax(var(--gap-xl), 1fr) auto minmax(var(--gap-xl), 1fr) / minmax(0, 1fr);
+}
+
 .publicPage[data-form="center"] > .gate {
+  grid-row: 2;
+  min-block-size: 0;
   margin-inline: auto;
-  padding-inline: 0;
-  border-inline: 1px solid var(--surface-border);
+  padding: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
 }
 
 /* A picture can be any colour, so more of the pane covers it. */
@@ -44,8 +53,8 @@
 }
 
 .publicPage[data-form="center"] .gateMain {
-  margin-block: auto;
-  padding-block-start: var(--padding-xl);
+  margin-block: 0;
+  padding-block: calc(1.5 * var(--padding-xl));
 }
 
 :root .publicPage .beyField__error {
@@ -70,11 +79,13 @@
   .publicPage > .gate.gate {
     --strip: 0px;
 
+    grid-row: 1 / -1;
     max-inline-size: none;
     min-block-size: calc(var(--page-height) - var(--strip));
     margin-block-start: var(--strip);
-    padding-inline: var(--safe-left) var(--safe-right);
-    border-inline: 0;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    border: 0;
+    border-radius: 0;
   }
 
   .publicPage[data-media] > .gate.gate {
