@@ -1,8 +1,10 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { createHours } from "./api/sampleHours";
 import type { Server } from "./api/types";
 import { UPTIME_DAYS, uptimeDays, uptimeShare, type Watched } from "./uptime";
+
+afterEach(() => vi.useRealTimers());
 
 const BERLIN = "Europe/Berlin";
 const at = (time: string) => Date.parse(time);
@@ -64,6 +66,8 @@ test("a share is only 100 when it was never off, and only 0 when it was never on
 });
 
 test("a server that is removed and added again starts from nothing", () => {
+  // A stop of a millisecond counts as a minute.
+  vi.useFakeTimers({ toFake: ["Date"] });
   const server = { id: "survival", state: "online", since: Date.now() - 86_400_000, maintenance: null } as Server;
   const hours = createHours([server], BERLIN);
   const known = () => hours.uptime("survival").reduce((sum, one) => sum + one.on + one.off + one.maintenance, 0);
