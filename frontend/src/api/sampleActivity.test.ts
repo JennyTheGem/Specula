@@ -50,7 +50,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   const backups = () => hands.servers()[0].backups;
   const actions: { [Key in keyof Api]: (() => unknown) | null } = {
     // They change nothing.
-    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, status: null, map: null,
+    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, status: null, map: null, discord: null,
     // At the end, a new install starts over.
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.
@@ -90,6 +90,11 @@ test("no action leaves a password, token, code or link in the log", async () => 
     unban: () => api.unban("survival", "TinkerTom"),
     allow: () => api.allow("survival", "TinkerTom"),
     disallow: () => api.disallow("survival", "TinkerTom"),
+    setDiscordToken: () => api.setDiscordToken(`${S}.${S}.${S}`),
+    removeDiscordToken: async () => {
+      await api.removeDiscordToken();
+      await api.setDiscordToken(`${S}.${S}.${S}`);
+    },
     createBackup: () => api.createBackup("survival"),
     backupLink: () => api.backupLink("survival", backups()[0].id),
     deleteBackup: () => api.deleteBackup("survival", backups()[0].id),
@@ -112,7 +117,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
   expect(text).not.toMatch(/:\/\/|data:/);
@@ -120,8 +125,8 @@ test("no action leaves a password, token, code or link in the log", async () => 
   hands.saveSession(null);
   await settle(api.sendSetupCode(SAMPLE_SETUP_CODE));
   const server = { name: "First", type: "Fabric" as const, version: "26.4.1", memory: 2 };
-  expect(await settle(api.finishSetup({ user: "owner", password: `${S} long enough`, discordToken: S, server }), 20_000)).toMatchObject({ status: "signedIn" });
-  expect((await all()).map((e) => e.kind)).toEqual(["serverAdded", "setUp"]);
+  expect(await settle(api.finishSetup({ user: "owner", password: `${S} long enough`, discordToken: `${S}.${S}.${S}`, server }), 20_000)).toMatchObject({ status: "signedIn" });
+  expect((await all()).map((e) => e.kind)).toEqual(["serverAdded", "discordTokenSet", "setUp"]);
   expect(JSON.stringify(await all())).not.toMatch(new RegExp(`${S}|${SAMPLE_SETUP_CODE}`));
   Reflect.deleteProperty(URL, "createObjectURL");
   Reflect.deleteProperty(URL, "revokeObjectURL");
@@ -251,7 +256,7 @@ test("every filter narrows the whole log, also together, and pages meet without 
   await some({ server: "creative" }, (e) => e.server?.id === "creative");
   await some({ person: "mira" }, mira);
   await some({ groups: ["backups"] }, (e) => e.kind.startsWith("backup"));
-  await some({ groups: ["backups", "settings"] }, (e) => e.kind.startsWith("backup") || ["settingsSaved", "crashRestart"].includes(e.kind));
+  await some({ groups: ["backups", "settings"] }, (e) => e.kind.startsWith("backup") || ["settingsSaved", "crashRestart", "discordTokenSet"].includes(e.kind));
   await some({ server: "survival", person: "mira", groups: ["players"] }, (e) => mira(e) && e.server?.id === "survival");
   // The first page already reaches past the newest 50 of all.
   expect((await api.activity({ groups: ["players"] })).entries.at(-1)!.at).toBeLessThan(first.entries.at(-1)!.at);

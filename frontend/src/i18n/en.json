@@ -279,15 +279,17 @@
     "good": "Good",
     "strong": "Strong",
     "discord": "Discord bot",
-    "discordHint": "The bot takes join requests with /whitelist and posts when a server starts, stops or crashes.",
+    "discordHint": "The bot takes join requests with /whitelist, posts when a server starts, stops, crashes or has a new backup, and shows the state of each server in a voice channel.",
     "permissions": "It needs these permissions when you invite it",
     "manageChannels": "Manage Channels, to create its status and message channels",
     "sendMessages": "Send Messages, to post what happens on your servers",
+    "slashCommands": "Use slash commands, so players can type /whitelist",
     "token": "Bot token",
     "tokenHint": "In the Discord Developer Portal, open your app, then Bot, then Reset Token.",
     "tokenShow": "Show token",
     "tokenError": "This does not look like a bot token. It has three parts with dots between them.",
     "tokenMissing": "Paste the token, or skip this step",
+    "discordLater": "You can also skip this and set the token later, on the Discord page.",
     "server": "First server",
     "serverHint": "Specula creates it for you, with a backup every day at 04:00. You can change that and add more servers later.",
     "serverName": "Name",
@@ -455,6 +457,7 @@
       "pages": "Pages",
       "keepSchedule": "When backups happen on their own:",
       "toSchedule": "Schedule",
+      "discord": "Discord",
       "schedule": "Schedule",
       "keepFewer": "Keep fewer backups?"
     },
@@ -541,7 +544,15 @@
     "noPlayer": "Unknown player",
     "addSession": "New sign in on another device",
     "endSession": "End this session from elsewhere",
-    "addActivity": "Activity by someone else"
+    "addActivity": "Activity by someone else",
+    "bot": {
+      "online": "Bot online",
+      "starting": "Bot starting",
+      "offline": "Bot offline",
+      "refused": "Bot token refused",
+      "alone": "Bot in no Discord server",
+      "none": "No bot token"
+    }
   },
   "countdown": {
     "when": "When",
@@ -681,6 +692,7 @@
   "joinPage": {
     "title": "Whitelist page",
     "hint": "What a player sees after /whitelist in Discord",
+    "unused": "Only used once /whitelist is on for this server, under Discord",
     "background": "Background",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 or WebM, up to {{size}} MB. Videos loop without sound.",
     "drop": "Drop a file here",
@@ -722,6 +734,7 @@
     "playersValue": "{{online}} of {{max}}",
     "join": "How to join",
     "joinHint": "Type /whitelist in our Discord. The bot sends you a link where you enter your Minecraft name.",
+    "joinUnused": "Without /whitelist, only the button to your Discord shows. Turn it on under Discord.",
     "discord": "Open Discord",
     "newTab": "opens in a new tab",
     "old": "Specula cannot be reached. This is how it was at {{time}}.",
@@ -941,6 +954,73 @@
     "othersEnded": "You are signed out everywhere else",
     "onlyHere": "You are signed in on this device only."
   },
+  "discord": {
+    "title": "Discord",
+    "hint": "One bot for all your Minecraft servers. You pick a Discord server for each of them.",
+    "loading": "Loading the Discord bot",
+    "setUp": "Set up the bot",
+    "stepApp": "Create an application in the",
+    "stepReset": "Open Bot there and press Reset Token.",
+    "stepPaste": "Copy the token and paste it here. Discord shows it only once.",
+    "tokenMissing": "Paste the token",
+    "save": "Save token",
+    "saved": "Token saved. The bot is starting.",
+    "saveFailed": "The token was not saved. Try again.",
+    "bot": "Bot",
+    "name": "Name in Discord",
+    "stateLabel": "State",
+    "state": {
+      "online": "Online",
+      "starting": "Starting",
+      "offline": "Offline",
+      "refused": "Token refused"
+    },
+    "refusedHint": "Discord does not accept this token. It may have been reset there. Get a new one and replace it here.",
+    "offlineHint": "The bot is not running or cannot reach Discord. Until it is back, /whitelist does not work and nothing is posted.",
+    "tokenSet": "Set on {{when}}",
+    "replace": "Replace token",
+    "replaceTitle": "Replace the bot token?",
+    "replaceHint": "Specula stops using the old one.",
+    "remove": "Remove token",
+    "removeTitle": "Remove the bot token?",
+    "removeHint": "The bot goes offline for all servers: /whitelist stops working, nothing is posted and the status channels stand still. Your servers keep their Discord settings.",
+    "removed": "The token is removed and the bot is offline",
+    "removeFailed": "The token was not removed. Try again.",
+    "invite": "Add the bot to a Discord server",
+    "openInvite": "Add to Discord",
+    "guilds": "Discord servers",
+    "noGuilds": "The bot is not in a Discord server yet. Add it to one first.",
+    "noServers": "No Minecraft server belongs to it yet",
+    "choose": "Assign a server",
+    "chooseFor": "Assign a Minecraft server to {{name}}",
+    "without": "Without a Discord server:",
+    "server": {
+      "noBot": "Specula has no Discord bot yet.",
+      "setUp": "Set up the bot",
+      "neverOnline": "The bot has not been online yet, so there is no Discord server to pick.",
+      "noGuilds": "The bot is not in a Discord server yet.",
+      "addBot": "Add the bot to Discord",
+      "guild": "Discord server",
+      "guildHint": "Several Minecraft servers can share one.",
+      "none": "None",
+      "pick": "Pick one to use /whitelist and get messages. Is yours missing?",
+      "left": "No longer there",
+      "leftHint": "The bot has left the Discord server you picked. Pick another one or add it again.",
+      "whitelist": "/whitelist",
+      "whitelistHint": "Players type it in Discord to ask to join.",
+      "status": "Status channel",
+      "statusHint": "A voice channel whose name shows the state and how many are playing",
+      "events": "Messages from the bot",
+      "event": {
+        "started": "Server started",
+        "stopped": "Server stopped",
+        "crashed": "Server crashed",
+        "backup": "Backup done"
+      },
+      "down": "The bot is offline, so none of this works right now.",
+      "toBot": "See the bot"
+    }
+  },
   "activity": {
     "title": "Activity",
     "kept": "Entries are kept for {{days}} days.",
@@ -1017,7 +1097,10 @@
       "declined": "Declined the join request from {{player}}",
       "backupMade": "Made a backup",
       "backupDeleted": "Deleted the backup from {{when}}",
-      "backupDownloaded": "Downloaded the backup from {{when}}"
+      "backupDownloaded": "Downloaded the backup from {{when}}",
+      "discordTokenSet": "Set the Discord bot token",
+      "discordTokenReplaced": "Replaced the Discord bot token",
+      "discordTokenRemoved": "Removed the Discord bot token"
     }
   }
 }

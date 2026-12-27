@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, a page for each player, accounts with roles, server settings, activity log, own account, settings, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, a page for each player, accounts with roles, server settings, activity log, own account, settings, the Discord bot, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -76,6 +76,7 @@ Everything runs on both (decided 2026-12-27): installing, building, developing, 
 - Its real data later: deaths, mobs, blocks, distance and total playtime from Minecraft's own `stats/<uuid>.json` in each world (play time in ticks, 20 a second). First seen, visits and playtime per day come from the join and leave events Specula records itself, who accepted, kicked or banned from its activity log.
 - Temporary bans (`src/banTime.ts`, sample: `api/sampleBans.ts`): `Server.banned` holds `{ player, until, reason }`. Minecraft has no bans that end by themselves, so the backend stores `until`, takes only the offered lengths, and lifts the ban with `pardon` when the time is up, also right after a start when it passed meanwhile and once the server runs when it was stopped then. Only a ban without an end takes the player off the whitelist, or they could not join after the other kind either. It logs `banEnded` by `"server"`.
 - Saved console commands (`src/savedCommands.ts` has the limits and `commandProblem`): `Server.commands`, only for those with the console. The backend stores them per server in SQLite, checks every save with the same function, and runs a saved one only through the normal `command` call. The log gets the button's name, never the command.
+- The Discord bot (`screens/Discord.tsx`, `/discord`, admins only, parts in `components/discord`): its token, state, invite and Discord servers. What it does for one server is `ServerSettings.discord` on the Discord tab. Types and rules are in `api/discord.ts`, the sample in `api/sampleDiscord.ts`. A page that tells people to type /whitelist asks `takesRequests` first.
 - The own account (`screens/Account.tsx`, `components/account`): what belongs to the person goes there, what only this browser keeps goes to the settings. An `ended` event or a `session()` that is gone leads to the sign in page, which says so (`store.ts`).
 - Activity log (`screens/Activity.tsx`, admins only): types and groups in `api/activity.ts`, its rules and sample in `api/sampleActivity.ts`. A new action that changes something calls `activity.add(who, { kind, ... }, server)` in `sample.ts` once it worked, never in a page. The new kind goes into `Deed` and `GROUP_OF`, its sentence into `activity.did` in both languages and `useWords`, its call into the secrets test. `"schedule"` and `"server"` stand for what nobody pressed.
 - Nothing secret goes into it: no password, token, code or link, no values of settings, and a failed sign in names only an account that exists. A command keeps its arguments only when it is one of Minecraft's own that carries no secret (`OPEN` in `sampleActivity.ts`), behind any other they are cut, also after `run`. Web addresses in commands and reasons are cut too. The backend filters and pages it, keeps names as text beside the ids, and deletes entries after 90 days.
@@ -123,7 +124,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
   - The backend checks the right on every call and filters every live event: only servers the account can see, no log lines or backups without admin, no whitelist or bans for helpers. The UI only hides.
   - A role change or removal ends that account's open live streams and sessions at once.
   - Nobody can remove their own account or change its role, so one admin always remains.
-- Discord: per-server guild. Each MC server can be tied to a different Discord guild, not one bot/guild for the whole install. Bot needs per-server guild config (which guild's `/whitelist` commands map to which server) and command routing.
+- Discord (decided 2026-12-27): one bot, so one token, for the whole install. Each MC server is tied to one guild or none, several can share one. The bot routes `/whitelist` by the guild it was typed in.
 
 ## Operational decisions
 
@@ -155,10 +156,11 @@ The wizard starts with a one-time setup code that the backend prints into its lo
 
 Boundary between install-time and the browser wizard:
 - Host-side, in `.env`/compose before first boot (can't be done from a browser): the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (no proxy) so a default install boots without hand-editing.
-- Browser wizard (first boot, works once): admin account creation; the first server (name, type, version, memory); Discord bot token + per-server guild mapping; and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
+- Browser wizard (first boot, works once): admin account creation; the first server (name, type, version, memory); Discord bot token (can be skipped and set later on the Discord page, where a guild is picked per server too); and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
 
 ## Discord bot (decided)
 
+- Token and state (contract: `discord`, `setDiscordToken` in `src/api/types.ts`): the backend gives the token only to the bot, never to a browser, and the bot logs in again when it changes. The bot reports its state, name, application id and guilds, the backend keeps the last ones and calls it offline when it stops reporting. A guild is saved for a server only while the bot is in it. After the token is removed the servers keep their Discord settings.
 - Process: runs as its own docker-compose service/process, not in-process with the Fastify backend; talks to the backend over its internal API only, never by writing the SQLite file directly, so SQLite stays single-writer.
 - Whitelist flow (decided 2026-12-27, replaces `/whitelist <username>`; page: `frontend/src/screens/Join.tsx`, contract: `invite` and `requestJoin` in `src/api/types.ts`):
   1. A player types `/whitelist` in Discord, no arguments. The guild decides the server, with several the bot offers a choice.

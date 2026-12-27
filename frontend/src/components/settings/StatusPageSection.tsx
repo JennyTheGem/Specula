@@ -13,10 +13,14 @@ import { OwnTextField, OwnTextsHead } from "./OwnTexts";
 import PageLink from "./PageLink";
 import "./publicPages.css";
 
-type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onChange"> & { server: Pick<Server, "id" | "name"> };
+type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onChange"> & {
+  server: Pick<Server, "id" | "name">;
+  /** The bot takes /whitelist for this server. */
+  whitelist: boolean;
+};
 
 /** What the public status page of one server shows, says and looks like. */
-export default function StatusPageSection({ server, saved, values, errors, onChange }: Props) {
+export default function StatusPageSection({ server, whitelist, saved, values, errors, onChange }: Props) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
   const { parts, texts, look, discord } = values;
@@ -40,7 +44,7 @@ export default function StatusPageSection({ server, saved, values, errors, onCha
       <PageLink path={`/status/${server.id}`} works={saved.public} hint={saved.public ? undefined : t("statusPage.linkOff")} />
       <h3>{t("statusPage.shows")}</h3>
       {STATUS_PARTS.map((part) => (
-        <Field key={part} label={t(`statusPage.part.${part}`)} hint={t(`statusPage.hint.${part}`)} layout="inline">
+        <Field key={part} label={t(`statusPage.part.${part}`)} hint={t(part === "join" && !whitelist ? "statusPage.joinUnused" : `statusPage.hint.${part}`)} layout="inline">
           <Switch
             checked={parts[part]}
             onCheckedChange={(on) => {

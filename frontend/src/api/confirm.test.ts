@@ -32,8 +32,10 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
     ["a removed server", () => api.removeServer("creative")],
+    ["another bot token", () => api.setDiscordToken("one.two.three")],
+    ["no bot token", () => api.removeDiscordToken()],
   ];
-  const all = async () => JSON.stringify([hands.servers(), await api.accounts(), await api.settings("survival")]);
+  const all = async () => JSON.stringify([hands.servers(), await api.accounts(), await api.settings("survival"), await api.discord()]);
   for (const [name, run] of dangerous) {
     hands.expirePassword();
     const before = await all();

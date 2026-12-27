@@ -3,6 +3,7 @@ import type { PlayHours } from "../playHours";
 import type { CommandValues } from "../savedCommands";
 import type { Job, NextJob, Skipped } from "../schedule";
 import type { ActivityFilter, ActivityPage } from "./activity";
+import type { DiscordBot, ServerDiscord } from "./discord";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
@@ -107,6 +108,8 @@ export type ServerSettings = Game & {
   status: StatusPage;
   /** The map on its own page. Whoever can see the server can always open it. */
   map: MapPage;
+  /** A guild can only be picked while the bot is in it. */
+  discord: ServerDiscord;
 };
 /** Only the fields that change. */
 export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };
@@ -123,6 +126,8 @@ export type ServerEvent =
   | { type: "sessions" }
   /** The activity log has a new entry, load its newest again. Admins only. */
   | { type: "activity" }
+  /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. Admins only. */
+  | { type: "discord" }
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
@@ -144,6 +149,7 @@ export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: strin
 /** Whether this browser has typed the setup code (the backend knows it by a cookie), and how many ms until the next try. */
 export type SetupAccess = { accepted: boolean; waitFor: number };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
+/** The token is empty when that step was skipped. */
 export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
 /** The public pages of a server that can have a background. */
@@ -183,6 +189,12 @@ export type Api = {
   removeAccount(id: string): Promise<void>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
+  /** The one bot of the install, null without a token. Admins only, as the next two. */
+  discord(): Promise<DiscordBot | null>;
+  /** The bot starts with it. The token never comes back from here. Asks when it replaces one. */
+  setDiscordToken(token: string): Promise<void>;
+  /** The bot goes offline. What the servers have set for it stays. Asks. */
+  removeDiscordToken(): Promise<void>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;
   /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. Returns the way to stop. */

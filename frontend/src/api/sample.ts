@@ -9,6 +9,7 @@ import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { TABS } from "../settingsTabs";
 import type { By, Deed } from "./activity";
 import { ConfirmError } from "./confirm";
+import { isBotToken, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import type { JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
@@ -17,6 +18,7 @@ import { changedParts, createActivity } from "./sampleActivity";
 import { createBanTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
+import { createSampleDiscord } from "./sampleDiscord";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
@@ -292,6 +294,8 @@ export function createSample(changed = () => {}) {
     changed: () => send({ type: "activity" }),
   });
 
+  const discord = createSampleDiscord(Date.now(), () => send({ type: "discord" }));
+
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
     ["demo", { server: "survival", discord: "wanda.w", until: 0, used: false }],
@@ -368,7 +372,7 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "activity") {
+    } else if (event.type === "activity" || event.type === "discord") {
       if (can(account, undefined, "manage")) onEvent(event);
     } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
@@ -445,7 +449,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, schedule: schedules.of(id), announce: countdowns.announce(id), ...pages.of(id) };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP }, schedule: schedules.of(id), announce: countdowns.announce(id), ...pages.of(id), discord: discord.of(id) };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -662,6 +666,7 @@ export function createSample(changed = () => {}) {
       pages.forget(id);
       players.forget(id);
       hours.forget(id);
+      discord.forget(id);
       send({ type: "removed", serverId: id });
     }
   };
@@ -761,6 +766,8 @@ export function createSample(changed = () => {}) {
       needSetup();
       await wait(600);
       needSetup();
+      const token = values.discordToken;
+      if (token && !isBotToken(token)) throw new Error("Not a bot token");
       // The dev tools open the setup with servers there.
       removeServers();
       await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);
@@ -772,12 +779,17 @@ export function createSample(changed = () => {}) {
       games.clear();
       keeps.clear();
       activity.clear();
+      discord.clear();
       const first = addServer(values.server);
       schedules.save(first, [{ id: "j1", ...DAILY_BACKUP }]);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
       saveSession(admin.name);
       activity.add(admin, { kind: "setUp" });
+      if (token) {
+        discord.setToken(token);
+        activity.add(admin, { kind: "discordTokenSet" });
+      }
       activity.add(admin, { kind: "serverAdded" }, get(first));
       return enter(admin);
     },
@@ -819,6 +831,27 @@ export function createSample(changed = () => {}) {
       accounts = accounts.filter((a) => a.id !== id);
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
+    async discord() {
+      need("manage");
+      return discord.read();
+    },
+    async setDiscordToken(token) {
+      await wait(400);
+      const by = need("manage");
+      if (!isBotToken(token)) throw new Error("Not a bot token");
+      const replaces = discord.read() !== null;
+      if (replaces) needPassword();
+      discord.setToken(token);
+      activity.add(by, { kind: replaces ? "discordTokenReplaced" : "discordTokenSet" });
+    },
+    async removeDiscordToken() {
+      await wait(400);
+      const by = need("manage");
+      if (!discord.read()) throw new Error("There is no token");
+      needPassword();
+      discord.removeToken();
+      activity.add(by, { kind: "discordTokenRemoved" });
+    },
     face: () => null,
     connect(onEvent) {
       const account = signedIn();
@@ -857,6 +890,7 @@ export function createSample(changed = () => {}) {
       pages.forget(id);
       players.forget(id);
       hours.forget(id);
+      discord.forget(id);
       send({ type: "removed", serverId: id });
       activity.add(by, { kind: "serverRemoved" }, server);
     },
@@ -896,7 +930,7 @@ export function createSample(changed = () => {}) {
       return settingsOf(id);
     },
     async saveSettings(id, changes) {
-      const { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map } = changes;
+      const { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map, discord: wanted } = changes;
       const before = pages.files(id);
       await wait(400);
       const by = need("manage", id);
@@ -905,6 +939,7 @@ export function createSample(changed = () => {}) {
       const wrong = Object.entries({ general, game, rules, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const checked = pages.check(id, { join, status, map });
+      const tied = wanted && discord.check(id, wanted);
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
@@ -919,6 +954,7 @@ export function createSample(changed = () => {}) {
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
       countdowns.saveAnnounce(id, texts);
       pages.save(id, checked, before);
+      if (tied) discord.save(id, tied);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
@@ -1053,7 +1089,7 @@ export function createSample(changed = () => {}) {
     async status(id) {
       const server = servers.find((s) => s.id === id);
       const { status, map } = pages.of(id);
-      return server && status.public ? publicStatus(server, status, map) : null;
+      return server && status.public ? publicStatus(server, status, map, takesRequests(discord.read(), discord.of(id))) : null;
     },
     async map(id) {
       const server = servers.find((s) => s.id === id);
@@ -1124,10 +1160,12 @@ export function createSample(changed = () => {}) {
       const { background } = pages.of(id).join.look;
       pages.save(id, { join: { ...page, look: { background, form } } }, pages.files(id));
     },
+    showBot: discord.show,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */
     end() {
       streams.clear();
+      discord.end();
       for (const { id } of servers) {
         bans.forget(id);
         countdowns.end(id);

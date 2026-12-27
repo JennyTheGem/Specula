@@ -1,0 +1,94 @@
+/* The Discord page: the bot, its token, and the Discord servers it is in. */
+.botSetup,
+.guilds > p {
+  max-inline-size: 44rem;
+  padding-block: var(--padding-xs) var(--padding-md);
+}
+
+.botSteps.plainList {
+  margin-block-start: 0;
+}
+
+.tokenForm .beyInput {
+  max-inline-size: 30rem;
+}
+
+.tokenForm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+/* The permissions take a line of their own. */
+.botInvite > :last-child {
+  flex-basis: 100%;
+}
+
+.guilds > .beyListRowGroup {
+  gap: 0;
+  max-inline-size: 44rem;
+}
+
+/* A long name keeps its line, the button goes below it. */
+.guilds .beyListRow {
+  flex-wrap: wrap;
+  gap: 0 var(--gap-md);
+  border-radius: 0;
+}
+
+.guilds .beyListRow + .beyListRow,
+.guilds__without {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.guilds .beyListRow__main {
+  flex: 1 1 13rem;
+  padding: var(--padding-md) 0;
+}
+
+.guilds .beyListRow__title {
+  font-weight: var(--weight-heading);
+}
+
+.guilds :is(.beyListRow__title, .beyListRow__description) {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.guilds .beyListRow__actions {
+  padding: var(--padding-sm) 0;
+}
+
+.settings > .sr-only + .beyAlertFrame {
+  padding-block-start: var(--padding-md);
+}
+
+.guildServers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-lg);
+  min-inline-size: 0;
+}
+
+.guildServers .beyBtn {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.guilds__without {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-md);
+  max-inline-size: 44rem;
+  padding-block: var(--padding-md);
+  color: var(--color-fg-secondary);
+}
+
+/* Room for a finger on each name. */
+@media (pointer: coarse) {
+  .guildServers {
+    gap: var(--gap-lg);
+  }
+}

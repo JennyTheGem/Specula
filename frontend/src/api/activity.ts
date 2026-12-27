@@ -9,7 +9,7 @@ export type AccountPart = (typeof ACCOUNT_PARTS)[number];
 
 /** What happened and what its sentence needs, never a password, token, code or link. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "backupMade" }
+  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountAdded" | "accountRemoved"; account: string }
   | { kind: "accountChanged"; account: string; parts: AccountPart[] }
@@ -68,6 +68,9 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   backupDownloaded: "backups",
   settingsSaved: "settings",
   crashRestart: "settings",
+  discordTokenSet: "settings",
+  discordTokenReplaced: "settings",
+  discordTokenRemoved: "settings",
 };
 
 /** An account, or what stands in its place: a failed sign in with a name no account has, a planned job, or the server by itself. */

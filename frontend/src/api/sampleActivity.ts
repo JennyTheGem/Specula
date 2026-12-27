@@ -1,6 +1,7 @@
 import { plain } from "../countdown";
 import { ACCOUNT_PARTS, ACTIVITY_PAGE, GROUP_OF, KEEP_DAYS, type AccountPart, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
 import { nightOff } from "./sampleHours";
+import { TOKEN_AGE } from "./sampleDiscord";
 import type { Access, Server } from "./types";
 
 const MINUTE = 60_000;
@@ -93,6 +94,7 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [30 * DAY + 5 * HOUR + 19 * MINUTE, admin, { kind: "accountAdded", account: "tobi" }],
     [38 * DAY, mira, { kind: "unbanned", player: "oxid4te" }, survival],
     [41 * DAY, admin, { kind: "banned", player: "oxid4te", reason: "Duplicated diamonds" }, survival],
+    [TOKEN_AGE, admin, { kind: "discordTokenSet" }],
     [60 * DAY, admin, { kind: "accountAdded", account: "jonas" }],
     [60 * DAY + 10 * MINUTE, admin, { kind: "serverAdded" }, modded],
   ];

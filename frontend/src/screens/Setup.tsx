@@ -3,13 +3,15 @@ import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName } from "../access";
 import { api, type SetupAccess, type SetupInfo } from "../api";
+import { isBotToken } from "../api/discord";
 import Alert from "../components/beyond/primitives/alert";
 import Field from "../components/beyond/primitives/field";
 import Input from "../components/beyond/primitives/input";
-import PasswordInput from "../components/beyond/primitives/passwordInput";
 import RadioGroup from "../components/beyond/primitives/radioGroup";
 import { Wizard } from "../components/beyond/primitives/stepper";
 import CopyText from "../components/beyond/text/copyText";
+import BotPermissions from "../components/discord/BotPermissions";
+import TokenField from "../components/discord/TokenField";
 import Gate from "../components/Gate";
 import NewPassword from "../components/NewPassword";
 import ServerFields from "../components/ServerFields";
@@ -18,7 +20,6 @@ import { firstValues } from "../newServer";
 import { setSession } from "../store";
 import { useTitle } from "../useTitle";
 
-const TOKEN = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 type Access = "own" | "caddy" | "later";
 
 function Steps({ info }: { info: SetupInfo }) {
@@ -38,7 +39,7 @@ function Steps({ info }: { info: SetupInfo }) {
 
   const userOk = isUserName(user);
   const passwordOk = isPassword(password);
-  const tokenOk = TOKEN.test(token.trim());
+  const tokenOk = isBotToken(token.trim());
   const serverOk = server.name.trim() !== "";
 
   return (
@@ -88,16 +89,9 @@ function Steps({ info }: { info: SetupInfo }) {
           content: (
             <div className="stack">
               <p>{t("setup.discordHint")}</p>
-              <div>
-                <p>{t("setup.permissions")}</p>
-                <ul className="plainList">
-                  <li>{t("setup.manageChannels")}</li>
-                  <li>{t("setup.sendMessages")}</li>
-                </ul>
-              </div>
-              <Field label={t("setup.token")} hint={t("setup.tokenHint")} error={checked.discord && !tokenOk ? t(token.trim() ? "setup.tokenError" : "setup.tokenMissing") : undefined}>
-                <PasswordInput value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" showLabel={t("setup.tokenShow")} capsLockLabel="" />
-              </Field>
+              <BotPermissions />
+              <TokenField value={token} onChange={setToken} checked={Boolean(checked.discord)} missing={t("setup.tokenMissing")} hint={t("setup.tokenHint")} />
+              <p>{t("setup.discordLater")}</p>
             </div>
           ),
         },

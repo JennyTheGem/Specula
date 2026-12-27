@@ -105,7 +105,7 @@ function Status({ id, status }: { id: string; status: PublicStatus }) {
       {join && (
         <section className="statusPart">
           <h2>{t("statusPage.join")}</h2>
-          <p>{t("statusPage.joinHint")}</p>
+          {join.whitelist && <p>{t("statusPage.joinHint")}</p>}
           {join.discord && (
             <Button tone="primary" href={join.discord} external newTabLabel={t("statusPage.newTab")}>
               {t("statusPage.discord")}

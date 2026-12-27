@@ -34,7 +34,8 @@ export type PublicStatus = {
   map?: string | null;
   /** The map has a page of its own that is public too. */
   mapPage?: true;
-  join?: { discord: string | null };
+  /** whitelist: the bot takes /whitelist for this server. Missing when there is no way in to tell about. */
+  join?: { discord: string | null; whitelist: boolean };
 };
 
 const EMPTY = { heading: "", intro: "" };
@@ -62,7 +63,7 @@ export function checkStatusPage(page: StatusPage, uploaded: Media[]): StatusPage
   };
 }
 
-export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage): PublicStatus {
+export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage, whitelist: boolean): PublicStatus {
   const online = server.state === "online";
   return {
     name: server.name,
@@ -72,7 +73,7 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     look: publicLook(look),
     ...(parts.address && { address: server.address }),
     ...(parts.version && { version: server.version }),
-    ...(parts.join && { join: { discord: discord || null } }),
+    ...(parts.join && (discord || whitelist) && { join: { discord: discord || null, whitelist } }),
     ...(parts.map && { map: online ? strangersMap(server, mapPage) : null }),
     ...(mapPage.public && { mapPage: true }),
     ...(online && {

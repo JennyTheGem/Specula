@@ -145,6 +145,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Own account** (`screens/Account.tsx`). Settings rows for name, role and password, then a row per session: browser and system as its name, when it was last used, when and from where it signed in. This device comes first. Ending one needs no question, only a toast. All the others at once asks. A session that was ended elsewhere is a plain line on the sign in page, never an error.
 
+**Discord page** (`screens/Discord.tsx`). Settings rows for the bot, then a row per Discord server with links to its Minecraft servers. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
+
 **Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows. Only the control reacts to a click, never its name or the space beside it (in all forms).
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.

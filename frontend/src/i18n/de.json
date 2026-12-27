@@ -279,15 +279,17 @@
     "good": "Gut",
     "strong": "Stark",
     "discord": "Discord-Bot",
-    "discordHint": "Der Bot nimmt mit /whitelist Beitrittsanfragen an und meldet, wenn ein Server startet, stoppt oder abstürzt.",
+    "discordHint": "Der Bot nimmt mit /whitelist Beitrittsanfragen an, meldet, wenn ein Server startet, stoppt, abstürzt oder ein neues Backup hat, und zeigt den Zustand jedes Servers in einem Sprachkanal.",
     "permissions": "Diese Rechte braucht er beim Einladen",
     "manageChannels": "Kanäle verwalten, um seine Status- und Nachrichtenkanäle anzulegen",
     "sendMessages": "Nachrichten senden, um zu melden, was auf deinen Servern passiert",
+    "slashCommands": "Slash-Befehle verwenden, damit Spieler /whitelist schreiben können",
     "token": "Bot-Token",
     "tokenHint": "Im Discord Developer Portal: deine App öffnen, dann Bot, dann Reset Token.",
     "tokenShow": "Token anzeigen",
     "tokenError": "Das sieht nicht nach einem Bot-Token aus. Er hat drei Teile mit Punkten dazwischen.",
     "tokenMissing": "Füge den Token ein oder überspringe den Schritt",
+    "discordLater": "Du kannst das auch überspringen und den Token später auf der Seite Discord eintragen.",
     "server": "Erster Server",
     "serverHint": "Specula legt ihn für dich an, mit einem Backup jeden Tag um 04:00. Du kannst das später ändern und weitere Server hinzufügen.",
     "serverName": "Name",
@@ -455,6 +457,7 @@
       "pages": "Seiten",
       "keepSchedule": "Wann Backups von allein laufen:",
       "toSchedule": "Zeitplan",
+      "discord": "Discord",
       "schedule": "Zeitplan",
       "keepFewer": "Weniger Backups behalten?"
     },
@@ -541,7 +544,15 @@
     "noPlayer": "Unbekannter Spieler",
     "addSession": "Neue Anmeldung auf einem anderen Gerät",
     "endSession": "Diese Sitzung von außen beenden",
-    "addActivity": "Aktivität von jemand anderem"
+    "addActivity": "Aktivität von jemand anderem",
+    "bot": {
+      "online": "Bot online",
+      "starting": "Bot startet",
+      "offline": "Bot offline",
+      "refused": "Bot-Token abgelehnt",
+      "alone": "Bot auf keinem Discord-Server",
+      "none": "Kein Bot-Token"
+    }
   },
   "countdown": {
     "when": "Wann",
@@ -681,6 +692,7 @@
   "joinPage": {
     "title": "Whitelist-Seite",
     "hint": "Das sieht ein Spieler nach /whitelist in Discord",
+    "unused": "Wird erst benutzt, wenn /whitelist für diesen Server an ist, unter Discord",
     "background": "Hintergrund",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 oder WebM, bis {{size}} MB. Videos laufen in Schleife und ohne Ton.",
     "drop": "Datei hier ablegen",
@@ -722,6 +734,7 @@
     "playersValue": "{{online}} von {{max}}",
     "join": "So spielst du mit",
     "joinHint": "Schreib /whitelist in unserem Discord. Der Bot schickt dir einen Link, dort trägst du deinen Minecraft-Namen ein.",
+    "joinUnused": "Ohne /whitelist steht dort nur der Knopf zu eurem Discord. Schalt es unter Discord ein.",
     "discord": "Discord öffnen",
     "newTab": "öffnet einen neuen Tab",
     "old": "Specula ist nicht erreichbar. Das ist der Stand von {{time}} Uhr.",
@@ -941,6 +954,73 @@
     "othersEnded": "Überall sonst bist du jetzt abgemeldet",
     "onlyHere": "Du bist nur auf diesem Gerät angemeldet."
   },
+  "discord": {
+    "title": "Discord",
+    "hint": "Ein Bot für alle deine Minecraft-Server. Für jeden davon wählst du einen Discord-Server aus.",
+    "loading": "Discord-Bot wird geladen",
+    "setUp": "Bot einrichten",
+    "stepApp": "Leg eine neue App an im",
+    "stepReset": "Öffne dort Bot und drück auf Reset Token.",
+    "stepPaste": "Kopier den Token und füg ihn hier ein. Discord zeigt ihn nur einmal.",
+    "tokenMissing": "Füge den Token ein",
+    "save": "Token speichern",
+    "saved": "Token gespeichert. Der Bot startet.",
+    "saveFailed": "Der Token wurde nicht gespeichert. Versuch es noch einmal.",
+    "bot": "Bot",
+    "name": "Name in Discord",
+    "stateLabel": "Zustand",
+    "state": {
+      "online": "Online",
+      "starting": "Startet",
+      "offline": "Offline",
+      "refused": "Token abgelehnt"
+    },
+    "refusedHint": "Discord nimmt diesen Token nicht an. Vielleicht wurde er dort zurückgesetzt. Hol dir einen neuen und ersetz ihn hier.",
+    "offlineHint": "Der Bot läuft nicht oder erreicht Discord nicht. Bis er zurück ist, geht /whitelist nicht und es kommen keine Nachrichten.",
+    "tokenSet": "Gesetzt am {{when}}",
+    "replace": "Token ersetzen",
+    "replaceTitle": "Bot-Token ersetzen?",
+    "replaceHint": "Specula benutzt den alten dann nicht mehr.",
+    "remove": "Token entfernen",
+    "removeTitle": "Bot-Token entfernen?",
+    "removeHint": "Der Bot geht für alle Server offline: /whitelist geht nicht mehr, es kommen keine Nachrichten und die Statuskanäle bleiben stehen. Die Discord-Einstellungen deiner Server bleiben erhalten.",
+    "removed": "Der Token ist entfernt und der Bot offline",
+    "removeFailed": "Der Token wurde nicht entfernt. Versuch es noch einmal.",
+    "invite": "Bot zu einem Discord-Server hinzufügen",
+    "openInvite": "Zu Discord hinzufügen",
+    "guilds": "Discord-Server",
+    "noGuilds": "Der Bot ist noch auf keinem Discord-Server. Füg ihn zuerst zu einem hinzu.",
+    "noServers": "Noch gehört kein Minecraft-Server dazu",
+    "choose": "Server zuordnen",
+    "chooseFor": "Minecraft-Server zu {{name}} zuordnen",
+    "without": "Ohne Discord-Server:",
+    "server": {
+      "noBot": "Specula hat noch keinen Discord-Bot.",
+      "setUp": "Bot einrichten",
+      "neverOnline": "Der Bot war noch nicht online, deshalb gibt es noch keinen Discord-Server zur Auswahl.",
+      "noGuilds": "Der Bot ist noch auf keinem Discord-Server.",
+      "addBot": "Bot zu Discord hinzufügen",
+      "guild": "Discord-Server",
+      "guildHint": "Mehrere Minecraft-Server können sich einen teilen.",
+      "none": "Keiner",
+      "pick": "Wähl einen aus, damit /whitelist geht und Nachrichten kommen. Deiner fehlt?",
+      "left": "Nicht mehr da",
+      "leftHint": "Der Bot ist nicht mehr auf dem ausgewählten Discord-Server. Wähl einen anderen oder füg ihn wieder hinzu.",
+      "whitelist": "/whitelist",
+      "whitelistHint": "Damit fragen Spieler in Discord, ob sie mitspielen dürfen.",
+      "status": "Statuskanal",
+      "statusHint": "Ein Sprachkanal, dessen Name den Zustand und die Spielerzahl zeigt",
+      "events": "Nachrichten vom Bot",
+      "event": {
+        "started": "Server gestartet",
+        "stopped": "Server gestoppt",
+        "crashed": "Server abgestürzt",
+        "backup": "Backup fertig"
+      },
+      "down": "Der Bot ist offline, deshalb geht das alles gerade nicht.",
+      "toBot": "Bot ansehen"
+    }
+  },
   "activity": {
     "title": "Aktivität",
     "kept": "Einträge bleiben {{days}} Tage erhalten.",
@@ -1017,7 +1097,10 @@
       "declined": "Beitrittsanfrage von {{player}} abgelehnt",
       "backupMade": "Backup erstellt",
       "backupDeleted": "Backup vom {{when}} gelöscht",
-      "backupDownloaded": "Backup vom {{when}} heruntergeladen"
+      "backupDownloaded": "Backup vom {{when}} heruntergeladen",
+      "discordTokenSet": "Token des Discord-Bots gesetzt",
+      "discordTokenReplaced": "Token des Discord-Bots ersetzt",
+      "discordTokenRemoved": "Token des Discord-Bots entfernt"
     }
   }
 }

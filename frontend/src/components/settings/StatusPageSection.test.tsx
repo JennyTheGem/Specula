@@ -32,7 +32,7 @@ function Page({ saved = DEFAULT_STATUS_PAGE }: { saved?: StatusPage }) {
   };
   return (
     <MemoryRouter>
-      <StatusPageSection server={{ id: "survival", name: "Survival" }} saved={saved} values={page} errors={{}} onChange={change} />
+      <StatusPageSection whitelist server={{ id: "survival", name: "Survival" }} saved={saved} values={page} errors={{}} onChange={change} />
     </MemoryRouter>
   );
 }

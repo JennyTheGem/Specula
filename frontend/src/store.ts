@@ -15,13 +15,15 @@ type State = {
   sessionsChanged: number;
   /** The same for the activity log. */
   activityChanged: number;
+  /** The same for the Discord bot. */
+  discordChanged: number;
   /** The last session was ended from elsewhere. The sign in page says so. */
   ended: boolean;
   /** On performance.now(): until then dangerous actions work without the password. */
   confirmedUntil: number;
 };
 
-export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, ended: false, confirmedUntil: 0 }));
+export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, discordChanged: 0, ended: false, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -49,6 +51,7 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "settings") return { settingsChanged: s.settingsChanged + 1 };
     if (event.type === "sessions") return { sessionsChanged: s.sessionsChanged + 1 };
     if (event.type === "activity") return { activityChanged: s.activityChanged + 1 };
+    if (event.type === "discord") return { discordChanged: s.discordChanged + 1 };
     if (event.type === "ready") return { loaded: true };
     if (event.type === "removed") {
       const { [event.serverId]: _gone, ...logs } = s.logs;

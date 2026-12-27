@@ -1,5 +1,6 @@
 import type { JoinPage } from "./joinPage";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
+import type { BotKind } from "./sampleDiscord";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
 import type { Api, Server, Session } from "./types";
@@ -170,6 +171,7 @@ export function createSampleDev() {
       });
       return `/status/${server}`;
     },
+    bot: (kind: BotKind) => sample.hands.showBot(kind),
     triggers,
     answers: () => answers,
     setAnswers(patch: Partial<typeof answers>) {

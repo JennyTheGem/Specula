@@ -14,6 +14,7 @@ import Account from "./screens/Account";
 import Accounts from "./screens/Accounts";
 import Activity from "./screens/Activity";
 import Console from "./screens/Console";
+import Discord from "./screens/Discord";
 import Join from "./screens/Join";
 import Login from "./screens/Login";
 import MapPage from "./screens/MapPage";
@@ -63,6 +64,7 @@ function Pages() {
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         {manage && <Route path="/accounts" element={<Accounts />} />}
         {manage && <Route path="/activity" element={<Activity />} />}
+        {manage && <Route path="/discord" element={<Discord />} />}
         <Route path="/account" element={<Account />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

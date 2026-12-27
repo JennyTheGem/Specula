@@ -1,0 +1,59 @@
+/** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. */
+export type Guild = { id: string; name: string; servers: string[] };
+export const BOT_STATES = ["online", "starting", "offline", "refused"] as const;
+/** refused: Discord does not accept the token. */
+export type BotState = (typeof BOT_STATES)[number];
+
+/** The one bot of the install. Its token is never in here, only since when there is one. */
+export type DiscordBot = {
+  tokenSetAt: number;
+  state: BotState;
+  /** Its name and application id in Discord, as last seen. Null until it was online once. */
+  name: string | null;
+  applicationId: string | null;
+  /** As last seen. */
+  guilds: Guild[];
+};
+
+export const BOT_EVENTS = ["started", "stopped", "crashed", "backup"] as const;
+export type BotEvent = (typeof BOT_EVENTS)[number];
+
+/** What the bot does for one Minecraft server. Without a guild nothing. */
+export type ServerDiscord = {
+  /** The Discord server it belongs to. Several can share one. */
+  guild: string | null;
+  /** Whether /whitelist works for it. */
+  whitelist: boolean;
+  /** What it posts a message about. */
+  events: Record<BotEvent, boolean>;
+  /** A voice channel whose name is the state and the player count. */
+  status: boolean;
+};
+
+export const DEFAULT_SERVER_DISCORD: ServerDiscord = {
+  guild: null,
+  whitelist: true,
+  events: { started: true, stopped: true, crashed: true, backup: true },
+  status: true,
+};
+
+/** Three parts with dots between them. Only Discord knows whether it works. */
+export const isBotToken = (token: string) => token.length <= 200 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
+
+export const isIn = (bot: DiscordBot | null | undefined, guild: string | null) => bot?.guilds.some(({ id }) => id === guild) ?? false;
+
+/** Whether players of a server have a /whitelist to type. A bot that is only offline comes back, one without a good token does not. */
+export const takesRequests = (bot: DiscordBot | null | undefined, { guild, whitelist }: ServerDiscord) => whitelist && bot?.state !== "refused" && isIn(bot, guild);
+
+/** As it would be saved. Throws when something is wrong. A guild the bot has left can stay. */
+export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, bot: DiscordBot | null): ServerDiscord {
+  const { guild, whitelist, events, status } = next;
+  if (guild !== null && guild !== before.guild && !isIn(bot, guild)) throw new Error("The bot is not in this Discord server");
+  if ([whitelist, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
+  return { guild, whitelist, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
+}
+
+// Manage Channels and Send Messages. Slash commands come with their own scope.
+const PERMISSIONS = (1 << 4) | (1 << 11);
+/** Discord's own page that adds the bot to a server. */
+export const inviteUrl = (applicationId: string) => `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: applicationId, scope: "bot applications.commands", permissions: String(PERMISSIONS) })}`;

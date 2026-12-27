@@ -76,7 +76,7 @@ test("filters are in the address, back undoes the last one, and the empty page c
   const { router, rows } = await open();
   fireEvent.click(chip("Settings"));
   await vi.waitFor(() => expect(router.state.location.search).toBe("?kind=settings"));
-  await vi.waitFor(() => expect(rows().length).toBe(3));
+  await vi.waitFor(() => expect(rows().length).toBe(4));
   fireEvent.click(chip("Players"));
   await vi.waitFor(() => expect(router.state.location.search).toBe("?kind=players%2Csettings"));
   await act(() => router.navigate(-1));

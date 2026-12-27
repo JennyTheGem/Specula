@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, history, logout, mapPin, server as serverIcon, settings, shieldUser, sliders, terminal, user, users } from "../components/beyond/icons/plain";
+import { chevronDown, chevronUp, grid, history, logout, mapPin, robot, server as serverIcon, settings, shieldUser, sliders, terminal, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Badge from "../components/beyond/primitives/badge";
@@ -91,6 +91,9 @@ export default function Shell() {
               </Sidebar.Item>
               <Sidebar.Item value="/activity" icon={<DrawnIcon icon={history} filled={pathname === "/activity"} />} asChild>
                 <Link to="/activity">{t("activity.title")}</Link>
+              </Sidebar.Item>
+              <Sidebar.Item value="/discord" icon={<DrawnIcon icon={robot} filled={pathname === "/discord"} />} asChild>
+                <Link to="/discord">{t("discord.title")}</Link>
               </Sidebar.Item>
             </>
           )}

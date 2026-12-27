@@ -4,17 +4,20 @@ import { Navigate, useNavigate, useParams } from "react-router";
 
 import { attempt } from "../actions";
 import { api, type Server, type ServerSettings as Settings, type SettingsChanges, type SetupInfo } from "../api";
+import { takesRequests } from "../api/discord";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
 import Alert from "../components/beyond/primitives/alert";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { toast } from "../components/beyond/primitives/toast";
+import { useDiscord } from "../components/discord/useDiscord";
 import GeneralSettings from "../components/GeneralSettings";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import AnnounceSection from "../components/settings/AnnounceSection";
 import BackupsSection from "../components/settings/BackupsSection";
+import DiscordSection from "../components/settings/DiscordSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import JoinPageSection from "../components/settings/JoinPageSection";
@@ -70,6 +73,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const findsWrong = useRef(false);
   const [busy, setBusy] = useState(false);
   const servers = useStore((s) => s.servers);
+  const { bot, failed: botFailed } = useDiscord();
+  // Until the bot is there nothing says it is missing.
+  const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
   const changes = changesOf(draft, saved);
   const changed = Object.keys(changes).length > 0;
@@ -88,6 +94,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     join: {},
     status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
     map: {},
+    discord: {},
   };
   const hasError = (section: keyof Settings) => Object.values(errors[section]).some(Boolean);
   const isWrong = ({ sections }: Tab) => sections.some(hasError);
@@ -166,13 +173,16 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <div {...at("countdown")}>
         <AnnounceSection {...part("announce")} />
       </div>
+      <div {...at("discord")}>
+        <DiscordSection {...part("discord")} bot={bot} failed={botFailed} />
+      </div>
       <div {...at("pages")}>
         <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
-          <PageFold {...fold("join")} title={t("joinPage.title")} note={t("joinPage.hint")}>
+          <PageFold {...fold("join")} title={t("joinPage.title")} note={t(whitelist ? "joinPage.hint" : "joinPage.unused")}>
             <JoinPageSection {...part("join")} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} />
+            <StatusPageSection {...part("status")} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />
