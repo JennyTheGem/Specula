@@ -192,7 +192,7 @@ test("going back from a player keeps the older entries, another account starts o
   await act(async () => router.navigate(-1));
   await vi.waitFor(() => expect(texts()).toEqual(before));
   await act(async () => router.navigate(1));
-  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a9", name: "second", admin: true, servers: {} } }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a9", name: "second", admin: true, servers: {}, ownPassword: true } }));
   await act(async () => router.navigate(-1));
   await screen.findByRole("region", { name: "Activity" });
   expect(rows()).toHaveLength(0);
@@ -200,7 +200,7 @@ test("going back from a player keeps the older entries, another account starts o
 
 test("a moderator has no such page, and an admin who loses the role is sent away", async () => {
   const { router } = await open();
-  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a2", name: "mira", admin: false, servers: { survival: "moderator" } } }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a2", name: "mira", admin: false, servers: { survival: "moderator" }, ownPassword: true } }));
   await vi.waitFor(() => expect(router.state.location.pathname).toBe("/servers"));
   expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
 });

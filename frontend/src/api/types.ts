@@ -134,6 +134,10 @@ export type ServerEvent =
   | { type: "discord" }
   /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Admins only. */
   | { type: "owner"; id: string }
+  /** An account was added, changed or removed, load them again. Admins only. */
+  | { type: "accounts" }
+  /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */
+  | { type: "password"; own: boolean }
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
@@ -160,7 +164,7 @@ export type Api = {
   /** Fails for an id that is not there, and for this session: that one ends with signOut. */
   endSession(id: string): Promise<void>;
   endOtherSessions(): Promise<void>;
-  /** Ends all other sessions. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
+  /** Ends all other sessions, and the password is the person's own from then on. Fails with a SamePasswordError when it is the current one again. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
   changePassword(current: string, next: string): Promise<number | null>;
   /** These two and finishSetup fail once there is an admin. */
   setupAccess(): Promise<SetupAccess>;

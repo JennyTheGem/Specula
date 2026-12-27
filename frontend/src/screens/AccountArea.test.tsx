@@ -67,7 +67,7 @@ test.each(["mira", "jonas"])("%s sees only their own account, without tabs", asy
 test("losing the admin role leads away from accounts, and takes the tabs from the own account", async () => {
   const { path } = open("/accounts");
   await screen.findByRole("button", { name: "Add account" });
-  const demote = () => act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a4", name: "admin", admin: false, servers: { survival: "moderator" } } }));
+  const demote = () => act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a4", name: "admin", admin: false, servers: { survival: "moderator" }, ownPassword: true } }));
   demote();
   await screen.findByRole("heading", { name: "Servers" });
   expect(path()).toBe("/servers");

@@ -2,8 +2,8 @@ import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isPassword } from "../../access";
-import { api } from "../../api";
-import { accountId, passwordConfirmed, useAccount } from "../../store";
+import { api, SamePasswordError } from "../../api";
+import { accountId, applyEvent, passwordConfirmed, useAccount } from "../../store";
 import Button from "../beyond/primitives/button";
 import Dialog from "../beyond/primitives/dialog";
 import Field from "../beyond/primitives/field";
@@ -42,12 +42,15 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
         // The session can be over by now, and the next one is not this person's, nor is the news.
         if (accountId() === from) {
           passwordConfirmed(left);
+          // The event can be missing without live data.
+          applyEvent({ type: "password", own: true });
           toast.success(t("account.changed"));
         }
         onClose();
       }
-    } catch {
-      if (accountId() === from) toast.error(t("account.changeFailed"));
+    } catch (error) {
+      if (error instanceof SamePasswordError) show({ next: t("account.same") });
+      else if (accountId() === from) toast.error(t("account.changeFailed"));
     }
     onBusy(false);
   };

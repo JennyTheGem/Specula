@@ -229,6 +229,7 @@ export default function DevTools() {
               {t("dev.endSession")}
             </Press>
             <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
+            <Press onClick={dev.swapPassword}>{t("dev.swapPassword")}</Press>
           </Group>
           <Group icon={timeline} title={t("dev.group.live")}>
             <Press disabled={!on} onClick={dev.lose}>

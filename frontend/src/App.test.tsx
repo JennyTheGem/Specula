@@ -106,13 +106,13 @@ test("another account gets its own live data", async () => {
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByRole("link", { name: "Modded" });
   localStorage.setItem("specula-sample-session", "jonas");
-  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } } }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" }, ownPassword: true } }));
   expect(useStore.getState().servers.map((s) => s.id)).toEqual(["survival"]);
 });
 
 test("a session that ended elsewhere leads to the sign in page", async () => {
   localStorage.setItem("specula-sample-session", "");
-  setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a1", name: "admin", admin: true, servers: {} } });
+  setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a1", name: "admin", admin: true, servers: {}, ownPassword: true } });
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByLabelText("Password");
   screen.getByText(/^Your session was ended/, { selector: "p" });
@@ -172,7 +172,7 @@ test("an admin adds an account, and cannot change their own", async () => {
   fireEvent.change(name, { target: { value: "nils" } });
   save();
   await screen.findByRole("button", { name: "Edit nils" });
-  expect(screen.getByText("5 accounts")).toBeTruthy();
+  expect(screen.getByText("6 accounts")).toBeTruthy();
   expect(screen.getByText("No servers yet")).toBeTruthy();
 });
 

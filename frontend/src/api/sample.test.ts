@@ -287,7 +287,7 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toContain("exists");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toContain("too short");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "long enough" }))).toBeUndefined();
-  const [admin, , jonas, , nils] = await api.accounts();
+  const [admin, , jonas, , , nils] = await api.accounts();
   expect(nils).toMatchObject({ name: "nils", admin: false, servers: { modded: "helper" } });
   expect(Object.keys(nils.servers)).toEqual(["modded"]);
   expect(await settle(api.changeAccount(admin.id, access))).toContain("own");

@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { SamePasswordError } from "./confirm";
+import { createSample } from "./sample";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import type { ServerEvent } from "./types";
+
+const MINUTE = 60_000;
+const KEY = "specula-sample-session";
+const NEW = "long enough";
+const as = (name: string, more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name, admin: true, typedAt: Date.now(), ...more }));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  as("owner");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function setup() {
+  const { api, hands } = createSample();
+  const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((error: Error) => error), vi.advanceTimersByTimeAsync(1000)]))[0];
+  /** Asked as the owner, whoever is signed in. */
+  const read = async () => {
+    const before = localStorage.getItem(KEY)!;
+    as("owner");
+    const all = await api.accounts();
+    localStorage.setItem(KEY, before);
+    return all;
+  };
+  const isOwn = async (name: string) => (await read()).find((a) => a.name === name)?.ownPassword;
+  const owner = async () => (await read()).filter((a) => a.owner).map((a) => a.name);
+  const listen = (name: string) => {
+    as(name);
+    const events: ServerEvent[] = [];
+    api.connect((e) => events.push(e));
+    return events;
+  };
+  return { api, hands, settle, isOwn, owner, listen };
+}
+
+test("a new account and a password set by someone else are marked, any other change keeps it as it was", async () => {
+  const { api, settle, isOwn } = setup();
+  await settle(api.addAccount({ name: "nils", password: NEW, admin: true, servers: {} }));
+  expect(await isOwn("nils")).toBe(false);
+
+  expect(await isOwn("admin")).toBe(true);
+  await settle(api.changeAccount("a4", { admin: false, servers: {} }));
+  expect(await isOwn("admin")).toBe(true);
+  await settle(api.changeAccount("a4", { admin: true, servers: {}, password: "short" }));
+  expect(await isOwn("admin")).toBe(true);
+  await settle(api.changeAccount("a4", { admin: true, servers: {}, password: NEW }));
+  expect(await isOwn("admin")).toBe(false);
+  // Nobody can take it off from outside.
+  await settle(api.changeAccount("a4", { admin: false, servers: {}, ownPassword: true } as never));
+  expect(await isOwn("admin")).toBe(false);
+});
+
+test("only a change by the person takes the mark off, a wrong or short one does not", async () => {
+  const { api, settle, isOwn } = setup();
+  as("lotte");
+  expect(await settle(api.changePassword("wrong", NEW))).toBeNull();
+  expect(await settle(api.changePassword("old password", "short"))).toBeInstanceOf(Error);
+  expect(await isOwn("lotte")).toBe(false);
+  expect(await settle(api.changePassword("old password", NEW))).toBe(10 * MINUTE);
+  expect(await isOwn("lotte")).toBe(true);
+  expect(await isOwn("jonas")).toBe(false);
+  as("admin");
+  await settle(api.changeAccount("a5", { admin: true, servers: {}, password: NEW }));
+  expect(await isOwn("lotte")).toBe(false);
+});
+
+test("the own password cannot be set as someone else, and the account from the setup has its own", async () => {
+  const { api, settle, isOwn } = setup();
+  as("admin");
+  expect(await settle(api.changeAccount("a4", { admin: true, servers: {}, password: NEW }))).toMatchObject({ message: "Not your own account" });
+  expect(await isOwn("admin")).toBe(true);
+
+  localStorage.removeItem(KEY);
+  const fresh = createSample().api;
+  await settle(fresh.sendSetupCode(SAMPLE_SETUP_CODE));
+  const done = await settle(fresh.finishSetup({ user: "boss", password: NEW, discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
+  expect(done).toMatchObject({ account: { name: "boss", owner: true, ownPassword: true } });
+});
+
+test("only the person and those who manage accounts get the mark", async () => {
+  const { api, settle, listen } = setup();
+  const pages = { owner: listen("owner"), admin: listen("admin"), mira: listen("mira"), jonas: listen("jonas") };
+  const told = () => Object.fromEntries(Object.entries(pages).map(([name, events]) => [name, events.splice(0).filter((e) => e.type === "accounts" || e.type === "password")]));
+  // Each start says it again, so a page that was away knows it too.
+  const mine = (own: boolean) => [{ type: "password", own }];
+  expect(told()).toEqual({ owner: mine(true), admin: mine(true), mira: mine(true), jonas: mine(false) });
+
+  as("jonas");
+  expect(await api.session()).toMatchObject({ account: { ownPassword: false } });
+  await expect(api.accounts()).rejects.toThrow("Not allowed");
+  as("mira");
+  expect(await api.session()).toMatchObject({ account: { ownPassword: true } });
+  await expect(api.accounts()).rejects.toThrow("Not allowed");
+  as("admin");
+  expect((await api.accounts()).filter((a) => !a.ownPassword).map((a) => a.name)).toEqual(["jonas", "lotte"]);
+
+  // The list says who, the event does not.
+  as("jonas");
+  await settle(api.changePassword("old password", NEW));
+  expect(told()).toEqual({ owner: [{ type: "accounts" }], admin: [{ type: "accounts" }], mira: [], jonas: mine(true) });
+  // Nothing about it changed.
+  await settle(api.changePassword(NEW, "another long one"));
+  expect(told()).toEqual({ owner: [], admin: [], mira: [], jonas: [] });
+  as("admin");
+  await settle(api.changeAccount("a3", { admin: false, servers: {}, password: NEW }));
+  expect(told()).toEqual({ owner: [{ type: "accounts" }], admin: [{ type: "accounts" }], mira: [], jonas: [] });
+});
+
+test("a password set by someone else ends that person's sessions, and the next sign in tells them", async () => {
+  const { api, settle, listen } = setup();
+  const mira = listen("mira");
+  as("admin");
+  await settle(api.changeAccount("a2", { admin: false, servers: {}, password: NEW }));
+  expect(mira.at(-1)).toEqual({ type: "ended" });
+  expect(await settle(api.signIn("mira", NEW))).toMatchObject({ account: { name: "mira", ownPassword: false } });
+});
+
+test("a session keeps it over a reload, and one saved before it existed counts as own", async () => {
+  const session = async (value?: string) => {
+    if (value) localStorage.setItem(KEY, value);
+    const now = await createSample().api.session();
+    return now.status === "signedIn" && now.account.ownPassword;
+  };
+  const { api, settle } = setup();
+  await settle(api.addAccount({ name: "nils", password: NEW, admin: true, servers: {} }));
+  await settle(api.signIn("nils", NEW));
+  expect(await session()).toBe(false);
+  await settle(api.changePassword(NEW, "another long one"));
+  expect(await session()).toBe(true);
+  await settle(api.signIn("jonas", NEW));
+  expect(await session()).toBe(false);
+  await settle(api.changePassword(NEW, "another long one"));
+  expect(await session()).toBe(true);
+
+  for (const name of ["boss", "jonas", "owner", "admin"]) {
+    expect(await session(name), name).toBe(true);
+    expect(await session(JSON.stringify({ name, admin: true })), name).toBe(true);
+    expect(await session(JSON.stringify({ name, admin: true, ownPassword: false })), name).toBe(false);
+  }
+});
+
+test("the same password again is refused and clears nothing, a wrong current one is only wrong", async () => {
+  const { api, settle, isOwn } = setup();
+  as("lotte");
+  const sessions = (await api.sessions()).length;
+  expect(await settle(api.changePassword(NEW, NEW))).toBeInstanceOf(SamePasswordError);
+  expect(await settle(api.changePassword(NEW, NEW))).toMatchObject({ code: "same" });
+  expect(await isOwn("lotte")).toBe(false);
+  expect(await api.sessions()).toHaveLength(sessions);
+  // Else it would tell that a guess was right.
+  expect(await settle(api.changePassword("wrong", "wrong but long"))).toBeNull();
+  as("owner");
+});

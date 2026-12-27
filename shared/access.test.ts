@@ -30,7 +30,7 @@ test.each([
 ])("%s", (_, password, ok, name = "max") => expect(isPassword(password, name)).toBe(ok));
 
 test("rights come only from the own roles", () => {
-  const helper = { id: "1", name: "jonas", admin: false, servers: { survival: "helper" as const } };
+  const helper = { id: "1", name: "jonas", admin: false, servers: { survival: "helper" as const }, ownPassword: true };
   expect(["answer", "players", "manage"].map((right) => can(helper, "survival", right as "answer"))).toEqual([true, false, false]);
   expect(can(helper, "constructor", "answer")).toBe(false);
   expect(roleOn(helper.servers, "__proto__")).toBeNull();

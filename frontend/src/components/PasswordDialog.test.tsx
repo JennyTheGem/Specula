@@ -8,7 +8,7 @@ import { passwordNeeded, startSession } from "../store";
 import { askPassword } from "../sure";
 import PasswordDialog from "./PasswordDialog";
 
-const signedIn = (id: string) => ({ status: "signedIn" as const, confirmedFor: 0, account: { id, name: id, admin: true, servers: {} } });
+const signedIn = (id: string) => ({ status: "signedIn" as const, confirmedFor: 0, account: { id, name: id, admin: true, servers: {}, ownPassword: true } });
 
 afterEach(() => {
   cleanup();

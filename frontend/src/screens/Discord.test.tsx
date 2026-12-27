@@ -241,7 +241,7 @@ test.each(["mira", "jonas"])("%s is led from the page to the dashboard and gets 
 test("without the admin role, and without its server, the page is over, also with unsaved changes", async () => {
   const { path } = open();
   fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
-  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a4", name: "admin", admin: false, servers: { survival: "moderator" } } }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a4", name: "admin", admin: false, servers: { survival: "moderator" }, ownPassword: true } }));
   await screen.findByRole("heading", { name: "Survival" });
   expect([path(), question()]).toEqual(["/servers/survival", null]);
   cleanup();

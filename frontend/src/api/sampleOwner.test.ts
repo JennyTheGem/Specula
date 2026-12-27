@@ -12,7 +12,7 @@ const access = { admin: false, servers: {} };
 const as = (name: string, more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name, admin: true, typedAt: Date.now(), ...more }));
 
 // @ts-expect-error An owner without admin rights cannot be written.
-export const impossible: Account = { id: "a1", name: "owner", admin: false, servers: {}, owner: true };
+export const impossible: Account = { id: "a1", name: "owner", admin: false, servers: {}, ownPassword: true, owner: true };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,7 +39,16 @@ function setup() {
     expect(await settle(work)).toMatchObject({ message });
     expect(await owners()).toEqual([["owner", true]]);
   };
-  return { api, hands, settle, owners, refused };
+  /** An admin who has chosen their own password, so they can become the owner. */
+  const addAdmin = async (name: string) => {
+    const before = localStorage.getItem(KEY)!;
+    await settle(api.addAccount({ ...access, admin: true, name, password: "long enough" }));
+    as(name);
+    await settle(api.changePassword("long enough", "another long one"));
+    localStorage.setItem(KEY, before);
+    return (await api.accounts()).find((a) => a.name === name)!.id;
+  };
+  return { api, hands, settle, owners, refused, addAdmin };
 }
 
 test("another admin can do nothing to the owner's account", async () => {
@@ -67,7 +76,7 @@ test("admins still manage each other, and the owner them", async () => {
   const { api, settle } = setup();
   await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
   as("admin");
-  expect(await settle(api.changeAccount("a5", access))).toBeUndefined();
+  expect(await settle(api.changeAccount("a6", access))).toBeUndefined();
   as("owner");
   expect(await settle(api.changeAccount("a4", { ...access, password: "long enough" }))).toBeUndefined();
   expect(await settle(api.removeAccount("a4"))).toBeUndefined();
@@ -162,9 +171,8 @@ test("handing over needs the right password every time, also right after it was 
 });
 
 test("of two hand overs at once only the first works", async () => {
-  const { api, settle, owners } = setup();
-  await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
-  const both = [api.handOver("a5", "long enough"), api.handOver("a4", "long enough")].map((work) => work.then(() => "done", (error: Error) => error.message));
+  const { api, owners, addAdmin } = setup();
+  const both = [api.handOver(await addAdmin("nils"), "long enough"), api.handOver("a4", "long enough")].map((work) => work.then(() => "done", (error: Error) => error.message));
   await vi.advanceTimersByTimeAsync(1000);
   expect(await Promise.all(both)).toEqual(["done", "Not allowed"]);
   expect(await owners()).toEqual([["nils", true]]);
@@ -211,7 +219,7 @@ test("an old or made up session makes nobody the owner", async () => {
 
 test("the setup makes the one owner, also after a reload", async () => {
   localStorage.removeItem(KEY);
-  const { api, settle } = setup();
+  const { api, settle, addAdmin } = setup();
   await settle(api.sendSetupCode(SAMPLE_SETUP_CODE));
   const done = await settle(api.finishSetup({ user: "boss", password: "long enough", discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(done).toMatchObject({ account: { name: "boss", admin: true, owner: true } });
@@ -220,8 +228,7 @@ test("the setup makes the one owner, also after a reload", async () => {
   expect(await reloaded.session()).toMatchObject({ account: { name: "boss", owner: true } });
   expect((await reloaded.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["boss"]);
   // Handed over, a reload does not give it back.
-  await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
-  await settle(api.handOver((await api.accounts())[1].id, "long enough"));
+  expect(await settle(api.handOver(await addAdmin("nils"), "long enough"))).toBe(10 * MINUTE);
   expect(await createSample().api.session()).not.toHaveProperty("account.owner");
 });
 

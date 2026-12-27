@@ -69,6 +69,7 @@ export default function Accounts() {
   const lost = useStore((s) => s.lost && !s.loaded);
   const connecting = useStore((s) => s.connecting);
   const ownerChanged = useStore((s) => s.ownerChanged);
+  const accountsChanged = useStore((s) => s.accountsChanged);
   const accessText = useAccessText();
   const newest = useRef(0);
   /** Brings focus back that goes with its row. */
@@ -91,7 +92,7 @@ export default function Accounts() {
       },
     );
   }, []);
-  useEffect(() => void load(), [load, ownerChanged]);
+  useEffect(() => void load(), [load, ownerChanged, accountsChanged]);
   useLayoutEffect(() => {
     redrawn.current?.();
     redrawn.current = null;

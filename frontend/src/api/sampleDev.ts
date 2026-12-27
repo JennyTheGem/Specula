@@ -170,6 +170,7 @@ export function createSampleDev() {
     },
     addSession: () => sample.hands.addSession(),
     moveOwner: () => sample.hands.moveOwner(),
+    swapPassword: () => sample.hands.swapPassword(),
     endSession: () => sample.hands.endSession(),
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {
