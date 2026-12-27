@@ -154,7 +154,27 @@
   }
 
   .activityRow .beyListRow__meta {
+    overflow: hidden;
     text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .activityRow .beyListRow__slot:has(> .beyListRow__meta) {
+    min-inline-size: 0;
+  }
+
+  /* One line, and what cuts a long name off is inside the area for the finger. */
+  .activityRow .beyListRow__meta:has(> .activityRow__link) {
+    overflow: visible;
+  }
+
+  .activityRow .beyListRow__meta > .activityRow__link {
+    display: block;
+    overflow: hidden;
+    margin: -0.75rem calc(-1 * var(--padding-xs));
+    padding: 0.75rem var(--padding-xs);
+    text-overflow: ellipsis;
   }
 
   .activityRow .beyListRow__description {

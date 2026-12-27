@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 
 import { attempt } from "../actions";
@@ -169,6 +169,9 @@ function joined(old: Shown | null, filter: ActivityFilter, page: ActivityPage): 
   return at === -1 ? { ...page, filter } : { ...page, filter, entries: [...page.entries, ...old!.entries.slice(at + 1)], more: old!.more };
 }
 
+/** The list as it was left, so going back does not lose the older pages. In memory, for that one step in the history and that account. */
+let left: { key: string; account?: string; shown: Shown } | null = null;
+
 export default function Activity() {
   const { t } = useTranslation();
   useTitle(t("activity.title"));
@@ -183,7 +186,9 @@ export default function Activity() {
   const names = useStore(useShallow((s) => Object.fromEntries(s.servers.map(({ id, name }) => [` ${id}`, name]))));
   const ready = useStore((s) => s.loaded);
   const changed = useStore((s) => s.activityChanged);
-  const [shown, setShown] = useState<Shown | null>(null);
+  const { key } = useLocation();
+  const account = useStore((s) => (s.session?.status === "signedIn" ? s.session.account.id : undefined));
+  const [shown, setShown] = useState<Shown | null>(() => (left?.key === key && left.account === account ? { ...left.shown, filter } : null));
   /** The filter whose answer did not come. */
   const [failedFor, setFailedFor] = useState<ActivityFilter | null>(null);
   const [busy, setBusy] = useState(false);
@@ -215,6 +220,10 @@ export default function Activity() {
       over = true;
     };
   }, [filter, changed, ready]);
+
+  useEffect(() => {
+    if (shown?.filter === filter) left = { key, account, shown };
+  }, [key, account, shown, filter]);
 
   useLayoutEffect(() => {
     const stay = held.current;

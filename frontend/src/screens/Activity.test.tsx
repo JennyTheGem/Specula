@@ -107,6 +107,27 @@ test("older entries follow, and the first of them gets the focus", async () => {
   expect(rows()).toHaveLength(total + 1);
 });
 
+test("going back from a player keeps the older entries, another account starts over", async () => {
+  const { router, rows, texts } = await open();
+  fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+  await vi.waitFor(() => expect(rows().length).toBeGreaterThan(50));
+  const before = texts();
+  const away = async () => {
+    fireEvent.click(screen.getAllByRole("link", { name: "PixelPaula" })[0]);
+    await screen.findByRole("heading", { name: "PixelPaula" });
+  };
+  await away();
+  // Slow, so only what was kept can be there.
+  vi.spyOn(api, "activity").mockReturnValue(new Promise(() => {}));
+  await act(async () => router.navigate(-1));
+  await vi.waitFor(() => expect(texts()).toEqual(before));
+  await act(async () => router.navigate(1));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a9", name: "second", admin: true, servers: {} } }));
+  await act(async () => router.navigate(-1));
+  await screen.findByRole("heading", { name: "Activity" });
+  expect(rows()).toHaveLength(0);
+});
+
 test("a moderator has no such page, and an admin who loses the role is sent away", async () => {
   const { router } = await open();
   act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a2", name: "mira", admin: false, servers: { survival: "moderator" } } }));
