@@ -3,20 +3,21 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
-import { dev as tools, type Account, type Session } from "../api";
+import { dev as tools, type Session } from "../api";
 import { lookOf, type InviteKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
+import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { close as closeIcon } from "../components/beyond/icons/plain";
+import { clock, close as closeIcon, eyeOff, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import Button, { Switch } from "../components/beyond/primitives/button";
 import Field from "../components/beyond/primitives/field";
 import ScrollArea from "../components/beyond/primitives/scrollArea";
 import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
+import Tabs from "../components/beyond/primitives/tabs";
 import { playerPath } from "../playerName";
 import { passwordNeeded, setSession, startSession, useStore } from "../store";
-import DevDiscord from "./DevDiscord";
-import DevPublic from "./DevPublic";
+import { EVENTS, PUBLIC } from "./groups";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
 
@@ -26,23 +27,27 @@ const dev = tools!;
 const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
-const TRIGGERS = Object.keys(dev.triggers) as (keyof typeof dev.triggers)[];
 const NOWHERE = "/servers/no-such-server";
 
 const opener = () => document.querySelector<HTMLElement>("[data-dev-tools]") ?? document.querySelector("main");
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+const ICONS = { users, server: serverIcon, terminal, clock, timeline, mapPin };
+
+/** A few buttons about one thing. */
+function Group({ icon, title, children }: { icon: ComponentProps<typeof DrawnIcon>["icon"]; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="devPart" aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
-      {children}
+    <section className="devGroup" aria-labelledby={id}>
+      <h3 id={id}>
+        <DrawnIcon icon={icon} play="off" />
+        {title}
+      </h3>
+      <div className="devGroup__buttons">{children}</div>
     </section>
   );
 }
 
-const Buttons = ({ children }: { children: ReactNode }) => <div className="devPart__buttons">{children}</div>;
-const Press = (props: ComponentProps<typeof Button>) => <Button size="sm" tone="secondary" focusableWhenDisabled {...props} />;
+const Press = (props: ComponentProps<typeof Button>) => <Button size="sm" tone="ghost" focusableWhenDisabled {...props} />;
 
 export default function DevTools() {
   const { t } = useTranslation();
@@ -51,8 +56,8 @@ export default function DevTools() {
   const { pathname } = useLocation();
   const opened = useMatch("/servers/:id/*")?.params.id;
   const open = useDev((s) => s.open);
-  // Beside the panel the page still needs its 75rem for the wide layout.
-  const sheet = useMedia("(max-width: 95rem)");
+  // Too narrow to see the page beside it.
+  const sheet = useMedia("(max-width: 47.99rem)");
   const session = useStore((s) => s.session);
   const servers = useSyncExternalStore(dev.subscribe, dev.servers);
   const { fail, slow } = useSyncExternalStore(dev.subscribe, dev.answers);
@@ -83,9 +88,9 @@ export default function DevTools() {
     go(to);
   };
 
-  const visit = (to: string, may: (account: Account) => boolean = () => true) => {
-    const now = dev.session();
-    if (now.status === "signedIn" && may(now.account)) go(to);
+  /** A page that needs someone who is signed in. */
+  const visit = (to: string) => {
+    if (dev.session().status === "signedIn") go(to);
     else enter(dev.lookAs("owner"), to);
   };
 
@@ -112,120 +117,135 @@ export default function DevTools() {
     });
   };
 
-  const page = (label: string, to: string, onClick: () => void, current = pathname === to) => (
-    <Press key={to} className={current ? "beyBtn--active" : undefined} aria-current={current ? "page" : undefined} onClick={onClick}>
-      {label}
-    </Press>
-  );
-  const base = `/servers/${server?.id}`;
-  const someone = server && (server.online.at(0)?.name ?? server.whitelist.at(0) ?? server.requests.at(0)?.name);
+  const on = session?.status === "signedIn";
   const look = lookOf(session ?? dev.session());
 
   const content = (
     <>
-      <Part title={t("dev.lookAs")}>
-        <Buttons>
+      <div className="devTop">
+        <div className="devLooks" role="group" aria-label={t("dev.lookAs")}>
           {LOOKS.map((other) => (
-            <Press key={other} pressed={other === look} onClick={() => enter(dev.lookAs(other))}>
+            <Button key={other} size="sm" tone="secondary" pressed={other === look} onClick={() => enter(dev.lookAs(other))}>
               {t(`dev.look.${other}`)}
-            </Press>
+            </Button>
           ))}
-        </Buttons>
-      </Part>
-      <Part title={t("dev.pages")}>
-        <Field label={t("nav.pickServer")}>
+        </div>
+        <Field label={t("nav.pickServer")} layout="inline">
           <Select value={server?.id ?? ""} disabled={!server} placeholder={t("servers.none")} options={servers.map(({ id, name, state }) => ({ value: id, label: name, hint: t(`state.${state}`) }))} onValueChange={setPicked} />
         </Field>
-        <Buttons>
-          {server && (
-            <>
-              {page(t("nav.overview"), base, () => visit(base, (a) => can(a, server.id, "answer")))}
-              {page(t("nav.console"), `${base}/console`, () => visit(`${base}/console`, (a) => can(a, server.id, "manage")))}
-              {page(t("nav.players"), `${base}/players`, () => visit(`${base}/players`, (a) => can(a, server.id, "answer")))}
-              {someone && page(t("dev.player"), playerPath(server.id, someone), () => visit(playerPath(server.id, someone), (a) => can(a, server.id, "answer")))}
-              {page(t("dev.noPlayer"), playerPath(server.id, "Nobody"), () => visit(playerPath(server.id, "Nobody"), (a) => can(a, server.id, "answer")))}
-              {page(t("map.title"), `${base}/map`, () => visit(`${base}/map`, (a) => can(a, server.id, "answer")))}
-              {page(t("discord.title"), `${base}/discord`, () => visit(`${base}/discord`, (a) => can(a, server.id, "manage")))}
-              {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
-              {(["minecraft", "backups", "schedule", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
-            </>
-          )}
-          {page(t("nav.servers"), "/servers", () => visit("/servers"))}
-          {page(t("dev.missing"), NOWHERE, () => visit(NOWHERE))}
-          {page(t("accounts.title"), "/accounts", () => visit("/accounts", (a) => a.admin))}
-          {page(t("activity.title"), "/activity", () => visit("/activity", (a) => a.admin))}
-          {page(t("account.title"), "/account", () => visit("/account"))}
-          {page(t("settings.title"), "/settings", () => visit("/settings"))}
-          {page(t("login.title"), "/login", () => enter(dev.lookAs("signedOut"), "/login"))}
-          {SETUPS.map((kind) => page(t(`dev.setup.${kind}`), kind, () => enter(dev.setup(kind), "/setup"), false))}
-          {INVITES.map((kind) => page(t(`dev.invite.${kind}`), kind, () => visitInvite(kind), pathname.startsWith(`/join/${kind}-`)))}
-          {server && (["side", "center"] as const).map((form) => page(t(`dev.joinLook.${form}`), form, () => visitOwnLook(form), false))}
-        </Buttons>
-      </Part>
-      {server && (
-        <Part title={t("dev.publicPages", { name: server.name })}>
-          <DevPublic onOpen={visitPublic} />
-        </Part>
-      )}
-      <Part title={t("setup.discord")}>
-        <DevDiscord onShow={dev.bot} />
-      </Part>
-      <Part title={server ? t("dev.triggerOn", { name: server.name }) : t("dev.trigger")}>
-        <Buttons>
-          {TRIGGERS.map((key) => {
-            const { when, run } = dev.triggers[key];
-            return (
-              <Press key={key} disabled={!server || !when(server)} onClick={() => server && run(server)}>
-                {t(`dev.triggers.${key}`)}
-              </Press>
-            );
-          })}
-        </Buttons>
-      </Part>
-      <Part title={t("dev.answers")}>
-        <Field label={t("dev.fail")} layout="inline">
-          <Switch checked={fail} onCheckedChange={(on) => dev.setAnswers({ fail: on })} />
-        </Field>
         <Field label={t("dev.slow")} layout="inline">
-          <Switch checked={slow} onCheckedChange={(on) => dev.setAnswers({ slow: on })} />
+          <Switch checked={slow} onCheckedChange={(slow) => dev.setAnswers({ slow })} />
         </Field>
-      </Part>
-      <Part title={t("dev.data")}>
-        <Buttons>
-          <Press onClick={dev.addServers}>{t("dev.addServers")}</Press>
-          <Press
-            disabled={!server}
-            onClick={() => {
-              dev.removeServers();
-              enter(dev.session());
-            }}
-          >
-            {t("dev.removeServers")}
-          </Press>
-          <Press disabled={session?.status !== "signedIn" || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
-            {t("dev.expirePassword")}
-          </Press>
-          <Press disabled={session?.status !== "signedIn"} onClick={dev.lose}>
-            {t("dev.lose")}
-          </Press>
-          <Press disabled={session?.status !== "signedIn"} onClick={dev.addSession}>
-            {t("dev.addSession")}
-          </Press>
-          <Press disabled={session?.status !== "signedIn"} onClick={dev.endSession}>
-            {t("dev.endSession")}
-          </Press>
-          <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
-          <Press onClick={dev.addActivity}>{t("dev.addActivity")}</Press>
-          <Press
+        <Field label={t("dev.fail")} layout="inline">
+          <Switch checked={fail} onCheckedChange={(fail) => dev.setAnswers({ fail })} />
+        </Field>
+      </div>
+      <Tabs className="devTabs" defaultValue="events" panelShift={0}>
+        <Tabs.List label={t("dev.title")}>
+          {(["events", "pages", "data"] as const).map((tab) => (
+            <Tabs.Tab key={tab} value={tab}>
+              {t(`dev.tab.${tab}`)}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        <Tabs.Panel value="events">
+          {EVENTS.map(({ title, icon, events }) => (
+            <Group key={title} icon={ICONS[icon]} title={t(`dev.group.${title}`)}>
+              {events.map((event) => (
+                <Press key={event} disabled={!server || !dev.triggers[event].when(server)} onClick={() => server && dev.triggers[event].run(server)}>
+                  {t(`dev.triggers.${event}`)}
+                </Press>
+              ))}
+            </Group>
+          ))}
+        </Tabs.Panel>
+        <Tabs.Panel value="pages">
+          <Group icon={key} title={t("dev.group.setup")}>
+            {SETUPS.map((kind) => (
+              <Press key={kind} onClick={() => enter(dev.setup(kind), "/setup")}>
+                {t(`dev.setup.${kind}`)}
+              </Press>
+            ))}
+          </Group>
+          <Group icon={link} title={t("dev.group.invite")}>
+            {INVITES.map((kind) => (
+              <Press key={kind} onClick={() => visitInvite(kind)}>
+                {t(`dev.invite.${kind}`)}
+              </Press>
+            ))}
+            {(["side", "center"] as const).map((form) => (
+              <Press key={form} disabled={!server} onClick={() => visitOwnLook(form)}>
+                {t(`dev.joinLook.${form}`)}
+              </Press>
+            ))}
+          </Group>
+          {PUBLIC.map(({ title, icon, kinds }) => (
+            <Group key={title} icon={ICONS[icon]} title={t(`dev.group.${title}`)}>
+              {kinds.map((kind) => (
+                <Press key={kind} disabled={!server} onClick={() => visitPublic(kind)}>
+                  {t(`dev.publicPage.${kind}`)}
+                </Press>
+              ))}
+            </Group>
+          ))}
+          <Group icon={eyeOff} title={t("dev.group.missing")}>
+            <Press onClick={() => visit(NOWHERE)}>{t("dev.missing")}</Press>
+            <Press disabled={!server} onClick={() => server && visit(playerPath(server.id, "Nobody"))}>
+              {t("dev.noPlayer")}
+            </Press>
+          </Group>
+        </Tabs.Panel>
+        <Tabs.Panel value="data">
+          <Group icon={serverIcon} title={t("dev.group.servers")}>
+            <Press onClick={dev.addServers}>{t("dev.addServers")}</Press>
+            <Press
+              disabled={!server}
+              onClick={() => {
+                dev.removeServers();
+                enter(dev.session());
+              }}
+            >
+              {t("dev.removeServers")}
+            </Press>
+          </Group>
+          <Group icon={robot} title={t("setup.discord")}>
+            {BOT_KINDS.map((kind) => (
+              <Press key={kind} onClick={() => dev.bot(kind)}>
+                {t(`dev.bot.${kind}`)}
+              </Press>
+            ))}
+          </Group>
+          <Group icon={user} title={t("dev.group.account")}>
+            <Press disabled={!on || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
+              {t("dev.expirePassword")}
+            </Press>
+            <Press disabled={!on} onClick={dev.addSession}>
+              {t("dev.addSession")}
+            </Press>
+            <Press disabled={!on} onClick={dev.endSession}>
+              {t("dev.endSession")}
+            </Press>
+            <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
+          </Group>
+          <Group icon={timeline} title={t("dev.group.live")}>
+            <Press disabled={!on} onClick={dev.lose}>
+              {t("dev.lose")}
+            </Press>
+            <Press onClick={dev.addActivity}>{t("dev.addActivity")}</Press>
+          </Group>
+          <Button
+            className="devReset"
+            size="sm"
+            tone="secondary"
             onClick={() => {
               dev.reset();
               enter(dev.session());
             }}
           >
             {t("dev.reset")}
-          </Press>
-        </Buttons>
-      </Part>
+          </Button>
+        </Tabs.Panel>
+      </Tabs>
     </>
   );
 

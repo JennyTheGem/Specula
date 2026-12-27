@@ -179,9 +179,10 @@ test("the dev tools open the setup before and after its code", async () => {
   dev!.setup("wait");
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Dev tools" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Setup, code accepted" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Pages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Code accepted" }));
   await screen.findByLabelText("User name");
-  fireEvent.click(screen.getByRole("button", { name: "Setup, asks for the code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Asks for the code" }));
   await screen.findByRole("textbox", { name: "Setup code" });
   expect(screen.queryByRole("timer")).toBeNull();
 });

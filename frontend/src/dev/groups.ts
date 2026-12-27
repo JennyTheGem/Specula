@@ -1,0 +1,17 @@
+import type { PublicKind } from "../api/sampleDev";
+import type { dev } from "../api";
+
+type Event = keyof NonNullable<typeof dev>["triggers"];
+
+/** What can happen, as the dev tools sort it. groups.test.ts misses one that is not here. */
+export const EVENTS = [
+  { title: "players", icon: "users", events: ["join", "leave", "chat", "banEnds", "request", "requestNote"] },
+  { title: "server", icon: "server", events: ["crash", "online", "restartNeeded", "maintenance", "load", "accent"] },
+  { title: "time", icon: "clock", events: ["countdown", "countdownLong", "countdownCancel", "backup", "job", "jobMissed"] },
+  { title: "console", icon: "terminal", events: ["lag", "error", "lines"] },
+] as const satisfies { title: string; icon: string; events: Event[] }[];
+
+export const PUBLIC = [
+  { title: "status", icon: "timeline", kinds: ["status", "statusFull", "statusOff"] },
+  { title: "map", icon: "mapPin", kinds: ["map", "mapNoPlayers", "mapPrivate", "mapMember"] },
+] as const satisfies { title: string; icon: string; kinds: PublicKind[] }[];

@@ -25,10 +25,11 @@ test("the dev tools open a public page as a stranger sees it, and the dev button
   render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
   // Looking by role is slow enough to keep the panel from ever showing up.
   await vi.waitFor(() => expect(document.querySelector(".devPanel")).not.toBeNull(), 10_000);
-  fireEvent.click(screen.getByRole("button", { name: "Private map, signed out" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Pages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Private" }));
   await screen.findByRole("heading", { name: "There is no page here" }, { timeout: 5000 });
   screen.getByRole("button", { name: "Dev tools" });
-  fireEvent.click(screen.getByRole("button", { name: "Status page with everything" }));
+  fireEvent.click(screen.getByRole("button", { name: "Everything on" }));
   await screen.findByRole("link", { name: "Open the full map" }, { timeout: 5000 });
   screen.getByText("Mossfox");
 }, 40_000);

@@ -1,24 +1,28 @@
 /* The dev tools, see DevTools.tsx. Only loaded in development. */
 .devPanel {
   position: fixed;
+  z-index: var(--z-dropdown);
   inset-block: 0;
   inset-inline-end: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  inline-size: 20rem;
+  inline-size: 21rem;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   border-inline-start: 1px solid var(--surface-border);
-  background: var(--glass);
-}
-
-/* The page beside it gets narrower, and messages stay over the page. */
-:root:has(.devPanel) #root {
-  padding-inline-end: 20rem;
+  background: var(--color-ui);
+  backdrop-filter: var(--panel-filter);
 }
 
 :root:has(.devPanel) .beyToast--floating {
-  inset-inline-end: 20rem;
+  inset-inline-end: 21rem;
+}
+
+/* The page gets narrower where its wide layout still fits beside the panel. Below that the panel lies over it. */
+@media (min-width: 96rem) {
+  :root:has(.devPanel) #root {
+    padding-inline-end: 21rem;
+  }
 }
 
 .devPanel__head {
@@ -41,34 +45,55 @@
   flex: 1;
 }
 
-.devPart {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap-sm);
-  padding: var(--padding-md) var(--padding-lg) var(--padding-lg);
+.devTop,
+.devTabs {
+  padding: var(--padding-md) var(--padding-lg);
 }
 
-.beySheet .devPart {
+.beySheet :is(.devTop, .devTabs) {
   padding-inline: 0;
 }
 
-.devPart + .devPart {
-  border-block-start: 1px solid var(--surface-border);
+.devTop {
+  display: grid;
+  gap: var(--gap-sm);
 }
 
-.devPart h3 {
-  margin: 0;
+.devLooks,
+.devGroup__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-xs);
+}
+
+.devLooks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.devLooks > * {
+  padding-inline: var(--padding-xs);
+}
+
+.devGroup {
+  padding-block-start: var(--padding-lg);
+}
+
+.devGroup h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  margin: 0 0 var(--gap-sm);
   font-size: var(--type-body);
   font-weight: var(--weight-heading);
   line-height: var(--leading-tight);
 }
 
-.devPart__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap-xs);
+.devGroup__buttons > * {
+  justify-content: flex-start;
+  background: color-mix(in srgb, var(--color-foreground) 5%, transparent);
 }
 
-.devPart__buttons > * {
-  max-inline-size: 100%;
+.devReset {
+  inline-size: 100%;
+  margin-block-start: var(--padding-lg);
 }

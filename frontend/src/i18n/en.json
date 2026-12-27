@@ -418,7 +418,7 @@
   },
   "backingUp": {
     "label": "Backing up",
-    "beside": "backing\u00a0up",
+    "beside": "backing up",
     "again": "A backup is already running",
     "remove": "{{name}} cannot be removed during a backup"
   },
@@ -556,83 +556,95 @@
       "moderator": "Moderator",
       "helper": "Helper",
       "signedOut": "Signed out",
-      "setup": "First setup"
+      "setup": "Setup"
     },
-    "pages": "Pages",
-    "missing": "Unknown server",
-    "invite": {
-      "fresh": "Whitelist link",
-      "soon": "Whitelist link, 15 seconds left",
-      "expired": "Whitelist link, expired",
-      "used": "Whitelist link, already used"
-    },
-    "trigger": "Trigger",
-    "triggerOn": "Trigger on {{name}}",
-    "triggers": {
-      "join": "Player joins",
-      "leave": "Player leaves",
-      "chat": "Chat line",
-      "request": "Join request",
-      "banEnds": "A temporary ban runs out",
-      "requestNote": "Join request with a note",
-      "lag": "Lag warning",
-      "error": "Error in the log",
-      "lines": "200 log lines",
-      "load": "High memory and CPU",
-      "restartNeeded": "Restart needed",
-      "accent": "Next accent colour",
-      "crash": "Crash",
-      "online": "Back online",
-      "backup": "Backup starts",
-      "countdown": "Countdown, 12 seconds",
-      "countdownLong": "Countdown with a message, 10 minutes",
-      "countdownCancel": "Cancel the countdown",
-      "maintenance": "Maintenance on or off",
-      "job": "Next planned job in 20 seconds",
-      "jobMissed": "Next planned job gets missed"
-    },
-    "answers": "Answers",
+    "slow": "Answers take 2 seconds",
     "fail": "Every action fails",
-    "slow": "Slow answers, 2 seconds",
-    "data": "Data",
-    "addServers": "Add five servers",
-    "removeServers": "Remove all servers",
-    "reset": "Reset sample data",
-    "joinLook": {
-      "side": "Link, own look at the side",
-      "center": "Link, own look centred"
+    "tab": {
+      "events": "Events",
+      "pages": "Pages",
+      "data": "Data"
     },
-    "publicPages": "Public pages of {{name}}",
-    "publicPage": {
+    "group": {
+      "players": "Players",
+      "server": "Server",
+      "time": "Countdown and backup",
+      "console": "Console",
+      "setup": "First setup",
+      "invite": "Whitelist link",
       "status": "Status page",
-      "statusFull": "Status page with everything",
-      "statusOff": "Status page switched off",
-      "map": "Public map with players",
-      "mapNoPlayers": "Public map without players",
-      "mapPrivate": "Private map, signed out",
-      "mapMember": "Map link, signed in"
+      "map": "Public map",
+      "missing": "Not found",
+      "servers": "Servers",
+      "account": "Account",
+      "live": "Live data"
     },
-    "expirePassword": "Password needed again",
+    "triggers": {
+      "join": "Joins",
+      "leave": "Leaves",
+      "chat": "Writes in chat",
+      "banEnds": "Ban runs out",
+      "request": "Asks to join",
+      "requestNote": "Asks with a note",
+      "crash": "Crashes",
+      "online": "Back online",
+      "restartNeeded": "Needs a restart",
+      "maintenance": "Maintenance",
+      "load": "High load",
+      "accent": "Next accent",
+      "countdown": "Countdown 12 s",
+      "countdownLong": "Countdown 10 min",
+      "countdownCancel": "Cancel countdown",
+      "backup": "Backup starts",
+      "job": "Job in 20 seconds",
+      "jobMissed": "Job is missed",
+      "lag": "Lag warning",
+      "error": "Error",
+      "lines": "200 lines"
+    },
     "setup": {
-      "code": "Setup, asks for the code",
-      "wait": "Setup, five wrong codes",
-      "open": "Setup, code accepted"
+      "code": "Asks for the code",
+      "wait": "5 wrong codes",
+      "open": "Code accepted"
     },
-    "player": "Player page",
-    "noPlayer": "Unknown player",
-    "lose": "Live data is lost",
-    "addSession": "New sign in on another device",
-    "endSession": "End this session from elsewhere",
-    "moveOwner": "An admin becomes the owner",
-    "addActivity": "Activity by someone else",
+    "invite": {
+      "fresh": "Works",
+      "soon": "15 seconds left",
+      "expired": "Expired",
+      "used": "Already used"
+    },
+    "joinLook": {
+      "side": "Own look, side",
+      "center": "Own look, centre"
+    },
+    "publicPage": {
+      "status": "Standard",
+      "statusFull": "Everything on",
+      "statusOff": "Off",
+      "map": "With players",
+      "mapNoPlayers": "Without players",
+      "mapPrivate": "Private",
+      "mapMember": "Private, signed in"
+    },
+    "missing": "Server",
+    "noPlayer": "Player",
+    "addServers": "Add five",
+    "removeServers": "Remove all",
     "bot": {
-      "online": "Bot online",
-      "starting": "Bot starting",
-      "offline": "Bot offline",
-      "refused": "Bot token refused",
-      "alone": "Bot in no Discord server",
-      "none": "No bot token"
-    }
+      "online": "Online",
+      "starting": "Starting",
+      "offline": "Offline",
+      "refused": "Token refused",
+      "alone": "In no server",
+      "none": "No token"
+    },
+    "expirePassword": "Ask password again",
+    "addSession": "Sign in elsewhere",
+    "endSession": "End this session",
+    "moveOwner": "Swap the owner",
+    "lose": "Connection lost",
+    "addActivity": "Someone is active",
+    "reset": "Reset sample data"
   },
   "countdown": {
     "when": "When",

@@ -97,7 +97,7 @@ Open http://localhost:5700. The first visit asks for a setup code, which the pag
 
 To see the page a player gets from Discord, open http://localhost:5700/join/demo. The sample's status page is at http://localhost:5700/status/survival.
 
-**Dev tools** in the nav switches between the roles, opens every page and makes things happen, such as a crash or a join request. It is only there in development.
+**Dev tools** in the nav switches between the roles, opens the pages that are hard to reach and makes things happen, such as a crash or a join request. It is only there in development.
 
 ## How it will fit together
 

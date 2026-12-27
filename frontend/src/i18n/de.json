@@ -418,7 +418,7 @@
   },
   "backingUp": {
     "label": "Backup läuft",
-    "beside": "Backup\u00a0läuft",
+    "beside": "Backup läuft",
     "again": "Es läuft schon ein Backup",
     "remove": "{{name}} lässt sich während eines Backups nicht entfernen"
   },
@@ -556,83 +556,95 @@
       "moderator": "Moderator",
       "helper": "Helfer",
       "signedOut": "Abgemeldet",
-      "setup": "Erste Einrichtung"
+      "setup": "Einrichtung"
     },
-    "pages": "Seiten",
-    "missing": "Unbekannter Server",
-    "invite": {
-      "fresh": "Whitelist-Link",
-      "soon": "Whitelist-Link, noch 15 Sekunden",
-      "expired": "Whitelist-Link, abgelaufen",
-      "used": "Whitelist-Link, schon benutzt"
-    },
-    "trigger": "Auslösen",
-    "triggerOn": "Auslösen auf {{name}}",
-    "triggers": {
-      "join": "Spieler kommt",
-      "leave": "Spieler geht",
-      "chat": "Chat-Zeile",
-      "request": "Anfrage",
-      "banEnds": "Ein befristeter Bann läuft ab",
-      "requestNote": "Anfrage mit Notiz",
-      "lag": "Lag-Warnung",
-      "error": "Fehler im Log",
-      "lines": "200 Log-Zeilen",
-      "load": "Speicher und CPU hoch",
-      "restartNeeded": "Neustart nötig",
-      "accent": "Nächste Akzentfarbe",
-      "crash": "Absturz",
-      "online": "Wieder online",
-      "backup": "Backup startet",
-      "countdown": "Countdown, 12 Sekunden",
-      "countdownLong": "Countdown mit Nachricht, 10 Minuten",
-      "countdownCancel": "Countdown abbrechen",
-      "maintenance": "Wartung an oder aus",
-      "job": "Nächste geplante Aufgabe in 20 Sekunden",
-      "jobMissed": "Nächste geplante Aufgabe fällt aus"
-    },
-    "answers": "Antworten",
+    "slow": "Antworten dauern 2 Sekunden",
     "fail": "Jede Aktion schlägt fehl",
-    "slow": "Langsame Antworten, 2 Sekunden",
-    "data": "Daten",
-    "addServers": "Fünf Server hinzufügen",
-    "removeServers": "Alle Server entfernen",
-    "reset": "Beispieldaten zurücksetzen",
-    "joinLook": {
-      "side": "Link mit eigenem Look an der Seite",
-      "center": "Link mit eigenem Look in der Mitte"
+    "tab": {
+      "events": "Ereignisse",
+      "pages": "Seiten",
+      "data": "Daten"
     },
-    "publicPages": "Öffentliche Seiten von {{name}}",
-    "publicPage": {
+    "group": {
+      "players": "Spieler",
+      "server": "Server",
+      "time": "Countdown und Backup",
+      "console": "Konsole",
+      "setup": "Erste Einrichtung",
+      "invite": "Whitelist-Link",
       "status": "Statusseite",
-      "statusFull": "Statusseite mit allem",
-      "statusOff": "Statusseite ausgeschaltet",
-      "map": "Öffentliche Karte mit Spielern",
-      "mapNoPlayers": "Öffentliche Karte ohne Spieler",
-      "mapPrivate": "Private Karte, abgemeldet",
-      "mapMember": "Kartenlink, angemeldet"
+      "map": "Öffentliche Karte",
+      "missing": "Nicht gefunden",
+      "servers": "Server",
+      "account": "Konto",
+      "live": "Live-Daten"
     },
-    "expirePassword": "Passwort wieder nötig",
+    "triggers": {
+      "join": "Kommt",
+      "leave": "Geht",
+      "chat": "Schreibt im Chat",
+      "banEnds": "Bann läuft ab",
+      "request": "Fragt an",
+      "requestNote": "Fragt mit Notiz",
+      "crash": "Stürzt ab",
+      "online": "Wieder online",
+      "restartNeeded": "Neustart nötig",
+      "maintenance": "Wartung",
+      "load": "Hohe Last",
+      "accent": "Nächster Akzent",
+      "countdown": "Countdown 12 s",
+      "countdownLong": "Countdown 10 min",
+      "countdownCancel": "Abbrechen",
+      "backup": "Backup startet",
+      "job": "Job in 20 Sek.",
+      "jobMissed": "Job fällt aus",
+      "lag": "Lag-Warnung",
+      "error": "Fehler",
+      "lines": "200 Zeilen"
+    },
     "setup": {
-      "code": "Einrichtung, fragt nach dem Code",
-      "wait": "Einrichtung, fünf falsche Codes",
-      "open": "Einrichtung, Code angenommen"
+      "code": "Fragt nach Code",
+      "wait": "5 falsche Codes",
+      "open": "Code stimmt"
     },
-    "player": "Spielerseite",
-    "noPlayer": "Unbekannter Spieler",
-    "lose": "Live-Daten brechen ab",
-    "addSession": "Neue Anmeldung auf einem anderen Gerät",
-    "endSession": "Diese Sitzung von außen beenden",
-    "moveOwner": "Ein Admin wird Owner",
-    "addActivity": "Aktivität von jemand anderem",
+    "invite": {
+      "fresh": "Gültig",
+      "soon": "Noch 15 Sekunden",
+      "expired": "Abgelaufen",
+      "used": "Schon benutzt"
+    },
+    "joinLook": {
+      "side": "Look an der Seite",
+      "center": "Look in der Mitte"
+    },
+    "publicPage": {
+      "status": "Standard",
+      "statusFull": "Alles an",
+      "statusOff": "Aus",
+      "map": "Mit Spielern",
+      "mapNoPlayers": "Ohne Spieler",
+      "mapPrivate": "Privat",
+      "mapMember": "Privat, angemeldet"
+    },
+    "missing": "Server",
+    "noPlayer": "Spieler",
+    "addServers": "Fünf dazu",
+    "removeServers": "Alle entfernen",
     "bot": {
-      "online": "Bot online",
-      "starting": "Bot startet",
-      "offline": "Bot offline",
-      "refused": "Bot-Token abgelehnt",
-      "alone": "Bot auf keinem Discord-Server",
-      "none": "Kein Bot-Token"
-    }
+      "online": "Online",
+      "starting": "Startet",
+      "offline": "Offline",
+      "refused": "Token abgelehnt",
+      "alone": "Auf keinem Server",
+      "none": "Kein Token"
+    },
+    "expirePassword": "Passwort fragen",
+    "addSession": "Woanders anmelden",
+    "endSession": "Sitzung beenden",
+    "moveOwner": "Owner wechseln",
+    "lose": "Verbindung weg",
+    "addActivity": "Jemand ist aktiv",
+    "reset": "Beispieldaten zurücksetzen"
   },
   "countdown": {
     "when": "Wann",

@@ -118,33 +118,36 @@ test("a session that ended elsewhere leads to the sign in page", async () => {
   screen.getByText(/^Your session was ended/, { selector: "p" });
 });
 
-test("the dev tools switch the role, open any page and stay there on the whitelist page", async () => {
+test("the dev tools switch the role, open pages the nav has not and stay there on the whitelist page", async () => {
   render(<MemoryRouter initialEntries={["/servers/survival"]} useTransitions={false}><App /></MemoryRouter>);
   await screen.findByRole("switch", { name: "Run Survival" });
   fireEvent.click(screen.getByRole("button", { name: "Dev tools" }));
   const panel = within(await screen.findByRole("complementary", { name: "Dev tools" }));
   const press = (name: string) => fireEvent.click(panel.getByRole("button", { name }));
+  const tab = (name: string) => fireEvent.click(panel.getByRole("tab", { name }));
   press("Helper");
   await screen.findByRole("heading", { name: "Survival" });
   expect(screen.queryByRole("switch", { name: "Run Survival" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Accounts" })).toBeNull();
 
-  press("Sign in");
+  press("Signed out");
   await screen.findByLabelText("Password");
-  // An admin's page from the sign in page.
-  press("Accounts");
-  await screen.findByRole("region", { name: "Accounts" });
-  const again = panel.getByRole("button", { name: "Password needed again" });
+  // A page behind the sign in, from the sign in page.
+  tab("Pages");
+  fireEvent.click(within(panel.getByRole("region", { name: "Not found" })).getByRole("button", { name: "Player" }));
+  await screen.findByRole("heading", { name: "Nobody by that name was here" });
+  tab("Data");
+  const again = panel.getByRole("button", { name: "Ask password again" });
   expect([passwordNeeded(), again.getAttribute("aria-disabled")]).toEqual([false, null]);
-  press("Password needed again");
+  press("Ask password again");
   expect([passwordNeeded(), again.getAttribute("aria-disabled")]).toEqual([true, "true"]);
   press("Reset sample data");
   await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
 
-  press("Whitelist link");
+  tab("Pages");
+  press("Works");
   await screen.findByLabelText("Minecraft name");
-  expect(panel.getByRole("button", { name: "Whitelist link" }).getAttribute("aria-current")).toBe("page");
-  press("Whitelist link, already used");
+  press("Already used");
   await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("This link was already used"));
   fireEvent.click(panel.getByRole("button", { name: "Close dev tools" }));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dev tools" }));
