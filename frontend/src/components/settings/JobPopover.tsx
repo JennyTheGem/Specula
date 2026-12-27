@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 
 import { timeText, WAITS } from "../../countdown";
 import { quietTime, type Week } from "../../playHours";
@@ -104,6 +105,9 @@ function JobForm({ start, timeZone, week, submitLabel, onChange, onSubmit }: For
 /** The fields of a job, at the button that adds or edits it. */
 export default function JobPopover({ title, trigger, ...form }: { title: string; trigger: ReactElement } & FormProps) {
   const [open, setOpen] = useState(false);
+  // The settings keep this mounted on their other tabs, the back button leads there.
+  const { pathname } = useLocation();
+  useEffect(() => () => setOpen(false), [pathname]);
   return (
     <Popover side="inline-end" align="start" open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>

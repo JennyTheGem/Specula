@@ -131,3 +131,13 @@ test("the dashboard shows an admin the next job and leads to it, others see noth
   await screen.findByText("Address", undefined, { timeout: 5000 });
   expect(screen.queryByText(/^Next/)).toBeNull();
 });
+
+test("the back button to another settings tab closes the popover", async () => {
+  const router = go("/servers/survival/settings");
+  await screen.findByRole("switch", { name: "Maintenance" });
+  await act(() => router.navigate("/servers/survival/settings/schedule"));
+  press("Add a job");
+  form("Add a job");
+  await act(() => router.navigate(-1));
+  await closed();
+});
