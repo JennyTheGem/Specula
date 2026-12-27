@@ -1,3 +1,5 @@
+import type { Announce, Countdown, PlannedAction } from "../countdown";
+
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
 export type Player = { name: string; joinedAt: number };
@@ -37,6 +39,8 @@ export type Server = {
   backingUp: boolean;
   /** The live map page, shown in a frame. Null while there is none. */
   map: string | null;
+  /** One at a time, only on a running server. Everyone who sees the server sees it. */
+  countdown: Countdown | null;
 };
 
 /** Only admins load and change them. One key per section of the page. */
@@ -99,6 +103,13 @@ export type Api = {
   start(id: string): Promise<void>;
   stop(id: string): Promise<void>;
   restart(id: string): Promise<void>;
+  /** Does it after a countdown the players read in the chat. 1 second to 30 minutes. Fails while there is one, or when the server does not run. Ends without a word when the server stops before. */
+  plan(id: string, action: PlannedAction, inSeconds: number, message: string): Promise<void>;
+  /** Players are told. */
+  cancelPlan(id: string): Promise<void>;
+  /** What the chat says in a countdown. A running one keeps what it started with. */
+  announce(id: string): Promise<Announce>;
+  saveAnnounce(id: string, values: Announce): Promise<void>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
   /** Checks every field again, saves all of them or none, and returns what is saved now. */

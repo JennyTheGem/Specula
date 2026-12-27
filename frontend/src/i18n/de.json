@@ -440,7 +440,10 @@
       "accent": "Nächste Akzentfarbe",
       "crash": "Absturz",
       "online": "Wieder online",
-      "backup": "Backup startet"
+      "backup": "Backup startet",
+      "countdown": "Countdown, 12 Sekunden",
+      "countdownLong": "Countdown mit Nachricht, 10 Minuten",
+      "countdownCancel": "Countdown abbrechen"
     },
     "answers": "Antworten",
     "fail": "Jede Aktion schlägt fehl",
@@ -449,5 +452,62 @@
     "addServers": "Fünf Server hinzufügen",
     "removeServers": "Alle Server entfernen",
     "reset": "Beispieldaten zurücksetzen"
+  },
+  "countdown": {
+    "when": "Wann",
+    "now": "Sofort",
+    "message": "Nachricht für den Chat",
+    "messageHint": "Optional. Die Spieler lesen sie einmal, am Anfang.",
+    "preview": "Das lesen die Spieler",
+    "previewLoading": "Vorschau wird geladen",
+    "previewFailed": "Die Vorschau konnte nicht geladen werden.",
+    "begin": "Countdown starten",
+    "restartNow": "Jetzt neu starten",
+    "stopNow": "Jetzt stoppen",
+    "nobody": "Gerade spielt niemand.",
+    "already": "Es läuft schon ein Countdown. Er endet, wenn du das jetzt machst.",
+    "started": {
+      "restart": "Neustart in {{time}}. Die Spieler lesen es im Chat.",
+      "stop": "Stopp in {{time}}. Die Spieler lesen es im Chat.",
+      "backup": "Backup in {{time}}. Die Spieler lesen es im Chat."
+    },
+    "startFailed": "Der Countdown ist nicht gestartet. Versuch es noch einmal.",
+    "left": {
+      "restart": "Neustart in {{time}}",
+      "stop": "Stopp in {{time}}",
+      "backup": "Backup in {{time}}"
+    },
+    "running": {
+      "restart": "{{name}} startet nach einem Countdown neu",
+      "stop": "{{name}} stoppt nach einem Countdown",
+      "backup": "{{name}} wird nach einem Countdown gesichert"
+    },
+    "cancel": "Countdown abbrechen",
+    "cancelled": "Countdown abgebrochen. Die Spieler lesen es im Chat.",
+    "cancelFailed": "Der Countdown wurde nicht abgebrochen. Vielleicht ist er schon vorbei.",
+    "game": {
+      "restart": "Neustart",
+      "stop": "Stopp",
+      "backup": "Neustart für ein Backup",
+      "start": "Server-{action} in {time}",
+      "countdown": "Server-{action} in {time}",
+      "cancelled": "Server-{action} abgebrochen"
+    },
+    "settings": {
+      "title": "Nachrichten im Spiel",
+      "language": "Sprache",
+      "languageHint": "In dieser Sprache lesen es die Spieler im Chat",
+      "steps": "Countdown",
+      "stepsHint": "Wann der Chat sagt, wie viel Zeit noch bleibt. Die letzten 3 Sekunden sind nur Zahlen.",
+      "addStep": "Zeit hinzufügen",
+      "removeStep": "{{step}} entfernen",
+      "removedStep": "{{step}} entfernt",
+      "reset": "Zurück zum Standard",
+      "textsHint": "{action} wird durch die Aktion ersetzt, {time} durch die Zeit. Ein leeres Feld nimmt den Standardtext.",
+      "start": "Am Anfang",
+      "countdown": "Während des Countdowns",
+      "cancelled": "Beim Abbrechen",
+      "reads": "Die Spieler lesen:"
+    }
   }
 }

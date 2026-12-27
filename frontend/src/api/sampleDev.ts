@@ -18,6 +18,7 @@ const ACCENTS = [null, "#ffee00", "#ffffff", "#000000", "#0000ff"];
 
 const running = ({ state }: Server) => state === "online";
 const busy = (server: Server) => running(server) && server.online.length > 0;
+const free = (server: Server) => running(server) && !server.countdown;
 
 /** The sample with a second way in for the dev tools, past the rights. The api itself keeps them. */
 export function createSampleDev() {
@@ -81,6 +82,9 @@ export function createSampleDev() {
         sample.hands.change(id, { state: "crashed", since: Date.now(), online: [], cpu: 0, map: null, memory: { ...memory, used: 0 } });
       },
     },
+    countdown: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "restart", 12) },
+    countdownLong: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "backup", 10 * 60, "Finish your builds, the backup takes a moment") },
+    countdownCancel: { when: ({ countdown }: Server) => countdown !== null, run: ({ id }: Server) => sample.hands.cancelPlan(id) },
     online: {
       when: ({ state }: Server) => state !== "online" && state !== "starting",
       run: ({ id }: Server) => void sample.hands.start(id).catch(() => {}),

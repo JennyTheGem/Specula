@@ -188,7 +188,10 @@ dd {
 }
 
 h1,
-h2 {
+h2,
+.chatPreview__title,
+.announceSteps h3 {
+  margin: 0;
   font-size: var(--type-body);
   font-weight: var(--weight-heading);
   line-height: var(--leading-tight);
@@ -513,6 +516,51 @@ dt {
   overflow-wrap: anywhere;
 }
 
+/* A countdown before a restart, a stop or a backup. */
+.countdown {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.countdown > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.countdown .meta {
+  overflow-wrap: anywhere;
+}
+
+.countdown__left {
+  color: var(--color-foreground);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two rows of three. */
+.waits.beyBtnGroup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chatPreview {
+  display: grid;
+  gap: var(--gap-2xs);
+  margin: var(--gap-sm) 0 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+  list-style: none;
+}
+
+.chatPreview li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
 /* Console */
 .pane--console .beyLogViewer,
 .pane--console .beyLogViewer__body {
@@ -708,6 +756,28 @@ html:has(.saveBar) {
 /* The bar pads by the home bar itself. */
 :root .beyAppShell .beyAppShell__main:has(.saveBar) {
   padding-block-end: 0;
+}
+
+:root .settings > :is(.announceSteps, .announceTexts) {
+  display: grid;
+  justify-content: stretch;
+  gap: var(--gap-md);
+  font-weight: var(--weight-body);
+}
+
+:root .settings > .announceTexts {
+  gap: var(--gap-lg);
+}
+
+.announceSteps > div:first-child {
+  display: grid;
+  gap: var(--gap-2xs);
+}
+
+.announceSteps__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
 }
 
 /* Before the app: sign in, setup and the whitelist link. A panel docked to the side, the light has the rest. */
@@ -967,8 +1037,16 @@ html:has(.saveBar) {
   }
 }
 
-/* The smallest phones: a server's name gets its own line. */
+/* The smallest phones: a server's name gets its own line, and no button cuts its words. */
 @media (max-width: 22.5rem) {
+  .waits.beyBtnGroup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .whenForm .beyDialog__actions > .beyBtn {
+    flex: 1 0 auto;
+  }
+
   .serverList .beyListRow {
     flex-wrap: wrap;
     justify-content: flex-end;

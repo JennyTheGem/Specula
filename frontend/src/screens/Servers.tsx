@@ -12,6 +12,7 @@ import type { MenuEntry } from "../components/beyond/primitives/dropdownMenu";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
+import { CountdownText } from "../components/CountdownNote";
 import PowerSwitch from "../components/PowerSwitch";
 import ServerTile from "../components/ServerTile";
 import StateText from "../components/StateText";
@@ -31,8 +32,8 @@ function ServerRow({ server }: { server: Server }) {
   const power: MenuEntry[] = [
     stopped
       ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={backingUp} />, disabled: backingUp, onSelect: () => void start(server) }
-      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={!running} />, disabled: !running, onSelect: () => void stop(server) },
-    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => void restart(server) },
+      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={!running} />, disabled: !running, onSelect: () => stop(server) },
+    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={!running} />, disabled: !running, onSelect: () => restart(server) },
   ];
   const consoleEntry: MenuEntry = { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) };
   const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };
@@ -57,7 +58,7 @@ function ServerRow({ server }: { server: Server }) {
       <ListRow
         title={name}
         leading={<ServerTile server={server} />}
-        description={running ? t("servers.players", { online: online.length, max: maxPlayers }) : <StateText server={server} />}
+        description={!running ? <StateText server={server} /> : server.countdown ? <CountdownText countdown={server.countdown} /> : t("servers.players", { online: online.length, max: maxPlayers })}
         href={page}
         onSelect={(event) => {
           if (event.ctrlKey || event.metaKey || event.shiftKey) return;

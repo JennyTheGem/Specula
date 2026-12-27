@@ -3,6 +3,7 @@ import { confirm } from "./components/beyond/primitives/dialog";
 import { toast } from "./components/beyond/primitives/toast";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
+import { askWhen } from "./when";
 
 type Messages = { done?: string; failed?: string };
 
@@ -34,26 +35,12 @@ export async function attemptInRow(from: Element, work: () => Promise<unknown>, 
   return worked;
 }
 
-/** Only asks when someone would be thrown out. */
-export const askFirst = ({ name, online }: Server, title: "power.stopTitle" | "power.restartTitle" | "backups.stopTitle", confirmLabel: string) =>
-  online.length === 0 ||
-  confirm({
-    title: i18n.t(title, { name }),
-    description: [i18n.t("power.online", { count: online.length }), title === "backups.stopTitle" && i18n.t("backups.stopHint")].filter(Boolean).join(" "),
-    confirmLabel,
-    cancelLabel: i18n.t("power.cancel"),
-    destructive: true,
-  });
-
 export const start = ({ id, name }: Server) => attempt(() => api.start(id), { failed: i18n.t("power.startFailed", { name }) });
 
-export async function stop(server: Server) {
-  if (await askFirst(server, "power.stopTitle", i18n.t("power.stop"))) await attempt(() => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) });
-}
+/** These two can ask first. */
+export const stop = (server: Server) => askWhen(server, "stop", () => attempt(() => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) }));
 
-export async function restart(server: Server) {
-  if (await askFirst(server, "power.restartTitle", i18n.t("power.restart"))) await attempt(() => api.restart(server.id), { failed: i18n.t("power.startFailed", { name: server.name }) });
-}
+export const restart = (server: Server) => askWhen(server, "restart", () => attempt(() => api.restart(server.id), { failed: i18n.t("power.startFailed", { name: server.name }) }));
 
 export const copy = (text: string) => void attempt(() => copyText(text), { done: i18n.t("menu.copied"), failed: i18n.t("menu.copyFailed") });
 

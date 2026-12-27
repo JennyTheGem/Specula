@@ -440,7 +440,10 @@
       "accent": "Next accent colour",
       "crash": "Crash",
       "online": "Back online",
-      "backup": "Backup starts"
+      "backup": "Backup starts",
+      "countdown": "Countdown, 12 seconds",
+      "countdownLong": "Countdown with a message, 10 minutes",
+      "countdownCancel": "Cancel the countdown"
     },
     "answers": "Answers",
     "fail": "Every action fails",
@@ -449,5 +452,62 @@
     "addServers": "Add five servers",
     "removeServers": "Remove all servers",
     "reset": "Reset sample data"
+  },
+  "countdown": {
+    "when": "When",
+    "now": "Right away",
+    "message": "Message for the chat",
+    "messageHint": "Optional. Players read it once, at the start.",
+    "preview": "What players will read",
+    "previewLoading": "Loading the preview",
+    "previewFailed": "The preview could not be loaded.",
+    "begin": "Start countdown",
+    "restartNow": "Restart now",
+    "stopNow": "Stop now",
+    "nobody": "Nobody is online right now.",
+    "already": "A countdown is running. If you do this now, it ends.",
+    "started": {
+      "restart": "Restart in {{time}}. Players can read it in the chat.",
+      "stop": "Stop in {{time}}. Players can read it in the chat.",
+      "backup": "Backup in {{time}}. Players can read it in the chat."
+    },
+    "startFailed": "The countdown did not start. Try again.",
+    "left": {
+      "restart": "Restart in {{time}}",
+      "stop": "Stop in {{time}}",
+      "backup": "Backup in {{time}}"
+    },
+    "running": {
+      "restart": "{{name}} restarts after a countdown",
+      "stop": "{{name}} stops after a countdown",
+      "backup": "{{name}} is backed up after a countdown"
+    },
+    "cancel": "Cancel countdown",
+    "cancelled": "Countdown cancelled. Players can read it in the chat.",
+    "cancelFailed": "The countdown was not cancelled. It may be over already.",
+    "game": {
+      "restart": "restart",
+      "stop": "shutdown",
+      "backup": "restart for a backup",
+      "start": "Server {action} in {time}",
+      "countdown": "Server {action} in {time}",
+      "cancelled": "Server {action} cancelled"
+    },
+    "settings": {
+      "title": "Messages in the game",
+      "language": "Language",
+      "languageHint": "The language players read in the chat",
+      "steps": "Countdown",
+      "stepsHint": "When the chat says how much time is left. The last 3 seconds are only numbers.",
+      "addStep": "Add a time",
+      "removeStep": "Remove {{step}}",
+      "removedStep": "{{step}} removed",
+      "reset": "Back to standard",
+      "textsHint": "{action} and {time} are filled in. An empty field uses the standard text.",
+      "start": "At the start",
+      "countdown": "During the countdown",
+      "cancelled": "When it is cancelled",
+      "reads": "Players read:"
+    }
   }
 }

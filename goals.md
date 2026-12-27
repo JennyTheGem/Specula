@@ -33,7 +33,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next)
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
-- `show-that-a-server-is-being-backed-up` Show that a server is being backed up (next, working on)
 - `whitelist-page-look-per-server-own-picture-gif` Whitelist page per server: own texts, own picture, GIF or video, form centred or at the side (now, working on)
 - `public-status-page-per-server` Public status page per server (now, working on)
 - `world-map-as-its-own-page-public-if-wanted` World map as its own page, public if wanted (now, working on)

@@ -12,7 +12,7 @@ Run your Minecraft servers from one page on your own VPS. Start and stop them, a
 
 The switch, the players, the whitelist, the backups, the console and the map share one screen, so you can see who is online while you type a command.
 
-If people are still playing, stopping the server asks you first. A backup stops the server, copies the world and starts it again, and it asks first too.
+If people are still playing, restart, stop and backup ask first: do it right away, or after a countdown of up to 30 minutes that players read in the game chat, with your own message if you like. A backup stops the server, copies the world and starts it again.
 
 Several servers run side by side. Right-click one for everything you can do with it.
 

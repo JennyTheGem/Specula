@@ -30,7 +30,8 @@ test("stopping a server with players asks first, cancel leaves it running", asyn
   expect(state("survival")).toBe("online");
 
   fireEvent.click(screen.getByRole("switch", { name: "Run Survival" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Right away" }));
+  fireEvent.click(screen.getByRole("button", { name: "Stop now" }));
   await vi.waitFor(() => expect(state("survival")).toBe("stopping"));
 });
 

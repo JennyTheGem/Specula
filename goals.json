@@ -298,8 +298,7 @@
       "title": "Show that a server is being backed up",
       "body": "Starting a server while its backup runs waits, but the switch shows nothing until the copy is done. Needs a backing up state in the api contract.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-27T01:07:33.219Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "files": [
@@ -307,7 +306,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Dashboard, console and servers page show a running backup for admins, also after a reload. Sample data, the backend sends Server.backingUp later."
     },
     {
       "id": "whitelist-page-look-per-server-own-picture-gif",

@@ -1,6 +1,8 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
+import type { PlannedAction } from "../countdown";
 import { isAddress, nameProblem } from "../serverRules";
+import { createCountdowns } from "./sampleCountdown";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
@@ -74,6 +76,7 @@ function samples(now: number): Server[] {
       backups: nightly(now, 7, 2.4),
       backingUp: false,
       map: mapOf("survival"),
+      countdown: null,
     },
     {
       id: "creative",
@@ -97,6 +100,7 @@ function samples(now: number): Server[] {
       backups: nightly(now, 2, 0.8),
       backingUp: false,
       map: null,
+      countdown: null,
     },
     {
       id: "modded",
@@ -120,6 +124,7 @@ function samples(now: number): Server[] {
       backups: [],
       backingUp: false,
       map: null,
+      countdown: null,
     },
   ];
 }
@@ -284,6 +289,10 @@ export function createSample(changed = () => {}) {
   };
   const change = (id: string, patch: Partial<Server>) => {
     const server = { ...get(id), ...patch };
+    if (server.state !== "online" && server.countdown) {
+      countdowns.end(id);
+      server.countdown = null;
+    }
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
   };
@@ -379,6 +388,17 @@ export function createSample(changed = () => {}) {
     return done;
   };
 
+  const restart = async (id: string) => {
+    await stop(id);
+    await start(id);
+  };
+
+  const countdowns = createCountdowns({
+    set: (id, countdown) => change(id, { countdown }),
+    say: (id, text) => log(id, line(`[Server] ${text}`)),
+    run: (id, action) => ({ restart, stop, backup: backUp })[action](id),
+  });
+
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
     if (!online.some((p) => p.name === player)) return;
@@ -447,6 +467,7 @@ export function createSample(changed = () => {}) {
       backups: [],
       backingUp: false,
       map: null,
+      countdown: null,
     };
     servers = [...servers, server];
     send({ type: "server", server });
@@ -456,7 +477,10 @@ export function createSample(changed = () => {}) {
     const gone = servers;
     servers = [];
     logs.clear();
-    for (const { id } of gone) send({ type: "removed", serverId: id });
+    for (const { id } of gone) {
+      countdowns.forget(id);
+      send({ type: "removed", serverId: id });
+    }
   };
 
   const readSession = (): Session => {
@@ -562,6 +586,7 @@ export function createSample(changed = () => {}) {
       if ((state !== "offline" && state !== "crashed") || writing.has(id)) throw new Error(`${name} is not stopped`);
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
+      countdowns.forget(id);
       send({ type: "removed", serverId: id });
     },
     async start(id) {
@@ -574,8 +599,23 @@ export function createSample(changed = () => {}) {
     },
     async restart(id) {
       need("manage", id);
-      await stop(id);
-      await start(id);
+      await restart(id);
+    },
+    async plan(id, action, inSeconds, message) {
+      need("manage", id);
+      countdowns.plan(get(id), action, inSeconds, message);
+    },
+    async cancelPlan(id) {
+      need("manage", id);
+      countdowns.cancel(get(id));
+    },
+    async announce(id) {
+      need("manage", id);
+      return countdowns.announce(get(id).id);
+    },
+    async saveAnnounce(id, values) {
+      need("manage", id);
+      countdowns.saveAnnounce(get(id).id, values);
     },
     async setRestartAfterCrash(id, on) {
       need("manage", id);
@@ -688,8 +728,13 @@ export function createSample(changed = () => {}) {
     backUp,
     addServer,
     removeServers,
+    plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message),
+    cancelPlan: (id: string) => countdowns.cancel(get(id)),
     /** Nobody hears from this sample again. */
-    end: () => streams.clear(),
+    end() {
+      streams.clear();
+      servers.forEach(({ id }) => countdowns.end(id));
+    },
   };
   // A production build drops them.
   return { api, hands: import.meta.env.DEV ? hands : (null as never) };

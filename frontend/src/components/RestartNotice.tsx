@@ -13,7 +13,7 @@ export default function RestartNotice({ server }: { server: Server }) {
     <Alert
       open={server.restartNeeded && (running || server.state === "starting")}
       action={
-        <Button size="sm" tone="secondary" disabled={!running} onClick={() => void restart(server)}>
+        <Button size="sm" tone="secondary" disabled={!running} onClick={() => restart(server)}>
           {t("power.restart")}
         </Button>
       }

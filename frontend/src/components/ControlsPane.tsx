@@ -10,6 +10,7 @@ import Button, { Switch } from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
 import Meter from "./beyond/primitives/meter";
 import CopyText from "./beyond/text/copyText";
+import CountdownNote from "./CountdownNote";
 import PowerSwitch from "./PowerSwitch";
 import RestartNotice from "./RestartNotice";
 import StateText from "./StateText";
@@ -28,16 +29,18 @@ export default function ControlsPane({ server }: { server: Server }) {
       <div className="controls__power">
         {manage && <PowerSwitch server={server} className="power--big" />}
         <div>
-          <h1>{name}</h1>
+          <h1 tabIndex={-1}>{name}</h1>
           <p className="meta">
             <StateText server={server} />
           </p>
         </div>
-        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => void restart(server)} />}
+        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => restart(server)} />}
       </div>
       <span role="status" className="sr-only">
-        {t(`overview.${state}`, { name })}
+        {server.countdown ? t(`countdown.running.${server.countdown.action}`, { name }) : t(`overview.${state}`, { name })}
       </span>
+
+      {server.countdown && <CountdownNote key={server.countdown.until} server={server} countdown={server.countdown} />}
 
       {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t(manage ? "overview.staysDown" : "overview.staysDownWait", { name })}</Alert>}
 

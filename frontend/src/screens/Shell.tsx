@@ -12,6 +12,7 @@ import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
 import ServerTile from "../components/ServerTile";
+import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
 import { signOut, useCan, useServer, useStore } from "../store";
 
@@ -149,6 +150,7 @@ export default function Shell() {
       }
     >
       <Outlet />
+      <WhenDialog />
     </AppShell>
   );
 }
