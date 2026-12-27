@@ -414,6 +414,15 @@ export function createSample(changed = () => {}) {
   const realName = (name: unknown) => {
     if (!isPlayerName(name)) throw new Error("Not a player name");
   };
+  const realAccount = (name: string, password: string) => {
+    if (!isUserName(name)) throw new Error("Not an account name");
+    if (!isPassword(password)) throw new Error("The password is too short");
+  };
+  const realServer = (values: NewServer, others: Server[]) => {
+    const wrong = (["name", "type", "version", "memory"] as const).find((key) => !CHECKS[key](values[key]));
+    if (wrong) throw new Error(`${wrong} is not valid`);
+    if (nameProblem(values.name, others)) throw new Error("The name is empty, too long or taken");
+  };
   const someoneElse = (id: string) => {
     const own = need("manage");
     if (own.id === id) throw new Error("Not your own account");
@@ -650,7 +659,7 @@ export function createSample(changed = () => {}) {
     folders.add(id);
     const server: Server = {
       id,
-      name,
+      name: name.trim(),
       type,
       version,
       address: `${id}.example.org`,
@@ -740,6 +749,8 @@ export function createSample(changed = () => {}) {
       return confirmedFor();
     },
     async signOut() {
+      // It would count as set up.
+      if (savedName() === null) return;
       const account = signedIn();
       saveSession("");
       for (const stream of streams) if (stream.account === account?.id) streams.delete(stream);
@@ -796,6 +807,8 @@ export function createSample(changed = () => {}) {
       await wait(600);
       needSetup();
       const token = values.discordToken;
+      realAccount(values.user, values.password);
+      realServer(values.server, []);
       if (token && !isBotToken(token)) throw new Error("Not a bot token");
       // The dev tools open the setup with servers there.
       removeServers();
@@ -834,7 +847,7 @@ export function createSample(changed = () => {}) {
     async addAccount({ name, password, admin, servers: roles }) {
       await wait(400);
       const by = need("manage");
-      if (!isUserName(name) || !isPassword(password)) throw new Error("Name or password is too short");
+      realAccount(name, password);
       if (named(name)) throw new Error(`${name} exists already`);
       if (admin) needPassword();
       accounts = [...accounts, { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles) }];
@@ -916,7 +929,7 @@ export function createSample(changed = () => {}) {
       need("manage");
       await wait(600);
       const by = need("manage");
-      if (nameProblem(values.name, servers)) throw new Error("The name is empty, too long or taken");
+      realServer(values, servers);
       activity.add(by, { kind: "serverAdded" }, get(addServer(values)));
     },
     async removeServer(id) {

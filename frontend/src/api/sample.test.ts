@@ -85,7 +85,7 @@ test("the setup leaves one stopped server, and works once", async () => {
   api.start("creative").catch(() => {});
   hands.saveSession(null);
   hands.setup.send(SAMPLE_SETUP_CODE);
-  const values = { user: "admin", password: "", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
+  const values = { user: "admin", password: "long enough", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
   const done = api.finishSetup(values);
   await vi.advanceTimersByTimeAsync(10_000);
   await done;
@@ -98,7 +98,7 @@ test("a session that started in the meantime beats a setup and a sign in", async
   const { api, hands } = createSample();
   hands.saveSession(null);
   hands.setup.send(SAMPLE_SETUP_CODE);
-  const setupDone = api.finishSetup({ user: "owner", password: "", discordToken: "", server: { name: "New", type: "Fabric", version: "26.4.1", memory: 2 } }).catch((error: Error) => error.message);
+  const setupDone = api.finishSetup({ user: "owner", password: "long enough", discordToken: "", server: { name: "New", type: "Fabric", version: "26.4.1", memory: 2 } }).catch((error: Error) => error.message);
   hands.saveSession("admin");
   await vi.advanceTimersByTimeAsync(5000);
   expect(await setupDone).toBe("Already set up");

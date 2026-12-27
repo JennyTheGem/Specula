@@ -328,7 +328,7 @@
     "failed": "Die Einrichtung wurde nicht gespeichert. Versuch es noch einmal.",
     "account": "Dein Konto",
     "accountHint": "Das ist der Owner, sein Konto kann kein Admin ändern. Weitere Leute kannst du später hinzufügen.",
-    "nameError": "Mindestens 3 Zeichen",
+    "nameError": "3 bis 32 Zeichen: a bis z, Zahlen, . - _",
     "passwordHint": "Mindestens 10 Zeichen",
     "passwordError": "Mindestens 10 Zeichen",
     "strength": "Passwortstärke",
@@ -1106,7 +1106,7 @@
     "noMatch": "Nichts passt zu diesen Filtern",
     "clear": "Filter zurücksetzen",
     "unknown": "Unbekannter Name",
-    "schedule": "Zeitplan",
+    "schedule": "Nach Zeitplan",
     "server": "Von selbst",
     "part": {
       "role": "Rolle",

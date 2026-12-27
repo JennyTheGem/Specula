@@ -18,5 +18,6 @@ export function can(account: Account | null | undefined, serverId: string | unde
   return role !== null && (RIGHTS.get(role)?.includes(right) ?? false);
 }
 
-export const isUserName = (name: string) => name.trim().length >= 3;
-export const isPassword = (password: string) => password.length >= 10;
+/** Plain letters only, so no name looks like another one. */
+export const isUserName = (name: unknown) => typeof name === "string" && /^[\w.-]{3,32}$/.test(name);
+export const isPassword = (password: unknown) => typeof password === "string" && password.length >= 10;

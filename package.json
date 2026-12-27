@@ -1,6 +1,6 @@
 {
   "name": "specula",
-  "version": "0.16.6",
+  "version": "0.16.7",
   "private": true,
   "description": "Self-hosted, Discord-integrated dashboard to run Minecraft servers",
   "author": "Uplift Beyond",

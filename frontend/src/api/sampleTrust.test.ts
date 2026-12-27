@@ -1,12 +1,17 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { isUserName } from "../access";
+import de from "../i18n/de.json";
+import en from "../i18n/en.json";
 import { isBotToken } from "./discord";
 import { createSample } from "./sample";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { ServerEvent } from "./types";
 
 const FAKES = ["@a", "@a[gamemode=survival]", "Foo Bar\n[Server] fake", "", "ab", "x".repeat(100_000), "https://example.org/join/T0KEN", ["Mossfox"], null];
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
 beforeEach(() => as("mira"));
+afterEach(() => vi.useRealTimers());
 
 test("only a real player name gets banned, on the whitelist or into a request", async () => {
   const { api, hands } = createSample();
@@ -71,4 +76,67 @@ test("a link stops working once /whitelist is off for its server", async () => {
   expect(await api.invite("demo")).toEqual({ status: "expired" });
   expect(await api.requestJoin("demo", "Wandervogel", "")).toBe("expired");
   expect(hands.servers()[0].requests).toHaveLength(2);
+});
+
+const SERVER = { name: "New", type: "Fabric" as const, version: "26.4.1", memory: 2 };
+const BAD_SERVERS = [
+  { type: "CUSTOM" },
+  { type: ["Fabric"] },
+  { version: "26.4.1\nOPS=me" },
+  { version: "0" },
+  { memory: "2G -Xmx9G" },
+  { memory: -5 },
+  { memory: 1.5 },
+  { memory: 99_999 },
+  { name: " " },
+  { name: "x".repeat(33) },
+  { name: "a\nb" },
+  { name: ["New"] },
+] as unknown as Partial<typeof SERVER>[];
+const NOT_NAMES = [" admin", "admin ", "admin\u200b", "\u0430dmin", "admin\n", "\u200fadmin", "  ", "ab", "x".repeat(33), ["owner"], null] as string[];
+/** Which of them the api took. */
+const taken = async <T>(values: T[], send: (value: T) => Promise<unknown>) => {
+  const answers = await Promise.allSettled(values.map(send));
+  return values.filter((_, i) => answers[i].status === "fulfilled");
+};
+
+test("a new server takes only what the form offers", async () => {
+  as("admin");
+  const { api, hands } = createSample();
+  expect(await taken(BAD_SERVERS, (bad) => api.addServer({ ...SERVER, name: `New ${BAD_SERVERS.indexOf(bad)}`, ...bad }))).toEqual([]);
+  expect(hands.servers()).toHaveLength(3);
+  await api.addServer({ ...SERVER, name: " New " });
+  expect(hands.servers()[3].name).toBe("New");
+});
+
+test("the setup checks everything before it changes anything", async () => {
+  const good = { user: "owner", password: "long enough", discordToken: "", server: SERVER };
+  const bad = [...BAD_SERVERS.map((some) => ({ server: { ...SERVER, ...some } })), ...NOT_NAMES.map((user) => ({ user })), { password: "1" }, { password: Array(10).fill("1") as unknown as string }];
+  vi.useFakeTimers();
+  const finish = async (values: typeof good) => {
+    localStorage.clear();
+    const { api, hands } = createSample();
+    hands.setup.send(SAMPLE_SETUP_CODE);
+    const done = api.finishSetup(values).then((now) => now.status, () => "refused");
+    await vi.advanceTimersByTimeAsync(1000);
+    return [await done, hands.servers().length];
+  };
+  const went = [];
+  for (const some of bad) {
+    const [status, servers] = await finish({ ...good, ...some });
+    if (status !== "refused" || servers !== 3) went.push(some);
+  }
+  expect(went).toEqual([]);
+  expect(await finish(good)).toEqual(["signedIn", 1]);
+});
+
+test("no account name looks like another one", async () => {
+  as("admin");
+  const { api } = createSample();
+  const add = (name: string) => api.addAccount({ name, password: "long enough", admin: false, servers: {} });
+  expect(await taken(NOT_NAMES, add)).toEqual([]);
+  await add("Nils.b-2_x");
+  expect((await api.accounts()).map(({ name }) => name)).toEqual(["owner", "mira", "jonas", "admin", "Nils.b-2_x"]);
+  // In the log these stand where a name does.
+  expect([en, de].flatMap(({ activity: { schedule, server, unknown } }) => [schedule, server, unknown]).filter(isUserName)).toEqual([]);
 });

@@ -12,7 +12,7 @@ export function differing<T extends object>(values: Partial<T>, from: T) {
 /** The text that says what is wrong with a server's name. */
 export function nameProblem(name: string, others: Pick<Server, "name">[]) {
   const wanted = name.trim().toLowerCase();
-  if (!wanted || wanted.length > 32) return "setup.serverNameError";
+  if (!wanted || wanted.length > 32 || /\p{Cc}/u.test(wanted)) return "setup.serverNameError";
   return others.some((s) => s.name.toLowerCase() === wanted) ? "servers.nameTaken" : undefined;
 }
 

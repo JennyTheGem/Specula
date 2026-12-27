@@ -19,6 +19,7 @@ test("without the code there is no setup and no way around it", async () => {
   expect(await settle(api.setupInfo())).toContain("code is missing");
   expect(await settle(api.finishSetup(VALUES))).toContain("code is missing");
   expect(await settle(api.signIn("admin", "long enough"))).toBeNull();
+  await api.signOut();
   expect(await api.session()).toEqual({ status: "setup" });
 });
 

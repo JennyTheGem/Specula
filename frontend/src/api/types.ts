@@ -188,7 +188,7 @@ export type Api = {
   /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
   accounts(): Promise<Account[]>;
-  /** The name is unique, ignoring case, and stays. Asks for a new admin. */
+  /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Asks for a new admin. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
   /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;

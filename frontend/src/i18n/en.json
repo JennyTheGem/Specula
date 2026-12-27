@@ -328,7 +328,7 @@
     "failed": "Could not save the setup. Try again.",
     "account": "Your account",
     "accountHint": "This is the owner, whose account no admin can change. You can add more people later.",
-    "nameError": "Use at least 3 characters",
+    "nameError": "3 to 32 characters: a to z, numbers, . - _",
     "passwordHint": "At least 10 characters",
     "passwordError": "Use at least 10 characters",
     "strength": "Password strength",
@@ -1106,7 +1106,7 @@
     "noMatch": "Nothing matches these filters",
     "clear": "Clear filters",
     "unknown": "Unknown name",
-    "schedule": "Schedule",
+    "schedule": "By schedule",
     "server": "By itself",
     "part": {
       "role": "role",

@@ -37,7 +37,7 @@ function Steps({ info }: { info: SetupInfo }) {
     return ok || t("setup.fix");
   };
 
-  const userOk = isUserName(user);
+  const userOk = isUserName(user.trim());
   const passwordOk = isPassword(password);
   const tokenOk = isBotToken(token.trim());
   const serverOk = server.name.trim() !== "";

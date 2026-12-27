@@ -113,7 +113,7 @@ test("a server that is removed and a new setup leave no page and no file", async
   expect(revoked).toEqual([background.url]);
   hands.saveSession(null);
   hands.setup.send(SAMPLE_SETUP_CODE);
-  await settle(api.finishSetup({ user: "admin", password: "", discordToken: "", server: { name: "Survival", type: "Fabric", version: "26.4.1", memory: 2 } }));
+  await settle(api.finishSetup({ user: "admin", password: "long enough", discordToken: "", server: { name: "Survival", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(hands.servers()[0].id).toBe("survival");
   expect(await api.status("survival")).toBeNull();
   expect(await api.settings("survival")).toMatchObject({ status: DEFAULT_STATUS_PAGE, map: DEFAULT_MAP_PAGE });
