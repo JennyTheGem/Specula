@@ -115,9 +115,12 @@ export function connect() {
     if (event.type !== "ready") return;
     const all = early;
     early = null;
+    const { waiting } = useStore.getState();
     // What changed meanwhile was not told.
     useStore.setState((s) => ({ ...EMPTY, loaded: true, settingsChanged: s.settingsChanged + 1, sessionsChanged: s.sessionsChanged + 1, activityChanged: s.activityChanged + 1, discordChanged: s.discordChanged + 1 }));
     all.forEach(applyEvent);
+    // Once every server is back, or theirs would count as gone.
+    waiting.forEach(layOver);
   });
 }
 

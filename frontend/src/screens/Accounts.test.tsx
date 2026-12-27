@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
 import { api, dev } from "../api";
 import i18n from "../i18n";
-import { useStore } from "../store";
+import { startSession, useStore } from "../store";
 import { askPassword } from "../sure";
 
 const as = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", JSON.stringify({ name, admin: true, typedAt }));
@@ -249,4 +249,20 @@ test("the list can be loaded again, and the button of a removal runs until it is
   await act(async () => fail());
   await screen.findByText("mira was not removed");
   expect(button().getAttribute("aria-busy")).not.toBe("true");
+});
+
+test("nobody else hears of a hand over that ends after its owner signed out", async () => {
+  as("owner");
+  await open();
+  let done!: () => void;
+  vi.spyOn(api, "handOver").mockImplementation(() => new Promise((resolve) => (done = () => resolve(600_000))));
+  fireEvent.click(screen.getByRole("button", { name: "Make admin the owner" }));
+  const dialog = within(await screen.findByRole("alertdialog", { name: "Make admin the owner?" }));
+  fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  await vi.waitFor(() => expect(done).toBeTruthy());
+  const said = screen.queryAllByText("admin is the owner now").length;
+  act(() => startSession({ status: "signedOut" }));
+  await act(async () => done());
+  expect(screen.queryAllByText("admin is the owner now")).toHaveLength(said);
 });

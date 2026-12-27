@@ -266,3 +266,12 @@ test("the old addresses are gone", async () => {
   const settings = open("/servers/survival/settings/discord");
   await vi.waitFor(() => expect(settings.path()).toBe("/servers/survival/settings"));
 });
+
+test("nothing else can be pressed while a new token from another page is still being saved", async () => {
+  open();
+  await screen.findByText(/^Set on/);
+  act(() => useStore.setState({ running: { "discord/token": { act: "save", late: false } } }));
+  for (const name of ["Replace token", "Remove token"]) expect(button(name).hasAttribute("disabled"), name).toBe(true);
+  act(() => useStore.setState({ running: {} }));
+  expect(button("Remove token").hasAttribute("disabled")).toBe(false);
+});

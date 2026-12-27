@@ -90,7 +90,9 @@ export async function instant(serverId: string, change: Instant, from?: Element 
     }
   };
   const worked = await attempt(work, { done: () => (faster ? undefined : done), failed, undo, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
-  if (worked) setTimeout(() => takeOff(id), TOLD);
+  // Without live data nothing tells about it, so it stays until there is some again.
+  const told = () => (useStore.getState().lost ? void setTimeout(told, TOLD) : takeOff(id));
+  if (worked) setTimeout(told, TOLD);
   else takeOff(id);
   return worked && !faster;
 }

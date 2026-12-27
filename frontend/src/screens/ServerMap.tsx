@@ -10,7 +10,7 @@ function View({ server: { name, map } }: { server: Server }) {
   useTitle(t("map.title"), name);
   return (
     <div className="board board--one fullMap">
-      <h1 className="sr-only">{t("map.title")}</h1>
+      <h1 tabIndex={-1} className="sr-only">{t("map.title")}</h1>
       <FullMap name={name} map={map} />
     </div>
   );

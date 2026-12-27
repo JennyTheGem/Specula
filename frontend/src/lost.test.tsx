@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { instant } from "./actions";
 import App from "./App";
 import { api, dev, type ServerEvent } from "./api";
 import i18n from "./i18n";
-import { useStore } from "./store";
+import { reconnect, useStore } from "./store";
 
 const LINE = "No live data right now. What you see can be old.";
 let sends: ((event: ServerEvent) => void)[];
@@ -34,6 +35,15 @@ async function open(path: string) {
   await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
 }
 const again = () => screen.getByRole("button", { name: "Try again" });
+
+// First: the fake clock below stops the animation frames for good.
+test("on the map the focus goes to its title when the line leaves", async () => {
+  await open("/servers/survival/map");
+  act(() => sends[0]({ type: "lost" }));
+  again().focus();
+  act(() => useStore.setState({ lost: false }));
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "World map", level: 1 })));
+});
 
 test("one line says that no live data comes, on any page, and what was typed is still there after it connected again", async () => {
   await open("/servers/survival/settings");
@@ -82,4 +92,30 @@ test("another account never sees what the last one had", async () => {
   expect(sends).toHaveLength(2);
   expect(useStore.getState().servers).toEqual([]);
   expect(useStore.getState().loaded).toBe(false);
+});
+
+test("what still waits stays over a new connection, and what was answered stays until there is live data", async () => {
+  await open("/servers/survival");
+  const shown = () => useStore.getState().servers.find(({ id }) => id === "survival")!;
+  const { real } = useStore.getState();
+  const resend = (to: number) => act(() => [...real.map((server) => ({ type: "server", server }) as const), { type: "ready" } as const].forEach((event) => sends[to](event)));
+  vi.useFakeTimers();
+  let answer!: () => void;
+  const rename = (name: string, send: () => Promise<void>) => instant("survival", { key: name, apply: (server) => (server.name === name ? null : { name }), send, failed: "no" });
+  act(() => sends[0]({ type: "lost" }));
+  act(() => void rename("First", () => new Promise((resolve) => (answer = resolve))));
+  act(() => reconnect());
+  resend(1);
+  expect(shown().name).toBe("First");
+  await act(async () => answer());
+  act(() => sends[1]({ type: "lost" }));
+  await act(() => rename("Second", async () => {}));
+  await act(() => vi.advanceTimersByTimeAsync(12_000));
+  expect(shown().name).toBe("Second");
+  act(() => reconnect());
+  resend(2);
+  // The backend never told about it: then it is not so.
+  await act(() => vi.advanceTimersByTimeAsync(6000));
+  expect(shown().name).toBe("Survival");
+  expect(useStore.getState().waiting).toEqual([]);
 });

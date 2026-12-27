@@ -16,7 +16,7 @@ import ListRow from "../components/beyond/primitives/listRow";
 import { toast } from "../components/beyond/primitives/toast";
 import Failed from "../components/Failed";
 import Loading, { LoadingRows } from "../components/Loading";
-import { reconnect, useAccount, useRunning, useStore } from "../store";
+import { accountId, reconnect, useAccount, useRunning, useStore } from "../store";
 import { askPassword, askSure } from "../sure";
 
 const keyOf = (id: string) => `accounts/${id}`;
@@ -116,8 +116,9 @@ export default function Accounts() {
       failed: t("accounts.handOverFailed", { name }),
       // Says so in here: the question may be gone by then, after the back button.
       send: async (password) => {
+        const from = accountId();
         const left = await api.handOver(id, password).finally(() => void load());
-        if (left !== null) toast.success(t("accounts.handedOver", { name }));
+        if (left !== null && accountId() === from) toast.success(t("accounts.handedOver", { name }));
         return left;
       },
     });

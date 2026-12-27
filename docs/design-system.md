@@ -179,7 +179,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Feedback.** What can be taken back shows at once, the toast comes with the answer. When it fails the row is back in its place and the toast has Try again. Everything else shows that it runs on the button that was pressed, on every row that has it. A row without that button gets the spinner over its face, after 150 ms. The power switch moves once the server really changed. A question closes and its button shows what runs, a form stays open with a loading button, so nothing typed is lost. The second click of a double click does nothing where something leaves or changes at once under the pointer: the lists and the buttons on a player's page. A mistake in a field says so under it.
 
-**Loading** (`Loading.tsx`). Skeletons in the page's own classes and sizes, with the titles that are known already, so nothing jumps. Where not even the frame of the page is known, a spinner in the middle. **Failed** (`Failed.tsx`) is one line and Try again, in the place of the content.
+**Loading** (`Loading.tsx`). Skeletons in the page's own classes and sizes, with the titles that are known already, so nothing jumps. Where not even the frame of the page is known, a spinner in the middle. **Failed** (`Failed.tsx`) is one line and Try again, in the place of the content. Live data that is gone is the same line above the page, which stays as it was.
 
 **Motion.** BeyondUI's springs and icon animations only. No entrance effects. All of it respects reduced motion.
 

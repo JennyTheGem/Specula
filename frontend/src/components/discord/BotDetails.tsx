@@ -17,7 +17,9 @@ import TokenForm, { TOKEN } from "./TokenForm";
 export default function BotDetails({ bot: { tokenSetAt, state, name, applicationId } }: { bot: DiscordBot }) {
   const { t, i18n } = useTranslation();
   const [replacing, setReplacing] = useState(false);
-  const removing = useRunning()(TOKEN)?.act === "remove";
+  // Also what was started on another page.
+  const running = useRunning()(TOKEN);
+  const removing = running?.act === "remove";
   const replace = useRef<HTMLButtonElement>(null);
   const when = new Date(tokenSetAt).toLocaleString(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
 
@@ -61,10 +63,10 @@ export default function BotDetails({ bot: { tokenSetAt, state, name, application
             <p className="meta">{t("discord.tokenSet", { when })}</p>
           </div>
           <div className="tokenForm__actions">
-            <Button ref={replace} tone="secondary" disabled={removing} onClick={() => setReplacing(true)}>
+            <Button ref={replace} tone="secondary" disabled={running !== undefined} onClick={() => setReplacing(true)}>
               {t("discord.replace")}
             </Button>
-            <Button tone="secondary" icon={<DrawnIcon icon={trash} />} status={removing ? "loading" : "idle"} onClick={() => void remove()}>
+            <Button tone="secondary" icon={<DrawnIcon icon={trash} />} disabled={running !== undefined && !removing} status={removing ? "loading" : "idle"} onClick={() => void remove()}>
               {t("discord.remove")}
             </Button>
           </div>
