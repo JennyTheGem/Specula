@@ -72,7 +72,8 @@ test("after five wrong codes a wait counts down, and nothing is sent until it is
   const { now } = performance;
   vi.spyOn(performance, "now").mockImplementation(() => now.call(performance) + 60_000);
   await vi.waitFor(() => expect(screen.queryByRole("timer")).toBeNull());
-  expect(screen.queryByText("You can try again now")).not.toBeNull();
+  // It is said a moment after the timer is gone.
+  await screen.findByText("You can try again now");
   await send(field, sampleSetupCode!);
   expect(sent).toHaveBeenCalledOnce();
 });
