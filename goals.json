@@ -385,7 +385,7 @@
       "id": "optional-two-factor-sign-in",
       "section": 1,
       "title": "Two-factor sign in, optional or required by an admin",
-      "body": "Asked for by the owner on 2026-12-27, for later. Each account can turn it on for itself with an authenticator app (TOTP): scan a QR code, confirm with one code, get one-time recovery codes. Sign in then asks for the code after the password. Off by default. Turning it off needs the password and a code. An admin can reset it for someone who lost their phone, and the password reset script on the server can reset it for the last admin. Backend: secret encrypted at rest like the RCON passwords, recovery codes stored hashed, each code works once, attempts limited. The QR code is drawn in Specula, nothing is sent to another service. Admins can require it: for single accounts on the accounts page, or for everyone. Whoever has to and has not set it up yet is led through the setup right after the password and gets nowhere else before it is done, checked by the backend on every call, not only by the pages. A required one cannot be turned off by that person. The accounts page shows who has it on. Requiring it for everyone includes the admin who turns it on, so they set up their own first.",
+      "body": "Asked for by the owner on 2026-12-27, for later. Each account can turn it on for itself with an authenticator app (TOTP): scan a QR code, confirm with one code, get one-time recovery codes. Sign in then asks for the code after the password. Off by default. Turning it off needs the password and a code. An admin can reset it for someone who lost their phone, but never for the owner, that takes the script on the server, and the password reset script on the server can reset it for the last admin. Backend: secret encrypted at rest like the RCON passwords, recovery codes stored hashed, each code works once, attempts limited. The QR code is drawn in Specula, nothing is sent to another service. Admins can require it: for single accounts on the accounts page, or for everyone. Whoever has to and has not set it up yet is led through the setup right after the password and gets nowhere else before it is done, checked by the backend on every call, not only by the pages. A required one cannot be turned off by that person. The accounts page shows who has it on. Requiring it for everyone includes the admin who turns it on, so they set up their own first.",
       "phase": "later",
       "status": "planned",
       "size": "M",
@@ -422,7 +422,7 @@
       "id": "protection-against-password-guessing",
       "section": 1,
       "title": "Protection against password guessing",
-      "body": "Sign in gets slower after wrong tries, per account and per address, without locking a real person out for good. Unknown name and wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula, nothing is sent out.",
+      "body": "Sign in gets slower after wrong tries, per account and per address, without locking a real person out for good. Unknown name and wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula, nothing is sent out. The delay per account has a small upper limit, or strangers who know the owner's name could keep the owner out. Wrong passwords in the question inside a session count apart from the sign in.",
       "phase": "next",
       "status": "planned",
       "size": "S",
@@ -753,11 +753,11 @@
       "title": "An owner no admin can touch",
       "body": "Decided 2026-12-27: the account from the setup is the owner. Exactly one, everything an admin can do. Admins cannot change its role, set its password or remove it. Only the owner hands ownership to another admin, with the password.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T16:57:48.512Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Owner is a role of its own above admin: nobody else can change or remove that account, only a hand over with the password moves it. Sample accounts are called owner and admin."
     },
     {
       "id": "specula-runs-on-linux-and-windows",
@@ -864,6 +864,20 @@
       "size": "S",
       "related": [
         "specula:the-map-keeps-the-nav"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "the-new-owner-has-a-password-only-they-know",
+      "section": 1,
+      "title": "The new owner has a password only they know",
+      "body": "From the security review of the owner role on 2026-12-27: an admin who created another admin or set their password knows that password. If the owner hands over to that account, that admin can sign in as the owner. Fix: an account remembers whether its password was last set by someone else, and a hand over is refused until the person chose an own one, with a text that says so. Needs a decision.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "related": [
+        "specula:an-owner-no-admin-can-touch"
       ],
       "created": "2026-12-27",
       "updated": "2026-12-27"
