@@ -1,6 +1,7 @@
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
+import { StartError } from "./config.ts";
 
 export type Db = Database.Database;
 
@@ -63,6 +64,13 @@ const migrations = [
   ) STRICT;
   CREATE INDEX knownBrowsersByAccount ON knownBrowsers (account);
   `,
+  // Everything that secretBox.ts locks is in here and nowhere else, so that cli/forget-secrets.ts finds it all.
+  `
+  CREATE TABLE secrets (
+    purpose TEXT NOT NULL PRIMARY KEY,
+    sealed BLOB NOT NULL
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
@@ -74,14 +82,32 @@ function lockFile(file: string) {
 
 export function openDb(file: string): Db {
   if (file !== ":memory:") lockFile(file);
-  const db = new Database(file);
-  try {
-    db.pragma("journal_mode = WAL");
-    db.pragma("foreign_keys = ON");
-    // A power cut must not bring back an ended session, and a deleted hash must not stay in the file.
-    db.pragma("synchronous = FULL");
-    db.pragma("secure_delete = ON");
+  return ready(new Database(file), (db) => {
+    configure(db);
     migrate(db, migrations);
+  });
+}
+
+/** For commands on the machine: opens a database that is there and at exactly this version. It never creates or migrates one. */
+export function openExisting(file: string): Db {
+  if (!existsSync(file)) throw new StartError(`There is no database at ${file}.`);
+  return ready(new Database(file, { fileMustExist: true }), (db) => {
+    if (db.pragma("user_version", { simple: true }) !== migrations.length) throw new StartError("The database was made by another version of Specula. Start this version once, then try again.");
+    configure(db);
+  });
+}
+
+function configure(db: Db) {
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  // A power cut must not bring back an ended session, and a deleted hash must not stay in the file.
+  db.pragma("synchronous = FULL");
+  db.pragma("secure_delete = ON");
+}
+
+function ready(db: Db, work: (db: Db) => void) {
+  try {
+    work(db);
   } catch (error) {
     db.close();
     throw error;

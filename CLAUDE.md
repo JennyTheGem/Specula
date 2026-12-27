@@ -54,7 +54,7 @@ npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
 
 Backend and bot run as TypeScript directly in Node (22.18+), so no enums or other syntax that needs compiling, and imports end in `.ts`. Their `build` is only the type check.
 
-`npm run dev` adds a `SECRET_KEY` to `.env` when it has none (`npm run make-key`).
+`npm run dev` adds a `SECRET_KEY` to `.env` when it has none (`npm run make-key`). With a lost key `npm run forget-secrets` deletes what it locked and takes the new one.
 
 Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
 

@@ -1,5 +1,6 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { StartError } from "./config.ts";
 import type { Db } from "./db.ts";
-import { notBuilt } from "./notBuilt.ts";
 
 /** Locks what is stored encrypted. The purpose, such as "botToken", is part of the lock: what was sealed for one does not open for another. */
 export type SecretBox = {
@@ -8,7 +9,56 @@ export type SecretBox = {
   open(sealed: Buffer, purpose: string): string;
 };
 
+const NONCE = 12;
+const TAG = 16;
+
+/** The 32 bytes of a key, or a StartError with this advice behind it. */
+export function keyFrom(typed: string, advice: string) {
+  const key = Buffer.from(typed, "base64");
+  // Node reads broken base64 too, so it has to give the same text again.
+  if (key.length === 32 && key.toString("base64") === typed) return key;
+  throw new StartError(`SECRET_KEY is ${typed ? "not 32 bytes in base64" : "missing"}: ${advice}`);
+}
+
+/** Nonce, tag, then the locked text. */
+export function createSecretBox(key: Buffer): SecretBox {
+  return {
+    seal(text, purpose) {
+      const nonce = randomBytes(NONCE);
+      const cipher = createCipheriv("aes-256-gcm", key, nonce).setAAD(Buffer.from(purpose));
+      const locked = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+      return Buffer.concat([nonce, cipher.getAuthTag(), locked]);
+    },
+    open(sealed, purpose) {
+      const decipher = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, NONCE), { authTagLength: TAG }).setAAD(Buffer.from(purpose));
+      decipher.setAuthTag(sealed.subarray(NONCE, NONCE + TAG));
+      return Buffer.concat([decipher.update(sealed.subarray(NONCE + TAG)), decipher.final()]).toString("utf8");
+    },
+  };
+}
+
+/** A known text that shows a wrong key, also when nothing else is stored. */
+const CHECK = "check";
+/** Whether this key locked the database. Null: none has yet. */
+export function fits(db: Db, box: SecretBox) {
+  const sealed = db.prepare<[string], Buffer>("SELECT sealed FROM secrets WHERE purpose = ?").pluck().get(CHECK);
+  if (!sealed) return null;
+  try {
+    box.open(sealed, CHECK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const lockWith = (db: Db, box: SecretBox) => void db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?)").run(CHECK, box.seal("specula", CHECK));
+
+const WAYS_OUT = 'put the old .env back, or run "npm run make-key" when it has none and then "npm run forget-secrets" to go on without the stored tokens.';
+
 /** Checks the key against the database. Throws a StartError when it is missing or wrong. */
-export function openSecretBox(_db: Db, _key: string): SecretBox {
-  return { seal: notBuilt, open: notBuilt };
+export function openSecretBox(db: Db, typed: string): SecretBox {
+  const box = createSecretBox(keyFrom(typed, WAYS_OUT));
+  const fit = fits(db, box);
+  if (fit === false) throw new StartError(`SECRET_KEY is not the one this database was locked with: ${WAYS_OUT}`);
+  if (fit === null) lockWith(db, box);
+  return box;
 }

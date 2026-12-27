@@ -1,6 +1,6 @@
 {
   "name": "specula",
-  "version": "0.16.32",
+  "version": "0.16.33",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/JennyTheGem/Specula",
   "private": true,
@@ -22,6 +22,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "make-key": "node scripts/make-key.mjs",
+    "forget-secrets": "npm run -s forget-secrets -w @specula/backend",
     "check:public": "node scripts/check-public.mjs",
     "hooks": "node scripts/hooks.mjs",
     "bump": "node scripts/bump.mjs"
