@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
 import { isStopped, removeServer } from "../../actions";
 import type { Server } from "../../api";
+import { useStore } from "../../store";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
 import { trash } from "../beyond/icons/plain";
 import Button from "../beyond/primitives/button";
@@ -12,15 +13,21 @@ export default function RemoveSection({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const why = useId();
-  const { name, backingUp } = server;
+  const { id, name, backingUp } = server;
   const stopped = isStopped(server);
   const removable = stopped && !backingUp;
 
+  // Gone from the page while the server is still there: someone went elsewhere.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = useStore.getState().servers.some((s) => s.id === id);
+    };
+  }, [id]);
+
   const remove = async (from: Element) => {
-    if (!(await removeServer(from, server))) return;
-    await navigate("/servers");
-    // After the shell has moved focus to the page.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
+    if ((await removeServer(from, server)) && !left.current) await navigate("/servers", { state: { toTitle: true } });
   };
 
   return (

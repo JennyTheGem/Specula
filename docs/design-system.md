@@ -107,7 +107,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
 
-**Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first, or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
+**Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
 
 **Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
 

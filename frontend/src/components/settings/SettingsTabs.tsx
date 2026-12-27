@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 
@@ -13,9 +13,12 @@ export default function SettingsTabs({ base, current, tabs }: Props) {
   const { t } = useTranslation();
   const nav = useRef<HTMLElement>(null);
   // Only the row scrolls, never the page.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const link = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (link) nav.current!.scrollLeft = link.offsetLeft - (nav.current!.clientWidth - link.offsetWidth) / 2;
+    if (!link) return;
+    nav.current!.scrollLeft = link.offsetLeft - (nav.current!.clientWidth - link.offsetWidth) / 2;
+    // Back and forward can close the tab that has focus. The browser drops it at the next paint.
+    if (document.activeElement?.closest("[hidden]")) link.focus({ preventScroll: true });
   }, [current]);
 
   return (

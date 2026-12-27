@@ -126,6 +126,15 @@ test("one draft and one save for all tabs, and moving between them never asks", 
   expect(tab(/^General/).textContent).toBe("General");
 });
 
+test("going back from a tab that has focus moves it to the open tab", async () => {
+  const { path, back } = await open("creative");
+  fireEvent.click(tab(/^Minecraft/));
+  await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings/minecraft"));
+  pvp().focus();
+  back();
+  await vi.waitFor(() => expect(document.activeElement).toBe(tab(/^General/)));
+});
+
 test("a mistake on another tab opens that tab, marks it and gets focus, each time", async () => {
   const save = vi.spyOn(api, "saveSettings");
   const { name, type, path } = await open("modded");
@@ -138,7 +147,7 @@ test("a mistake on another tab opens that tab, marks it and gets focus, each tim
   fireEvent.click(tab(/^General/));
   await vi.waitFor(() => expect(tab(/^Minecraft/).textContent).toContain("Has an error"));
   type("Modded 9");
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
     press("Save");
     await vi.waitFor(() => expect(document.activeElement).toBe(pack));
     expect(path()).toBe("/servers/modded/settings/minecraft");
@@ -269,6 +278,27 @@ test("removing asks first, ignores what was changed and lands on the servers pag
   const heading = await screen.findByRole("heading", { name: "Servers" });
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
   expect([path(), question(), closing()]).toEqual(["/servers", null, false]);
+});
+
+test("whoever went elsewhere during a slow removal stays there", async () => {
+  let answer = () => {};
+  const real = api.removeServer;
+  vi.spyOn(api, "removeServer").mockImplementation(async (id) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await real(id);
+  });
+  // Adds its own, so the others stay for the next tests.
+  await api.addServer({ name: "Short lived", type: "Fabric", version: "26.4.1", memory: 1 });
+  const { path } = await open("short-lived");
+  press("Remove server");
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove server" }));
+  await vi.waitFor(() => expect(api.removeServer).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("link", { name: "Accounts" }));
+  await vi.waitFor(() => expect(path()).toBe("/accounts"));
+  await act(async () => answer());
+  await screen.findByText("Short lived is removed");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(path()).toBe("/accounts");
 });
 
 test("a running server cannot be removed, and the page says why", async () => {

@@ -21,7 +21,8 @@ const NAV_SERVERS = 5;
 export default function Shell() {
   const { t } = useTranslation();
   const { id } = useParams();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const toTitle = Boolean(state?.toTitle);
   // A phone held sideways has no height for the rail.
   const flat = useMedia("(max-height: 31rem)");
   const navigate = useNavigate();
@@ -41,8 +42,9 @@ export default function Shell() {
   useEffect(() => {
     if (navigation === "POP") return;
     window.scrollTo(0, 0);
-    if (document.activeElement === document.body) document.querySelector<HTMLElement>("main")?.focus();
-  }, [pathname, navigation]);
+    if (toTitle) document.querySelector<HTMLElement>("h1")?.focus();
+    else if (document.activeElement === document.body) document.querySelector<HTMLElement>("main")?.focus();
+  }, [pathname, navigation, toTitle]);
 
   const sidebar = (
     <Sidebar
