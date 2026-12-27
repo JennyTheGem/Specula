@@ -73,8 +73,6 @@
   --glass: color-mix(in srgb, var(--pane) calc(100% - var(--clear) * var(--see-through)), transparent);
   --glass-deep: color-mix(in srgb, var(--pane) calc(100% - var(--clear-deep) * var(--see-through)), transparent);
   --glass-edge: inset 0 1px 0 color-mix(in srgb, var(--color-foreground) 7%, transparent);
-  /* The nav and the bar on top, over the glass. */
-  --chrome: transparent;
 
   --surface-bg: transparent;
   --surface-border: color-mix(in srgb, var(--color-foreground) 12%, transparent);
@@ -110,16 +108,15 @@
 /* Light mode: the same product by day, in Specula's own colours. Every colour BeyondUI's .light sets is set here again
    (look.test.tsx checks it), so none of its values shows. */
 :root.light {
-  --color-background: #dae9e0;
-  --pane: #eff7f2;
+  --color-background: #e5f0eb;
+  --pane: #f4f9f7;
   --clear: 44%;
   --clear-deep: 26%;
-  --chrome: oklch(from var(--color-accent-solid) 0.78 min(calc(c * 0.6), 0.06) h / 0.62);
-  --color-ui: rgb(243 249 245 / 0.92);
-  --color-ui-solid: #f1f8f3;
-  --color-foreground: #0f2419;
+  --color-ui: rgb(244 249 247 / 0.92);
+  --color-ui-solid: #f4f9f7;
+  --color-foreground: #13261e;
   --color-fg-secondary: color-mix(in srgb, var(--color-foreground) 78%, transparent);
-  --color-accent-solid: #08633d;
+  --color-accent-solid: #046c46;
   --color-accent-secondary: #3b6432;
   --color-accent: color-mix(in srgb, var(--color-accent-solid) 20%, transparent);
   --color-accent-hover: color-mix(in srgb, var(--color-accent-solid) 32%, transparent);
@@ -213,11 +210,6 @@
 
 :root.light .beyAlert {
   background: color-mix(in oklab, var(--bey-alert-tone) 11%, var(--pane));
-}
-
-/* The bar keeps its colour once something scrolls under it. */
-:root.light .beyAppShell__bar > .beySticky__surface.ui-content-container {
-  --surface-paint: linear-gradient(var(--chrome), var(--chrome)), var(--surface-chrome);
 }
 
 /* Lines inside a menu are hairlines, not the edge of a field. */
@@ -410,7 +402,7 @@ dt {
 
   border-width: 0;
   border-inline-end: 1px solid var(--surface-border);
-  background: var(--chrome);
+  background: none;
   box-shadow: none;
 }
 
@@ -422,7 +414,7 @@ dt {
 :root .beyAppShell__bar {
   min-block-size: 3.25rem;
   border-block-end: 1px solid var(--surface-border);
-  background: var(--chrome);
+  background: none;
   box-shadow: var(--glass-edge);
 }
 

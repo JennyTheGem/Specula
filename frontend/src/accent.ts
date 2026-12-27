@@ -5,8 +5,8 @@ export type Theme = "dark" | "light";
 /** Specula's own, and what someone sees who picks it. */
 export const GREEN = "#1f9d65";
 // app.css starts with these.
-const GREENS = { dark: GREEN, light: "#08633d" };
-const GROUNDS = { dark: "#110f13", light: "#dae9e0" };
+const GREENS = { dark: GREEN, light: "#046c46" };
+const GROUNDS = { dark: "#110f13", light: "#e5f0eb" };
 
 export const isAccent = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
@@ -84,4 +84,4 @@ export function pageTokens(own: string | null, server: string | null): CustomThe
 }
 
 /** For the browser's own bar around the page: the ground with a little of the accent. Plain hex, not every browser takes color-mix() there. */
-export const barColor = (accent: string | null, theme: Theme) => mix(GROUNDS[theme], solidOf(accent, theme), theme === "light" ? 0.18 : 0.14);
+export const barColor = (accent: string | null, theme: Theme) => mix(GROUNDS[theme], solidOf(accent, theme), theme === "light" ? 0.05 : 0.14);

@@ -31,6 +31,7 @@ Where it lives:
 | `--color-accent-solid` | what runs: power, meters, focus |
 | `--color-accent-strong` | the main action, under white text |
 | `--color-danger` | a crash, an error, something that deletes |
+| `--color-warning`, `--color-caution` | BeyondUI's | ochre, olive ochre |
 | `--color-warning` | a warning, in the log and in alerts |
 
 Green is the logo's and the default. People can pick another accent, so never write a green: use the tokens. The accent marks what is live or what to press, never decoration.
@@ -43,14 +44,13 @@ Dark is the default. Light is a choice in the settings, per browser, and the sys
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| `--color-background` | `#110f13` | `#dae9e0` |
-| `--pane` | the ground | `#eff7f2` |
-| `--color-foreground` | `#ecebef` | `#0f2419` |
-| `--color-accent-solid` | `#1f9d65` | `#08633d` |
+| `--color-background` | `#110f13` | `#e5f0eb` |
+| `--pane` | the ground | `#f4f9f7` |
+| `--color-foreground` | `#ecebef` | `#13261e` |
+| `--color-accent-solid` | `#1f9d65` | `#046c46` |
 | `--accent-depth` | 78%, the rest is black | 100%, it is deep enough |
-| `--chrome` (nav and top bar) | nothing | a deeper tint of the accent |
 | `--clear`, `--clear-deep` | 26%, 14% | 44%, 26% |
-| `--color-danger`, `--color-warning`, `--color-caution` | BeyondUI's | brick, ochre, olive ochre |
+| `--color-danger` | `#ff9b91`, light enough for text | brick |
 
 So that a colour works in both:
 
