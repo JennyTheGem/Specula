@@ -308,7 +308,8 @@ function LoadingPlayer({ server }: { server?: Server }) {
       {names.map((fact) => (
         <div key={fact}>
           <dt>{fact}</dt>
-          <dd>
+          {/* The Discord name is a button to copy it. */}
+          <dd className={fact === t("player.discord") ? "loadingCopy" : undefined}>
             <Skeleton shape="text" className="loadingNote" />
           </dd>
         </div>
@@ -367,7 +368,7 @@ function LoadingPlayer({ server }: { server?: Server }) {
                   <Skeleton key={i} shape="text" lines={2} />
                 ))}
               </div>
-              <p className="meta">
+              <p className="meta loadingSummary">
                 <Skeleton shape="text" />
               </p>
             </div>

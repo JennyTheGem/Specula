@@ -368,6 +368,19 @@ dt {
   font-size: var(--type-body);
 }
 
+/* A long button, such as "Nochmal versuchen", takes its own line instead of squeezing the message into pieces. */
+:root .beyToast__body {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+:root .beyToast__body > .beyToast__message {
+  flex-basis: auto;
+  min-inline-size: auto;
+  max-inline-size: calc(100% - 2.5rem);
+  overflow-wrap: break-word;
+}
+
 .bad {
   color: var(--color-danger);
 }
@@ -795,6 +808,12 @@ dt {
   font-size: var(--type-meta);
   line-height: var(--leading-snug);
   list-style: none;
+}
+
+@media (min-width: 23.5rem) {
+  .chatPreview .chatPreview__narrow {
+    display: none;
+  }
 }
 
 .chatPreview li {

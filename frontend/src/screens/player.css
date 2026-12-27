@@ -85,6 +85,13 @@
     align-items: center;
     min-block-size: 2.75rem;
   }
+
+  /* Its skeleton is as tall. */
+  .playerFacts .loadingCopy {
+    display: grid;
+    align-content: center;
+    min-block-size: 2.75rem;
+  }
 }
 
 /* The chip's text lines up with the other values. */
@@ -157,7 +164,16 @@
   display: none;
 }
 
+/* The sentence under the chart takes two lines where it is narrow, so does its wait. */
+.loadingSummary {
+  min-block-size: 2lh;
+}
+
 @container (min-width: 32rem) {
+  .loadingSummary {
+    min-block-size: 0;
+  }
+
   .playDays__short {
     display: inline;
   }

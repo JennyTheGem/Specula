@@ -79,8 +79,9 @@ function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boo
               </Failed>
             ) : (
               <Loading label={t("countdown.previewLoading")} className="chatPreview">
-                {[1, 2, 3, 4].map((line) => (
-                  <Skeleton key={line} shape="text" />
+                {/* Four lines. Three of them wrap, for a backup everywhere, else only where it is narrow. */}
+                {[1, 2, 3, 4, 5, 6, 7].map((line) => (
+                  <Skeleton key={line} shape="text" className={line > 4 && action !== "backup" ? "chatPreview__narrow" : undefined} />
                 ))}
               </Loading>
             )}
