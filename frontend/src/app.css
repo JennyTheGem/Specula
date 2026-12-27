@@ -446,7 +446,9 @@ dt {
   margin-inline-start: auto;
 }
 
-.loadingPage {
+/* BeyondUI's full width plus this margin would run off the right edge. */
+:root .loadingPage {
+  inline-size: calc(100% - 2 * var(--padding-xl));
   margin: var(--padding-xl);
 }
 
