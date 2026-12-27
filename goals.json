@@ -73,11 +73,12 @@
       "status": "planned",
       "pointers": {
         "check": [
-          "Caddy and the proxy examples replace X-Forwarded-For instead of adding to it, have a fixed address for TRUSTED_PROXY, and only the backend gets SECRET_KEY."
+          "Caddy and the proxy examples replace X-Forwarded-For instead of adding to it, have a fixed address for TRUSTED_PROXY, and only the backend gets SECRET_KEY.",
+          "Another container in the network cannot reach the backend with Host localhost: without a PUBLIC_URL only the gateway of the network gets in (seen on 2026-12-27: 200 from another container)."
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28"
     },
     {
       "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
@@ -1151,8 +1152,7 @@
       "title": "The right-click menu of a server also works in the nav",
       "body": "Decided 2026-12-28: a right click on a server in the nav opens the same menu as on the servers page, with the same rights and the same questions. One menu for both places, also by keyboard and long press on a phone.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T22:51:36.004Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "check": [
@@ -1160,7 +1160,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28",
+      "note": "One ServerMenu for the list and the nav, same rights. Long press on a phone, Shift+F10 by keyboard. The phone nav closes with every page change, removing the open server leads to the list."
     },
     {
       "id": "a-ko-fi-link-on-the-settings-page",
@@ -1168,7 +1169,7 @@
       "title": "A Ko-fi link on the settings page",
       "body": "Decided 2026-12-27: people who like Specula can support it. A plain link to https://ko-fi.com/jennythegem next to the version on the settings page. Only a link: nothing is loaded from Ko-fi, and it opens in a new tab without telling Ko-fi the address of the dashboard.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "pointers": {
         "check": [
@@ -1176,7 +1177,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28",
+      "note": "Support Specula, next to the source link on the settings page. Opens in a new tab without a referrer, nothing is loaded from Ko-fi."
     },
     {
       "id": "server-properties-editor",
