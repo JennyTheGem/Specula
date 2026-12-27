@@ -34,10 +34,13 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
   const [kick, setKick] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
-  // It worked after all: the button to try again left with the focus.
+  const cancel = useRef<HTMLButtonElement>(null);
+  const ready = Boolean(data);
+
+  // While it loads only Cancel can have the focus, and the button to try again leaves with it.
   useLayoutEffect(() => {
-    if (data && document.activeElement === document.body) form.current?.querySelector("input")?.focus();
-  }, [data]);
+    if (ready && [document.body, cancel.current].includes(document.activeElement as HTMLElement)) form.current?.querySelector("input")?.focus();
+  }, [ready]);
 
   const plan = { players: [], message: "", always: { operators: true, admins: true }, operators: [], admins: [], language: "en" as const, ...data, ...edited };
   const { players, message, always, operators, admins, language } = plan;
@@ -150,7 +153,7 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
         </Loading>
       )}
       <Dialog.Actions>
-        <Button tone="secondary" disabled={busy} onClick={onClose}>
+        <Button ref={cancel} tone="secondary" disabled={busy} onClick={onClose}>
           {t("power.cancel")}
         </Button>
         <Button type="submit" tone="primary" status={busy ? "loading" : "idle"} disabled={!data} focusableWhenDisabled onClick={takeName}>

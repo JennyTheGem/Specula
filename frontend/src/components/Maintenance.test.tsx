@@ -37,6 +37,22 @@ const ask = async () => {
   return { dialog, names: await dialog.findByRole("combobox", { name: /Players who can join/ }) };
 };
 
+test("the question starts in the field for the names, also when it had to load twice", async () => {
+  open("admin");
+  const { dialog, names } = await ask();
+  await waitFor(() => expect(document.activeElement).toBe(names));
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  dev!.setAnswers({ fail: true });
+  fireEvent.click(await toggle());
+  const again = await within(await screen.findByRole("dialog")).findByRole("button", { name: "Try again" });
+  dev!.setAnswers({ fail: false });
+  act(() => again.focus());
+  fireEvent.click(again);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox", { name: /Players who can join/ })));
+});
+
 test("it asks who can join and what happens to the rest, a half typed name holds it up", async () => {
   open("admin");
   const { dialog, names } = await ask();
