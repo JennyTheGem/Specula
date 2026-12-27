@@ -125,6 +125,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each.
 
+**Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address. New entries come in on top and leave the rows in sight where they are.
+
 **Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list.
 
 **Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit opens the fields under the row, never in a dialog. A row with a mistake opens itself on Save. Why a run was skipped is a quiet line with a warning sign.

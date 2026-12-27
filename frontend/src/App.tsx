@@ -12,6 +12,7 @@ import { useLook } from "./look";
 import { usePublicAccent } from "./publicAccent";
 import Account from "./screens/Account";
 import Accounts from "./screens/Accounts";
+import Activity from "./screens/Activity";
 import Console from "./screens/Console";
 import Join from "./screens/Join";
 import Login from "./screens/Login";
@@ -61,6 +62,7 @@ function Pages() {
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         {manage && <Route path="/accounts" element={<Accounts />} />}
+        {manage && <Route path="/activity" element={<Activity />} />}
         <Route path="/account" element={<Account />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

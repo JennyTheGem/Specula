@@ -4,11 +4,14 @@ import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { MAX_REASON } from "../playerName";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
+import { TABS } from "../settingsTabs";
+import type { By, Deed } from "./activity";
 import { ConfirmError } from "./confirm";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import type { JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
+import { changedParts, createActivity } from "./sampleActivity";
 import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
@@ -271,6 +274,10 @@ export function createSample(changed = () => {}) {
   const pages = createSamplePages();
   const joinPage = (id: string) => pages.of(id).join;
   const players = createPlayers(servers, TIME_ZONE);
+  const activity = createActivity(servers, Date.now(), {
+    knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true) !== null),
+    changed: () => send({ type: "activity" }),
+  });
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
@@ -348,6 +355,8 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
+    } else if (event.type === "activity") {
+      if (can(account, undefined, "manage")) onEvent(event);
     } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
   const send = (event: ServerEvent) => {
@@ -367,15 +376,18 @@ export function createSample(changed = () => {}) {
     }
   };
 
-  const own = () => {
+  const me = () => {
     const account = signedIn();
     if (!account) throw new Error("Not signed in");
-    return account.id;
+    return account;
   };
+  const own = () => me().id;
   const someoneElse = (id: string) => {
     const own = need("manage");
     if (own.id === id) throw new Error("Not your own account");
-    if (!accounts.some((a) => a.id === id)) throw new Error("This account does not exist");
+    const other = accounts.find((a) => a.id === id);
+    if (!other) throw new Error("This account does not exist");
+    return { own, other };
   };
   const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
 
@@ -392,9 +404,11 @@ export function createSample(changed = () => {}) {
       server.countdown = null;
     }
     const cameOnline = server.state === "online" && get(id).state !== "online";
+    const crashed = server.state === "crashed" && get(id).state !== "crashed";
     players.follow(id, get(id).online, server.online);
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
+    if (crashed) activity.add("server", { kind: "crashed" }, server);
     if (interrupted) schedules.interrupted(id);
     if (cameOnline) schedules.look(id);
   };
@@ -422,18 +436,21 @@ export function createSample(changed = () => {}) {
     send({ type: "log", serverId: id, lines });
   };
 
-  const move = (id: string, to: "online" | "offline", run: () => Promise<void>): Promise<void> => {
+  /** Logged for `by`, unless it only joins what someone else began. */
+  const move = (id: string, to: "online" | "offline", run: () => Promise<void>, by?: By): Promise<void> => {
     const current = moves.get(id);
-    if (current) return current.to === to ? current.done : current.done.then(() => move(id, to, run));
+    if (current) return current.to === to ? current.done : current.done.then(() => move(id, to, run, by));
     if (get(id).state === to) return Promise.resolve();
-    const done = run().finally(() => moves.delete(id));
+    const done = run()
+      .then(() => by && activity.add(by, { kind: to === "online" ? "started" : "stopped" }, get(id)))
+      .finally(() => moves.delete(id));
     // Its server can be gone before it is through, and not every caller waits.
     done.catch(() => {});
     moves.set(id, { to, done });
     return done;
   };
 
-  const boot = (id: string) =>
+  const boot = (id: string, by?: By) =>
     move(id, "online", async () => {
       change(id, { ...takeWaiting(id), state: "starting", since: Date.now() });
       const { type, version } = get(id);
@@ -449,9 +466,9 @@ export function createSample(changed = () => {}) {
       log(id, line('Done (4.213s)! For help, type "help"'), line("RCON running on 0.0.0.0:25575", "info", "RCON Listener"));
       const { memory } = get(id);
       change(id, { state: "online", since: Date.now(), cpu: 22, map: mapOf(id), memory: { ...memory, used: memory.limit * 0.35 } });
-    });
+    }, by);
 
-  const stop = (id: string) =>
+  const stop = (id: string, by?: By) =>
     move(id, "offline", async () => {
       if (get(id).state === "crashed") return change(id, { ...takeWaiting(id), state: "offline", since: Date.now() });
       change(id, { state: "stopping", since: Date.now(), map: null });
@@ -462,12 +479,12 @@ export function createSample(changed = () => {}) {
       log(id, line("All dimensions are saved"));
       const { memory = get(id).memory, ...rest } = takeWaiting(id);
       change(id, { ...rest, state: "offline", since: Date.now(), online: [], cpu: 0, memory: { ...memory, used: 0 } });
-    });
+    }, by);
 
   // The world must not change while it is copied.
-  const start = (id: string) => writing.get(id)?.then(() => boot(id)) ?? boot(id);
+  const start = (id: string, by?: By) => writing.get(id)?.then(() => boot(id, by)) ?? boot(id, by);
 
-  const writeBackup = async (id: string, automatic: boolean) => {
+  const writeBackup = async (id: string, automatic: boolean, by?: By) => {
     // One done move can be followed by a queued one.
     while (moves.has(id)) await moves.get(id)!.done;
     const running = get(id).state === "online";
@@ -476,16 +493,17 @@ export function createSample(changed = () => {}) {
     const { backups } = get(id);
     // Old ones go only now that the new one is there.
     change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, automatic), ...backups].slice(0, keeps.get(id) ?? KEEP) });
+    if (by) activity.add(by, { kind: "backupMade" }, get(id));
     if (running) void boot(id);
   };
 
   // A second press joins the backup that is being written.
-  const backUp = (id: string, automatic = false) => {
+  const backUp = (id: string, by?: By) => {
     get(id);
     let done = writing.get(id);
     if (!done) {
       schedules.cancelled(id);
-      done = writeBackup(id, automatic).finally(() => {
+      done = writeBackup(id, by === "schedule", by).finally(() => {
         writing.delete(id);
         // The dev tools can remove it meanwhile.
         if (servers.some((s) => s.id === id)) change(id, { backingUp: false });
@@ -496,27 +514,34 @@ export function createSample(changed = () => {}) {
     return done;
   };
 
-  const restart = async (id: string) => {
-    await stop(id);
-    await start(id);
+  const restarting = new Set<string>();
+  const restart = async (id: string, by?: By) => {
+    const first = !restarting.has(id);
+    restarting.add(id);
+    try {
+      await stop(id);
+      await start(id);
+      if (first && by) activity.add(by, { kind: "restarted" }, get(id));
+    } finally {
+      if (first) restarting.delete(id);
+    }
   };
+  const run = (id: string, action: PlannedAction, by: By) => ({ restart, stop, backup: backUp })[action](id, by);
 
   const countdowns = createCountdowns({
     set: (id, countdown) => change(id, { countdown }),
     say: (id, text) => log(id, line(`[Server] ${text}`)),
-    run: (id, action) => ({ restart, stop, backup: backUp })[action](id),
   });
   const cancelPlan = (id: string) => {
     countdowns.cancel(get(id));
     schedules.cancelled(id);
   };
 
-  const runJob = (id: string, action: Job["action"]) => (action === "backup" ? backUp(id, true) : restart(id));
   const schedules = createSchedules(TIME_ZONE, {
     get,
     isWriting: (id) => writing.has(id),
-    count: (id, { action }, seconds) => countdowns.plan(get(id), action, seconds, "", () => runJob(id, action)),
-    act: (id, { action }) => void runJob(id, action).catch(() => {}),
+    count: (id, { action }, seconds) => countdowns.plan(get(id), action, seconds, "", () => run(id, action, "schedule")),
+    act: (id, { action }) => void run(id, action, "schedule").catch(() => {}),
     setNext(id, nextJob) {
       if (JSON.stringify(nextJob) !== JSON.stringify(get(id).nextJob)) change(id, { nextJob });
     },
@@ -635,8 +660,13 @@ export function createSample(changed = () => {}) {
       if (savedName() !== before) throw new Error("Another session started");
       // Before the setup there is no account.
       const account = before !== null && isRightPassword(password) ? accountFor(name) : null;
-      if (!account) return null;
+      // Never the typed name: people type their password there by mistake.
+      if (!account) {
+        if (before !== null) activity.add(named(name) ?? "unknown", { kind: "signInFailed" });
+        return null;
+      }
       saveSession(account.name);
+      activity.add(account, { kind: "signIn" });
       return enter(account);
     },
     async confirmPassword(password) {
@@ -648,28 +678,35 @@ export function createSample(changed = () => {}) {
       typedAgain();
       return confirmedFor();
     },
-    signOut: async () => saveSession(""),
+    async signOut() {
+      const account = signedIn();
+      saveSession("");
+      if (account) activity.add(account, { kind: "signOut" });
+    },
     sessions: async () => sessions.of(own(), signedInAt()),
     async endSession(id) {
-      const account = own();
-      sessions.end(account, id);
-      tellAccount(account, { type: "sessions" });
+      const account = me();
+      const { browser, system } = sessions.end(account.id, id);
+      tellAccount(account.id, { type: "sessions" });
+      activity.add(account, { kind: "sessionEnded", browser, system });
     },
     async endOtherSessions() {
-      const account = own();
-      sessions.endOthers(account);
-      tellAccount(account, { type: "sessions" });
+      const account = me();
+      const some = sessions.endOthers(account.id);
+      tellAccount(account.id, { type: "sessions" });
+      if (some) activity.add(account, { kind: "otherSessionsEnded" });
     },
     async changePassword(current, next) {
       const before = own();
       await wait(400);
-      const account = own();
-      if (account !== before) throw new Error("Another session started");
+      const account = me();
+      if (account.id !== before) throw new Error("Another session started");
       if (!isPassword(next)) throw new Error("The password is too short");
       if (!isRightPassword(current)) return null;
-      sessions.endOthers(account);
+      sessions.endOthers(account.id);
       typedAgain();
-      tellAccount(account, { type: "sessions" });
+      tellAccount(account.id, { type: "sessions" });
+      activity.add(account, { kind: "passwordChanged" });
       return confirmedFor();
     },
     async setupAccess() {
@@ -706,39 +743,53 @@ export function createSample(changed = () => {}) {
       waiting.clear();
       games.clear();
       keeps.clear();
-      schedules.save(addServer(values.server), [{ id: "j1", ...DAILY_BACKUP }]);
+      activity.clear();
+      const first = addServer(values.server);
+      schedules.save(first, [{ id: "j1", ...DAILY_BACKUP }]);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
       saveSession(admin.name);
+      activity.add(admin, { kind: "setUp" });
+      activity.add(admin, { kind: "serverAdded" }, get(first));
       return enter(admin);
     },
     async accounts() {
       need("manage");
       return accounts;
     },
+    async activity(filter, before) {
+      need("manage");
+      return activity.page(filter, before);
+    },
     async addAccount({ name, password, admin, servers: roles }) {
       await wait(400);
-      need("manage");
+      const by = need("manage");
       if (!isUserName(name) || !isPassword(password)) throw new Error("Name or password is too short");
       if (named(name)) throw new Error(`${name} exists already`);
       if (admin) needPassword();
       accounts = [...accounts, { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles) }];
+      activity.add(by, { kind: "accountAdded", account: name });
     },
     async changeAccount(id, { password, admin, servers: roles }) {
       await wait(400);
-      someoneElse(id);
+      const { own, other } = someoneElse(id);
       if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
-      const was = accounts.find((a) => a.id === id)!.admin;
-      if (was ? password !== undefined : admin) needPassword();
+      if (other.admin ? password !== undefined : admin) needPassword();
+      const changed = { ...other, admin, servers: realRoles(roles) };
+      // Roles on servers that are gone do not count.
+      const parts = changedParts({ ...other, servers: realRoles(other.servers) }, changed, password !== undefined);
+      if (!parts.length) return;
       endSessions(id);
-      accounts = accounts.map((a) => (a.id === id ? { ...a, admin, servers: realRoles(roles) } : a));
+      accounts = accounts.map((a) => (a.id === id ? changed : a));
+      activity.add(own, { kind: "accountChanged", account: other.name, parts });
     },
     async removeAccount(id) {
       await wait(400);
-      someoneElse(id);
+      const { own, other } = someoneElse(id);
       endSessions(id);
-      removedNames.add(accounts.find((a) => a.id === id)!.name.toLowerCase());
+      removedNames.add(other.name.toLowerCase());
       accounts = accounts.filter((a) => a.id !== id);
+      activity.add(own, { kind: "accountRemoved", account: other.name });
     },
     face: () => null,
     connect(onEvent) {
@@ -760,13 +811,14 @@ export function createSample(changed = () => {}) {
     async addServer(values) {
       need("manage");
       await wait(600);
-      need("manage");
+      const by = need("manage");
       if (nameProblem(values.name, servers)) throw new Error("The name is empty, too long or taken");
-      addServer(values);
+      activity.add(by, { kind: "serverAdded" }, get(addServer(values)));
     },
     async removeServer(id) {
-      need("manage", id);
-      const { name, state } = get(id);
+      const by = need("manage", id);
+      const server = get(id);
+      const { name, state } = server;
       if ((state !== "offline" && state !== "crashed") || writing.has(id)) throw new Error(`${name} is not stopped`);
       needPassword();
       servers = servers.filter((s) => s.id !== id);
@@ -776,45 +828,50 @@ export function createSample(changed = () => {}) {
       pages.forget(id);
       players.forget(id);
       send({ type: "removed", serverId: id });
+      activity.add(by, { kind: "serverRemoved" }, server);
     },
     async start(id) {
-      need("manage", id);
-      await start(id);
+      await start(id, need("manage", id));
     },
     async stop(id) {
-      need("manage", id);
-      await stop(id);
+      await stop(id, need("manage", id));
     },
     async restart(id) {
-      need("manage", id);
-      await restart(id);
+      await restart(id, need("manage", id));
     },
     async plan(id, action, inSeconds, message) {
-      need("manage", id);
-      countdowns.plan(get(id), action, inSeconds, message);
+      const by = need("manage", id);
+      countdowns.plan(get(id), action, inSeconds, message, () => run(id, action, by));
+      activity.add(by, { kind: "countdownPlanned", action, seconds: inSeconds }, get(id));
     },
     async cancelPlan(id) {
-      need("manage", id);
+      const by = need("manage", id);
+      const { countdown } = get(id);
       cancelPlan(id);
+      activity.add(by, { kind: "countdownCancelled", action: countdown!.action }, get(id));
     },
     async announce(id) {
       need("manage", id);
       return countdowns.announce(get(id).id);
     },
     async setRestartAfterCrash(id, on) {
-      need("manage", id);
+      const by = need("manage", id);
+      const was = get(id).restartAfterCrash;
       change(id, { restartAfterCrash: on });
       send({ type: "settings", serverId: id });
+      if (was !== on) activity.add(by, { kind: "crashRestart", on }, get(id));
     },
     async settings(id) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map }) {
+    async saveSettings(id, changes) {
+      const { general = {}, game = {}, rules = {}, backups = {}, schedule = {}, announce = {}, join, status, map } = changes;
       const before = pages.files(id);
       await wait(400);
-      need("manage", id);
-      const stopped = ["offline", "crashed"].includes(get(id).state);
+      const by = need("manage", id);
+      const { state, restartAfterCrash: was } = get(id);
+      const stopped = ["offline", "crashed"].includes(state);
       const wrong = Object.entries({ general, game, rules, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const checked = pages.check(id, { join, status, map });
@@ -836,71 +893,87 @@ export function createSample(changed = () => {}) {
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
+      // That switch has its own entry, wherever it was pressed.
+      const tabs = TABS.filter(({ sections }) => sections.some((section) => Object.keys(changes[section] ?? {}).some((key) => key !== "restartAfterCrash"))).map(({ label }) => label);
+      if (tabs.length) activity.add(by, { kind: "settingsSaved", tabs }, get(id));
+      if (restartAfterCrash !== undefined && restartAfterCrash !== was) activity.add(by, { kind: "crashRestart", on: restartAfterCrash }, get(id));
       return settingsOf(id);
     },
     async command(id, text) {
-      need("manage", id);
+      const by = need("manage", id);
       await command(id, text);
+      activity.add(by, { kind: "command", text }, get(id));
     },
     async player(id, name) {
       const account = need("answer", id);
       return players.info(get(id), name, can(account, id, "players"));
     },
     async kick(id, player, reason) {
-      const { name } = need("players", id);
+      const by = need("players", id);
       const { state, online } = get(id);
       if (state !== "online" || !online.some((p) => same(player)(p.name))) throw new Error(`${player} is not online`);
       // No line breaks or control characters fit in a command.
       const why = plain(reason, MAX_REASON);
-      players.mark(id, player, "kick", name, why);
+      players.mark(id, player, "kick", by.name, why);
       leave(id, player, `Kicked ${player}: ${why || "Kicked by an operator"}`);
+      activity.add(by, { kind: "kicked", player, reason: why }, get(id));
     },
     async ban(id, player, reason) {
-      const { name } = need("players", id);
+      const by = need("players", id);
       const why = plain(reason, MAX_REASON);
-      if (!get(id).banned.some(same(player))) players.mark(id, player, "ban", name, why);
+      const first = !get(id).banned.some(same(player));
+      if (first) players.mark(id, player, "ban", by.name, why);
       leave(id, player, `Banned ${player}: ${why || "Banned by an operator"}`);
       const { banned, whitelist } = get(id);
       change(id, { banned: [player, ...without(banned, player)], whitelist: without(whitelist, player) });
+      if (first) activity.add(by, { kind: "banned", player, reason: why }, get(id));
     },
     async unban(id, player) {
-      const { name } = need("players", id);
+      const by = need("players", id);
       const { banned } = get(id);
-      players.lift(id, player, name);
+      players.lift(id, player, by.name);
       change(id, { banned: without(banned, player) });
+      if (banned.some(same(player))) activity.add(by, { kind: "unbanned", player }, get(id));
     },
     async allow(id, player) {
-      const { name } = need("players", id);
+      const by = need("players", id);
       const { whitelist } = get(id);
-      if (!whitelist.some(same(player))) players.list(id, player, name);
+      const first = !whitelist.some(same(player));
+      if (first) players.list(id, player, by.name);
       change(id, { whitelist: [player, ...without(whitelist, player)] });
+      if (first) activity.add(by, { kind: "listed", player }, get(id));
     },
     async disallow(id, player) {
-      need("players", id);
-      change(id, { whitelist: without(get(id).whitelist, player) });
+      const by = need("players", id);
+      const { whitelist } = get(id);
+      change(id, { whitelist: without(whitelist, player) });
+      if (whitelist.some(same(player))) activity.add(by, { kind: "unlisted", player }, get(id));
     },
     async createBackup(id) {
-      need("manage", id);
-      await backUp(id);
+      await backUp(id, need("manage", id));
     },
     async deleteBackup(id, backupId) {
-      need("manage", id);
+      const by = need("manage", id);
       const { backups } = get(id);
       needPassword();
-      change(id, { backups: backups.filter((b) => b.id !== backupId) });
+      const gone = backups.find((b) => b.id === backupId);
+      change(id, { backups: backups.filter((b) => b !== gone) });
+      if (gone) activity.add(by, { kind: "backupDeleted", of: gone.at }, get(id));
     },
     async backupLink(id, backupId) {
-      need("manage", id);
-      if (!get(id).backups.some((b) => b.id === backupId)) throw new Error("This backup is gone");
+      const by = need("manage", id);
+      const wanted = get(id).backups.find((b) => b.id === backupId);
+      if (!wanted) throw new Error("This backup is gone");
       needPassword();
+      activity.add(by, { kind: "backupDownloaded", of: wanted.at }, get(id));
       return "data:text/plain,This is sample data. The real backend serves the backup here.";
     },
     async answerRequest(id, requestId, accept) {
-      const { name } = need("answer", id);
+      const by = need("answer", id);
       const { requests, whitelist, discordNames } = get(id);
       const request = requests.find((r) => r.id === requestId);
       if (!request) throw new Error("This request was answered already");
-      if (accept && !whitelist.some(same(request.name))) players.list(id, request.name, name);
+      if (accept && !whitelist.some(same(request.name))) players.list(id, request.name, by.name);
       change(id, {
         requests: requests.filter((r) => r !== request),
         ...(accept && {
@@ -908,6 +981,7 @@ export function createSample(changed = () => {}) {
           discordNames: [{ player: request.name, discord: request.discord }, ...discordNames.filter((d) => !same(request.name)(d.player))],
         }),
       });
+      activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));
     },
     async uploadBackground(id, page, file) {
       need("manage", id);
@@ -973,11 +1047,14 @@ export function createSample(changed = () => {}) {
     change,
     log,
     leave,
-    start,
-    backUp,
+    /** A crashed one comes back by itself. */
+    start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
+    backUp: (id: string) => backUp(id),
+    /** As if someone else did it. */
+    act: (name: string, deed: Deed, id?: string) => activity.add({ name }, deed, id === undefined ? undefined : get(id)),
     addServer,
     removeServers,
-    plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message),
+    plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message, () => run(id, action, "schedule")),
     cancelPlan,
     hurry: schedules.hurry,
     /** A whitelist page as if an admin had saved it, its file uploaded the same way. */

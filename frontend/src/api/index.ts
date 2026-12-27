@@ -14,5 +14,6 @@ export const dev = sample?.dev ?? null;
 export const sampleSetupCode: string | null = SAMPLE_SETUP_CODE;
 
 export { ConfirmError } from "./confirm";
+export type * from "./activity";
 export type * from "./game";
 export type * from "./types";

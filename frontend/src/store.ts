@@ -13,13 +13,15 @@ type State = {
   settingsChanged: number;
   /** The same for where the account is signed in. */
   sessionsChanged: number;
+  /** The same for the activity log. */
+  activityChanged: number;
   /** The last session was ended from elsewhere. The sign in page says so. */
   ended: boolean;
   /** On performance.now(): until then dangerous actions work without the password. */
   confirmedUntil: number;
 };
 
-export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, sessionsChanged: 0, ended: false, confirmedUntil: 0 }));
+export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, ended: false, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -46,6 +48,7 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "log") return { logs: { ...s.logs, [event.serverId]: trim([...logOf(s.logs, event.serverId), ...event.lines]) } };
     if (event.type === "settings") return { settingsChanged: s.settingsChanged + 1 };
     if (event.type === "sessions") return { sessionsChanged: s.sessionsChanged + 1 };
+    if (event.type === "activity") return { activityChanged: s.activityChanged + 1 };
     if (event.type === "ready") return { loaded: true };
     if (event.type === "removed") {
       const { [event.serverId]: _gone, ...logs } = s.logs;

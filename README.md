@@ -34,7 +34,7 @@ An admin can give a server a status page that needs no sign-in: whether it is on
 
 ## Who may do what
 
-An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them.
+An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
 
 | Role | Can do |
 | --- | --- |
@@ -60,7 +60,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status and map pages, your account with its open sessions, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, an activity log, whitelist link, public status and map pages, your account with its open sessions, settings |
 | Backend | Starts, answers a health check and has its database. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |

@@ -1,0 +1,75 @@
+import type { PlannedAction } from "../countdown";
+import type { Tab } from "../settingsTabs";
+
+export const KEEP_DAYS = 90;
+export const ACTIVITY_PAGE = 50;
+
+export const ACCOUNT_PARTS = ["role", "servers", "password"] as const;
+export type AccountPart = (typeof ACCOUNT_PARTS)[number];
+
+/** What happened and what its sentence needs, never a password, token, code or link. */
+export type Deed =
+  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "backupMade" }
+  | { kind: "sessionEnded"; browser: string | null; system: string | null }
+  | { kind: "accountAdded" | "accountRemoved"; account: string }
+  | { kind: "accountChanged"; account: string; parts: AccountPart[] }
+  | { kind: "countdownPlanned"; action: PlannedAction; seconds: number }
+  | { kind: "countdownCancelled"; action: PlannedAction }
+  | { kind: "crashRestart"; on: boolean }
+  | { kind: "settingsSaved"; tabs: Tab["label"][] }
+  /** Without the arguments of a command that can carry secrets. */
+  | { kind: "command"; text: string }
+  /** The reason can be empty. */
+  | { kind: "kicked" | "banned"; player: string; reason: string }
+  | { kind: "unbanned" | "listed" | "unlisted" | "accepted" | "declined"; player: string }
+  /** `of` is when the backup was made. */
+  | { kind: "backupDeleted" | "backupDownloaded"; of: number };
+export type ActivityKind = Deed["kind"];
+
+export const ACTIVITY_GROUPS = ["accounts", "server", "players", "backups", "settings"] as const;
+export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
+export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
+  setUp: "accounts",
+  signIn: "accounts",
+  signOut: "accounts",
+  signInFailed: "accounts",
+  sessionEnded: "accounts",
+  otherSessionsEnded: "accounts",
+  passwordChanged: "accounts",
+  accountAdded: "accounts",
+  accountChanged: "accounts",
+  accountRemoved: "accounts",
+  serverAdded: "server",
+  serverRemoved: "server",
+  started: "server",
+  stopped: "server",
+  restarted: "server",
+  crashed: "server",
+  countdownPlanned: "server",
+  countdownCancelled: "server",
+  command: "server",
+  kicked: "players",
+  banned: "players",
+  unbanned: "players",
+  listed: "players",
+  unlisted: "players",
+  accepted: "players",
+  declined: "players",
+  backupMade: "backups",
+  backupDeleted: "backups",
+  backupDownloaded: "backups",
+  settingsSaved: "settings",
+  crashRestart: "settings",
+};
+
+/** An account, or what stands in its place: a failed sign in with a name no account has, a planned job, or the server by itself. */
+export type By = { name: string } | "unknown" | "schedule" | "server";
+
+/** Names stay as they were when it happened. playerThere: whether that player has a page now. */
+export type Activity = Deed & { id: string; at: number; by: By; server: { id: string; name: string } | null; playerThere?: boolean };
+
+/** Left out means all. */
+export type ActivityFilter = { server?: string; person?: string; groups?: ActivityGroup[] };
+
+/** Newest first. people and servers are everyone and everything in the whole log, for the filters. */
+export type ActivityPage = { entries: Activity[]; more: boolean; people: string[]; servers: { id: string; name: string }[] };

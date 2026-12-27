@@ -5,11 +5,10 @@ type Hands = {
   set: (id: string, countdown: Countdown | null) => void;
   /** Writes in the game's chat. */
   say: (id: string, text: string) => void;
-  run: (id: string, action: PlannedAction) => Promise<void>;
 };
 
 /** Countdowns before a restart, a stop or a backup, and what each server says in them. */
-export function createCountdowns({ set, say, run }: Hands) {
+export function createCountdowns({ set, say }: Hands) {
   const settings = new Map<string, Announce>();
   const running = new Map<string, { announce: Announce; timers: ReturnType<typeof setTimeout>[] }>();
 
@@ -23,7 +22,7 @@ export function createCountdowns({ set, say, run }: Hands) {
   return {
     announce,
     saveAnnounce: (id: string, values: Announce) => void settings.set(id, values),
-    plan({ id, name, state, countdown }: Server, action: PlannedAction, seconds: number, message: string, act = () => run(id, action)) {
+    plan({ id, name, state, countdown }: Server, action: PlannedAction, seconds: number, message: string, act: () => Promise<void>) {
       if (!ACTIONS.includes(action) || !isWait(seconds)) throw new Error("A countdown takes 1 second to 30 minutes");
       if (state !== "online") throw new Error(`${name} is not running`);
       if (countdown) throw new Error(`${name} has a countdown already`);

@@ -521,7 +521,8 @@
     "player": "Player page",
     "noPlayer": "Unknown player",
     "addSession": "New sign in on another device",
-    "endSession": "End this session from elsewhere"
+    "endSession": "End this session from elsewhere",
+    "addActivity": "Activity by someone else"
   },
   "countdown": {
     "when": "When",
@@ -871,5 +872,79 @@
     "endOthersHint_other": "{{count}} other devices have to sign in again. You stay signed in here.",
     "othersEnded": "You are signed out everywhere else",
     "onlyHere": "You are signed in on this device only."
+  },
+  "activity": {
+    "title": "Activity",
+    "kept": "Entries are kept for {{days}} days.",
+    "loading": "Loading the activity",
+    "filters": "What happened",
+    "person": "Person",
+    "everyone": "Everyone",
+    "allServers": "All servers",
+    "removed": "Removed",
+    "group": {
+      "accounts": "Sign in and accounts",
+      "server": "Server",
+      "players": "Players",
+      "backups": "Backups",
+      "settings": "Settings"
+    },
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "older": "Show older",
+    "olderFailed": "Could not load older entries. Try again.",
+    "nothing": "Nothing has happened yet.",
+    "noMatch": "Nothing matches these filters",
+    "clear": "Clear filters",
+    "unknown": "Unknown name",
+    "schedule": "Schedule",
+    "server": "By itself",
+    "part": {
+      "role": "role",
+      "servers": "servers",
+      "password": "password"
+    },
+    "did": {
+      "setUp": "Set up Specula",
+      "signIn": "Signed in",
+      "signOut": "Signed out",
+      "signInFailed": "Could not sign in",
+      "sessionEnded": "Ended a session",
+      "otherSessionsEnded": "Ended all other sessions",
+      "passwordChanged": "Changed their own password",
+      "accountAdded": "Added the account {{account}}",
+      "accountChanged": "Changed the account {{account}}",
+      "accountRemoved": "Removed the account {{account}}",
+      "serverAdded": "Added the server",
+      "serverRemoved": "Removed the server",
+      "started": "Started the server",
+      "stopped": "Stopped the server",
+      "restarted": "Restarted the server",
+      "crashed": "The server crashed",
+      "crashRestartOn": "Turned on restart after a crash",
+      "crashRestartOff": "Turned off restart after a crash",
+      "countdownPlanned": {
+        "restart": "Planned a restart in {{time}}",
+        "stop": "Planned a stop in {{time}}",
+        "backup": "Planned a backup in {{time}}"
+      },
+      "countdownCancelled": {
+        "restart": "Cancelled the countdown to a restart",
+        "stop": "Cancelled the countdown to a stop",
+        "backup": "Cancelled the countdown to a backup"
+      },
+      "settingsSaved": "Saved settings",
+      "command": "Ran a command",
+      "kicked": "Kicked {{player}}",
+      "banned": "Banned {{player}}",
+      "unbanned": "Unbanned {{player}}",
+      "listed": "Added {{player}} to the whitelist",
+      "unlisted": "Removed {{player}} from the whitelist",
+      "accepted": "Accepted the join request from {{player}}",
+      "declined": "Declined the join request from {{player}}",
+      "backupMade": "Made a backup",
+      "backupDeleted": "Deleted the backup from {{when}}",
+      "backupDownloaded": "Downloaded the backup from {{when}}"
+    }
   }
 }

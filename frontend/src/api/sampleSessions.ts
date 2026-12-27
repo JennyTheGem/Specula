@@ -37,10 +37,17 @@ export function createSampleSessions(now: number) {
       ...of(account).toSorted((a, b) => b.usedAt - a.usedAt),
     ],
     end(account: string, id: string) {
-      if (!of(account).some((s) => s.id === id)) throw new Error("This session is not there");
-      others.set(account, of(account).filter((s) => s.id !== id));
+      const ended = of(account).find((s) => s.id === id);
+      if (!ended) throw new Error("This session is not there");
+      others.set(account, of(account).filter((s) => s !== ended));
+      return ended;
     },
-    endOthers: (account: string) => void others.delete(account),
+    /** False when there was none. */
+    endOthers(account: string) {
+      const some = of(account).length > 0;
+      others.delete(account);
+      return some;
+    },
     add: (account: string) => void others.set(account, [...of(account), session(NEW[added++ % NEW.length], Date.now(), Date.now())]),
   };
 }

@@ -27,19 +27,9 @@ import SettingsTabs from "../components/settings/SettingsTabs";
 import StatusPageSection from "../components/settings/StatusPageSection";
 import { areJobs } from "../schedule";
 import { differing, isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
+import { TABS, type Tab } from "../settingsTabs";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
-
-/** Each has its own address. A new one needs its line here and its content in Form. */
-const TABS = [
-  { path: "", label: "general", sections: ["general"] },
-  { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
-  { path: "backups", label: "backups", sections: ["backups"] },
-  { path: "schedule", label: "schedule", sections: ["schedule"] },
-  { path: "countdown", label: "countdown", sections: ["announce"] },
-  { path: "pages", label: "pages", sections: ["join", "status", "map"] },
-] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
-type Tab = (typeof TABS)[number];
 
 const useTab = () => {
   const { tab = "" } = useParams();

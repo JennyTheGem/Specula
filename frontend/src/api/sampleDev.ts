@@ -137,6 +137,12 @@ export function createSampleDev() {
       sample.hands.expirePassword();
       return sample.hands.session();
     },
+    /** Something someone else did, another thing each time. */
+    addActivity() {
+      const server = sample.hands.servers().at(count++ % 3)?.id;
+      if (!server) return sample.hands.act("mira", { kind: "signIn" });
+      sample.hands.act("mira", count % 2 ? { kind: "listed", player: `Waldkauz${count}` } : { kind: "kicked", player: `Waldkauz${count}`, reason: "Took a boat that was not theirs" }, server);
+    },
     addSession: () => sample.hands.addSession(),
     endSession: () => sample.hands.endSession(),
     /** A new sign-up link, its token. */

@@ -521,7 +521,8 @@
     "player": "Spielerseite",
     "noPlayer": "Unbekannter Spieler",
     "addSession": "Neue Anmeldung auf einem anderen Gerät",
-    "endSession": "Diese Sitzung von außen beenden"
+    "endSession": "Diese Sitzung von außen beenden",
+    "addActivity": "Aktivität von jemand anderem"
   },
   "countdown": {
     "when": "Wann",
@@ -871,5 +872,79 @@
     "endOthersHint_other": "{{count}} andere Geräte müssen sich neu anmelden. Hier bleibst du angemeldet.",
     "othersEnded": "Überall sonst bist du jetzt abgemeldet",
     "onlyHere": "Du bist nur auf diesem Gerät angemeldet."
+  },
+  "activity": {
+    "title": "Aktivität",
+    "kept": "Einträge bleiben {{days}} Tage erhalten.",
+    "loading": "Aktivität wird geladen",
+    "filters": "Was passiert ist",
+    "person": "Person",
+    "everyone": "Alle Personen",
+    "allServers": "Alle Server",
+    "removed": "Entfernt",
+    "group": {
+      "accounts": "Anmeldung und Konten",
+      "server": "Server",
+      "players": "Spieler",
+      "backups": "Backups",
+      "settings": "Einstellungen"
+    },
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "older": "Ältere anzeigen",
+    "olderFailed": "Ältere Einträge konnten nicht geladen werden. Versuch es noch einmal.",
+    "nothing": "Noch ist nichts passiert.",
+    "noMatch": "Nichts passt zu diesen Filtern",
+    "clear": "Filter zurücksetzen",
+    "unknown": "Unbekannter Name",
+    "schedule": "Zeitplan",
+    "server": "Von selbst",
+    "part": {
+      "role": "Rolle",
+      "servers": "Server",
+      "password": "Passwort"
+    },
+    "did": {
+      "setUp": "Specula eingerichtet",
+      "signIn": "Angemeldet",
+      "signOut": "Abgemeldet",
+      "signInFailed": "Anmeldung fehlgeschlagen",
+      "sessionEnded": "Sitzung beendet",
+      "otherSessionsEnded": "Alle anderen Sitzungen beendet",
+      "passwordChanged": "Eigenes Passwort geändert",
+      "accountAdded": "Konto {{account}} hinzugefügt",
+      "accountChanged": "Konto {{account}} geändert",
+      "accountRemoved": "Konto {{account}} entfernt",
+      "serverAdded": "Server hinzugefügt",
+      "serverRemoved": "Server entfernt",
+      "started": "Server gestartet",
+      "stopped": "Server gestoppt",
+      "restarted": "Server neu gestartet",
+      "crashed": "Server abgestürzt",
+      "crashRestartOn": "Neustart nach Absturz eingeschaltet",
+      "crashRestartOff": "Neustart nach Absturz ausgeschaltet",
+      "countdownPlanned": {
+        "restart": "Neustart in {{time}} geplant",
+        "stop": "Stopp in {{time}} geplant",
+        "backup": "Backup in {{time}} geplant"
+      },
+      "countdownCancelled": {
+        "restart": "Countdown zum Neustart abgebrochen",
+        "stop": "Countdown zum Stopp abgebrochen",
+        "backup": "Countdown zum Backup abgebrochen"
+      },
+      "settingsSaved": "Einstellungen gespeichert",
+      "command": "Befehl gesendet",
+      "kicked": "{{player}} gekickt",
+      "banned": "{{player}} gebannt",
+      "unbanned": "Bann von {{player}} aufgehoben",
+      "listed": "{{player}} auf die Whitelist gesetzt",
+      "unlisted": "{{player}} von der Whitelist genommen",
+      "accepted": "Beitrittsanfrage von {{player}} angenommen",
+      "declined": "Beitrittsanfrage von {{player}} abgelehnt",
+      "backupMade": "Backup erstellt",
+      "backupDeleted": "Backup vom {{when}} gelöscht",
+      "backupDownloaded": "Backup vom {{when}} heruntergeladen"
+    }
   }
 }

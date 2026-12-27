@@ -1,5 +1,6 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { Job, NextJob, Skipped } from "../schedule";
+import type { ActivityFilter, ActivityPage } from "./activity";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
@@ -112,6 +113,8 @@ export type ServerEvent =
   | { type: "settings"; serverId: string }
   /** Where this account is signed in changed, load it again. */
   | { type: "sessions" }
+  /** The activity log has a new entry, load its newest again. Admins only. */
+  | { type: "activity" }
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
@@ -167,9 +170,11 @@ export type Api = {
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. Asks for a new admin. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account, so one admin always remains. They end its sessions and live data. A change asks when it makes an admin, or sets the password of one. */
+  /** These two never work on your own account, so one admin always remains. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
+  /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
+  activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;
   /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. Returns the way to stop. */
