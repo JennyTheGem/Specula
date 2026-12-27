@@ -36,13 +36,13 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
 - `protection-against-password-guessing` Protection against password guessing (next)
-- `see-your-open-sessions-and-end-them` See your open sessions and end them (next, working on)
+- `see-your-open-sessions-and-end-them` See your open sessions and end them (next)
 - `activity-log` Activity log (next)
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
-- `light-and-dark-mode-in-the-settings-dark-is-the` Light and dark mode in the settings, dark is the default (now, working on)
+- `light-and-dark-mode-in-the-settings-dark-is-the` Light and dark mode in the settings, dark is the default (now)
 - `optional-reason-when-banning-a-player` Optional reason when banning a player (now)
 
 ## 2. Phase 2: Hosting panel expansion

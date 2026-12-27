@@ -436,7 +436,6 @@
       "body": "Sessions are stored on the server, so each can be ended at once, short idle limit, HttpOnly, Secure and SameSite cookies. A page shows where you are signed in, with sign out everywhere. Changing the password ends all others. A signed JWT alone cannot be taken back.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-27T04:27:14.127Z",
       "size": "M",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -589,7 +588,6 @@
       "body": "User wish 2026-12-27: the display settings get light and dark mode. Dark is the default, the system setting is not used.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-27T04:15:10.048Z",
       "size": "M",
       "pointers": {
         "how": [
