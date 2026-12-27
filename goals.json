@@ -17,7 +17,13 @@
       "title": "Phase 3: Stretch"
     }
   ],
-  "traps": [],
+  "traps": [
+    {
+      "id": "everything-about-a-server-is-configurable-per",
+      "title": "Everything about a server is configurable per server",
+      "body": "New features on a server get their own switch or options on that server's settings page, stored per server, never one global setting. The interface shows only what is on, and the backend leaves out what is off."
+    }
+  ],
   "items": [
     {
       "id": "scaffold-the-monorepo",
@@ -56,8 +62,8 @@
     {
       "id": "dockerized-setup-docker-compose-bundles",
       "section": 1,
-      "title": "Dockerized setup: docker-compose bundles dashboard + bot + MC server(s) + a `docker-socket-proxy` sidecar on a VPS",
-      "body": "docker-compose bundles dashboard, bot, the first MC server and a docker-socket-proxy sidecar on a VPS, with itzg/docker-minecraft-server as the MC image and data on host bind mounts under data/servers/<id>/. More servers are created from the dashboard, see the goal for that. Reverse proxy/HTTPS is an optional Compose profile (bundled Caddy) chosen at install in .env, never toggled by the wizard.",
+      "title": "Dockerized setup: docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS",
+      "body": "docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS. No Minecraft server in it: the setup wizard creates the first one through the same path as Add server, with itzg/docker-minecraft-server as the image and data on host bind mounts under data/servers/<id>/. Reverse proxy/HTTPS is an optional Compose profile (bundled Caddy) chosen at install in .env, never toggled by the wizard.",
       "phase": "next",
       "status": "planned",
       "created": "2026-12-26",
@@ -253,8 +259,114 @@
       "title": "Accounts with roles: admin, moderator, helper",
       "body": "Admin: everything. Moderator: kick, ban, whitelist, requests. Helper: only accept or decline requests. Set per server. Frontend first, on sample data.",
       "phase": "now",
+      "status": "done",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "0.2.0 and 0.3.0: roles, rights in access.ts, accounts page, on sample data. The backend part is its own goal."
+    },
+    {
+      "id": "backend-player-faces-from-mojang-skins-cached",
+      "section": 1,
+      "title": "Backend: player faces from Mojang skins, cached",
+      "body": "The app shows drawn default faces until the backend serves real ones. Fetch the skin by UUID, cut out the face and the hat layer, cache to disk, refresh weekly, 404 when there is none or lookups are off. Rules in CLAUDE.md, Skin cache.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "maps-for-servers-added-in-the-dashboard",
+      "section": 1,
+      "title": "Maps for servers added in the dashboard",
+      "body": "CLAUDE.md wants one BlueMap container per server, but the backend may only create Minecraft containers from one template, so an added server has no map. Decide: a second fixed template for BlueMap, or BlueMap as a mod inside the server.",
+      "phase": "next",
       "status": "planned",
       "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "show-that-a-server-is-being-backed-up",
+      "section": 1,
+      "title": "Show that a server is being backed up",
+      "body": "Starting a server while its backup runs waits, but the switch shows nothing until the copy is done. Needs a backing up state in the api contract.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/api/types.ts"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "whitelist-page-look-per-server-own-picture-gif",
+      "section": 1,
+      "title": "Whitelist page per server: own texts, own picture, GIF or video, form centred or at the side",
+      "body": "An admin sets it per server on a new server settings page with a live preview. Background: upload an image, GIF or video (png, jpg, webp, avif, gif, mp4, webm, no svg because it can carry scripts), or none for the normal light. Form centred or at the side. Video plays muted and looped, stands still with reduced motion. The form keeps its dark glass, so text stays readable over any picture. Texts: heading, intro, the question above the note (and whether to ask it at all), button, and the message after sending, each for German and English. An empty one uses the built-in text. {server} and {name} are filled in. Plain text with line breaks and a length limit, never HTML. The hint for the Minecraft name, errors, countdown and expired page stay built in. Frontend first on sample data. Backend later: check type by content, size limit, serve from its own folder with fixed content types.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "files": [
+          "frontend/src/screens/Join.tsx,frontend/src/components/Gate.tsx"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "public-status-page-per-server",
+      "section": 1,
+      "title": "Public status page per server",
+      "body": "A page anyone can open without signing in, /status/<server>, off until an admin turns it on for that server. Shows online or not, player count, who is playing with faces, uptime, address, version, map, and a button how to join. Each part has its own switch per server, player names start off. Same background and form position choice as the whitelist page. The backend sends only the parts that are on, never the rest hidden in the answer. A server that is off gets the same answer as one that does not exist. Cached a few seconds and rate limited. Uptime needs a history of state changes: show since when it runs now first, percent over 30 days once the backend records it.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "world-map-as-its-own-page-public-if-wanted",
+      "section": 1,
+      "title": "World map as its own page, public if wanted",
+      "body": "The map fills the window at /map/<server>. Signed-in people who can see the server open it from the nav and the map pane. An admin can make it public per server, off at the start and separate from the status page's switch. With both public, the status page links to it. Private or unknown servers give the same answer. Player markers on the map have their own switch, off at the start, because they show where people are. Backend later: the BlueMap proxy checks this switch on every request, tiles and live player data included.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "related": [
+        "specula:public-status-page-per-server"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "server-settings-page",
+      "section": 1,
+      "title": "Server settings page",
+      "body": "One settings page per server, /servers/<id>/settings, admin only, in the nav under the server and in its right-click menu. Sections: General (name, accent colour, address shown to players, type, Minecraft version, memory and CPU cap, restart after a crash). Game (max players, difficulty, game mode, PvP, message in the server list, view distance, spawn protection, whitelist on or off, hardcore only shown, not changed). Backups (automatic on or off, time, how many to keep). Pages (whitelist page, status page, map page, see their goals). Danger (remove the server). Changes are saved together with one Save bar, leaving with unsaved ones asks. Whatever needs a restart says so and offers to restart, asking first when people play. A version change warns that a world cannot go back and offers a backup first. Frontend first on sample data. Backend later: only an allowlist of server.properties keys and template fields, each validated. Accent colour per server: same picker and presets as the personal one, or none. While that server is open its colour replaces the personal accent and tints the background light, its tile in the nav and lists has it too, and so do its public pages (whitelist, status, map). Without one the personal accent stays, public pages use the green. Text contrast has to hold for every colour.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "announce-restart-stop-and-backup-in-the-game",
+      "section": 1,
+      "title": "Announce restart, stop and backup in the game",
+      "body": "When players are online, Restart, Stop and Back up now ask: right away or in 1, 5, 10, 15 or 30 minutes, with an own message for the chat. Standard countdown, asked for by the owner: 30 min, 15 min, 1 min, 10 seconds, then 3, 2, 1. Steps longer than the chosen wait are left out, and the chosen wait itself is always announced. The steps can be changed per server in the settings. The dashboard shows the countdown with a Cancel button, and cancelling is announced too. Nobody online: it just runs. If the last player leaves during the countdown it still waits, so nobody who comes back is surprised. Texts per server in the settings, one language per server since players read it, with {action} and {time} filled in, the last three are only the number. One countdown per server at a time. Admins only. Backend later: messages go over RCON say or tellraw as plain text, never as a command, line breaks removed.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "related": [
+        "specula:scheduled-backups-restarts",
+        "specula:server-settings-page"
+      ],
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
@@ -279,11 +391,13 @@
     {
       "id": "scheduled-backups-restarts",
       "section": 2,
-      "title": "Scheduled backups/restarts",
-      "phase": "later",
+      "title": "Schedule backups and restarts per server, announced in the game",
+      "body": "On the server settings page, per server: a list of planned jobs, each with what (backup or restart), days, time, on or off, and how long before players are told. Replaces the single automatic backup time in the Backups section, how many to keep stays there. The dashboard shows the next one. Uses the countdown of announce-restart-stop-and-backup-in-the-game. A stopped server gets its backup without a countdown and no restart. Two jobs at the same time: backup first, and its restart counts for both. Times are the server machine's time zone, shown next to them. Frontend first on sample data. Backend later: jobs live in SQLite and survive a restart of Specula, a missed one is skipped and shown, not run late.",
+      "phase": "now",
       "status": "planned",
+      "size": "M",
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-27"
     },
     {
       "id": "ops-management",

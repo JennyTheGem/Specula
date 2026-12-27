@@ -6,10 +6,14 @@ Self-hosted, Discord-integrated dashboard to run Minecraft servers, a hosting pa
 
 Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later,wayLater,maybe`, `--status done,dropped`, `--section <n>`, `--search <text>`.
 
+## Traps
+
+- **Everything about a server is configurable per server** New features on a server get their own switch or options on that server's settings page, stored per server, never one global setting. The interface shows only what is on, and the backend leaves out what is off.
+
 ## 1. Phase 1: MVP (parity + agreed v1 changes)
 
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, admin account) (next)
-- `dockerized-setup-docker-compose-bundles` Dockerized setup: docker-compose bundles dashboard + bot + MC server(s) + a `docker-socket-proxy` sidecar on a VPS (next)
+- `dockerized-setup-docker-compose-bundles` Dockerized setup: docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS (next)
 - `auth-jwt-cookie-bcrypt-per-server-roles-admin` Auth (JWT cookie, bcrypt, per-server roles: admin/mod/viewer ACL) (next)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (next)
 - `online-offline-player-count-via-rcon-polling` Online/offline + player count via RCON polling (`list` command) (next)
@@ -26,13 +30,20 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `per-server-feature-toggles-e-g-disable` Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them) (next)
 - `connect-frontend-to-backend` Connect the frontend to the real backend (next)
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next)
-- `accounts-with-roles-admin-moderator-helper` Accounts with roles: admin, moderator, helper (now)
+- `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
+- `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
+- `show-that-a-server-is-being-backed-up` Show that a server is being backed up (next)
+- `whitelist-page-look-per-server-own-picture-gif` Whitelist page per server: own texts, own picture, GIF or video, form centred or at the side (now)
+- `public-status-page-per-server` Public status page per server (now)
+- `world-map-as-its-own-page-public-if-wanted` World map as its own page, public if wanted (now)
+- `server-settings-page` Server settings page (now)
+- `announce-restart-stop-and-backup-in-the-game` Announce restart, stop and backup in the game (now)
 
 ## 2. Phase 2: Hosting panel expansion
 
 - `server-properties-editor` server.properties editor (later)
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
-- `scheduled-backups-restarts` Scheduled backups/restarts (later)
+- `scheduled-backups-restarts` Schedule backups and restarts per server, announced in the game (now)
 - `ops-management` Ops management (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
 - `customizable-dashboard-layout-widgets-rearrange` Customizable dashboard layout/widgets (rearrange/add/remove panels) (later)
