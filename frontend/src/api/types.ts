@@ -1,3 +1,4 @@
+import type { Access, Account, NewServer, OpenSession, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { Maintenance, MaintenancePlan } from "../maintenance";
 import type { PlayHours } from "../playHours";
@@ -11,6 +12,7 @@ import type { MapPage, PublicMap } from "./mapPage";
 import type { Media } from "./pageLook";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
+export type { Access, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 
@@ -52,7 +54,6 @@ export type Ban = { player: string; until: number | null; reason: string };
 export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };
-export type ServerType = "Fabric" | "NeoForge" | "Forge" | "Vanilla";
 
 export type Server = {
   id: string;
@@ -140,26 +141,6 @@ export type ServerEvent =
   /** No live data comes, at the start or later. The last one: nothing more until the page connects again, then everything and ready. */
   | { type: "lost" };
 
-export type Role = "moderator" | "helper";
-/** admin: may do everything on every server, servers is ignored then. True for the owner too. For everyone else a server without a role does not exist. */
-export type Access = { admin: boolean; servers: Record<string, Role> };
-/** Exactly one account is the owner, a role of its own above admin: nobody else can change that account. No call takes this field, only handOver moves it. */
-export type Account = { id: string; name: string } & Access & ({ owner?: never } | { admin: true; owner: true });
-/** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
-export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
-export type Session = { status: "setup" | "signedOut" } | SignedIn;
-
-/** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */
-export type OpenSession = { id: string; browser: string | null; system: string | null; address: string; signedInAt: number; usedAt: number; current: boolean };
-
-/** timeZone is a name like Europe/Berlin. */
-export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
-/** Whether this browser has typed the setup code (the backend knows it by a cookie), and how many ms until the next try. */
-export type SetupAccess = { accepted: boolean; waitFor: number };
-export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
-/** The token is empty when that step was skipped. */
-export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
-
 /** The public pages of a server that can have a background. */
 export type PublicPageName = "join" | "status";
 
@@ -171,7 +152,7 @@ export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */
   signIn(name: string, password: string): Promise<SignedIn | null>;
-  /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count together with those of signIn. */
+  /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn. */
   confirmPassword(password: string): Promise<number | null>;
   signOut(): Promise<void>;
   /** These four work for everyone, and only on the own account. This session comes first, then the last used one. */
@@ -179,11 +160,11 @@ export type Api = {
   /** Fails for an id that is not there, and for this session: that one ends with signOut. */
   endSession(id: string): Promise<void>;
   endOtherSessions(): Promise<void>;
-  /** Ends all other sessions. Returns the new confirmedFor, or null when the current password is wrong, which counts like a wrong one in signIn. */
+  /** Ends all other sessions. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
   changePassword(current: string, next: string): Promise<number | null>;
   /** These two and finishSetup fail once there is an admin. */
   setupAccess(): Promise<SetupAccess>;
-  /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones no code counts until the wait is over. */
+  /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones from this address none from it counts until the wait is over. */
   sendSetupCode(code: string): Promise<SetupAccess>;
   /** For the setup, once its code was accepted, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
@@ -195,7 +176,7 @@ export type Api = {
   /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, takes that away, or sets the password of one. Removing asks when it is an admin. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
-  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts like a wrong one in signIn. */
+  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
   handOver(id: string, password: string): Promise<number | null>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;

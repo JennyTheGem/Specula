@@ -43,7 +43,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     event.preventDefault();
     if (busy) return;
     const wanted = account?.name ?? name.trim();
-    const found = { name: nameError(wanted), password: isPassword(password) || (account && !password) ? undefined : t("setup.passwordError") };
+    const found = { name: nameError(wanted), password: isPassword(password, wanted) || (account && !password) ? undefined : t("setup.passwordError") };
     flushSync(() => setErrors(found));
     // It can be out of sight, far above the button.
     if (found.name || found.password) return event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();

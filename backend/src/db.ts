@@ -1,18 +1,91 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
 
 export type Db = Database.Database;
 
-// Append only: a shipped entry never changes, its position is the schema version.
-const migrations: string[] = [];
+// Append only: a shipped entry never changes, its position is the schema version. Times are ms since 1970.
+const migrations = [
+  // Accounts and what hangs on them. The owner is one row and never a flag, so two are impossible, and its account cannot be removed.
+  // servers.id is never used again, so a removed server keeps its row. hash holds the scrypt settings too. ownPassword: nobody else knows it.
+  // octet_length: length and GLOB stop at a zero byte.
+  `
+  CREATE TABLE accounts (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(name) BETWEEN 3 AND 32 AND octet_length(name) = length(name) AND name NOT GLOB '*[^A-Za-z0-9._-]*'),
+    hash TEXT NOT NULL,
+    admin INTEGER NOT NULL CHECK (admin IN (0, 1)),
+    ownPassword INTEGER NOT NULL CHECK (ownPassword IN (0, 1)),
+    createdAt INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE owner (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT
+  ) STRICT;
+
+  CREATE TABLE servers (
+    id TEXT NOT NULL PRIMARY KEY CHECK (id <> ''),
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    version TEXT NOT NULL,
+    memory INTEGER NOT NULL CHECK (memory > 0),
+    createdAt INTEGER NOT NULL,
+    removedAt INTEGER
+  ) STRICT;
+
+  CREATE TABLE roles (
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('moderator', 'helper')),
+    PRIMARY KEY (account, server)
+  ) STRICT;
+  CREATE INDEX rolesByServer ON roles (server);
+
+  CREATE TABLE sessions (
+    id TEXT NOT NULL PRIMARY KEY,
+    tokenHash BLOB NOT NULL UNIQUE CHECK (length(tokenHash) = 32),
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    signedInAt INTEGER NOT NULL,
+    usedAt INTEGER NOT NULL,
+    confirmedAt INTEGER NOT NULL,
+    address TEXT NOT NULL,
+    browser TEXT,
+    system TEXT
+  ) STRICT;
+  CREATE INDEX sessionsByAccount ON sessions (account);
+
+  CREATE TABLE knownBrowsers (
+    tokenHash BLOB NOT NULL CHECK (length(tokenHash) = 32),
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    signedInAt INTEGER NOT NULL,
+    PRIMARY KEY (tokenHash, account)
+  ) STRICT;
+  CREATE INDEX knownBrowsersByAccount ON knownBrowsers (account);
+  `,
+];
+
+/** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
+function lockFile(file: string) {
+  mkdirSync(dirname(file), { recursive: true });
+  closeSync(openSync(file, "a", 0o600));
+  for (const each of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(each)) chmodSync(each, 0o600);
+}
 
 export function openDb(file: string): Db {
-  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
+  if (file !== ":memory:") lockFile(file);
   const db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  migrate(db, migrations);
+  try {
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    // A power cut must not bring back an ended session, and a deleted hash must not stay in the file.
+    db.pragma("synchronous = FULL");
+    db.pragma("secure_delete = ON");
+    migrate(db, migrations);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return db;
 }
 

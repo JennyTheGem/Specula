@@ -15,6 +15,9 @@ export default defineConfig([
     rules: { "@typescript-eslint/no-unused-vars": ["error", unused] },
   },
   { files: ["**/*.{js,mjs,ts}"], ignores: ["frontend/src/**", "frontend/public/**"], languageOptions: { globals: globals.node } },
+  // Both sides use shared, so it needs nothing of either.
+  { files: ["shared/**/*.ts"], ignores: ["**/*.test.ts"], rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "^(?!\\./)", message: "shared imports only from shared." }] }] } },
+  { files: ["backend/**/*.ts", "bot/**/*.ts"], rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "frontend/", message: "What both sides need belongs in shared." }] }] } },
   {
     files: ["frontend/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],

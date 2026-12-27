@@ -1,21 +1,31 @@
-import Fastify, { type FastifyError, type FastifyServerOptions } from "fastify";
-import type { Db } from "./db.ts";
+import Fastify, { type FastifyServerOptions } from "fastify";
+import { gate } from "./auth/gate.ts";
+import { signIn } from "./auth/signIn.ts";
+import { errors } from "./http/errors.ts";
+import { notFound, pages } from "./http/pages.ts";
+import { shield, shieldOptions } from "./http/shield.ts";
+import type { Parts } from "./parts.ts";
 
-export function buildApp(db: Db, options: FastifyServerOptions = {}) {
-  const app = Fastify(options);
+/** Without them Fastify turns "true" into true and drops unknown fields without a word. */
+export const STRICT = { bodyLimit: 64 * 1024, ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } } satisfies FastifyServerOptions;
 
-  // The text of an inner error can hold paths and names from the host. Only the log gets it, also when a library such as the Docker client sets its own status. To refuse something, a route sends its answer.
-  app.setErrorHandler((error: FastifyError | null, request, reply) => {
-    const status = error?.statusCode ?? 500;
-    if (status >= 400 && status < 500 && error?.code?.startsWith("FST_")) return reply.send(error);
-    request.log.error(error);
-    return reply.code(500).send({ error: "Something went wrong" });
-  });
+/** The order counts: the gate sees only the routes after it. */
+export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
+  const app = Fastify({ ...STRICT, ...shieldOptions(parts.config), ...options });
+  // Only JSON.
+  app.removeContentTypeParser("text/plain");
 
-  app.get("/api/health", () => {
-    db.prepare("SELECT 1").get();
+  gate(app, parts);
+  shield(app, parts);
+
+  app.get("/api/health", { config: { access: "public" } }, () => {
+    parts.db.prepare("SELECT 1").get();
     return { ok: true };
   });
+  signIn(app, parts);
+  pages(app, parts);
 
+  notFound(app);
+  errors(app);
   return app;
 }

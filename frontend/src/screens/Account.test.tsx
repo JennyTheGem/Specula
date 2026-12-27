@@ -110,7 +110,7 @@ test("the password changes in one form, a wrong one is said at its field", async
   expect(document.activeElement).toBe(current);
   fireEvent.change(current, { target: { value: "wrong" } });
   save();
-  form.getByText("Use at least 10 characters");
+  form.getByText("Use 10 to 200 characters, at least 8 besides the user name");
   expect(document.activeElement).toBe(next);
   fireEvent.change(next, { target: { value: "long enough" } });
   save();

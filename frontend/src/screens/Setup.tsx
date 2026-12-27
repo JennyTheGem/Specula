@@ -41,7 +41,7 @@ function Steps({ info }: { info: SetupInfo }) {
   };
 
   const userOk = isUserName(user.trim());
-  const passwordOk = isPassword(password);
+  const passwordOk = isPassword(password, user.trim());
   const tokenOk = isBotToken(token.trim());
   const serverOk = server.name.trim() !== "";
 

@@ -427,7 +427,7 @@ export function createSample(changed = () => {}) {
   };
   const realAccount = (name: string, password: string) => {
     if (!isUserName(name)) throw new Error("Not an account name");
-    if (!isPassword(password)) throw new Error("The password is too short");
+    if (!isPassword(password, name)) throw new Error("The password is too short");
   };
   const realServer = (values: NewServer, others: Server[]) => {
     const wrong = (["name", "type", "version", "memory"] as const).find((key) => !CHECKS[key](values[key]));
@@ -794,7 +794,7 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const account = me();
       if (account.id !== before) throw new Error("Another session started");
-      if (!isPassword(next)) throw new Error("The password is too short");
+      if (!isPassword(next, account.name)) throw new Error("The password is too short");
       if (!isRightPassword(current)) return null;
       sessions.endOthers(account.id);
       typedAgain();
@@ -877,7 +877,7 @@ export function createSample(changed = () => {}) {
     async changeAccount(id, { password, admin, servers: roles }) {
       await wait(400);
       const { own, other } = someoneElse(id);
-      if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
+      if (password !== undefined && !isPassword(password, other.name)) throw new Error("The password is too short");
       const changed = { ...other, admin, servers: realRoles(roles) };
       // Roles on servers that are gone do not count.
       const parts = changedParts({ ...other, servers: realRoles(other.servers) }, changed, password !== undefined);

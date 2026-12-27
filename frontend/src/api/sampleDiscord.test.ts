@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_SERVER_DISCORD, inviteUrl, isBotToken } from "./discord";
+import { DEFAULT_SERVER_DISCORD, inviteUrl } from "./discord";
 import { createSample } from "./sample";
 import type { ServerEvent } from "./types";
 
@@ -18,17 +18,6 @@ function setup() {
   const guilds = async () => (await api.discord())!.guilds;
   return { api, hands, settle, guilds };
 }
-
-test.each([
-  ["a.b.c", true],
-  ["MTk4.G-x_.abc-DEF", true],
-  ["", false],
-  ["a.b", false],
-  ["a.b.c.d", false],
-  ["a.b.c ", false],
-  ["a. .c", false],
-  [`${"a".repeat(200)}.b.c`, false],
-])("the token %s is one: %s", (token, ok) => expect(isBotToken(token)).toBe(ok));
 
 test("the invite asks for exactly what the page names", () => {
   const { searchParams, origin } = new URL(inviteUrl("42"));

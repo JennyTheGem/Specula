@@ -1,6 +1,7 @@
+import type { SettingsTab } from "../../shared/activity.ts";
 import type { ServerSettings } from "./api";
 
-/** The tabs of a server's settings and what is saved on each. Discord has a page of its own. A new one needs its line here and its content in Form of ServerSettings.tsx. */
+/** The tabs of a server's settings and what is saved on each. Discord has a page of its own. A new one needs its line here, its label in SettingsTab and its content in Form of ServerSettings.tsx. */
 export const TABS = [
   { path: "", label: "general", sections: ["general"] },
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
@@ -8,7 +9,7 @@ export const TABS = [
   { path: "schedule", label: "schedule", sections: ["schedule"] },
   { path: "countdown", label: "countdown", sections: ["announce"] },
   { path: "pages", label: "pages", sections: ["join", "status", "map"] },
-] as const satisfies { path: string; label: string; sections: (keyof ServerSettings)[] }[];
+] as const satisfies { path: string; label: SettingsTab; sections: (keyof ServerSettings)[] }[];
 export type Tab = (typeof TABS)[number];
 
 /** The same for the activity log, with what is saved on the Discord page. */

@@ -1,0 +1,38 @@
+import type { FastifyError, FastifyInstance } from "fastify";
+
+const STATUS = {
+  invalid: 400,
+  tooCommon: 400,
+  same: 400,
+  signedOut: 401,
+  forbidden: 403,
+  confirm: 403,
+  unknown: 404,
+  taken: 409,
+  notOwnPassword: 409,
+  wait: 429,
+  busy: 503,
+} as const;
+export type RefusalCode = keyof typeof STATUS;
+
+/** Throw it anywhere in a route: it undoes the transaction and answers { error: code }, with waitFor in ms when there is one. */
+export class Refusal extends Error {
+  readonly code: RefusalCode;
+  readonly waitFor?: number;
+  constructor(code: RefusalCode, waitFor?: number) {
+    super(code);
+    this.code = code;
+    this.waitFor = waitFor;
+  }
+}
+
+/** The browser gets short codes only. The text of an inner error can hold paths and names from the host, so only the log gets it, also when a library such as the Docker client sets its own status. */
+export function errors(app: FastifyInstance) {
+  app.setErrorHandler((error: FastifyError | Refusal | null, request, reply) => {
+    if (error instanceof Refusal) return reply.code(STATUS[error.code]).send({ error: error.code, waitFor: error.waitFor });
+    const status = error?.statusCode ?? 500;
+    if (status >= 400 && status < 500 && error?.code?.startsWith("FST_")) return reply.code(status).send({ error: "invalid" });
+    request.log.error(error);
+    return reply.code(500).send({ error: "Something went wrong" });
+  });
+}

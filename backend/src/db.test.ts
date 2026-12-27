@@ -1,10 +1,28 @@
-import { expect, test } from "vitest";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Database from "better-sqlite3";
+import { expect, onTestFinished, test } from "vitest";
 import { migrate, openDb } from "./db.ts";
 
 const version = (db: ReturnType<typeof openDb>) => db.pragma("user_version", { simple: true });
 
+const empty = () => new Database(":memory:");
+/** An open database file in a folder of its own, gone after the test. */
+function onDisk() {
+  const folder = mkdtempSync(join(tmpdir(), "specula-db-"));
+  const file = join(folder, "data", "specula.db");
+  const open = () => {
+    const db = openDb(file);
+    onTestFinished(() => void db.close());
+    return db;
+  };
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  return { file, open };
+}
+
 test("runs only the new migrations", () => {
-  const db = openDb(":memory:");
+  const db = empty();
   migrate(db, ["CREATE TABLE a (id INTEGER)"]);
   migrate(db, ["CREATE TABLE a (id INTEGER)", "CREATE TABLE b (id INTEGER)"]);
   expect(version(db)).toBe(2);
@@ -12,14 +30,101 @@ test("runs only the new migrations", () => {
 });
 
 test("a failing migration changes nothing", () => {
-  const db = openDb(":memory:");
+  const db = empty();
   expect(() => migrate(db, ["CREATE TABLE a (id INTEGER)", "nonsense"])).toThrow();
   expect(version(db)).toBe(0);
   expect(db.prepare("SELECT count(*) FROM sqlite_master").pluck().get()).toBe(0);
 });
 
 test("refuses a database from a newer Specula", () => {
-  const db = openDb(":memory:");
+  const db = empty();
   db.pragma("user_version = 5");
   expect(() => migrate(db, [])).toThrow(/Update Specula/);
+});
+
+test("every open sets what keeps the data safe, and finds what was there", () => {
+  const { open } = onDisk();
+  const settings = (db: ReturnType<typeof openDb>) => ["journal_mode", "foreign_keys", "synchronous", "secure_delete"].map((name) => db.pragma(name, { simple: true }));
+  const first = open();
+  const steps = version(first);
+  expect(settings(first)).toEqual(["wal", 1, 2, 1]);
+  addAccount(first, "a", "mira");
+  first.close();
+  const again = open();
+  expect([settings(again), version(again), again.prepare("SELECT name FROM accounts").pluck().all()]).toEqual([["wal", 1, 2, 1], steps, ["mira"]]);
+});
+
+test.skipIf(process.platform === "win32")("nobody else may read the files, also ones that were open to all", () => {
+  const { file, open } = onDisk();
+  const rights = () => [file, `${file}-wal`, `${file}-shm`].map((each) => (statSync(each).mode & 0o777).toString(8));
+  const db = open();
+  addAccount(db, "a", "mira");
+  expect(rights()).toEqual(["600", "600", "600"]);
+  // As after a crash of an older version: all three are still there.
+  for (const each of [file, `${file}-wal`, `${file}-shm`]) chmodSync(each, 0o644);
+  open();
+  expect(rights()).toEqual(["600", "600", "600"]);
+});
+
+test("a deleted text is not in the file any more", () => {
+  const { file, open } = onDisk();
+  const db = open();
+  addAccount(db, "a", "mira", "a-hash-to-find");
+  db.pragma("wal_checkpoint(TRUNCATE)");
+  expect(readFileSync(file, "latin1")).toContain("a-hash-to-find");
+  db.exec("DELETE FROM accounts");
+  db.pragma("wal_checkpoint(TRUNCATE)");
+  expect(readFileSync(file, "latin1")).not.toContain("a-hash-to-find");
+});
+
+test("a file that is no database stops the start and stays as it is", () => {
+  const { file, open } = onDisk();
+  open().close();
+  writeFileSync(file, "something else, long enough to be looked at as a database".repeat(20));
+  expect(open).toThrow(/not a database/);
+  expect(readFileSync(file, "utf8")).toContain("something else");
+});
+
+type Db = ReturnType<typeof openDb>;
+const addAccount = (db: Db, id: string, name: string, hash = "x") => db.prepare("INSERT INTO accounts VALUES (?, ?, ?, 0, 0, 0)").run(id, name, hash);
+const addSession = (db: Db, id: string, account: string, token = Buffer.alloc(32, id)) => db.prepare("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 0, '192.0.2.1', NULL, NULL)").run(id, token, account);
+const all = (db: Db, table: string) => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get();
+
+function filled() {
+  const db = openDb(":memory:");
+  addAccount(db, "a", "mira");
+  addAccount(db, "b", "jonas");
+  db.exec("INSERT INTO owner VALUES (1, 'a'); INSERT INTO servers VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL)");
+  return db;
+}
+
+test("the database itself refuses what must never be", () => {
+  const db = filled();
+  const refused = (sql: string) => expect(() => db.exec(sql), sql).toThrow(/constraint|cannot store/);
+  for (const name of ["MIRA", "ab", "a".repeat(33), "mir\u0430", "mira ", "mi'ra", "mira\n", "mira\0", "mira\0<b>"]) expect(() => addAccount(db, "c", name), name).toThrow(/constraint/);
+  refused("INSERT INTO owner VALUES (2, 'b')");
+  refused("INSERT INTO owner VALUES (1, 'b')");
+  refused("UPDATE owner SET account = 'nobody'");
+  refused("DELETE FROM accounts WHERE id = 'a'");
+  refused("UPDATE accounts SET admin = 2");
+  refused("UPDATE accounts SET admin = 'true'");
+  refused("UPDATE accounts SET ownPassword = NULL");
+  refused("INSERT INTO roles VALUES ('b', 'survival', 'owner')");
+  refused("INSERT INTO roles VALUES ('b', 'nowhere', 'helper')");
+  refused("INSERT INTO roles VALUES ('nobody', 'survival', 'helper')");
+  expect(() => addSession(db, "s", "nobody")).toThrow(/constraint/);
+  expect(() => addSession(db, "s", "b", Buffer.alloc(31))).toThrow(/constraint/);
+  addSession(db, "s", "b");
+  expect(() => addSession(db, "t", "b", Buffer.alloc(32, "s"))).toThrow(/constraint/);
+});
+
+test("a removed account takes its roles, sessions and known browsers along, and nobody else's", () => {
+  const db = filled();
+  for (const account of ["a", "b"]) {
+    db.prepare("INSERT INTO roles VALUES (?, 'survival', 'helper')").run(account);
+    addSession(db, `of-${account}`, account, Buffer.alloc(32, account));
+    db.prepare("INSERT INTO knownBrowsers VALUES (?, ?, 0)").run(Buffer.alloc(32), account);
+  }
+  db.exec("DELETE FROM accounts WHERE id = 'b'");
+  expect(["accounts", "roles", "sessions", "knownBrowsers"].map((table) => all(db, table))).toEqual([1, 1, 1, 1]);
 });

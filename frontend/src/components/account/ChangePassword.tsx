@@ -29,7 +29,7 @@ function Form({ onClose, busy, onBusy }: Props & { busy: boolean; onBusy: (busy:
       const field = elements.namedItem(found.current ? "password" : "new-password");
       if (field instanceof HTMLElement) field.focus();
     };
-    const found = { current: current ? undefined : t("login.passwordMissing"), next: isPassword(next) ? undefined : t("setup.passwordError") };
+    const found = { current: current ? undefined : t("login.passwordMissing"), next: isPassword(next, name ?? "") ? undefined : t("setup.passwordError") };
     if (found.current || found.next) return show(found);
     const from = accountId();
     onBusy(true);

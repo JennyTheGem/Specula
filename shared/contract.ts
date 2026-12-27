@@ -1,0 +1,24 @@
+// The accounts, sessions and setup part of the contract, for the pages and the backend. The rest is in frontend/src/api/types.ts.
+
+export type ServerType = "Fabric" | "NeoForge" | "Forge" | "Vanilla";
+
+export type Role = "moderator" | "helper";
+/** admin: may do everything on every server, servers is ignored then. True for the owner too. For everyone else a server without a role does not exist. */
+export type Access = { admin: boolean; servers: Record<string, Role> };
+/** Exactly one account is the owner, a role of its own above admin: nobody else can change that account. No call takes this field, only handOver moves it. */
+export type Account = { id: string; name: string } & Access & ({ owner?: never } | { admin: true; owner: true });
+/** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
+export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
+export type Session = { status: "setup" | "signedOut" } | SignedIn;
+
+/** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */
+export type OpenSession = { id: string; browser: string | null; system: string | null; address: string; signedInAt: number; usedAt: number; current: boolean };
+
+/** timeZone is a name like Europe/Berlin. */
+export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
+/** Whether this browser has typed the setup code (the backend knows it by a cookie), and how many ms until the next try. */
+export type SetupAccess = { accepted: boolean; waitFor: number };
+/** memory in GB. */
+export type NewServer = { name: string; type: ServerType; version: string; memory: number };
+/** The token is empty when that step was skipped. */
+export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };

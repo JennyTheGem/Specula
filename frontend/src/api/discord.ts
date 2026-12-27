@@ -1,3 +1,5 @@
+export { isBotToken } from "../../../shared/text.ts";
+
 /** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. */
 export type Guild = { id: string; name: string; servers: string[] };
 export const BOT_STATES = ["online", "starting", "offline", "refused"] as const;
@@ -36,9 +38,6 @@ export const DEFAULT_SERVER_DISCORD: ServerDiscord = {
   events: { started: true, stopped: true, crashed: true, backup: true },
   status: true,
 };
-
-/** Three parts with dots between them. Only Discord knows whether it works. */
-export const isBotToken = (token: unknown) => typeof token === "string" && token.length <= 200 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
 
 export const isIn = (bot: DiscordBot | null | undefined, guild: string | null) => bot?.guilds.some(({ id }) => id === guild) ?? false;
 

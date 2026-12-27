@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { deviceOf } from "./device";
+import { deviceOf } from "./device.ts";
 
 const CHROME = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0";
 
