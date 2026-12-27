@@ -31,11 +31,12 @@ function Form({ busy, onBusy, onDone }: Props) {
     setProblem(undefined);
     onBusy();
     const from = accountId();
-    const fail = (text: string) => {
+    const failed = (error?: unknown) => (typeof asked.failed === "function" ? asked.failed(error) : asked.failed);
+    const fail = (text: string, left = failed()) => {
       const now = useSure.getState();
       if (now.open && now.asked === asked) setProblem(text);
       // Left meanwhile, with the back button. What was sent still has to say how it went.
-      else if (asked.failed && accountId() === from) toast.error(asked.failed);
+      else if (left && accountId() === from) toast.error(left);
     };
     try {
       const left = await (asked.send ?? api.confirmPassword)(password);
@@ -47,8 +48,9 @@ function Form({ busy, onBusy, onDone }: Props) {
         passwordConfirmed(left);
         asked.answer(true);
       }
-    } catch {
-      fail(asked.failed ?? t("login.failed"));
+    } catch (error) {
+      const text = failed(error);
+      fail(text ?? t("login.failed"), text);
     }
     onDone();
   };

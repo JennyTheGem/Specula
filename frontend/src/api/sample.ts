@@ -9,7 +9,7 @@ import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../sched
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import type { By, Deed } from "./activity";
-import { ConfirmError, SamePasswordError } from "./confirm";
+import { ConfirmError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { isBotToken, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
@@ -914,6 +914,8 @@ export function createSample(changed = () => {}) {
       if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
       const { other } = someoneElse(id);
       if (!other.admin) throw new Error("Only an admin can become the owner");
+      // Before the password: the owner sees it in the list anyway, and nobody else gets here.
+      if (!other.ownPassword) throw new NotOwnPasswordError();
       if (!isRightPassword(password)) return null;
       typedAgain();
       giveTo(other, by);

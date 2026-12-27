@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { SamePasswordError } from "./confirm";
+import { NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { createSample } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { ServerEvent } from "./types";
@@ -85,6 +85,64 @@ test("the own password cannot be set as someone else, and the account from the s
   expect(done).toMatchObject({ account: { name: "boss", owner: true, ownPassword: true } });
 });
 
+test("a hand over to a marked admin is refused before the password is judged, and works after they changed it", async () => {
+  const { api, hands, settle, owner } = setup();
+  hands.expirePassword();
+  for (const password of [NEW, "wrong", ""]) expect(await settle(api.handOver("a5", password)), password).toBeInstanceOf(NotOwnPasswordError);
+  // It counts as no password typed, and is no entry.
+  expect(await api.session()).toMatchObject({ confirmedFor: 0 });
+  expect((await api.activity({})).entries.filter((e) => e.kind === "handedOver")).toEqual([]);
+  expect(await settle(api.handOver("a4", "wrong"))).toBeNull();
+  // Whoever is not the owner hears nothing about it.
+  for (const who of ["admin", "mira", "jonas"]) {
+    as(who);
+    for (const id of ["a4", "a5"]) expect(await settle(api.handOver(id, NEW)), who).toMatchObject({ message: "Not allowed" });
+  }
+  expect(await owner()).toEqual(["owner"]);
+  as("lotte");
+  await settle(api.changePassword("old password", NEW));
+  as("owner");
+  expect(await settle(api.handOver("a5", NEW))).toBe(10 * MINUTE);
+  expect(await owner()).toEqual(["lotte"]);
+});
+
+test("a password set between the question and the answer still stops the hand over", async () => {
+  const { api, settle, owner } = setup();
+  as("admin");
+  await settle(api.addAccount({ name: "nils", password: NEW, admin: true, servers: {} }));
+  as("nils");
+  await settle(api.changePassword("old password", NEW));
+  const { id } = (await api.accounts()).find((a) => a.name === "nils")!;
+  // Sent first and through first, while the hand over is under way.
+  as("admin");
+  const set = api.changeAccount(id, { admin: true, servers: {}, password: NEW });
+  await vi.advanceTimersByTimeAsync(200);
+  as("owner");
+  const over = api.handOver(id, NEW).catch((error: Error) => error);
+  as("admin");
+  await vi.advanceTimersByTimeAsync(200);
+  await set;
+  as("owner");
+  expect(await settle(over)).toBeInstanceOf(NotOwnPasswordError);
+  expect(await owner()).toEqual(["owner"]);
+});
+
+test("a password or removal still under way when the hand over goes through does not reach the new owner", async () => {
+  const { api, settle, isOwn, owner } = setup();
+  const over = api.handOver("a4", NEW);
+  await vi.advanceTimersByTimeAsync(200);
+  // Sent while admin was only an admin.
+  as("lotte");
+  const late = [api.changeAccount("a4", { admin: true, servers: {}, password: NEW }), api.removeAccount("a4")].map((work) => work.catch((error: Error) => error.message));
+  as("owner");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(await over).toBe(10 * MINUTE);
+  as("lotte");
+  expect(await settle(Promise.all(late))).toEqual(["Not the owner's account", "Not the owner's account"]);
+  expect(await owner()).toEqual(["admin"]);
+  expect(await isOwn("admin")).toBe(true);
+});
+
 test("only the person and those who manage accounts get the mark", async () => {
   const { api, settle, listen } = setup();
   const pages = { owner: listen("owner"), admin: listen("admin"), mira: listen("mira"), jonas: listen("jonas") };
@@ -158,4 +216,5 @@ test("the same password again is refused and clears nothing, a wrong current one
   // Else it would tell that a guess was right.
   expect(await settle(api.changePassword("wrong", "wrong but long"))).toBeNull();
   as("owner");
+  expect(await settle(api.handOver("a5", NEW))).toMatchObject({ code: "notOwnPassword" });
 });

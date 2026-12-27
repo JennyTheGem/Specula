@@ -6,6 +6,14 @@ export class ConfirmError extends Error {
   }
 }
 
+/** A hand over to someone whose password was last set by someone else, see Account.ownPassword. */
+export class NotOwnPasswordError extends Error {
+  readonly code = "notOwnPassword";
+  constructor() {
+    super("Someone else set this account's password");
+  }
+}
+
 /** The new password is the old one. */
 export class SamePasswordError extends Error {
   readonly code = "same";

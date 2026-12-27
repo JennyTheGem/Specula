@@ -966,6 +966,24 @@ dt {
   white-space: normal;
 }
 
+/* Why one of a row's actions cannot be used. */
+.serverList__why {
+  display: block;
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+  white-space: normal;
+}
+
+/* BeyondUI dims a disabled entry as a whole, with !important. The reason has to stay readable. */
+:root .beyMenu__item:has(.serverList__why) {
+  color: color-mix(in srgb, var(--color-foreground) 50%, transparent);
+  opacity: 1 !important;
+}
+
+.beyMenu__item .serverList__why {
+  color: var(--color-fg-secondary);
+}
+
 /* Settings: a label, its control, a hairline. */
 .settings {
   padding: 0 var(--padding-xl) var(--padding-xl);

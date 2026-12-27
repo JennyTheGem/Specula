@@ -79,7 +79,8 @@
     "makeOwnerHint": "{{name}} kann dann alle anderen Konten ändern oder entfernen, auch deins, aber niemand das von {{name}}. Du wirst Admin. Nur {{name}} kann dich wieder zum Owner machen.",
     "handedOver": "{{name}} ist jetzt Owner",
     "removeFailed": "{{name}} wurde nicht entfernt",
-    "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal."
+    "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal.",
+    "notOwnPassword": "{{name}} muss erst auf der eigenen Kontoseite das Passwort ändern, weil jemand anders es gesetzt hat."
   },
   "state": {
     "online": "Online",

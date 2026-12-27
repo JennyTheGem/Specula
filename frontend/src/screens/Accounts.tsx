@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAccessText } from "../accessText";
 import { holdFocus, run } from "../actions";
-import { api, type Account } from "../api";
+import { api, NotOwnPasswordError, type Account } from "../api";
 import AccountDialog from "../components/AccountDialog";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { crown, edit, trash } from "../components/beyond/icons/plain";
@@ -23,13 +23,17 @@ const keyOf = (id: string) => `accounts/${id}`;
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void; onHandOver: () => void };
 
-function AccountRow({ account: { id, name, admin, owner }, access, onEdit, onRemove, onHandOver }: RowProps) {
+function AccountRow({ account: { id, name, admin, owner, ownPassword }, access, onEdit, onRemove, onHandOver }: RowProps) {
   const { t } = useTranslation();
   const me = useAccount();
   const own = me?.id === id;
   const removing = useRunning()(keyOf(id)) !== undefined;
   const canTake = Boolean(me?.owner && admin);
-  const row = { title: name, description: access, leading: <Avatar name={name} shape="rounded" decorative /> };
+  // Whoever set it could sign in as the owner. The entry stays, or the owner would look for it.
+  const blocked = canTake && !ownPassword;
+  const whyId = useId();
+  const why = blocked && t("accounts.notOwnPassword", { name });
+  const row = { title: name, description: why ? <>{access}<span id={whyId} className="serverList__why">{why}</span></> : access, leading: <Avatar name={name} shape="rounded" decorative /> };
   // Nobody can change or remove their own account here, or the owner's.
   if (own) return <ListRow {...row} meta={<Badge variant="outline">{t("accounts.you")}</Badge>} />;
   if (owner) return <ListRow {...row} />;
@@ -38,7 +42,7 @@ function AccountRow({ account: { id, name, admin, owner }, access, onEdit, onRem
       label={name}
       items={(from) => [
         { id: "edit", label: t("accounts.edit"), icon: <DrawnIcon icon={edit} />, onSelect: onEdit },
-        ...(canTake ? [{ id: "handOver", label: t("accounts.handOver"), icon: <DrawnIcon icon={crown} />, onSelect: onHandOver }] : []),
+        ...(canTake ? [{ id: "handOver", label: t("accounts.handOver"), content: why ? <>{t("accounts.handOver")}<span className="serverList__why">{why}</span></> : undefined, icon: <DrawnIcon icon={crown} dashed={blocked} />, disabled: blocked, onSelect: onHandOver }] : []),
         { id: "remove", label: t("accounts.remove"), icon: <DrawnIcon icon={trash} />, tone: "danger", onSelect: () => onRemove(from) },
       ]}
     >
@@ -49,7 +53,7 @@ function AccountRow({ account: { id, name, admin, owner }, access, onEdit, onRem
         actions={
           <>
             <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={edit} />} label={t("accounts.editName", { name })} onClick={onEdit} />
-            {canTake && <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={crown} />} label={t("accounts.makeOwner", { name })} onClick={onHandOver} />}
+            {canTake && <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={crown} dashed={blocked} />} label={t("accounts.makeOwner", { name })} disabled={blocked} focusableWhenDisabled aria-describedby={blocked ? whyId : undefined} onClick={onHandOver} />}
             <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={trash} />} label={t("servers.removeName", { name })} status={removing ? "loading" : "idle"} onClick={(event) => onRemove(event.currentTarget)} />
           </>
         }
@@ -114,7 +118,7 @@ export default function Accounts() {
       title: t("accounts.makeOwnerTitle", { name }),
       description: t("accounts.makeOwnerHint", { name }),
       confirmLabel: t("accounts.handOverConfirm"),
-      failed: t("accounts.handOverFailed", { name }),
+      failed: (error) => t(error instanceof NotOwnPasswordError ? "accounts.notOwnPassword" : "accounts.handOverFailed", { name }),
       // Says so in here: the question may be gone by then, after the back button.
       send: async (password) => {
         const from = accountId();

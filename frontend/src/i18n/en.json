@@ -79,7 +79,8 @@
     "makeOwnerHint": "{{name}} can then change or remove every account, yours too, and nobody can do that to theirs. You become an admin. Only {{name}} can make you the owner again.",
     "handedOver": "{{name}} is the owner now",
     "removeFailed": "{{name}} was not removed",
-    "handOverFailed": "{{name}} did not become the owner. Try again."
+    "handOverFailed": "{{name}} did not become the owner. Try again.",
+    "notOwnPassword": "{{name}} has to change their password first, on their account page: someone else set it."
   },
   "state": {
     "online": "Online",

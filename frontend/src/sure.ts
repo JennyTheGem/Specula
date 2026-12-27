@@ -31,8 +31,8 @@ function asker<Q extends object, A>(no: A) {
   return [use, ask] as const;
 }
 
-/** send: the action itself takes the password, every time. It answers like api.confirmPassword, failed is said when it throws. */
-type PasswordQuestion = Question & { send?: (password: string) => Promise<number | null>; failed?: string };
+/** send: the action itself takes the password, every time. It answers like api.confirmPassword, failed is said when it throws, a function gets what it threw. */
+type PasswordQuestion = Question & { send?: (password: string) => Promise<number | null>; failed?: string | ((error?: unknown) => string) };
 
 /** PasswordDialog's: true once the password was right. */
 export const [useSure, askPassword] = asker<PasswordQuestion, boolean>(false);
