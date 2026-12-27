@@ -22,7 +22,7 @@ Where it lives:
 
 | Token | Used for |
 | --- | --- |
-| `--color-background` | the ground: near-black and neutral, or a soft sage |
+| `--color-background` | the ground: near-black and neutral, or a near white mist |
 | `--pane` | what the glass is made of: the ground in the dark, a step lighter in light mode |
 | `--color-foreground` | names, titles, controls |
 | `--color-fg-secondary` | notes, counts, times. Never opacity for text |
@@ -31,12 +31,11 @@ Where it lives:
 | `--color-accent-solid` | what runs: power, meters, focus |
 | `--color-accent-strong` | the main action, under white text |
 | `--color-danger` | a crash, an error, something that deletes |
-| `--color-warning`, `--color-caution` | BeyondUI's | ochre, olive ochre |
 | `--color-warning` | a warning, in the log and in alerts |
 
 Green is the logo's and the default. People can pick another accent, so never write a green: use the tokens. The accent marks what is live or what to press, never decoration.
 
-A server can have an accent of its own (`Server.accent`, `#rrggbb` or null). On its pages it replaces the personal one, the light and the browser's bar included, mixed in `accent.ts`. The chart colours stay personal, they tint the tiles without a colour, so draw charts on a server's page with `--color-accent-solid`. There is no colour fade on a switch, the old colour would flash.
+A server can have an accent of its own (`Server.accent`, `#rrggbb` or null). On its pages it replaces the personal one, the light and the browser's bar included, mixed in `accent.ts`. The chart colours stay personal, they tint the tiles without a colour, so draw charts on a server's page with `--accent-mark`. There is no colour fade on a switch, the old colour would flash.
 
 ## Dark and light
 
@@ -51,12 +50,13 @@ Dark is the default. Light is a choice in the settings, per browser, and the sys
 | `--accent-depth` | 78%, the rest is black | 100%, it is deep enough |
 | `--clear`, `--clear-deep` | 26%, 14% | 44%, 26% |
 | `--color-danger` | `#ff9b91`, light enough for text | brick |
+| `--color-warning`, `--color-caution` | BeyondUI's | ochre, olive ochre |
 
 So that a colour works in both:
 
 - Write a token. A new colour gets a value in `:root` and one in `:root.light`, never a rule per mode in a component.
 - Mix toward `--color-foreground` or `--pane`, they turn with the mode. `--color-pure-black` and `--color-pure-white` do not: only under or on a fill of the accent.
-- Lay a tint over `--pane`. Over the green ground red and pink turn grey.
+- Lay a tint over `--pane`. Over the green light red and pink turn grey.
 - A colour from `accent.ts` has a value for each mode: `drawnAccent` for CSS, `solidOf` with the mode for a plain hex.
 - `--light-1` to `--light-4` are for the canvas, which tones them down. A picture of the light uses `--light-near` and `--light-far`.
 - The edge of a field or a switch has 3:1 in both modes (`--color-border-subtle`), so do a switch that is on, a picked radio and the bars of a chart (`--accent-mark`). In light mode a field is lighter than its pane too. A line that only parts things is `--surface-border`.
@@ -65,7 +65,7 @@ So that a colour works in both:
 
 - One light for the whole app, `Backdrop.tsx`, coming from below. Its colours `--light-1` to `--light-4` follow the accent at a fixed lightness. Never add a second canvas.
 - `--glass` is the sheet everything lies on, once per page: on the shell or the gate, not again on a pane. `--glass-deep` goes on top for small, dense text such as the log.
-- No blur on the glass: the light is soft already, and a blur over a moving canvas costs a lot. Menus, dialogs and popovers do blur, they have text behind them.
+- No blur on the glass of the app: the light is soft already, and a blur over a moving canvas costs a lot. Forms before the app, menus, dialogs and popovers are frosted: `--color-ui` with `--panel-filter`. Text on them has to read over a white and a black picture too.
 - Text over the glass keeps 4.5:1 even where the light is at its hottest. In the dark that is the brightest it gets, measured with `--light-4` over the whole window, in light mode the darkest. Raise the glass before you change the light.
 - The settings can turn the light off or make the glass solid, and reduced transparency does it too. Every page has to work without the light.
 

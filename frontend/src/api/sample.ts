@@ -1057,7 +1057,7 @@ export function createSample(changed = () => {}) {
     plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message, () => run(id, action, "schedule")),
     cancelPlan,
     hurry: schedules.hurry,
-    /** A whitelist page as if an admin had saved it, its file uploaded the same way. */
+    /** A whitelist page as if an admin had saved it, with the background it has. */
     showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look">) {
       const { background } = pages.of(id).join.look;
       pages.save(id, { join: { ...page, look: { background, form } } }, pages.files(id));

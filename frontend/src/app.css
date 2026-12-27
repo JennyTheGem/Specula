@@ -33,8 +33,12 @@
 
 :root {
   --color-background: #110f13;
-  --color-ui: rgba(25, 23, 28, 0.82);
   --color-ui-solid: #18161a;
+  /* Forms, popovers, dialogs and menus: frosted, so what is behind shows only as colour. */
+  --clear-panel: 34%;
+  --color-ui: color-mix(in srgb, var(--color-ui-solid) calc(100% - var(--clear-panel) * var(--see-through)), transparent);
+  /* Dimmed, for a white picture or a bright map behind it. */
+  --panel-filter: blur(24px) saturate(150%) brightness(60%);
   --color-foreground: #ecebef;
   --color-fg-secondary: color-mix(in srgb, var(--color-foreground) 73%, transparent);
   --color-accent-solid: #1f9d65;
@@ -112,7 +116,8 @@
   --pane: #f4f9f7;
   --clear: 44%;
   --clear-deep: 26%;
-  --color-ui: rgb(244 249 247 / 0.92);
+  --clear-panel: 16%;
+  --color-ui: color-mix(in srgb, var(--color-ui-solid) calc(100% - var(--clear-panel) * var(--see-through)), transparent);
   --color-ui-solid: #f4f9f7;
   --color-foreground: #13261e;
   --color-fg-secondary: color-mix(in srgb, var(--color-foreground) 78%, transparent);
@@ -175,7 +180,7 @@
   --light-far: oklch(from var(--color-accent-solid) 0.9 min(calc(c * 0.4), 0.035) calc(h + 10));
   --glass-edge: inset 0 1px 0 color-mix(in srgb, var(--color-pure-white) 70%, transparent);
 
-  --panel-filter: blur(80px) saturate(130%);
+  --panel-filter: blur(24px) saturate(140%);
   --color-scrim: oklch(0.26 0.03 160 / 0.42);
   --shadow-xs: 0 1px 2px oklch(0.3 0.04 160 / 0.08);
   --shadow-sm: 0 1px 3px oklch(0.3 0.04 160 / 0.16), 0 1px 2px oklch(0.3 0.04 160 / 0.1);
@@ -203,7 +208,7 @@
   --bey-btn-bg: var(--field);
 }
 
-/* A tint mixed into the green ground turns grey. On a pane it keeps its colour. */
+/* A tint keeps its colour on a pane, over the green light it turns grey. */
 :root.light .beyAvatar[class*="beyAvatar--tone"] .beyAvatar__face {
   --bey-avatar-tint: color-mix(in oklab, var(--bey-avatar-tone) 26%, var(--pane));
 }
@@ -218,15 +223,20 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root {
+  :root,
+  :root.light {
     --glass: var(--pane);
     --glass-deep: var(--pane);
+    --color-ui: var(--color-ui-solid);
+    --panel-filter: none;
   }
 }
 
 :root[data-reduce-transparency] {
   --glass: var(--pane);
   --glass-deep: var(--pane);
+  --color-ui: var(--color-ui-solid);
+  --panel-filter: none;
 }
 
 /* Its hottest line is nearly white, so that stays below the window. */
@@ -366,8 +376,8 @@ dt {
   --bey-bar-chart-color: var(--accent-mark);
 }
 
-:root :is(.beyRadio__input:checked, .beyRadio:hover .beyRadio__input:checked:not(:disabled)) {
-  border-color: var(--accent-mark);
+:root .beyRadio__control {
+  --color-accent-solid: var(--accent-mark);
 }
 
 .meta {
@@ -1090,7 +1100,7 @@ html:has(.saveBar) {
   content: "";
 }
 
-/* Planned jobs: a sentence each, its fields under it. */
+/* Planned jobs: a sentence each, its fields in a popover. */
 .jobs {
   max-inline-size: 44rem;
   margin: 0;
@@ -1315,6 +1325,7 @@ html:has(.saveBar) {
   padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
   border-inline-end: 1px solid var(--surface-border);
   background: var(--glass);
+  backdrop-filter: var(--panel-filter);
 }
 
 .gate:has(.gateMain--wide) {

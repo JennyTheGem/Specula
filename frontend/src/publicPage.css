@@ -43,9 +43,9 @@
   border-radius: var(--radius-lg);
 }
 
-/* A picture can be any colour, so more of the pane covers it. */
+/* A picture can be any colour, so it is covered like what is behind a panel. */
 .publicPage[data-media] > .gate {
-  background: color-mix(in srgb, var(--pane) 65%, var(--glass));
+  background: var(--color-ui);
 }
 
 .publicPage .gateMain {
@@ -55,10 +55,6 @@
 .publicPage[data-form="center"] .gateMain {
   margin-block: 0;
   padding-block: calc(1.5 * var(--padding-xl));
-}
-
-:root .publicPage .beyField__error {
-  color: color-mix(in srgb, var(--color-danger) 50%, var(--color-foreground));
 }
 
 .ownText {
