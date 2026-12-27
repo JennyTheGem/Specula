@@ -58,6 +58,19 @@ Backend and bot run as TypeScript directly in Node (22.18+), so no enums or othe
 
 Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
 
+## Backend rules
+
+- `app.ts` has the order: `shield` (headers, Host, Origin, proxy) before `gate`, so nothing from elsewhere reaches a session. The shield adds no route, the gate would not see it.
+- Every call that changes something sends `x-specula: 1` and only JSON. `request.address` is where it comes from, never `request.ip`, `request.host` or a forwarded header.
+- A password check calls `limits.begin` before scrypt and `done` in a `finally`.
+- The built app runs under the Content-Security-Policy in `http/shield.ts`: no inline script or style in `index.html`, no other hosts. What it blocks shows only behind `http/pages.ts`, never on the dev server. A page that is not ours, such as the map, gets `FRAMED_CSP`.
+- Every answer is `no-store` unless its route sets another `cache-control`.
+- A new route says who may call it: `config: { access }`, the values are `RouteAccess` in `backend/src/auth/gate.ts`. Without it the start stops. A route of one server has `:server` in its address and `{ right }` as access. It also gets its line in `LINES` of `gate.test.ts`, and a body gets a schema with `additionalProperties: false`.
+- `request.me` is who asked when the call came, good for reading only. A change runs in `sessions.change`, calls `askAgain(parts, request)` first and reads its target there too, after everything slow. A dangerous one passes `{ confirmed: true }`, one that needs the password every time goes through `withPassword` (`signIn.ts`). To refuse, throw a `Refusal`: it undoes the change.
+- A session ends only through `end` in `sessions.change`, so that `onEnd` closes what it has open. The log entry goes into the same change.
+- What is stored encrypted goes through `parts.secrets` into the table `secrets` and nowhere else.
+- Tests get a filled app and a browser with cookies from `testAccounts.ts`.
+
 ## Every action answers at once
 
 Nobody clicks and wonders (decided 2026-12-27). The dev tools have "slow answers" and "fail", try every new action with both.
@@ -119,14 +132,6 @@ Everything runs on both (decided 2026-12-27): installing, building, developing, 
 - Nothing secret goes into it: no password, token, code or link, no values of settings, and a failed sign in names only an account that exists. A command keeps its arguments only when it is one of Minecraft's own that carries no secret (`OPEN` in `sampleActivity.ts`), behind any other they are cut, also after `run`. Web addresses in commands and reasons are cut too. The backend filters and pages it, keeps names as text beside the ids, and deletes entries after 90 days.
 - In the app the map is a page of the server, `/servers/:id/map` (`screens/ServerMap.tsx`), for everyone who can see it. Links in the app lead there, only the settings and the status page point to `/map/:id`. Both pages show `FullMap`.
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
-
-## Backend rules
-
-- `app.ts` has the order: `shield` (headers, Host, Origin, proxy) before `gate`, so nothing from elsewhere reaches a session. The shield adds no route, the gate would not see it.
-- Every call that changes something sends `x-specula: 1` and only JSON. `request.address` is where it comes from, never `request.ip`, `request.host` or a forwarded header.
-- A password check calls `limits.begin` before scrypt and `done` in a `finally`.
-- The built app runs under the Content-Security-Policy in `http/shield.ts`: no inline script or style in `index.html`, no other hosts. What it blocks shows only behind `http/pages.ts`, never on the dev server. A page that is not ours, such as the map, gets `FRAMED_CSP`.
-- Every answer is `no-store` unless its route sets another `cache-control`.
 
 ## What it is
 

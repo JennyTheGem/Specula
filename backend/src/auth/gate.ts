@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { Right } from "../../../shared/access.ts";
-import type { Account } from "../../../shared/contract.ts";
+import { can, type Right } from "../../../shared/access.ts";
+import type { Account, Role } from "../../../shared/contract.ts";
+import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
-import { notBuilt } from "../notBuilt.ts";
 import type { Parts } from "../parts.ts";
 import type { SessionRow } from "./sessions.ts";
 
@@ -35,21 +35,104 @@ declare module "fastify" {
   }
 }
 
-/** The one gate: every route needs an access, and nobody else gets in. Has to be the first thing in the app, it does not see routes added before it. */
-export function gate(app: FastifyInstance, _parts: Parts) {
+/** An account with its rights as they are now. */
+export function accountOf(db: Db, id: string): Account | null {
+  const row = db.prepare<[string], { id: string; name: string; admin: number; ownPassword: number; owner: number }>("SELECT id, name, admin, ownPassword, EXISTS (SELECT 1 FROM owner WHERE account = accounts.id) AS owner FROM accounts WHERE id = ?").get(id);
+  if (!row) return null;
+  const roles = db.prepare<[string], { server: string; role: Role }>("SELECT server, role FROM roles JOIN servers ON servers.id = server WHERE account = ? AND removedAt IS NULL").all(id);
+  const account = { id: row.id, name: row.name, ownPassword: row.ownPassword === 1, servers: Object.fromEntries(roles.map(({ server, role }) => [server, role])) };
+  return row.owner ? { ...account, admin: true, owner: true } : { ...account, admin: row.admin === 1 };
+}
+
+/** Whether there is an owner. */
+export const isSetUp = ({ db }: Parts) => db.prepare("SELECT 1 FROM owner").get() !== undefined;
+
+/** Whether this browser typed the setup code. The one place where the setup adds it, until then nobody has. */
+const codeAccepted = (_parts: Parts, _request: FastifyRequest) => false;
+
+function whoAsks({ db, cookies, sessions }: Parts, request: FastifyRequest): Me | null {
+  const session = sessions.read(cookies.read(request, "session"));
+  const account = session && accountOf(db, session.account);
+  return account && { session, account };
+}
+
+const signedIn = (me: Me | null) => {
+  if (!me) throw new Refusal("signedOut");
+  return me;
+};
+
+/** Throws the Refusal when this access does not let them in. */
+function check(parts: Parts, request: FastifyRequest, access: RouteAccess, me: Me | null): void {
+  if (typeof access === "object") {
+    const { account } = signedIn(me);
+    const { server } = request.params as { server: string };
+    const there = parts.db.prepare("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL").get(server);
+    // Unknown, removed and without a role are the same answer.
+    if (!there || !can(account, server, "answer")) throw new Refusal("unknown");
+    if (!can(account, server, access.right)) throw new Refusal("forbidden");
+    return;
+  }
+  switch (access) {
+    case "public":
+    case "stream":
+      return;
+    case "setupOpen":
+    case "setup":
+      if (isSetUp(parts) || (access === "setup" && !codeAccepted(parts, request))) throw new Refusal("forbidden");
+      return;
+    case "setupOrAdmin":
+      return check(parts, request, isSetUp(parts) ? "admin" : "setup", me);
+    case "account":
+      signedIn(me);
+      return;
+    case "admin":
+      if (!can(signedIn(me).account, undefined, "manage")) throw new Refusal("forbidden");
+      return;
+    default:
+      access satisfies never;
+      throw new Refusal("forbidden");
+  }
+}
+
+const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrAdmin", "account", "stream", "admin"]);
+const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
+/** Access that is only for one address. */
+const ONLY = new Map<unknown, string>([
+  ["stream", "/api/events"],
+  ["setupOrAdmin", "/api/setup/info"],
+]);
+
+/** What is wrong with the access of a route, or null. */
+function accessProblem(url: string, access: unknown) {
+  const byRight = typeof access === "object" && access !== null && "right" in access && RIGHTS.has(access.right);
+  if (!byRight && !NAMED.has(access)) return "has no access";
+  if (byRight !== url.split("/").includes(":server")) return "needs both :server and a right, or none of them";
+  return ONLY.has(access) && ONLY.get(access) !== url ? "has an access that is not for it" : null;
+}
+
+/** The one gate: every route needs an access, and nobody else gets in. Has to come before every route, it does not see those added earlier. */
+export function gate(app: FastifyInstance, parts: Parts) {
+  if (app.printRoutes() !== "(empty tree)") throw new Error("A route was added before the gate");
+  app.addHook("onRoute", ({ method, url, config }) => {
+    const problem = accessProblem(url, config?.access);
+    if (problem) throw new Error(`The route ${String(method)} ${url} ${problem}`);
+  });
+
   app.decorateRequest("me", null);
-  // Until it is built it only knows the health check.
-  app.addHook("onRequest", async ({ routeOptions }) => {
-    if (routeOptions.url !== "/api/health") throw new Refusal("forbidden");
+  app.addHook("onRequest", async (request) => {
+    // Nothing is there, the not found handler answers.
+    if (request.is404) return;
+    request.me = whoAsks(parts, request);
+    check(parts, request, request.routeOptions.config.access, request.me);
+    if (request.me) parts.sessions.use(request.me.session.id);
   });
 }
 
 /** Session, account and right of this request as they are now, or it throws the Refusal. Call it first inside sessions.change. confirmed: also asks for the password when it was typed too long ago. */
-export function askAgain(_parts: Parts, _request: FastifyRequest, _options: { confirmed?: boolean } = {}): Me {
-  return notBuilt();
-}
-
-/** Whether there is an owner. */
-export function isSetUp(_parts: Parts): boolean {
-  return notBuilt();
+export function askAgain(parts: Parts, request: FastifyRequest, { confirmed = false }: { confirmed?: boolean } = {}): Me {
+  if (!parts.db.inTransaction) throw new Error("askAgain belongs into sessions.change");
+  const me = signedIn(whoAsks(parts, request));
+  check(parts, request, request.routeOptions.config.access, me);
+  if (confirmed && parts.sessions.confirmedFor(me.session) === 0) throw new Refusal("confirm");
+  return me;
 }

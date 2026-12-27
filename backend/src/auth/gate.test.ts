@@ -1,13 +1,185 @@
 import { expect, test } from "vitest";
 import { buildApp } from "../app.ts";
+import { browser, filledApp, openLimits } from "../testAccounts.ts";
 import { testParts } from "../testParts.ts";
+import { askAgain, type RouteAccess } from "./gate.ts";
 
-test("until the gate is built only the health check gets in, also for a route that says public", async () => {
-  const app = buildApp(testParts());
-  app.get("/open", { config: { access: "public" } }, () => "secret");
-  for (const url of ["/", "/open", "/api", "/api/health/", "/api/session", "/API/HEALTH"]) {
-    const { statusCode, body } = await app.inject(url);
-    expect([url, statusCode, body]).toEqual([url, 403, '{"error":"forbidden"}']);
+// What each route answers a stranger, helper, moderator, admin and owner, then a stranger before the setup. "in" is let in, whatever it says then.
+// Every route needs its line. :server is survival, where the two have their role. HEAD is the same as GET.
+const LINES: Record<string, string> = {
+  "GET /api/health": "in in in in in - in",
+  "GET /api/session": "in in in in in - in",
+  "POST /api/session": "in in in in in - in",
+  "DELETE /api/session": "in in in in in - in",
+  "POST /api/session/confirm": "signedOut in in in in - signedOut",
+  "POST /api/session/password": "signedOut in in in in - signedOut",
+  "GET /*": "in in in in in - in",
+  "GET /api": "unknown unknown unknown unknown unknown - unknown",
+  "GET /api/*": "unknown unknown unknown unknown unknown - unknown",
+};
+const REFUSED = ["signedOut", "forbidden", "unknown"];
+
+test("every route lets in exactly who its line says", async () => {
+  const { app, open } = await filledApp();
+  const fresh = browser(buildApp(testParts({ limits: openLimits().limits })));
+  const routes = routesOf(app);
+  expect(routes.length).toBeGreaterThanOrEqual(6);
+  for (const [method, url] of routes) {
+    const answers: string[] = [];
+    for (const who of ["", "jonas", "mira", "adam", "olivia"]) {
+      const page = open();
+      if (who) await page.signIn(who);
+      answers.push(await answerOf(page, method, url));
+    }
+    answers.push("-", await answerOf(fresh, method, url));
+    expect([`${method} ${url}`, answers.join(" ")]).toEqual([`${method} ${url}`, LINES[`${method} ${url}`]]);
   }
-  expect((await app.inject("/api/health")).json()).toEqual({ ok: true });
+});
+
+test("the list of routes misses none", () => {
+  const app = buildApp(testParts());
+  const before = routesOf(app).map(String);
+  const added = ["GET,/api/sessions", "GET,/api/sessions/:id", "DELETE,/api/sessions/:id", "PATCH,/api/servers/:server/players/:name", "POST,/api/servers/:server/players/:name/kick", "GET,/map/:id/*"];
+  for (const line of added) {
+    const [method, url] = line.split(",");
+    app.route({ method, url, config: { access: url.includes(":server") ? { right: "manage" } : "public" }, handler: () => "in" });
+  }
+  expect(routesOf(app).map(String).sort()).toEqual([...before, ...added].sort());
+  // One for a single Host is printed in another form, it must not be missing without a word.
+  app.get("/api/inside", { config: { access: "public" }, constraints: { host: "example.org" } }, () => "in");
+  expect(() => routesOf(app)).toThrow("Cannot read the route");
+});
+
+/** Method and address of all routes, from the tree that Fastify prints. Each step is four characters deeper. */
+function routesOf(app: ReturnType<typeof buildApp>) {
+  const above: string[] = [];
+  return app.printRoutes().trimEnd().split("\n").flatMap((line): [string, string][] => {
+    const [, indent, part, methods] = /^([│ ]*[├└]── )(\S*)(?: \((.*)\))?$/.exec(line) ?? [];
+    if (!indent) throw new Error(`Cannot read the route ${line}`);
+    above.length = indent.length / 4 - 1;
+    above.push(part);
+    return (methods?.split(", ") ?? []).filter((method) => method !== "HEAD").map((method) => [method, above.join("")]);
+  });
+}
+
+async function answerOf(page: ReturnType<typeof browser>, method: string, url: string) {
+  const path = url.replace(":server", "survival").replace(/:\w+/g, "x").replace("*", "x");
+  const { statusCode, body } = await page.send(method as "GET", path, method === "POST" || method === "PATCH" ? {} : undefined);
+  const code = statusCode >= 400 && body ? JSON.parse(body).error : "";
+  return REFUSED.includes(code) ? code : "in";
+}
+
+/** The filled app with one more route per access. */
+async function withRoutes() {
+  const all = await filledApp();
+  for (const access of ["account", "admin", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
+  all.app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
+  for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
+  return all;
+}
+const answers = async (page: ReturnType<typeof browser>, urls: string[]) => Promise.all(urls.map(async (url) => (await page.send("GET", url)).body.replace(/^{"error":"(\w+)"}$/, "$1")));
+
+test("each access lets in who it names", async () => {
+  const { open } = await withRoutes();
+  const urls = ["try/account", "try/admin", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage"].map((url) => `/api/${url}`);
+  const table = {
+    "": "signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut",
+    jonas: "in forbidden forbidden forbidden forbidden in forbidden forbidden",
+    mira: "in forbidden forbidden forbidden forbidden in in forbidden",
+    adam: "in in forbidden forbidden in in in in",
+    olivia: "in in forbidden forbidden in in in in",
+  };
+  for (const [who, line] of Object.entries(table)) {
+    const page = open();
+    if (who) await page.signIn(who);
+    expect([who, (await answers(page, urls)).join(" ")]).toEqual([who, line]);
+  }
+});
+
+test("before the setup is done only its open step is there, the others need the code", async () => {
+  const app = buildApp(testParts());
+  for (const access of ["setup", "setupOpen", "account", "admin"] as const) app.get(`/${access}`, { config: { access } }, () => "in");
+  app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
+  expect(await answers(browser(app), ["/setup", "/setupOpen", "/api/setup/info", "/account", "/admin"])).toEqual(["forbidden", "in", "forbidden", "signedOut", "signedOut"]);
+});
+
+test("a server without a role, a removed and an invented one answer the same byte for byte", async () => {
+  const { open } = await withRoutes();
+  const bytes = async (who: string, server: string) => {
+    const page = open();
+    await page.signIn(who);
+    const { statusCode, body, headers } = await page.send("GET", `/api/try/${server}/manage`);
+    return JSON.stringify([statusCode, body, { ...headers, date: "" }]);
+  };
+  const helper = await Promise.all(["creative", "old", "invented", "__proto__", "constructor", "'--"].map((server) => bytes("jonas", server)));
+  expect(new Set(helper).size).toBe(1);
+  expect(helper[0]).toContain('[404,"{\\"error\\":\\"unknown\\"}"');
+  expect(new Set([...(await Promise.all(["old", "invented", "%00"].map((server) => bytes("adam", server)))), helper[0]]).size).toBe(1);
+  expect(await bytes("adam", "creative")).toContain("200");
+});
+
+test("a role that is left of a removed server counts for nothing", async () => {
+  const { parts, ids, open } = await withRoutes();
+  const page = open();
+  await page.signIn("jonas");
+  parts.db.exec("UPDATE servers SET removedAt = 1 WHERE id = 'survival'");
+  expect(await answers(page, ["/api/try/survival/answer"])).toEqual(["unknown"]);
+  expect((await page.send("GET", "/api/session")).json().account).toEqual({ id: ids.jonas, name: "jonas", admin: false, ownPassword: false, servers: {} });
+});
+
+test("a route without a right access stops the start, wherever it was added", async () => {
+  const wrong: [string, unknown][] = [
+    ["/a", undefined],
+    ["/a", {}],
+    ["/a", { access: "everyone" }],
+    ["/a", { access: "constructor" }],
+    ["/a", { access: ["public"] }],
+    ["/:server/a", { access: { right: "all" } }],
+    ["/:server/a", { access: "admin" }],
+    ["/:other/a", { access: { right: "manage" } }],
+    ["/other", { access: "stream" }],
+    ["/other", { access: "setupOrAdmin" }],
+  ];
+  for (const [url, config] of wrong) {
+    const options = { config: config as { access: RouteAccess } };
+    expect(() => buildApp(testParts()).get(url, options, () => "in"), JSON.stringify([url, config])).toThrow("The route");
+    // One of a plugin shows once all are loaded.
+    const app = buildApp(testParts());
+    app.register(async (plugin) => void plugin.get(url, options, () => "in"));
+    await expect(app.ready(), url).rejects.toThrow("The route");
+  }
+});
+
+test("a route that was there before the gate stops the start", async () => {
+  const { default: Fastify } = await import("fastify");
+  const { gate } = await import("./gate.ts");
+  const app = Fastify();
+  app.get("/early", () => "in");
+  expect(() => gate(app, testParts())).toThrow("before the gate");
+});
+
+test("what a change asks again is true now, not when the request came", async () => {
+  const { app, parts, ids, open } = await filledApp();
+  let meanwhile = () => {};
+  app.get("/api/wrong", { config: { access: "public" } }, (request) => askAgain(parts, request));
+  app.post("/api/try", { config: { access: "admin" } }, async (request) => {
+    meanwhile();
+    return parts.sessions.change(() => askAgain(parts, request, { confirmed: true }).account.name);
+  });
+  const attempt = async (during: () => void) => {
+    const page = open();
+    await page.signIn("adam");
+    meanwhile = during;
+    const { statusCode, body } = await page.send("POST", "/api/try", {});
+    return [statusCode, body];
+  };
+  const sql = (text: string) => () => void parts.db.prepare(text).run(ids.adam);
+  expect(await attempt(() => {})).toEqual([200, "adam"]);
+  expect(await attempt(sql("UPDATE sessions SET confirmedAt = confirmedAt - 600000 WHERE account = ?"))).toEqual([403, '{"error":"confirm"}']);
+  expect(await attempt(sql("DELETE FROM sessions WHERE account = ?"))).toEqual([401, '{"error":"signedOut"}']);
+  expect(await attempt(sql("UPDATE accounts SET admin = 0 WHERE id = ?"))).toEqual([403, '{"error":"forbidden"}']);
+  parts.db.prepare("UPDATE accounts SET admin = 1").run();
+  expect(await attempt(sql("DELETE FROM accounts WHERE id = ?"))).toEqual([401, '{"error":"signedOut"}']);
+  // Outside a change it would be old when something is written.
+  expect((await open().send("GET", "/api/wrong")).statusCode).toBe(500);
 });

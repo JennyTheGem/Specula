@@ -1,0 +1,84 @@
+import { randomUUID } from "node:crypto";
+import type { Role } from "../../shared/contract.ts";
+import { buildApp } from "./app.ts";
+import type { Limits, Outcome, Who } from "./auth/limits.ts";
+import type { Parts } from "./parts.ts";
+import { testParts } from "./testParts.ts";
+
+export const PASSWORD = "correct-horse-battery";
+
+/** Lets every try in and keeps how it ended. */
+export function openLimits() {
+  const tries: { who: Who; outcome: Outcome }[] = [];
+  let over = false;
+  const limits: Limits = { begin: (who) => ({ waitFor: 0, done: (outcome) => (tries.push({ who, outcome }), { over }) }) };
+  return { limits, tries, endNext: () => (over = true) };
+}
+
+export type Access = { owner?: boolean; admin?: boolean; roles?: Record<string, Role>; password?: string; ownPassword?: boolean };
+
+/** Writes accounts and servers into the database, past the routes. */
+export function filler({ db, clock, passwords }: Parts) {
+  return {
+    async account(name: string, { owner = false, admin = false, roles = {}, password = PASSWORD, ownPassword = false }: Access = {}) {
+      const id = randomUUID();
+      db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name, await passwords.hash(password, "known"), Number(admin), Number(ownPassword), clock());
+      if (owner) db.prepare("INSERT INTO owner VALUES (1, ?)").run(id);
+      for (const [server, role] of Object.entries(roles)) db.prepare("INSERT INTO roles VALUES (?, ?, ?)").run(id, server, role);
+      return id;
+    },
+    server(id: string, removedAt: number | null = null) {
+      db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES (?, ?, 'Fabric', '1.21.11', 4, 0, ?)").run(id, id, removedAt);
+    },
+  };
+}
+
+/** A browser on the page of Specula, it keeps its cookies. */
+export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>()) {
+  const send = async (method: "GET" | "HEAD" | "POST" | "PATCH" | "DELETE", url: string, payload?: object | string) => {
+    const answer = await app.inject({
+      method,
+      url,
+      headers: {
+        host: "localhost:8080",
+        origin: "http://localhost:8080",
+        "x-specula": "1",
+        cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+        ...(payload !== undefined && { "content-type": "application/json" }),
+      },
+      payload,
+    });
+    for (const { name, value } of answer.cookies) {
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    return answer;
+  };
+  return {
+    cookies,
+    send,
+    /** Status and body in one. */
+    async call(...what: Parameters<typeof send>) {
+      const { statusCode, body } = await send(...what);
+      return [statusCode, body && JSON.parse(body)] as [number, never];
+    },
+    signIn: (name: string, password = PASSWORD) => send("POST", "/api/session", { name, password }),
+  };
+}
+
+/** An app with an owner, an admin, a moderator and a helper of survival. creative has nobody, old was removed. Whatever is given takes the place of a part. */
+export async function filledApp(given: Parameters<typeof testParts>[0] = {}) {
+  const { limits, tries, endNext } = openLimits();
+  const parts = testParts({ limits, ...given });
+  const fill = filler(parts);
+  for (const id of ["survival", "creative"]) fill.server(id);
+  fill.server("old", 1);
+  const ids = {
+    olivia: await fill.account("olivia", { owner: true }),
+    adam: await fill.account("adam", { admin: true }),
+    mira: await fill.account("mira", { roles: { survival: "moderator" } }),
+    jonas: await fill.account("jonas", { roles: { survival: "helper" } }),
+  };
+  const app = buildApp(parts);
+  return { app, parts, fill, ids, tries, endNext, open: () => browser(app) };
+}

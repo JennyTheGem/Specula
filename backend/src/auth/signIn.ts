@@ -1,5 +1,159 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Session, SignedIn } from "../../../shared/contract.ts";
+import { LASTS } from "../http/cookies.ts";
+import { Refusal } from "../http/errors.ts";
 import type { Parts } from "../parts.ts";
+import { accountOf, askAgain, isSetUp, type Me } from "./gate.ts";
+import type { Outcome, Who } from "./limits.ts";
+import { samePassword } from "./passwords.ts";
+import type { Changing } from "./sessions.ts";
 
-/** The routes for the own session: who am I, sign in, sign out, confirm and change the password. None yet. */
-export function signIn(_app: FastifyInstance, _parts: Parts) {}
+/** Longer than any real one, also with letters typed as two characters. */
+const TYPED = { type: "string", maxLength: 1000 };
+const bodyOf = (...names: string[]) => ({ body: { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, TYPED])) } });
+
+type Stored = { id: string; name: string; hash: string };
+const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELECT hash FROM accounts WHERE id = ?").pluck().get(id);
+
+const answerFor = (parts: Parts, { session, account }: Me): SignedIn => ({ status: "signedIn", account, confirmedFor: parts.sessions.confirmedFor(session) });
+
+/** Counts one try and tells the limits in any case how it ended. work calls ended with it. The last wrong one ends the session. */
+async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {
+  const attempt = limits.begin(who);
+  if (!attempt.done) throw new Refusal("wait", attempt.waitFor);
+  let outcome: Outcome = "none";
+  let result: T;
+  try {
+    result = await work((how) => (outcome = how));
+  } catch (error) {
+    attempt.done(outcome);
+    throw error;
+  }
+  if (attempt.done(outcome).over && "session" in who) {
+    sessions.change(({ end }) => end({ id: who.session }));
+    throw new Refusal("signedOut");
+  }
+  return result;
+}
+
+/** Runs change once the own password was typed right, and the session counts as confirmed. Everything is read again after the slow hash. before: what is slow too and only happens with the right password. Returns the new confirmedFor, or null when the password is wrong. */
+export async function withPassword(parts: Parts, request: FastifyRequest, password: string, change: (changing: Changing, me: Me) => void, before?: () => Promise<void>): Promise<number | null> {
+  const { passwords, sessions } = parts;
+  const { session, hash } = sessions.change(() => {
+    const me = askAgain(parts, request);
+    return { session: me.session, hash: hashOf(parts, me.account.id)! };
+  });
+  return tryOnce(parts, { session: session.id }, async (ended) => {
+    if (!(await passwords.check(password, hash, "known"))) {
+      ended("wrong");
+      return null;
+    }
+    ended("right");
+    await before?.();
+    const left = sessions.change((changing) => {
+      const me = askAgain(parts, request);
+      if (hashOf(parts, me.account.id) !== hash) return null;
+      changing.confirm(me.session.id);
+      change(changing, me);
+      return sessions.confirmedFor(sessions.byId(me.session.id)!);
+    });
+    ended(left === null ? "wrong" : "finished");
+    return left;
+  });
+}
+
+/** The routes for the own session: who am I, sign in, sign out, confirm and change the password. */
+export function signIn(app: FastifyInstance, parts: Parts) {
+  const { db, cookies, passwords, sessions, log } = parts;
+  const byName = db.prepare<[string], Stored>("SELECT id, name, hash FROM accounts WHERE name = ?");
+
+  app.get("/api/session", { config: { access: "public" } }, async ({ me }): Promise<Session> => {
+    if (me) return answerFor(parts, me);
+    return { status: isSetUp(parts) ? "signedOut" : "setup" };
+  });
+
+  app.post<{ Body: { name: string; password: string } }>("/api/session", { config: { access: "public" }, schema: bodyOf("name", "password") }, async (request, reply): Promise<SignedIn | null> => {
+    // No account yet, so no work for strangers.
+    if (!isSetUp(parts)) return null;
+    const { name, password } = request.body;
+    const stored = byName.get(name);
+    const knownToken = cookies.read(request, "known");
+    const knownBrowser = stored ? sessions.knownBrowser(knownToken, stored.id) : null;
+    const place = knownBrowser ? "known" : "stranger";
+
+    return tryOnce(parts, { address: request.address, name, knownBrowser }, async (ended) => {
+      const right = await (stored ? passwords.check(password, stored.hash, place) : passwords.checkNothing(password, place));
+      if (!stored || !right) {
+        ended("wrong");
+        // Never the typed name: people type their password there by mistake.
+        log.add(stored ? { id: stored.id, name: stored.name } : "unknown", { kind: "signInFailed" });
+        return null;
+      }
+      ended("right");
+      // A full queue is no reason to refuse the sign in, the next one tries again.
+      const newHash = passwords.needsRehash(stored.hash) ? await passwords.hash(password, place).catch(() => null) : null;
+      const opened = sessions.change(({ open, end, remember }) => {
+        if (hashOf(parts, stored.id) !== stored.hash) return null;
+        if (newHash) db.prepare("UPDATE accounts SET hash = ? WHERE id = ?").run(newHash, stored.id);
+        const before = sessions.read(cookies.read(request, "session"));
+        if (before) end({ id: before.id });
+        const { id, token } = open(stored.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
+        const known = remember(stored.id, knownToken);
+        log.add({ id: stored.id, name: stored.name }, { kind: "signIn" });
+        return { token, known, answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, stored.id)! }) };
+      });
+      ended(opened ? "finished" : "wrong");
+      if (!opened) return null;
+      cookies.set(reply, "session", opened.token);
+      cookies.set(reply, "known", opened.known);
+      return opened.answer;
+    });
+  });
+
+  app.delete("/api/session", { config: { access: "public" } }, async (request, reply) => {
+    sessions.change(({ end }) => {
+      const session = sessions.read(cookies.read(request, "session"));
+      if (!session) return;
+      const { id, name } = accountOf(db, session.account)!;
+      end({ id: session.id });
+      log.add({ id, name }, { kind: "signOut" });
+    });
+    cookies.clear(reply, "session");
+    return reply.code(204).send();
+  });
+
+  app.post<{ Body: { password: string } }>("/api/session/confirm", { config: { access: "account" }, schema: bodyOf("password") }, (request) => withPassword(parts, request, request.body.password, () => {}));
+
+  app.post<{ Body: { current: string; next: string } }>("/api/session/password", { config: { access: "account" }, schema: bodyOf("current", "next") }, async (request, reply) => {
+    const { current, next } = request.body;
+    const { name } = sessions.change(() => askAgain(parts, request)).account;
+    const problem = passwords.problem(next, name);
+    if (problem) throw new Refusal(problem);
+    let hash = "";
+    let until = 0;
+    let tokens = { session: "", known: "" };
+    const left = await withPassword(
+      parts,
+      request,
+      current,
+      ({ end, renew, forget, remember }, { session, account }) => {
+        db.prepare("UPDATE accounts SET hash = ?, ownPassword = 1 WHERE id = ?").run(hash, account.id);
+        end({ account: account.id, except: session.id });
+        // Whoever has a copy of this browser's cookies is out too.
+        forget(account.id);
+        tokens = { session: renew(session.id), known: remember(account.id, cookies.read(request, "known")) };
+        until = session.signedInAt + LASTS.session;
+        log.add({ id: account.id, name: account.name }, { kind: "passwordChanged" });
+      },
+      async () => {
+        // Else ownPassword could say that nobody else knows it.
+        if (samePassword(current, next)) throw new Refusal("same");
+        hash = await passwords.hash(next, "known");
+      },
+    );
+    if (left === null) return null;
+    cookies.set(reply, "session", tokens.session, until - parts.clock());
+    cookies.set(reply, "known", tokens.known);
+    return left;
+  });
+}
