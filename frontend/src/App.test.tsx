@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "./App";
 import i18n from "./i18n";
-import { applyEvent, useStore } from "./store";
+import { applyEvent, setSession, useStore } from "./store";
 
 const state = (id: string) => useStore.getState().servers.find((s) => s.id === id)?.state;
 
@@ -95,6 +95,37 @@ test("a server can have the id constructor", async () => {
   const line = { level: "info", message: "hello", time: "12:00:00", source: "main" } as const;
   act(() => applyEvent({ type: "log", serverId: "constructor", lines: [line] }));
   expect(useStore.getState().logs.constructor).toEqual([line]);
+});
+
+test("a helper sees requests, but no power switch, console or whitelist", async () => {
+  localStorage.setItem("specula-sample-session", "jonas");
+  render(<MemoryRouter initialEntries={["/servers/survival/console"]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Survival" });
+  screen.getByRole("heading", { name: "Wants to join" });
+  screen.getByRole("link", { name: "Players" });
+  expect(screen.queryByRole("switch")).toBeNull();
+  for (const name of ["Console", "Accounts", "Creative"]) expect(screen.queryByRole("link", { name })).toBeNull();
+  for (const name of ["Console", "Whitelist", "Backups"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Kick|Ban|Restart)/ })).toBeNull();
+  // No menu the keyboard cannot reach.
+  const [survival] = useStore.getState().servers;
+  act(() => applyEvent({ type: "server", server: { ...survival, state: "online", online: [{ name: "Mossfox", joinedAt: 0 }] } }));
+  expect(screen.getByText("Mossfox").closest("[data-bey-context]")).toBeNull();
+});
+
+test("another account gets its own live data", async () => {
+  render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
+  await screen.findByRole("link", { name: "Modded" });
+  localStorage.setItem("specula-sample-session", "jonas");
+  act(() => setSession({ status: "signedIn", account: { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } } }));
+  expect(useStore.getState().servers.map((s) => s.id)).toEqual(["survival"]);
+});
+
+test("a session that ended elsewhere leads to the sign in page", async () => {
+  localStorage.setItem("specula-sample-session", "");
+  setSession({ status: "signedIn", account: { id: "a1", name: "admin", admin: true, servers: {} } });
+  render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
+  await screen.findByLabelText("Password");
 });
 
 test("a sign-up link needs no session, checks the name and ends in a thank you", async () => {

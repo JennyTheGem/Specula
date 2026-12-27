@@ -75,6 +75,7 @@
     "nameTaken": "Another server has this name",
     "none": "No servers yet",
     "noneHint": "Add your first one to get going.",
+    "noneGiven": "Nobody has given you a server yet. Ask an admin.",
     "remove": "Remove server",
     "removeName": "Remove {{name}}",
     "removeStopFirst": "Stop {{name}} to remove it",
@@ -102,6 +103,7 @@
     "low": "low",
     "autoRestart": "Restart after a crash",
     "staysDown": "Restart after a crash is off, so {{name}} stays down until you start it.",
+    "staysDownWait": "Restart after a crash is off, so {{name}} stays down until an admin starts it.",
     "controls": "Controls"
   },
   "console": {
@@ -293,7 +295,7 @@
     "left": "This link works for another {{time}}.",
     "loading": "Checking your link",
     "sent": "Request sent",
-    "sentHint": "An admin of {{server}} will look at it. The answer comes to you in Discord, so you can close this page.",
+    "sentHint": "The team of {{server}} will look at it. The answer comes to you in Discord, so you can close this page.",
     "expired": "This link has run out",
     "used": "This link was already used",
     "again": "Type /whitelist in Discord again to get a new one."

@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSampleApi } from "./sample";
-import type { Server } from "./types";
+import type { Server, ServerEvent } from "./types";
 
-beforeEach(() => void vi.useFakeTimers());
+const as = (name: string) => localStorage.setItem("specula-sample-session", name);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  as("admin");
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -73,8 +78,8 @@ test("a setting changed during a start is kept", async () => {
 });
 
 test("the setup leaves one stopped server, and works once", async () => {
-  localStorage.clear();
   const { api, get } = setup();
+  localStorage.clear();
   api.start("creative").catch(() => {});
   const values = { user: "admin", password: "", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
   const done = api.finishSetup(values);
@@ -143,6 +148,52 @@ test("a new server gets its own id, and only a stopped one can be removed", asyn
   await again;
   expect(get("sud-pol")).toBeUndefined();
   expect(get("sud-pol-3").state).toBe("offline");
+});
+
+function join(name: string) {
+  const { api } = setup();
+  as(name);
+  const events: ServerEvent[] = [];
+  api.connect((e) => events.push(e));
+  const last = (id: string) => events.findLast((e) => e.type === "server" && e.server.id === id) as { server: Server } | undefined;
+  return { api, events, get: (id: string) => last(id)?.server };
+}
+
+test("a helper only answers requests, and gets nothing else", async () => {
+  const { api, events, get } = join("jonas");
+  expect(get("survival")).toMatchObject({ whitelist: [], banned: [], discordNames: [], backups: [] });
+  expect(get("survival")!.online).toHaveLength(5);
+  await api.answerRequest("survival", "r1", true);
+  expect(get("survival")!.requests.map((r) => r.id)).toEqual(["r2"]);
+  const refused = [
+    api.allow("survival", "Haselmaus"),
+    api.kick("survival", "Mossfox", ""),
+    api.start("survival"),
+    api.command("survival", "list"),
+    api.createBackup("survival"),
+    api.setupInfo(),
+  ];
+  for (const { status } of await Promise.allSettled(refused)) expect(status).toBe("rejected");
+
+  await expect(api.answerRequest("creative", "r1", true)).rejects.toThrow("No server called creative");
+  as("admin");
+  void api.start("creative");
+  await api.command("survival", "list");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(events.filter((e) => e.type === "log")).toEqual([]);
+  expect(get("creative")).toBeUndefined();
+  expect(get("survival")).toMatchObject({ whitelist: [], backups: [] });
+});
+
+test("a moderator handles players, not the server", async () => {
+  const { api, get } = join("mira");
+  await api.kick("survival", "Mossfox", "");
+  expect(get("survival")!.online.map((p) => p.name)).not.toContain("Mossfox");
+  await api.allow("survival", "Haselmaus");
+  expect(get("survival")!.whitelist[0]).toBe("Haselmaus");
+  expect(get("survival")!.backups).toEqual([]);
+  expect(get("modded")).toBeUndefined();
+  await expect(api.stop("survival")).rejects.toThrow("Not allowed");
 });
 
 test("a sign-up link works once and for five minutes", async () => {

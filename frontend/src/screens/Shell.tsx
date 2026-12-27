@@ -12,7 +12,7 @@ import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
-import { signOut, useServer, useStore } from "../store";
+import { signOut, useCan, useServer, useStore } from "../store";
 
 const NAV_SERVERS = 5;
 
@@ -26,6 +26,7 @@ export default function Shell() {
   const navigation = useNavigationType();
   const servers = useStore((s) => s.servers);
   const server = useServer(id);
+  const manage = useCan()("manage");
   const base = `/servers/${server?.id}`;
   const [unfolded, setUnfolded] = useState(false);
   // Folded, the open server stays in sight.
@@ -99,9 +100,11 @@ export default function Shell() {
           <Sidebar.Item value={base} icon={<DrawnIcon icon={grid} filled={pathname === base} />} asChild>
             <Link to={base}>{t("nav.overview")}</Link>
           </Sidebar.Item>
-          <Sidebar.Item value={`${base}/console`} icon={<DrawnIcon icon={terminal} filled={pathname === `${base}/console`} />} asChild>
-            <Link to={`${base}/console`}>{t("nav.console")}</Link>
-          </Sidebar.Item>
+          {manage && (
+            <Sidebar.Item value={`${base}/console`} icon={<DrawnIcon icon={terminal} filled={pathname === `${base}/console`} />} asChild>
+              <Link to={`${base}/console`}>{t("nav.console")}</Link>
+            </Sidebar.Item>
+          )}
           <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={pathname === `${base}/players`} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>

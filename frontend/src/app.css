@@ -308,8 +308,16 @@ dt {
   min-block-size: 0;
 }
 
+/* As many columns as there are lists. */
 .board--even {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}
+
+/* The dashboard without the console: controls, lists, map. */
+.board--map {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.8fr);
 }
 
 .board--one {
@@ -731,6 +739,15 @@ dt {
   .beyAppShell:has(.board) .beyAppShell__main {
     min-block-size: 0;
   }
+
+  .column--map > .pane,
+  .column--map .map {
+    flex: 1;
+  }
+
+  .column--map .map {
+    aspect-ratio: auto;
+  }
 }
 
 /* The console alone fills the window at every size. */
@@ -746,7 +763,17 @@ dt {
 @media (max-width: 75rem) {
   .board:not(.board--one) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row;
     flex: none;
+  }
+
+  /* Under both columns, and low enough to scroll past it. */
+  .column--map {
+    grid-column: 1 / -1;
+  }
+
+  .column--map .map {
+    max-block-size: 60vh;
   }
 
   .column--console {

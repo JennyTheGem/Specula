@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { attempt, restart } from "../actions";
 import { api, type Server } from "../api";
+import { useCan } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { restart as restartIcon } from "./beyond/icons/plain";
 import Alert from "./beyond/primitives/alert";
@@ -16,6 +17,7 @@ export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
   const { id, name, state, memory, cpu } = server;
   const running = state === "online";
+  const manage = useCan(id)("manage");
 
   const gb = (value: number) => value.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
   const zones = { highLabel: t("overview.high"), criticalLabel: t("overview.critical"), lowLabel: t("overview.low"), low: 0, optimum: 0, marks: false, showValue: true };
@@ -23,20 +25,20 @@ export default function ControlsPane({ server }: { server: Server }) {
   return (
     <section className="pane controls" aria-label={t("overview.controls")}>
       <div className="controls__power">
-        <PowerSwitch server={server} className="power--big" />
+        {manage && <PowerSwitch server={server} className="power--big" />}
         <div>
           <h1>{name}</h1>
           <p className="meta">
             <StateText server={server} />
           </p>
         </div>
-        <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => void restart(server)} />
+        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={!running} />} label={t("power.restart")} disabled={!running} focusableWhenDisabled onClick={() => void restart(server)} />}
       </div>
       <span role="status" className="sr-only">
         {t(`overview.${state}`, { name })}
       </span>
 
-      {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t("overview.staysDown", { name })}</Alert>}
+      {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t(manage ? "overview.staysDown" : "overview.staysDownWait", { name })}</Alert>}
 
       {running && (
         <>
@@ -54,9 +56,11 @@ export default function ControlsPane({ server }: { server: Server }) {
         <dd className="selectable">{`${server.type} ${server.version}`}</dd>
       </dl>
 
-      <Field label={t("overview.autoRestart")} layout="inline">
-        <Switch checked={server.restartAfterCrash} onCheckedChange={(on) => void attempt(() => api.setRestartAfterCrash(id, on))} />
-      </Field>
+      {manage && (
+        <Field label={t("overview.autoRestart")} layout="inline">
+          <Switch checked={server.restartAfterCrash} onCheckedChange={(on) => void attempt(() => api.setRestartAfterCrash(id, on))} />
+        </Field>
+      )}
     </section>
   );
 }

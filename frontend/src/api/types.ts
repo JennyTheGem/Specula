@@ -42,8 +42,11 @@ export type ServerEvent =
   /** Everything there was at the start has been sent. */
   | { type: "ready" };
 
-export type User = { name: string };
-export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; user: User };
+export type Role = "moderator" | "helper";
+/** An admin can do everything on every server, servers is ignored then. For everyone else a server without a role does not exist. */
+export type Account = { id: string; name: string; admin: boolean; servers: Record<string, Role> };
+export type Access = Pick<Account, "admin" | "servers">;
+export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; account: Account };
 
 export type SetupInfo = { hostMemory: number; types: ServerType[]; versions: string[] };
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
@@ -52,19 +55,19 @@ export type SetupValues = { user: string; password: string; discordToken: string
 /** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. */
 export type Invite = { status: "open"; server: string; discord: string; expiresIn: number } | { status: "expired" | "used" };
 
-/** Everything the pages need from the backend. sample.ts fills it until the real one exists. */
+/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. */
 export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */
-  signIn(name: string, password: string): Promise<User | null>;
+  signIn(name: string, password: string): Promise<Account | null>;
   signOut(): Promise<void>;
   /** For the setup, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
   /** Creates the first admin and the first server. Fails once there is an admin. */
-  finishSetup(values: SetupValues): Promise<User>;
+  finishSetup(values: SetupValues): Promise<Account>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;
-  /** Sends every server and its log once, then ready, then each change. Returns the way to stop. */
+  /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. Returns the way to stop. */
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */
   addServer(values: NewServer): Promise<void>;

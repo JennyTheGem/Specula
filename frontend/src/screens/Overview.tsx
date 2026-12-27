@@ -13,10 +13,14 @@ import Pane from "../components/Pane";
 import { OnlinePane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerLog from "../components/ServerLog";
 import ServerPage from "../components/ServerPage";
+import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
 function Board({ server }: { server: Server }) {
   const { t } = useTranslation();
+  const may = useCan(server.id);
+  const manage = may("manage");
+  const players = may("players");
   useTitle(server.name);
   const open = (
     <Button asChild shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={expand} />} label={t("console.open")}>
@@ -25,24 +29,32 @@ function Board({ server }: { server: Server }) {
   );
 
   return (
-    <div className="board">
+    <div className={manage ? "board" : "board board--even board--map"}>
       <div className="column column--lead">
         <ControlsPane server={server} />
         <OnlinePane server={server} />
       </div>
       <div className="column">
-        {server.requests.length > 0 && <RequestsPane server={server} />}
-        <WhitelistPane server={server} />
+        {(server.requests.length > 0 || !players) && <RequestsPane server={server} />}
+        {players && <WhitelistPane server={server} />}
       </div>
-      <div className="column">
-        <BackupsPane server={server} />
-      </div>
-      <div className="column column--console">
-        <Pane className="pane--console" title={t("console.title")} note={t("console.live")} action={open} foot={<CommandLine server={server} />}>
-          <ServerLog server={server} compact />
-        </Pane>
-        <MapPane server={server} />
-      </div>
+      {manage ? (
+        <>
+          <div className="column">
+            <BackupsPane server={server} />
+          </div>
+          <div className="column column--console">
+            <Pane className="pane--console" title={t("console.title")} note={t("console.live")} action={open} foot={<CommandLine server={server} />}>
+              <ServerLog server={server} compact />
+            </Pane>
+            <MapPane server={server} />
+          </div>
+        </>
+      ) : (
+        <div className="column column--map">
+          <MapPane server={server} />
+        </div>
+      )}
     </div>
   );
 }

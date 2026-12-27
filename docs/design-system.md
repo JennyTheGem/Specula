@@ -83,7 +83,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Shell.** The nav is docked and starts as an icon rail, a drawer on a phone. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
 
-**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for four equal lists, `board--one` for a pane that fills the window.
+**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for a pane that fills the window.
 
 **Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. An empty list says so in one plain line. A note from a player stays on one line in its row, a click opens all of it in a popover.
 
@@ -102,6 +102,8 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 **Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
 
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
+
+**Roles.** What someone's role does not allow is not shown at all: no button, no menu entry, no pane, no link. Dashed stays for what is not possible right now. Ask `useCan`, and check that the board still fills its width without the part.
 
 **Feedback.** The power switch moves once the server really changed, until then it spins. A finished action says so in a toast, a mistake in a field says so under it.
 

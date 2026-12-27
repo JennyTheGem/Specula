@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, settings, whitelist sign-up). `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, settings, whitelist sign-up). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -36,6 +36,7 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - Components are **copied** into `frontend/src/components/beyond` with the CLI, never linked: no hardlinks, symlinks, path aliases or imports into the BeyondUI repo. Add one from `frontend/` with `beyondui add <name>`.
 - Commit `frontend/.beyondui/base.json`, `update` merges from it. Style through the CSS variables in `src/app.css` before editing a copy.
 - German and English from the start: every visible text goes through `t()`, with the key in both `src/i18n/en.json` and `de.json` (a test compares them).
+- Rights: `src/access.ts` says who may do what, for the pages (`useCan` in `store.ts`) and for `sample.ts`. What a role may not do is not shown.
 - Pages get data only through `src/api`: `types.ts` is the contract, `sample.ts` the stand-in, `index.ts` picks one. `connect()` feeds `src/store.ts`, pages read from there.
 - Design: read `docs/design-system.md` before styling. Docked nav, one board per server in edge to edge columns of dark glass over one slow light, Outfit, tokens only. Nothing floats. People can change the accent, so never hardcode a green.
 - Icons: only BeyondUI's animated plain pack, `<DrawnIcon icon={trash} />` from `components/beyond/icons`. `filled` for the current page, `dashed` for anything disabled or not there. If the pack lacks an icon, do not take one from elsewhere: ask the maintainer to add it to BeyondUI.
@@ -74,8 +75,15 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 - Provisioning: servers are added and removed in the dashboard (decided 2026-12-27, replaces "fixed at deploy"). A fresh install has none: the setup wizard creates the first one the same way, exactly one. The backend reaches Docker only through a `docker-socket-proxy` sidecar (no raw socket mount) and creates every container from one fixed template. The client sends only a display name, server type, Minecraft version, memory and CPU caps and an env allowlist, all validated. The backend alone decides image, container name, id, network, host port (next free one of a range set in `.env`) and mount path (`data/servers/<id>/`), and touches only containers that carry its own label.
 - Adding: the id comes from the name and is never one that exists, or whose folder is still there, so a new server cannot pick up an old world by accident. It starts stopped. Changes to an existing server recreate its container and apply on the next start, not live.
 - Removing: only a stopped or crashed server with no backup running, after a confirm. It removes the container and hides the server. World and backups stay in `data/`, deleting those is not part of it.
-- Trust boundary: the socket proxy gates by endpoint and method, not by request body, so with create allowed the backend itself is the security boundary: whoever takes it over can start any container on the VPS. Containment is "prevent backend RCE" (validate all RCON and file-manager inputs) and one code path that builds the template. Acceptable for a single-tenant self-hosted box, and adding or removing needs the admin role.
-- Roles: per-server. A user's role (admin/mod/viewer) can differ per server (e.g. admin on survival, no access on modded). Needs a per-server ACL table (user × server × role), not a single global role column.
+- Trust boundary: the socket proxy gates by endpoint and method, not by request body, so with create allowed the backend itself is the security boundary: whoever takes it over can start any container on the VPS. Containment is "prevent backend RCE" (validate all RCON and file-manager inputs) and one code path that builds the template. Acceptable for a single-tenant self-hosted box, and adding or removing servers needs an admin.
+- Roles (decided 2026-12-27): admin is global, moderator and helper are per server. Needs an admin flag on the account and a table of account, server and role.
+  - Admin: everything on every server. Only admins start, stop and restart, use the console, handle backups, add or remove servers and manage accounts. The console is theirs alone because its log shows players' IP addresses and a command can do anything.
+  - Moderator: accept or decline join requests, kick, ban, unban, and edit the whitelist.
+  - Helper: accept or decline join requests, nothing else.
+  - A server without a role does not exist for that account: it gets the same answer as an unknown one.
+  - The backend checks the right on every call and filters every live event: only servers the account can see, no log lines or backups without admin, no whitelist or bans for helpers. The UI only hides.
+  - A role change or removal ends that account's open live streams and sessions at once.
+  - Nobody can remove their own account or change its role, so one admin always remains.
 - Discord: per-server guild. Each MC server can be tied to a different Discord guild, not one bot/guild for the whole install. Bot needs per-server guild config (which guild's `/whitelist` commands map to which server) and command routing.
 
 ## Operational decisions

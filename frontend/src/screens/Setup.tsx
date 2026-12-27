@@ -41,13 +41,13 @@ function Steps({ info }: { info: SetupInfo }) {
   return (
     <Wizard
       onFinish={async ({ skipped }) => {
-        const signedIn = await api.finishSetup({
+        const account = await api.finishSetup({
           user: user.trim(),
           password,
           discordToken: skipped.includes("discord") ? "" : token.trim(),
           server: { ...server, name: server.name.trim() },
         });
-        setSession({ status: "signedIn", user: signedIn });
+        setSession({ status: "signedIn", account });
       }}
       backLabel={t("setup.back")}
       nextLabel={t("setup.next")}

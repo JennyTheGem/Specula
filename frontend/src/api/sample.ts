@@ -1,4 +1,5 @@
-import type { Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
+import { can, type Right } from "../access";
+import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -126,6 +127,19 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
   ]);
 }
 
+const people = (): Account[] => [
+  { id: "a1", name: "admin", admin: true, servers: {} },
+  { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" } },
+  { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } },
+];
+
+/** What an account gets of a server it can see. */
+const partOf = (account: Account, server: Server): Server => ({
+  ...server,
+  ...(!can(account, server.id, "manage") && { backups: [] }),
+  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
+});
+
 // "Survival 2" becomes "survival-2".
 const slug = (name: string) =>
   name
@@ -141,7 +155,9 @@ export function createSampleApi(): Api {
   const logs = firstLogs(servers, Date.now());
   // Ids that have a folder. A removed server keeps its own.
   const folders = new Set(servers.map((s) => s.id));
-  const listeners = new Set<(event: ServerEvent) => void>();
+  let accounts = people();
+  let nextAccount = accounts.length + 1;
+  const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
@@ -162,7 +178,63 @@ export function createSampleApi(): Api {
     return expiresIn > 0 ? { status: "open", server: server.name, discord: invite.discord, expiresIn } : { status: "expired" };
   };
 
-  const send = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
+  let kept: string | null = null;
+  // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin.
+  const saved = (): { name: string | null; access: Access } => {
+    let text = kept;
+    try {
+      text = localStorage.getItem(SESSION_KEY);
+      const value = JSON.parse(text ?? "");
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) } };
+    } catch {
+      // Storage is blocked, or it is a name alone.
+    }
+    return { name: text, access: { admin: true, servers: {} } };
+  };
+  const savedName = () => saved().name;
+  const saveSession = (name: string | null) => {
+    kept = name;
+    const account = name ? named(name) : undefined;
+    try {
+      if (name === null) localStorage.removeItem(SESSION_KEY);
+      else localStorage.setItem(SESSION_KEY, account ? JSON.stringify({ name, admin: account.admin, servers: account.servers }) : name);
+    } catch {
+      // Storage is blocked: the session lasts until a reload.
+    }
+  };
+
+  const named = (name: string) => accounts.find((a) => same(name)(a.name));
+  // Any name works on sample data. An unknown one is a new admin.
+  const accountFor = (name: string, access: Access = { admin: true, servers: {} }): Account => {
+    const known = named(name);
+    if (known) return known;
+    const account: Account = { id: `a${nextAccount++}`, name, ...access };
+    accounts = [...accounts, account];
+    return account;
+  };
+  const signedIn = () => {
+    const { name, access } = saved();
+    return name ? accountFor(name, access) : null;
+  };
+
+  /** Throws unless the signed-in account has the right. */
+  const need = (right: Right, id?: string) => {
+    const account = signedIn();
+    if (can(account, id, right)) return account!;
+    throw new Error(id !== undefined && !can(account, id, "answer") ? `No server called ${id}` : "Not allowed");
+  };
+
+  const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
+    const account = accounts.find((a) => a.id === id);
+    if (!account) return;
+    if (event.type === "server") {
+      if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
+    } else if (event.type === "ready" || can(account, event.serverId, event.type === "log" ? "manage" : "answer")) onEvent(event);
+  };
+  const send = (event: ServerEvent) => {
+    streams.forEach((stream) => tell(stream, event));
+  };
+  const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
 
   const get = (id: string) => {
     const server = servers.find((s) => s.id === id);
@@ -314,39 +386,35 @@ export function createSampleApi(): Api {
   };
 
   const readSession = (): Session => {
-    try {
-      const saved = localStorage.getItem(SESSION_KEY);
-      if (saved === null) return { status: "setup" };
-      return saved === "" ? { status: "signedOut" } : { status: "signedIn", user: { name: saved } };
-    } catch {
-      return { status: "setup" };
-    }
+    if (savedName() === null) return { status: "setup" };
+    const account = signedIn();
+    return account ? { status: "signedIn", account } : { status: "signedOut" };
   };
+  // Open until there is an admin.
+  const needSetup = () => void (savedName() === null || need("manage"));
   const needNoAdmin = () => {
-    if (readSession().status !== "setup") throw new Error("Already set up");
-  };
-  const saveSession = (name: string) => {
-    try {
-      localStorage.setItem(SESSION_KEY, name);
-    } catch {
-      // Storage is blocked: the session lasts until a reload.
-    }
+    if (savedName() !== null) throw new Error("Already set up");
   };
 
   return {
     session: async () => readSession(),
     async signIn(name, password) {
+      const before = savedName();
       await wait(400);
-      if (password === "wrong") return null;
-      saveSession(name);
-      return { name };
+      if (savedName() !== before) throw new Error("Another session started");
+      const account = password === "wrong" ? null : accountFor(name);
+      if (account) saveSession(account.name);
+      return account;
     },
     signOut: async () => saveSession(""),
-    setupInfo: async (): Promise<SetupInfo> => ({
-      hostMemory: HOST_MEMORY,
-      types: TYPES,
-      versions: VERSIONS,
-    }),
+    async setupInfo(): Promise<SetupInfo> {
+      needSetup();
+      return {
+        hostMemory: HOST_MEMORY,
+        types: TYPES,
+        versions: VERSIONS,
+      };
+    },
     async finishSetup(values) {
       needNoAdmin();
       await wait(600);
@@ -356,63 +424,99 @@ export function createSampleApi(): Api {
       needNoAdmin();
       folders.clear();
       addServer(values.server);
-      saveSession(values.user);
-      return { name: values.user };
+      const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
+      accounts = [admin];
+      saveSession(admin.name);
+      return admin;
     },
     face: () => null,
     connect(onEvent) {
-      listeners.add(onEvent);
+      const account = signedIn();
+      if (!account) return () => {};
+      const stream = { account: account.id, onEvent };
+      streams.add(stream);
       for (const server of servers) {
-        onEvent({ type: "server", server });
-        onEvent({ type: "log", serverId: server.id, lines: logs.get(server.id) ?? [] });
+        tell(stream, { type: "server", server });
+        tell(stream, { type: "log", serverId: server.id, lines: logs.get(server.id) ?? [] });
       }
-      onEvent({ type: "ready" });
+      tell(stream, { type: "ready" });
       const timer = setInterval(tick, 2500);
       return () => {
         clearInterval(timer);
-        listeners.delete(onEvent);
+        streams.delete(stream);
       };
     },
     async addServer(values) {
+      need("manage");
       await wait(600);
       addServer(values);
     },
     async removeServer(id) {
+      need("manage", id);
       const { name, state } = get(id);
       if ((state !== "offline" && state !== "crashed") || writing.has(id)) throw new Error(`${name} is not stopped`);
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
       send({ type: "removed", serverId: id });
     },
-    start,
-    stop,
-    restart: async (id) => {
+    async start(id) {
+      need("manage", id);
+      await start(id);
+    },
+    async stop(id) {
+      need("manage", id);
+      await stop(id);
+    },
+    async restart(id) {
+      need("manage", id);
       await stop(id);
       await start(id);
     },
-    setRestartAfterCrash: async (id, on) => change(id, { restartAfterCrash: on }),
-    command,
+    async setRestartAfterCrash(id, on) {
+      need("manage", id);
+      change(id, { restartAfterCrash: on });
+    },
+    async command(id, text) {
+      need("manage", id);
+      await command(id, text);
+    },
     async kick(id, player, reason) {
+      need("players", id);
       const { state, online } = get(id);
       if (state !== "online" || !online.some((p) => p.name === player)) throw new Error(`${player} is not online`);
       leave(id, player, `Kicked ${player}: ${reason || "Kicked by an operator"}`);
     },
     async ban(id, player) {
+      need("players", id);
       leave(id, player, `Banned ${player}: Banned by an operator`);
       const { banned, whitelist } = get(id);
       change(id, { banned: [player, ...without(banned, player)], whitelist: without(whitelist, player) });
     },
-    unban: async (id, player) => change(id, { banned: without(get(id).banned, player) }),
-    allow: async (id, player) => change(id, { whitelist: [player, ...without(get(id).whitelist, player)] }),
-    disallow: async (id, player) => change(id, { whitelist: without(get(id).whitelist, player) }),
+    async unban(id, player) {
+      need("players", id);
+      change(id, { banned: without(get(id).banned, player) });
+    },
+    async allow(id, player) {
+      need("players", id);
+      change(id, { whitelist: [player, ...without(get(id).whitelist, player)] });
+    },
+    async disallow(id, player) {
+      need("players", id);
+      change(id, { whitelist: without(get(id).whitelist, player) });
+    },
     // A second press joins the backup that is being written.
-    createBackup(id) {
+    async createBackup(id) {
+      need("manage", id);
       const done = writing.get(id) ?? writeBackup(id).finally(() => writing.delete(id));
       writing.set(id, done);
-      return done;
+      await done;
     },
-    deleteBackup: async (id, backupId) => change(id, { backups: get(id).backups.filter((b) => b.id !== backupId) }),
+    async deleteBackup(id, backupId) {
+      need("manage", id);
+      change(id, { backups: get(id).backups.filter((b) => b.id !== backupId) });
+    },
     async answerRequest(id, requestId, accept) {
+      need("answer", id);
       const { requests, whitelist, discordNames } = get(id);
       const request = requests.find((r) => r.id === requestId);
       if (!request) throw new Error("This request was answered already");

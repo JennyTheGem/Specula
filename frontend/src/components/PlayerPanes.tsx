@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { attempt, attemptInRow, copy, holdFocus } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { isPlayerName } from "../playerName";
+import { useCan } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, copy as copyIcon, undo, userAdd, userRemove } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -19,17 +20,17 @@ import { toast } from "./beyond/primitives/toast";
 import Pane from "./Pane";
 import PlayerFace from "./PlayerFace";
 
-type Row = { name: string; description?: ReactNode; actions: ReactNode; menu: (row: Element) => MenuEntry[]; id?: string };
+type Row = { name: string; description?: ReactNode; actions?: ReactNode; menu?: (row: Element) => MenuEntry[]; id?: string };
 
 function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
   if (rows.length === 0) return <p className="pane__empty">{empty}</p>;
   return (
     <ListRow.Group>
-      {rows.map(({ id, name, description, actions, menu }) => (
-        <ContextMenu key={id ?? name} items={menu} label={name}>
-          <ListRow className="playerRow" title={name} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />
-        </ContextMenu>
-      ))}
+      {rows.map(({ id, name, description, actions, menu }) => {
+        const key = id ?? name;
+        const row = <ListRow className="playerRow" title={name} description={description} leading={<PlayerFace name={name} src={api.face(name)} />} showActions="always" actionsLabel={name} actions={actions} />;
+        return menu ? <ContextMenu key={key} items={menu} label={name}>{row}</ContextMenu> : <Fragment key={key}>{row}</Fragment>;
+      })}
     </ListRow.Group>
   );
 }
@@ -39,6 +40,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** What can be done with a player. Every list opens the same menu. */
 function usePlayer({ id, state, online, whitelist, banned, discordNames }: Server) {
   const { t } = useTranslation();
+  const allowed = useCan(id)("players");
 
   const kick = async (from: Element, name: string) => {
     const reason = await prompt({
@@ -90,7 +92,7 @@ function usePlayer({ id, state, online, whitelist, banned, discordNames }: Serve
     ];
   };
 
-  return { kick, ban, unban, remove, menu };
+  return { allowed, kick, ban, unban, remove, menu };
 }
 
 /** One line in the row, all of it on a click. */
@@ -166,7 +168,7 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
 export function OnlinePane({ server }: { server: Server }) {
   const { state, online, maxPlayers } = server;
   const { t } = useTranslation();
-  const { kick, ban, menu } = usePlayer(server);
+  const { allowed, kick, ban, menu } = usePlayer(server);
   // While it stops the players are still listed, but nothing reaches them.
   const off = state !== "online";
 
@@ -179,9 +181,9 @@ export function OnlinePane({ server }: { server: Server }) {
           empty={t("players.noneOnline")}
           rows={online.map(({ name, joinedAt }) => ({
             name,
-            menu: menu(name),
+            menu: allowed ? menu(name) : undefined,
             description: <RelativeTime date={joinedAt} />,
-            actions: (
+            actions: allowed && (
               <>
                 <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={userRemove} dashed={off} />} label={t("players.kickName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void kick(event.currentTarget, name)} />
                 <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={block} dashed={off} />} label={t("players.banName", { name })} disabled={off} focusableWhenDisabled onClick={(event) => void ban(event.currentTarget, name)} />

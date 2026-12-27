@@ -16,15 +16,17 @@ import Servers from "./screens/Servers";
 import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
-import { connect, setSession, useStore } from "./store";
+import { connect, setSession, useAccount, useCan, useStore } from "./store";
 
 function Pages() {
   const status = useStore((s) => s.session?.status);
+  const account = useAccount()?.id;
+  const manage = useCan()("manage");
 
   useEffect(() => {
     api.session().then(setSession, () => setSession({ status: "signedOut" }));
   }, []);
-  useEffect(() => (status === "signedIn" ? connect() : undefined), [status]);
+  useEffect(() => (account ? connect() : undefined), [account]);
 
   if (!status) return null;
   if (status !== "signedIn") {
@@ -41,7 +43,7 @@ function Pages() {
       <Route element={<Shell />}>
         <Route path="/servers" element={<Servers />} />
         <Route path="/servers/:id" element={<Overview />} />
-        <Route path="/servers/:id/console" element={<Console />} />
+        <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/players" element={<Players />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

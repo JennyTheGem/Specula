@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { can, type Right } from "./access";
 import { api, type LogLine, type Server, type ServerEvent, type Session } from "./api";
 
 type State = {
@@ -17,6 +18,13 @@ export const useServer = (id: string | undefined) => useStore((s) => s.servers.f
 // A server can be called "constructor".
 const logOf = (logs: State["logs"], id: string) => (Object.hasOwn(logs, id) ? logs[id] : NONE);
 export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
+
+export const useAccount = () => useStore((s) => (s.session?.status === "signedIn" ? s.session.account : null));
+/** What the signed-in account may do on a server, or without one on the whole install. */
+export function useCan(serverId?: string) {
+  const account = useAccount();
+  return (right: Right) => can(account, serverId, right);
+}
 
 // Trimmed in big steps, so a long log rarely shifts under someone reading it.
 const KEEP = 2000;

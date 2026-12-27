@@ -75,6 +75,7 @@
     "nameTaken": "So heißt schon ein anderer Server",
     "none": "Noch keine Server",
     "noneHint": "Füge deinen ersten hinzu.",
+    "noneGiven": "Du hast noch keinen Server bekommen. Frag einen Admin.",
     "remove": "Server entfernen",
     "removeName": "{{name}} entfernen",
     "removeStopFirst": "Zum Entfernen {{name}} erst stoppen",
@@ -102,6 +103,7 @@
     "low": "niedrig",
     "autoRestart": "Nach Absturz neu starten",
     "staysDown": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis du ihn startest.",
+    "staysDownWait": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis ein Admin ihn startet.",
     "controls": "Steuerung"
   },
   "console": {
@@ -293,7 +295,7 @@
     "left": "Dieser Link gilt noch {{time}}.",
     "loading": "Dein Link wird geprüft",
     "sent": "Anfrage gesendet",
-    "sentHint": "Ein Admin von {{server}} schaut sie sich an. Die Antwort bekommst du in Discord, du kannst diese Seite also schließen.",
+    "sentHint": "Das Team von {{server}} schaut sie sich an. Die Antwort bekommst du in Discord, du kannst diese Seite also schließen.",
     "expired": "Dieser Link ist abgelaufen",
     "used": "Dieser Link wurde schon benutzt",
     "again": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen."
