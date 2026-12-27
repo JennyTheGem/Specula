@@ -45,6 +45,14 @@ Backend and bot run as TypeScript directly in Node (22.18+), so no enums or othe
 
 Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
 
+## Linux and Windows
+
+Everything runs on both (decided 2026-12-27): installing, building, developing, tests and later the Docker setup. A change is done when it works on both.
+
+- Paths with `node:path`, imports with the exact upper and lower case of the file name, scripts in Node and never in one shell, CRLF and LF both read.
+- `.npmrc` turns install scripts of packages off: npm 10 would compile better-sqlite3 although it ships ready for both, which needs make and Python. It also keeps foreign code from running at install. A package that needs its script is not for us.
+- Docker: its socket on Linux, Docker Desktop on Windows, worlds in volumes and never in host paths.
+
 ## Frontend rules
 
 - The UI is built with **BeyondUI**. Before writing any component, search its `registry.json` and use what is there (where it lives: `CLAUDE.local.md`).
