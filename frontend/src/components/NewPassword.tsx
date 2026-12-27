@@ -11,6 +11,7 @@ export default function NewPassword({ value, onChange, label, hint, error }: Pro
   return (
     <Field label={label} hint={error ? undefined : hint} error={error}>
       <PasswordInput
+        name="new-password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="new-password"

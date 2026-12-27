@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { roleOn } from "../access";
+import { useAccessText } from "../accessText";
 import { attemptInRow } from "../actions";
-import { api, type Account, type Role } from "../api";
+import { api, type Account } from "../api";
 import AccountDialog from "../components/AccountDialog";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { edit, trash } from "../components/beyond/icons/plain";
@@ -17,21 +17,6 @@ import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { useAccount, useStore } from "../store";
 import { useTitle } from "../useTitle";
-
-/** What someone may do, in words. */
-function useAccessText() {
-  const { t, i18n } = useTranslation();
-  const servers = useStore((s) => s.servers);
-  return ({ admin, servers: roles }: Account) => {
-    if (admin) return t("accounts.admin");
-    const on = (role: Role) => new Intl.ListFormat(i18n.resolvedLanguage).format(servers.filter((s) => roleOn(roles, s.id) === role).map((s) => s.name));
-    const moderator = on("moderator");
-    const helper = on("helper");
-    if (moderator && helper) return t("accounts.both", { moderator, helper });
-    if (moderator) return t("accounts.moderatorOn", { servers: moderator });
-    return helper ? t("accounts.helperOn", { servers: helper }) : t("accounts.none");
-  };
-}
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void };
 

@@ -294,7 +294,7 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   expect(await settle(api.removeAccount(admin.id))).toContain("own");
 
   await settle(api.removeAccount(jonas.id));
-  expect(events.at(-1)).toEqual({ type: "removed", serverId: "survival" });
+  expect(events.slice(-2)).toEqual([{ type: "removed", serverId: "survival" }, { type: "ended" }]);
   const seen = events.length;
   await api.kick("survival", "Mossfox", "");
   expect(events).toHaveLength(seen);

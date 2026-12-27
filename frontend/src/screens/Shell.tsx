@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, logout, mapPin, server as serverIcon, settings, shieldUser, sliders, terminal, users } from "../components/beyond/icons/plain";
+import { chevronDown, chevronUp, grid, logout, mapPin, server as serverIcon, settings, shieldUser, sliders, terminal, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Badge from "../components/beyond/primitives/badge";
@@ -90,6 +90,9 @@ export default function Shell() {
             </Sidebar.Item>
           )}
           {import.meta.env.DEV && <DevNavItem />}
+          <Sidebar.Item value="/account" icon={<DrawnIcon icon={user} filled={pathname === "/account"} />} asChild>
+            <Link to="/account">{t("account.title")}</Link>
+          </Sidebar.Item>
           <Sidebar.Item value="/settings" icon={<DrawnIcon icon={settings} filled={pathname === "/settings"} />} asChild>
             <Link to="/settings">{t("settings.title")}</Link>
           </Sidebar.Item>

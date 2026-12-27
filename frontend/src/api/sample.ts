@@ -14,6 +14,7 @@ import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
 import { createSchedules } from "./sampleSchedule";
+import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
@@ -289,22 +290,26 @@ export function createSample(changed = () => {}) {
 
   const setup = createSampleSetup();
   const store = stored(SESSION_KEY);
+  const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access; typedAt: number } => {
+  const saved = (): { name: string | null; access: Access; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, typedAt: Number(value.typedAt) || 0 };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
     return { name: text, access: { admin: true, servers: {} }, typedAt: 0 };
   };
   const savedName = () => saved().name;
-  const saveSession = (name: string | null, typedAt = Date.now()) => {
+  const saveSession = (name: string | null, typedAt = Date.now(), signedInAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt }) : name);
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt, signedInAt }) : name);
   };
+  const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
+  /** The password was typed again in the same session. */
+  const typedAgain = (typedAt?: number) => saveSession(savedName(), typedAt, signedInAt());
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
   // Any name works on sample data. An unknown one is a new admin.
@@ -343,20 +348,30 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "ready" || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
+    } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
   const send = (event: ServerEvent) => {
     streams.forEach((stream) => tell(stream, event));
     changed();
   };
-  const endStreams = (account: string) => {
+  const tellAccount = (account: string, event: ServerEvent) => {
+    for (const stream of streams) if (stream.account === account) tell(stream, event);
+  };
+  const endSessions = (account: string) => {
+    sessions.endOthers(account);
     for (const stream of streams) {
       if (stream.account !== account) continue;
       for (const { id } of servers) tell(stream, { type: "removed", serverId: id });
+      tell(stream, { type: "ended" });
       streams.delete(stream);
     }
   };
 
+  const own = () => {
+    const account = signedIn();
+    if (!account) throw new Error("Not signed in");
+    return account.id;
+  };
   const someoneElse = (id: string) => {
     const own = need("manage");
     if (own.id === id) throw new Error("Not your own account");
@@ -630,10 +645,33 @@ export function createSample(changed = () => {}) {
       const account = signedIn();
       if (!account || account.id !== before?.id) throw new Error("Another session started");
       if (!isRightPassword(password)) return null;
-      saveSession(account.name);
+      typedAgain();
       return confirmedFor();
     },
     signOut: async () => saveSession(""),
+    sessions: async () => sessions.of(own(), signedInAt()),
+    async endSession(id) {
+      const account = own();
+      sessions.end(account, id);
+      tellAccount(account, { type: "sessions" });
+    },
+    async endOtherSessions() {
+      const account = own();
+      sessions.endOthers(account);
+      tellAccount(account, { type: "sessions" });
+    },
+    async changePassword(current, next) {
+      const before = own();
+      await wait(400);
+      const account = own();
+      if (account !== before) throw new Error("Another session started");
+      if (!isPassword(next)) throw new Error("The password is too short");
+      if (!isRightPassword(current)) return null;
+      sessions.endOthers(account);
+      typedAgain();
+      tellAccount(account, { type: "sessions" });
+      return confirmedFor();
+    },
     async setupAccess() {
       needNoAdmin();
       return setup.access();
@@ -692,13 +730,13 @@ export function createSample(changed = () => {}) {
       if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
       const was = accounts.find((a) => a.id === id)!.admin;
       if (was ? password !== undefined : admin) needPassword();
-      endStreams(id);
+      endSessions(id);
       accounts = accounts.map((a) => (a.id === id ? { ...a, admin, servers: realRoles(roles) } : a));
     },
     async removeAccount(id) {
       await wait(400);
       someoneElse(id);
-      endStreams(id);
+      endSessions(id);
       removedNames.add(accounts.find((a) => a.id === id)!.name.toLowerCase());
       accounts = accounts.filter((a) => a.id !== id);
     },
@@ -913,7 +951,19 @@ export function createSample(changed = () => {}) {
     saveSession,
     setup,
     /** As if the 10 minutes were over. */
-    expirePassword: () => saveSession(savedName(), 0),
+    expirePassword: () => typedAgain(0),
+    /** As if this account signed in on another device. */
+    addSession() {
+      const account = own();
+      sessions.add(account);
+      tellAccount(account, { type: "sessions" });
+    },
+    /** As if this session was ended on another device. */
+    endSession() {
+      const account = own();
+      saveSession("");
+      tellAccount(account, { type: "ended" });
+    },
     /** Puts one of the first accounts back as it was. */
     restoreAccount(name: string) {
       removedNames.delete(name);

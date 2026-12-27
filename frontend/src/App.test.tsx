@@ -115,6 +115,7 @@ test("a session that ended elsewhere leads to the sign in page", async () => {
   setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a1", name: "admin", admin: true, servers: {} } });
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByLabelText("Password");
+  screen.getByText(/^Your session was ended/, { selector: "p" });
 });
 
 test("the dev tools switch the role, open any page and stay there on the whitelist page", async () => {

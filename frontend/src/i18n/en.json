@@ -232,7 +232,8 @@
     "forgot": "Forgot it? An admin can reset it on the server with",
     "copied": "Command copied",
     "show": "Show password",
-    "caps": "Caps Lock is on"
+    "caps": "Caps Lock is on",
+    "ended": "Your session was ended. Sign in again to continue."
   },
   "setup": {
     "title": "Set up Specula",
@@ -515,7 +516,9 @@
       "open": "Setup, code accepted"
     },
     "player": "Player page",
-    "noPlayer": "Unknown player"
+    "noPlayer": "Unknown player",
+    "addSession": "New sign in on another device",
+    "endSession": "End this session from elsewhere"
   },
   "countdown": {
     "when": "When",
@@ -838,5 +841,32 @@
     "wasBanned": "Banned",
     "noReason": "No reason given",
     "lifted": "Lifted"
+  },
+  "account": {
+    "title": "Your account",
+    "role": "Role",
+    "password": "Password",
+    "passwordHint": "A new one signs you out on all other devices.",
+    "change": "Change password",
+    "current": "Current password",
+    "new": "New password",
+    "changed": "Your password is changed. You are signed out everywhere else.",
+    "changeFailed": "Your password was not changed. Try again.",
+    "sessions": "Where you are signed in",
+    "loading": "Loading where you are signed in",
+    "on": "{{browser}} on {{system}}",
+    "unknown": "Unknown browser",
+    "here": "This device, in use now",
+    "used": "Last used",
+    "since": "Signed in {{when}} from",
+    "end": "Sign out",
+    "endName": "Sign out {{name}}",
+    "ended": "{{name}} is signed out",
+    "endOthers": "Sign out everywhere else",
+    "endOthersTitle": "Sign out everywhere else?",
+    "endOthersHint_one": "{{count}} other device has to sign in again. You stay signed in here.",
+    "endOthersHint_other": "{{count}} other devices have to sign in again. You stay signed in here.",
+    "othersEnded": "You are signed out everywhere else",
+    "onlyHere": "You are signed in on this device only."
   }
 }

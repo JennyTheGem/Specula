@@ -10,6 +10,7 @@ import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
 import { usePublicAccent } from "./publicAccent";
+import Account from "./screens/Account";
 import Accounts from "./screens/Accounts";
 import Console from "./screens/Console";
 import Join from "./screens/Join";
@@ -24,7 +25,7 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
-import { connect, setSession, useAccount, useCan, useStore } from "./store";
+import { checkSession, connect, setSession, useAccount, useCan, useStore } from "./store";
 
 const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
 const Stage = import.meta.env.DEV ? DevStage : Fragment;
@@ -35,7 +36,7 @@ function Pages() {
   const manage = useCan()("manage");
 
   useEffect(() => {
-    api.session().then(setSession, () => setSession({ status: "signedOut" }));
+    api.session().then(checkSession, () => setSession({ status: "signedOut" }));
   }, []);
   useEffect(() => (account ? connect() : undefined), [account]);
 
@@ -59,6 +60,7 @@ function Pages() {
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         {manage && <Route path="/accounts" element={<Accounts />} />}
+        <Route path="/account" element={<Account />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/servers" replace />} />

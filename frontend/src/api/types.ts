@@ -110,6 +110,10 @@ export type ServerEvent =
   | { type: "removed"; serverId: string }
   /** Its settings changed, load them again. Admins only. */
   | { type: "settings"; serverId: string }
+  /** Where this account is signed in changed, load it again. */
+  | { type: "sessions" }
+  /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
+  | { type: "ended" }
   /** Everything there was at the start has been sent. */
   | { type: "ready" };
 
@@ -120,6 +124,9 @@ export type Access = Pick<Account, "admin" | "servers">;
 /** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
 export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
 export type Session = { status: "setup" | "signedOut" } | SignedIn;
+
+/** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */
+export type OpenSession = { id: string; browser: string | null; system: string | null; address: string; signedInAt: number; usedAt: number; current: boolean };
 
 /** timeZone is a name like Europe/Berlin. */
 export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
@@ -142,6 +149,13 @@ export type Api = {
   /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count together with those of signIn. */
   confirmPassword(password: string): Promise<number | null>;
   signOut(): Promise<void>;
+  /** These four work for everyone, and only on the own account. This session comes first, then the last used one. */
+  sessions(): Promise<OpenSession[]>;
+  /** Fails for an id that is not there, and for this session: that one ends with signOut. */
+  endSession(id: string): Promise<void>;
+  endOtherSessions(): Promise<void>;
+  /** Ends all other sessions. Returns the new confirmedFor, or null when the current password is wrong, which counts like a wrong one in signIn. */
+  changePassword(current: string, next: string): Promise<number | null>;
   /** These two and finishSetup fail once there is an admin. */
   setupAccess(): Promise<SetupAccess>;
   /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones no code counts until the wait is over. */

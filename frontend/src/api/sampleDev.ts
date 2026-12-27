@@ -137,6 +137,8 @@ export function createSampleDev() {
       sample.hands.expirePassword();
       return sample.hands.session();
     },
+    addSession: () => sample.hands.addSession(),
+    endSession: () => sample.hands.endSession(),
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {
       const token = `${kind}-${++count}`;

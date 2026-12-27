@@ -73,7 +73,7 @@ export default function DevTools() {
   const nearest = (now: Session) => {
     if (now.status !== "signedIn") return now.status === "setup" ? "/setup" : "/login";
     if (opened && dev.servers().some((s) => s.id === opened) && can(now.account, opened, "answer")) return pathname;
-    return pathname === "/settings" || pathname === "/accounts" ? pathname : "/servers";
+    return ["/settings", "/account", "/accounts"].includes(pathname) ? pathname : "/servers";
   };
 
   const enter = (now: Session, to = nearest(now)) => {
@@ -146,6 +146,7 @@ export default function DevTools() {
           {page(t("nav.servers"), "/servers", () => visit("/servers"))}
           {page(t("dev.missing"), NOWHERE, () => visit(NOWHERE))}
           {page(t("accounts.title"), "/accounts", () => visit("/accounts", (a) => a.admin))}
+          {page(t("account.title"), "/account", () => visit("/account"))}
           {page(t("settings.title"), "/settings", () => visit("/settings"))}
           {page(t("login.title"), "/login", () => enter(dev.lookAs("signedOut"), "/login"))}
           {SETUPS.map((kind) => page(t(`dev.setup.${kind}`), kind, () => enter(dev.setup(kind), "/setup"), false))}
@@ -192,6 +193,12 @@ export default function DevTools() {
           </Press>
           <Press disabled={session?.status !== "signedIn" || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
             {t("dev.expirePassword")}
+          </Press>
+          <Press disabled={session?.status !== "signedIn"} onClick={dev.addSession}>
+            {t("dev.addSession")}
+          </Press>
+          <Press disabled={session?.status !== "signedIn"} onClick={dev.endSession}>
+            {t("dev.endSession")}
           </Press>
           <Press
             onClick={() => {

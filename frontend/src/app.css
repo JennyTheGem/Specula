@@ -788,7 +788,7 @@ dt {
   inline-size: 14rem;
 }
 
-.settings > .beyAlertFrame {
+.settings > :is(.beyAlertFrame, .beySkeleton) {
   max-inline-size: 44rem;
 }
 
@@ -1025,6 +1025,53 @@ html:has(.saveBar) {
   max-inline-size: 60%;
   text-align: end;
   overflow-wrap: anywhere;
+}
+
+.settings__name {
+  font-weight: var(--weight-heading);
+}
+
+/* Where someone is signed in: rows as wide as the settings above them. */
+.sessions > .beyListRowGroup {
+  gap: 0;
+  max-inline-size: 44rem;
+}
+
+.sessions .beyListRow {
+  gap: var(--gap-md);
+  border-radius: 0;
+}
+
+.sessions .beyListRow + .beyListRow,
+.sessions__foot {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.sessions .beyListRow__main {
+  padding: var(--padding-md) 0;
+}
+
+.sessions .beyListRow__title {
+  font-weight: var(--weight-heading);
+  white-space: normal;
+}
+
+.sessions .beyListRow__description {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sessions .beyListRow__actions {
+  padding-inline-end: 0;
+}
+
+.sessions__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-md);
+  max-inline-size: 44rem;
+  padding-block-start: var(--padding-md);
 }
 
 /* Fields that take the whole width. */

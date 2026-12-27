@@ -232,7 +232,8 @@
     "forgot": "Vergessen? Zurücksetzen geht auf dem Server mit",
     "copied": "Befehl kopiert",
     "show": "Passwort anzeigen",
-    "caps": "Feststelltaste ist an"
+    "caps": "Feststelltaste ist an",
+    "ended": "Deine Sitzung wurde beendet. Melde dich wieder an, um weiterzumachen."
   },
   "setup": {
     "title": "Specula einrichten",
@@ -515,7 +516,9 @@
       "open": "Einrichtung, Code angenommen"
     },
     "player": "Spielerseite",
-    "noPlayer": "Unbekannter Spieler"
+    "noPlayer": "Unbekannter Spieler",
+    "addSession": "Neue Anmeldung auf einem anderen Gerät",
+    "endSession": "Diese Sitzung von außen beenden"
   },
   "countdown": {
     "when": "Wann",
@@ -838,5 +841,32 @@
     "wasBanned": "Gebannt",
     "noReason": "Kein Grund angegeben",
     "lifted": "Aufgehoben"
+  },
+  "account": {
+    "title": "Dein Konto",
+    "role": "Rolle",
+    "password": "Passwort",
+    "passwordHint": "Ein neues meldet dich auf allen anderen Geräten ab.",
+    "change": "Passwort ändern",
+    "current": "Aktuelles Passwort",
+    "new": "Neues Passwort",
+    "changed": "Dein Passwort ist geändert. Überall sonst bist du abgemeldet.",
+    "changeFailed": "Dein Passwort wurde nicht geändert. Versuch es noch einmal.",
+    "sessions": "Wo du angemeldet bist",
+    "loading": "Deine Anmeldungen werden geladen",
+    "on": "{{browser}} auf {{system}}",
+    "unknown": "Unbekannter Browser",
+    "here": "Dieses Gerät, gerade in Benutzung",
+    "used": "Zuletzt benutzt",
+    "since": "Angemeldet am {{when}} von",
+    "end": "Abmelden",
+    "endName": "{{name}} abmelden",
+    "ended": "{{name}} ist abgemeldet",
+    "endOthers": "Überall sonst abmelden",
+    "endOthersTitle": "Überall sonst abmelden?",
+    "endOthersHint_one": "{{count}} anderes Gerät muss sich neu anmelden. Hier bleibst du angemeldet.",
+    "endOthersHint_other": "{{count}} andere Geräte müssen sich neu anmelden. Hier bleibst du angemeldet.",
+    "othersEnded": "Überall sonst bist du jetzt abgemeldet",
+    "onlyHere": "Du bist nur auf diesem Gerät angemeldet."
   }
 }

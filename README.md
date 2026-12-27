@@ -60,7 +60,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status and map pages, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, whitelist link, public status and map pages, your account with its open sessions, settings |
 | Backend | Starts, answers a health check and has its database. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |
