@@ -1,4 +1,4 @@
-import { can, type Right } from "../access";
+import { can, isPassword, isUserName, type Right } from "../access";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerType, Session, SetupInfo } from "./types";
 
 const MINUTE = 60_000;
@@ -157,6 +157,7 @@ export function createSampleApi(): Api {
   const folders = new Set(servers.map((s) => s.id));
   let accounts = people();
   let nextAccount = accounts.length + 1;
+  const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
@@ -205,9 +206,9 @@ export function createSampleApi(): Api {
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
   // Any name works on sample data. An unknown one is a new admin.
-  const accountFor = (name: string, access: Access = { admin: true, servers: {} }): Account => {
+  const accountFor = (name: string, access: Access = { admin: true, servers: {} }): Account | null => {
     const known = named(name);
-    if (known) return known;
+    if (known || removedNames.has(name.toLowerCase())) return known ?? null;
     const account: Account = { id: `a${nextAccount++}`, name, ...access };
     accounts = [...accounts, account];
     return account;
@@ -233,6 +234,19 @@ export function createSampleApi(): Api {
   };
   const send = (event: ServerEvent) => {
     streams.forEach((stream) => tell(stream, event));
+  };
+  const endStreams = (account: string) => {
+    for (const stream of streams) {
+      if (stream.account !== account) continue;
+      for (const { id } of servers) tell(stream, { type: "removed", serverId: id });
+      streams.delete(stream);
+    }
+  };
+
+  const someoneElse = (id: string) => {
+    const own = need("manage");
+    if (own.id === id) throw new Error("Not your own account");
+    if (!accounts.some((a) => a.id === id)) throw new Error("This account does not exist");
   };
   const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
 
@@ -428,6 +442,31 @@ export function createSampleApi(): Api {
       accounts = [admin];
       saveSession(admin.name);
       return admin;
+    },
+    async accounts() {
+      need("manage");
+      return accounts;
+    },
+    async addAccount({ name, password, admin, servers: roles }) {
+      await wait(400);
+      need("manage");
+      if (!isUserName(name) || !isPassword(password)) throw new Error("Name or password is too short");
+      if (named(name)) throw new Error(`${name} exists already`);
+      accounts = [...accounts, { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles) }];
+    },
+    async changeAccount(id, { password, admin, servers: roles }) {
+      await wait(400);
+      someoneElse(id);
+      if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
+      endStreams(id);
+      accounts = accounts.map((a) => (a.id === id ? { ...a, admin, servers: realRoles(roles) } : a));
+    },
+    async removeAccount(id) {
+      await wait(400);
+      someoneElse(id);
+      endStreams(id);
+      removedNames.add(accounts.find((a) => a.id === id)!.name.toLowerCase());
+      accounts = accounts.filter((a) => a.id !== id);
     },
     face: () => null,
     connect(onEvent) {

@@ -65,6 +65,12 @@ export type Api = {
   setupInfo(): Promise<SetupInfo>;
   /** Creates the first admin and the first server. Fails once there is an admin. */
   finishSetup(values: SetupValues): Promise<Account>;
+  accounts(): Promise<Account[]>;
+  /** The name is unique, ignoring case, and stays. */
+  addAccount(values: Access & { name: string; password: string }): Promise<void>;
+  /** These two never work on your own account, so one admin always remains. They end its sessions and live data. */
+  changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
+  removeAccount(id: string): Promise<void>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;
   /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. Returns the way to stop. */

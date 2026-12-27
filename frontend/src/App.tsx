@@ -7,6 +7,7 @@ import Backdrop from "./components/Backdrop";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import { customTheme } from "./components/beyond/themes";
 import { useLook } from "./look";
+import Accounts from "./screens/Accounts";
 import Console from "./screens/Console";
 import Join from "./screens/Join";
 import Login from "./screens/Login";
@@ -45,6 +46,7 @@ function Pages() {
         <Route path="/servers/:id" element={<Overview />} />
         <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/players" element={<Players />} />
+        {manage && <Route path="/accounts" element={<Accounts />} />}
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/servers" replace />} />

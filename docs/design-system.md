@@ -89,7 +89,9 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Row** (`ListRow`, `.playerRow`). Avatar, name, a Meta line, its actions at the end. The actions always show.
 
-**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers keep their letters.
+**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters.
+
+**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each.
 
 **Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.
 

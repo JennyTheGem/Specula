@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, terminal, users } from "../components/beyond/icons/plain";
+import { chevronDown, chevronUp, grid, logout, server as serverIcon, settings, shieldUser, terminal, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Avatar from "../components/beyond/primitives/avatar";
@@ -64,6 +64,11 @@ export default function Shell() {
       }
       footer={
         <Sidebar.Group>
+          {manage && (
+            <Sidebar.Item value="/accounts" icon={<DrawnIcon icon={shieldUser} filled={pathname === "/accounts"} />} asChild>
+              <Link to="/accounts">{t("accounts.title")}</Link>
+            </Sidebar.Item>
+          )}
           <Sidebar.Item value="/settings" icon={<DrawnIcon icon={settings} filled={pathname === "/settings"} />} asChild>
             <Link to="/settings">{t("settings.title")}</Link>
           </Sidebar.Item>

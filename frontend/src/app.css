@@ -602,6 +602,12 @@ dt {
   gap: var(--gap-lg);
 }
 
+/* What someone may do is read in full. */
+.accountList .beyListRow__description {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* Settings: a label, its control, a hairline. */
 .settings {
   padding: 0 var(--padding-xl) var(--padding-xl);

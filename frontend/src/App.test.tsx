@@ -128,6 +128,28 @@ test("a session that ended elsewhere leads to the sign in page", async () => {
   await screen.findByLabelText("Password");
 });
 
+test("an admin adds an account, and cannot change their own", async () => {
+  render(<MemoryRouter initialEntries={["/accounts"]}><App /></MemoryRouter>);
+  await screen.findByText("Moderator on Survival and Creative");
+  screen.getByRole("button", { name: "Edit mira" });
+  expect(screen.queryByRole("button", { name: /(Edit|Remove) admin/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const name = dialog.getByLabelText("User name");
+  const password = dialog.getByLabelText("Password");
+  const save = () => fireEvent.click(dialog.getByRole("button", { name: "Add account" }));
+  fireEvent.change(name, { target: { value: "Jonas" } });
+  fireEvent.change(password, { target: { value: "long enough" } });
+  save();
+  await vi.waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
+  dialog.getByText("Another account has this name");
+  fireEvent.change(name, { target: { value: "nils" } });
+  save();
+  await screen.findByRole("button", { name: "Edit nils" });
+  expect(screen.getByText("4 accounts")).toBeTruthy();
+  expect(screen.getByText("No servers yet")).toBeTruthy();
+});
+
 test("a sign-up link needs no session, checks the name and ends in a thank you", async () => {
   localStorage.setItem("specula-sample-session", "");
   render(<MemoryRouter initialEntries={["/join/demo"]}><App /></MemoryRouter>);

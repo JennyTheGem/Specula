@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isPassword, isUserName } from "../access";
 import { api, type SetupInfo } from "../api";
 import Alert from "../components/beyond/primitives/alert";
 import Field from "../components/beyond/primitives/field";
@@ -10,6 +11,7 @@ import RadioGroup from "../components/beyond/primitives/radioGroup";
 import { Wizard } from "../components/beyond/primitives/stepper";
 import CopyText from "../components/beyond/text/copyText";
 import Gate from "../components/Gate";
+import NewPassword from "../components/NewPassword";
 import ServerFields from "../components/ServerFields";
 import { firstValues } from "../newServer";
 import { setSession } from "../store";
@@ -33,8 +35,8 @@ function Steps({ info }: { info: SetupInfo }) {
     return ok || t("setup.fix");
   };
 
-  const userOk = user.trim().length >= 3;
-  const passwordOk = password.length >= 10;
+  const userOk = isUserName(user);
+  const passwordOk = isPassword(password);
   const tokenOk = TOKEN.test(token.trim());
   const serverOk = server.name.trim() !== "";
 
@@ -72,18 +74,7 @@ function Steps({ info }: { info: SetupInfo }) {
               <Field label={t("login.name")} error={checked.account && !userOk ? t("setup.nameError") : undefined}>
                 <Input value={user} onChange={(e) => setUser(e.target.value)} maxLength={32} autoComplete="username" autoCapitalize="off" spellCheck={false} />
               </Field>
-              <Field label={t("login.password")} hint={checked.account && !passwordOk ? undefined : t("setup.passwordHint")} error={checked.account && !passwordOk ? t("setup.passwordError") : undefined}>
-                <PasswordInput
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  strength
-                  strengthName={t("setup.strength")}
-                  strengthLabels={[t("setup.weak"), t("setup.fair"), t("setup.good"), t("setup.strong")]}
-                  showLabel={t("login.show")}
-                  capsLockLabel={t("login.caps")}
-                />
-              </Field>
+              <NewPassword value={password} onChange={setPassword} label={t("login.password")} hint={t("setup.passwordHint")} error={checked.account && !passwordOk ? t("setup.passwordError") : undefined} />
             </div>
           ),
         },

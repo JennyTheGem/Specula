@@ -90,6 +90,19 @@ test("the setup leaves one stopped server, and works once", async () => {
   await expect(api.finishSetup(values)).rejects.toThrow("Already set up");
 });
 
+test("a reload keeps the access of an account", async () => {
+  const { api } = setup();
+  const added = api.addAccount({ name: "nils", password: "long enough", admin: false, servers: { survival: "helper" } });
+  await vi.advanceTimersByTimeAsync(500);
+  await added;
+  const signedIn = api.signIn("nils", "long enough");
+  await vi.advanceTimersByTimeAsync(500);
+  await signedIn;
+  expect(await createSampleApi().session()).toMatchObject({ account: { name: "nils", admin: false, servers: { survival: "helper" } } });
+  as('{"name":"nils","servers":{"survival":"owner","constructor":"helper"}}');
+  expect(await createSampleApi().session()).toMatchObject({ account: { admin: false, servers: {} } });
+});
+
 test("a command to a stopped server fails", async () => {
   const { api } = setup();
   await expect(api.command("creative", "list")).rejects.toThrow("not running");
@@ -172,6 +185,7 @@ test("a helper only answers requests, and gets nothing else", async () => {
     api.command("survival", "list"),
     api.createBackup("survival"),
     api.setupInfo(),
+    api.accounts(),
   ];
   for (const { status } of await Promise.allSettled(refused)) expect(status).toBe("rejected");
 
@@ -194,6 +208,32 @@ test("a moderator handles players, not the server", async () => {
   expect(get("survival")!.backups).toEqual([]);
   expect(get("modded")).toBeUndefined();
   await expect(api.stop("survival")).rejects.toThrow("Not allowed");
+  await expect(api.accounts()).rejects.toThrow("Not allowed");
+});
+
+test("accounts: names are unique, your own stays, a removed one is out at once", async () => {
+  const { api, events } = join("jonas");
+  as("admin");
+  const settle = async (work: Promise<unknown>) => (await Promise.all([work.catch((error: Error) => error.message), vi.advanceTimersByTimeAsync(500)]))[0];
+  const access = { admin: false, servers: { modded: "helper", constructor: "helper" } } as const;
+  expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toContain("exists");
+  expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toContain("too short");
+  expect(await settle(api.addAccount({ ...access, name: "nils", password: "long enough" }))).toBeUndefined();
+  const [admin, , jonas, nils] = await api.accounts();
+  expect(nils).toMatchObject({ name: "nils", admin: false, servers: { modded: "helper" } });
+  expect(Object.keys(nils.servers)).toEqual(["modded"]);
+  expect(await settle(api.changeAccount(admin.id, access))).toContain("own");
+  expect(await settle(api.removeAccount(admin.id))).toContain("own");
+
+  await settle(api.removeAccount(jonas.id));
+  expect(events.at(-1)).toEqual({ type: "removed", serverId: "survival" });
+  const seen = events.length;
+  await api.kick("survival", "Mossfox", "");
+  expect(events).toHaveLength(seen);
+  expect(await settle(api.signIn("Jonas", "long enough"))).toBeNull();
+  expect(await settle(api.signIn("NILS", "long enough"))).toMatchObject({ id: nils.id });
+  as("jonas");
+  expect(await api.session()).toEqual({ status: "signedOut" });
 });
 
 test("a sign-up link works once and for five minutes", async () => {
