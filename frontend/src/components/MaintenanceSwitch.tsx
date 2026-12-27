@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 
 import { run } from "../actions";
 import { api, type Server } from "../api";
@@ -26,6 +27,10 @@ export default function MaintenanceSwitch({ server, hint }: { server: Server; hi
     setAsked({ change });
     setOpen(true);
   };
+
+  // The settings keep this mounted on their other tabs, the back button leads there.
+  const { pathname } = useLocation();
+  useEffect(() => () => setOpen(false), [pathname]);
 
   // Someone else turned it on or off meanwhile. Its own change comes while it is busy.
   const valid = busy || asked?.change === on;

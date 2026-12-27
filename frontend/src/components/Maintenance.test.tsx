@@ -23,9 +23,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = (as: string, page = "/servers/survival") => {
+const open = (as: string, ...pages: string[]) => {
   localStorage.setItem("specula-sample-session", as);
-  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [page] })} useTransitions={false} />);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: pages.length ? pages : ["/servers/survival"] });
+  render(<RouterProvider router={router} useTransitions={false} />);
+  return router;
 };
 const survival = () => dev!.servers().find((s) => s.id === "survival")!;
 const toggle = () => screen.findByRole("switch", { name: "Maintenance" });
@@ -147,6 +149,16 @@ test("the server list says it", async () => {
   dev!.triggers.maintenance.run(survival());
   open("jonas", "/servers");
   expect((await screen.findByText(", maintenance")).parentElement?.textContent).toBe("5 of 20 players, maintenance");
+});
+
+test("the back button to another settings tab closes the question", async () => {
+  const router = open("admin", "/servers/survival/settings/schedule", "/servers/survival/settings");
+  await ask();
+  await act(() => router.navigate(-1));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await act(() => router.navigate(1));
+  await toggle();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("the settings turn each group off and on again, the dialog and who is not picked follow", async () => {
