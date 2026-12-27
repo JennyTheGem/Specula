@@ -74,6 +74,8 @@ Open http://localhost:5700. The first visit walks you through the setup. After t
 
 To see the page a player gets from Discord, open http://localhost:5700/join/demo.
 
+**Dev tools** in the nav switches between the roles, opens every page and makes things happen, such as a crash or a join request. It is only there in development.
+
 ## How it will fit together
 
 ```mermaid

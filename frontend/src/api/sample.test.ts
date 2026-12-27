@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { createSampleApi } from "./sample";
+import { createSample, createSampleApi } from "./sample";
+import { createSampleDev } from "./sampleDev";
 import type { Server, ServerEvent } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
@@ -68,26 +69,43 @@ test("a name in other letter case is the same player", async () => {
   expect(get("survival").whitelist.filter((name) => name.toLowerCase() === "haselmaus")).toEqual(["Haselmaus"]);
 });
 
-test("a setting changed during a start is kept", async () => {
-  const { api, get } = setup();
+test("a limit changed during a start is kept", async () => {
+  const { api, hands } = createSample();
   const started = api.start("creative");
-  await api.setRestartAfterCrash("creative", false);
+  hands.change("creative", { memory: { used: 0, limit: 5 } });
   await vi.advanceTimersByTimeAsync(5000);
   await started;
-  expect(get("creative")).toMatchObject({ state: "online", restartAfterCrash: false });
+  expect(hands.servers().find((s) => s.id === "creative")?.memory.limit).toBe(5);
 });
 
 test("the setup leaves one stopped server, and works once", async () => {
-  const { api, get } = setup();
-  localStorage.clear();
+  const { api, hands } = createSample();
   api.start("creative").catch(() => {});
+  hands.saveSession(null);
   const values = { user: "admin", password: "", discordToken: "", server: { name: "Creative", type: "Fabric" as const, version: "26.4.1", memory: 5 } };
   const done = api.finishSetup(values);
   await vi.advanceTimersByTimeAsync(10_000);
   await done;
-  expect(get("creative")).toMatchObject({ state: "offline", memory: { limit: 5 } });
-  expect(get("survival")).toBeUndefined();
+  expect(hands.servers().map(({ id, state }) => [id, state])).toEqual([["creative", "offline"]]);
+  expect((await api.accounts()).map((a) => a.name)).toEqual(["admin"]);
   await expect(api.finishSetup(values)).rejects.toThrow("Already set up");
+});
+
+test("a session that started in the meantime beats a setup and a sign in", async () => {
+  const { api, hands } = createSample();
+  hands.saveSession(null);
+  const setupDone = api.finishSetup({ user: "owner", password: "", discordToken: "", server: { name: "New", type: "Fabric", version: "26.4.1", memory: 2 } }).catch((error: Error) => error.message);
+  hands.saveSession("admin");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await setupDone).toBe("Already set up");
+  expect(hands.servers()).toHaveLength(3);
+
+  hands.saveSession("");
+  const signedIn = api.signIn("admin", "long enough").catch((error: Error) => error.message);
+  hands.saveSession("jonas");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await signedIn).toContain("Another session");
+  expect(hands.session()).toMatchObject({ account: { name: "jonas" } });
 });
 
 test("a reload keeps the access of an account", async () => {
@@ -101,6 +119,17 @@ test("a reload keeps the access of an account", async () => {
   expect(await createSampleApi().session()).toMatchObject({ account: { name: "nils", admin: false, servers: { survival: "helper" } } });
   as('{"name":"nils","servers":{"survival":"owner","constructor":"helper"}}');
   expect(await createSampleApi().session()).toMatchObject({ account: { admin: false, servers: {} } });
+});
+
+test("blocked storage keeps the session until a reload", async () => {
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+  const { hands } = createSample();
+  hands.saveSession("jonas");
+  expect(hands.session()).toMatchObject({ account: { id: "a3", name: "jonas", admin: false } });
 });
 
 test("a command to a stopped server fails", async () => {
@@ -161,6 +190,41 @@ test("a new server gets its own id, and only a stopped one can be removed", asyn
   await again;
   expect(get("sud-pol")).toBeUndefined();
   expect(get("sud-pol-3").state).toBe("offline");
+});
+
+test("the dev tools trigger past the rights, the api keeps them, and a reset leaves a running start behind", async () => {
+  const { api, dev } = createSampleDev();
+  const seen = new Map<string, Server>();
+  const connect = () => api.connect((e) => void (e.type === "server" && seen.set(e.server.id, e.server)));
+  const server = (id: string) => dev.servers().find((s) => s.id === id)!;
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
+  dev.lookAs("helper");
+  connect();
+  dev.triggers.crash.run(server("survival"));
+  expect(seen.get("survival")).toMatchObject({ state: "crashed", online: [], map: null });
+  dev.triggers.requestNote.run(server("survival"));
+  expect(seen.get("survival")!.requests).toHaveLength(3);
+  expect(seen.get("survival")!.requests[0].note).toBeTruthy();
+  await expect(api.start("survival")).rejects.toThrow("Not allowed");
+
+  dev.lookAs("admin");
+  dev.triggers.online.run(server("creative"));
+  expect(server("creative").state).toBe("starting");
+  dev.reset();
+  connect();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(server("creative").state).toBe("offline");
+  expect(seen.get("creative")!.state).toBe("offline");
+  expect(seen.get("survival")).toMatchObject({ state: "online", requests: [{ id: "r1" }, { id: "r2" }] });
+  dev.setAnswers({ slow: true });
+  const late = [api.start("creative"), api.signOut()].map((work) => work.catch((error: Error) => error.message));
+  dev.reset();
+  await vi.advanceTimersByTimeAsync(2500);
+  for (const answer of await Promise.all(late)) expect(answer).toContain("Another session");
+  expect(server("creative").state).toBe("offline");
+  expect(dev.session().status).toBe("signedIn");
+  dev.setAnswers({ slow: false, fail: true });
+  await expect(api.start("creative")).rejects.toThrow();
 });
 
 function join(name: string) {

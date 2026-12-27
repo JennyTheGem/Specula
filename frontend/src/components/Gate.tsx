@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { DevButton } from "../dev/DevParts";
 import LanguagePicker from "./LanguagePicker";
 
 /** The frame around the pages before the app: sign in, setup and the whitelist link. */
@@ -11,7 +12,10 @@ export default function Gate({ wide, children }: { wide?: boolean; children: Rea
           <img src="/specula.svg" alt="" width={28} height={28} />
           Specula
         </span>
-        <LanguagePicker />
+        <span className="headerEnd">
+          {import.meta.env.DEV && <DevButton />}
+          <LanguagePicker />
+        </span>
       </header>
       <main className={wide ? "gateMain gateMain--wide" : "gateMain"}>{children}</main>
     </div>

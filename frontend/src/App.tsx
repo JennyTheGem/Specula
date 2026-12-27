@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router";
 
@@ -6,6 +6,7 @@ import { api } from "./api";
 import Backdrop from "./components/Backdrop";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import { customTheme } from "./components/beyond/themes";
+import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
 import Accounts from "./screens/Accounts";
 import Console from "./screens/Console";
@@ -18,6 +19,9 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import { connect, setSession, useAccount, useCan, useStore } from "./store";
+
+const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
+const Stage = import.meta.env.DEV ? DevStage : Fragment;
 
 function Pages() {
   const status = useStore((s) => s.session?.status);
@@ -61,10 +65,17 @@ export default function App() {
   return (
     <BeyondProvider persist="specula-settings" tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
       <Backdrop />
-      <Routes>
-        <Route path="/join/:token" element={<Join />} />
-        <Route path="*" element={<Pages />} />
-      </Routes>
+      <Stage>
+        <Routes>
+          <Route path="/join/:token" element={<Join />} />
+          <Route path="*" element={<Pages />} />
+        </Routes>
+      </Stage>
+      {DevTools && (
+        <Suspense>
+          <DevTools />
+        </Suspense>
+      )}
     </BeyondProvider>
   );
 }

@@ -25,6 +25,7 @@ npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
 
 - `npm run dev`: backend on 8080 and frontend on http://localhost:5700 (proxies `/api`). `npm run dev:bot`: the bot, needs `DISCORD_TOKEN` in `.env` (see `.env.example`).
 - `npm run build`, `npm run lint`, `npm test` (one file: `npx vitest run backend/src/db.test.ts`).
+- Dev tools: a nav entry above Settings, on the pages before sign-in a button on top, only in development (`frontend/src/dev`, data in `src/api/sampleDev.ts`). They switch the role, open every page, trigger events and fake errors. A new page or event gets its button there.
 
 Backend and bot run as TypeScript directly in Node (22.18+), so no enums or other syntax that needs compiling, and imports end in `.ts`. Their `build` is only the type check.
 

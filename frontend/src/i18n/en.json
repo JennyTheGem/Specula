@@ -372,5 +372,47 @@
     "contrastHint": "Stronger text on solid surfaces",
     "motion": "Less motion",
     "motionHint": "Your system's own setting always counts too."
+  },
+  "dev": {
+    "title": "Dev tools",
+    "close": "Close dev tools",
+    "lookAs": "Look as",
+    "look": {
+      "admin": "Admin",
+      "moderator": "Moderator",
+      "helper": "Helper",
+      "signedOut": "Signed out",
+      "setup": "First setup"
+    },
+    "pages": "Pages",
+    "missing": "Unknown server",
+    "invite": {
+      "fresh": "Whitelist link",
+      "soon": "Whitelist link, 15 seconds left",
+      "expired": "Whitelist link, expired",
+      "used": "Whitelist link, already used"
+    },
+    "trigger": "Trigger",
+    "triggerOn": "Trigger on {{name}}",
+    "triggers": {
+      "join": "Player joins",
+      "leave": "Player leaves",
+      "chat": "Chat line",
+      "request": "Join request",
+      "requestNote": "Join request with a note",
+      "lag": "Lag warning",
+      "error": "Error in the log",
+      "lines": "200 log lines",
+      "load": "High memory and CPU",
+      "crash": "Crash",
+      "online": "Back online"
+    },
+    "answers": "Answers",
+    "fail": "Every action fails",
+    "slow": "Slow answers, 2 seconds",
+    "data": "Data",
+    "addServers": "Add five servers",
+    "removeServers": "Remove all servers",
+    "reset": "Reset sample data"
   }
 }

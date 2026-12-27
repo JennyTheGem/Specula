@@ -12,6 +12,7 @@ import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
+import { DevNavItem } from "../dev/DevParts";
 import { signOut, useCan, useServer, useStore } from "../store";
 
 const NAV_SERVERS = 5;
@@ -69,6 +70,7 @@ export default function Shell() {
               <Link to="/accounts">{t("accounts.title")}</Link>
             </Sidebar.Item>
           )}
+          {import.meta.env.DEV && <DevNavItem />}
           <Sidebar.Item value="/settings" icon={<DrawnIcon icon={settings} filled={pathname === "/settings"} />} asChild>
             <Link to="/settings">{t("settings.title")}</Link>
           </Sidebar.Item>

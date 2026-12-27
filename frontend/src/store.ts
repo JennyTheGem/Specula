@@ -51,7 +51,10 @@ export function connect() {
 
 export const setSession = (session: Session) => useStore.setState({ session });
 
+/** Another session, without anything the last one saw. */
+export const startSession = (session: Session) => useStore.setState({ session, servers: [], loaded: false, logs: {} });
+
 export async function signOut() {
   await api.signOut();
-  useStore.setState({ session: { status: "signedOut" }, servers: [], loaded: false, logs: {} });
+  startSession({ status: "signedOut" });
 }

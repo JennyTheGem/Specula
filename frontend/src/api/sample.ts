@@ -12,14 +12,14 @@ const SESSION_KEY = "specula-sample-session";
 const STEP = 700;
 
 const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB");
-const line = (message: string, level: LogLine["level"] = "info", source = "Server thread", at = Date.now()): LogLine => ({ level, message, source, time: clock(at) });
+export const line = (message: string, level: LogLine["level"] = "info", source = "Server thread", at = Date.now()): LogLine => ({ level, message, source, time: clock(at) });
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 // Minecraft names ignore case.
 const same = (a: string) => (b: string) => a.toLowerCase() === b.toLowerCase();
 const without = (names: string[], name: string) => names.filter((other) => !same(name)(other));
-const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+export const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
-const CHAT = ["anyone near spawn?", "need 12 more iron", "the bridge is done", "who took my boat", "sleep pls", "brb dinner"];
+export const CHAT = ["anyone near spawn?", "need 12 more iron", "the bridge is done", "who took my boat", "sleep pls", "brb dinner"];
 
 const backup = (at: number, size: number, automatic = true): Backup => ({
   id: `${new Date(at).toISOString().slice(0, 19).replaceAll(":", "-")}.txt`,
@@ -32,6 +32,8 @@ const nightly = (now: number, count: number, size: number) => {
   const last = new Date(now).setHours(4, 0, 0, 0);
   return Array.from({ length: count }, (_, i) => backup((last > now ? last - DAY : last) - i * DAY, size - i * 0.1));
 };
+export const crashLines = (at = Date.now()) =>
+  ["Encountered an unexpected exception", "java.lang.OutOfMemoryError: Java heap space", "This crash report has been saved to: /data/crash-reports"].map((message) => line(message, "error", "Server thread", at));
 const mapOf = (id: string) => `/sample-map.html#${id}`;
 
 function samples(now: number): Server[] {
@@ -117,12 +119,7 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
     ["creative", [line("Stopping server", "info", "Server thread", now - 19 * HOUR), line("All dimensions are saved", "info", "Server thread", now - 19 * HOUR)]],
     [
       "modded",
-      [
-        line("oxid4te joined the game", "info", "Server thread", now - 40 * MINUTE),
-        line("Encountered an unexpected exception", "error", "Server thread", now - 12 * MINUTE),
-        line("java.lang.OutOfMemoryError: Java heap space", "error", "Server thread", now - 12 * MINUTE),
-        line("This crash report has been saved to: /data/crash-reports", "error", "Server thread", now - 12 * MINUTE),
-      ],
+      [line("oxid4te joined the game", "info", "Server thread", now - 40 * MINUTE), ...crashLines(now - 12 * MINUTE)],
     ],
   ]);
 }
@@ -150,7 +147,8 @@ const slug = (name: string) =>
     .filter(Boolean)
     .join("-") || "server";
 
-export function createSampleApi(): Api {
+/** The api, and the hands behind it for the dev tools: those ask for no right. */
+export function createSample(changed = () => {}) {
   let servers = samples(Date.now());
   const logs = firstLogs(servers, Date.now());
   // Ids that have a folder. A removed server keeps its own.
@@ -234,6 +232,7 @@ export function createSampleApi(): Api {
   };
   const send = (event: ServerEvent) => {
     streams.forEach((stream) => tell(stream, event));
+    changed();
   };
   const endStreams = (account: string) => {
     for (const stream of streams) {
@@ -410,7 +409,7 @@ export function createSampleApi(): Api {
     if (savedName() !== null) throw new Error("Already set up");
   };
 
-  return {
+  const api: Api = {
     session: async () => readSession(),
     async signIn(name, password) {
       const before = savedName();
@@ -433,6 +432,7 @@ export function createSampleApi(): Api {
       needNoAdmin();
       await wait(600);
       needNoAdmin();
+      // The dev tools open the setup with servers there.
       removeServers();
       await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);
       needNoAdmin();
@@ -585,4 +585,28 @@ export function createSampleApi(): Api {
       return "sent";
     },
   };
+
+  const hands = {
+    servers: () => servers,
+    session: readSession,
+    saveSession,
+    /** Puts one of the first accounts back as it was. */
+    restoreAccount(name: string) {
+      removedNames.delete(name);
+      accounts = [...accounts.filter((a) => !same(name)(a.name)), ...people().filter((a) => a.name === name)];
+    },
+    invites,
+    change,
+    log,
+    leave,
+    start,
+    addServer,
+    removeServers,
+    /** Nobody hears from this sample again. */
+    end: () => streams.clear(),
+  };
+  // A production build drops them.
+  return { api, hands: import.meta.env.DEV ? hands : (null as never) };
 }
+
+export const createSampleApi = (): Api => createSample().api;

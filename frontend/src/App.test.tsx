@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "./App";
+import { showDev } from "./dev/open";
 import i18n from "./i18n";
 import { applyEvent, setSession, useStore } from "./store";
 
@@ -47,19 +48,6 @@ test("the nav folds from six servers on and keeps the open one in sight", async 
   expect(screen.queryByRole("link", { name: "Extra 7" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "2 more" }));
   expect(screen.queryByRole("link", { name: "Extra 7" })).not.toBeNull();
-});
-
-test("the note of a request opens on a click", async () => {
-  render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
-  await screen.findByRole("heading", { name: "Survival" });
-  fireEvent.click(await screen.findByRole("button", { name: /^Mossfox knows me/ }));
-  within(await screen.findByRole("dialog", { name: "Note from redstone_rike" })).getByText(/storage room at spawn/);
-  // Answered by someone else meanwhile.
-  await act(async () => {
-    applyEvent({ type: "server", server: { ...useStore.getState().servers[0], requests: [] } });
-    await new Promise((done) => setTimeout(done, 100));
-  });
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Whitelist" }));
 });
 
 test("focus stays on the board when the pressed row, or its whole pane, goes away", async () => {
@@ -128,6 +116,35 @@ test("a session that ended elsewhere leads to the sign in page", async () => {
   await screen.findByLabelText("Password");
 });
 
+test("the dev tools switch the role, open any page and stay there on the whitelist page", async () => {
+  render(<MemoryRouter initialEntries={["/servers/survival"]} useTransitions={false}><App /></MemoryRouter>);
+  await screen.findByRole("switch", { name: "Run Survival" });
+  fireEvent.click(screen.getByRole("button", { name: "Dev tools" }));
+  const panel = within(await screen.findByRole("complementary", { name: "Dev tools" }));
+  const press = (name: string) => fireEvent.click(panel.getByRole("button", { name }));
+  press("Helper");
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(screen.queryByRole("switch", { name: "Run Survival" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Accounts" })).toBeNull();
+
+  press("Sign in");
+  await screen.findByLabelText("Password");
+  // An admin's page from the sign in page.
+  press("Accounts");
+  await screen.findByRole("heading", { name: "Accounts" });
+  press("Reset sample data");
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+
+  press("Whitelist link");
+  await screen.findByLabelText("Minecraft name");
+  expect(panel.getByRole("button", { name: "Whitelist link" }).getAttribute("aria-current")).toBe("page");
+  press("Whitelist link, already used");
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("This link was already used"));
+  fireEvent.click(panel.getByRole("button", { name: "Close dev tools" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dev tools" }));
+  act(() => showDev(false));
+});
+
 test("an admin adds an account, and cannot change their own", async () => {
   render(<MemoryRouter initialEntries={["/accounts"]}><App /></MemoryRouter>);
   await screen.findByText("Moderator on Survival and Creative");
@@ -159,4 +176,17 @@ test("a sign-up link needs no session, checks the name and ends in a thank you",
   fireEvent.change(name, { target: { value: "Wandervogel" } });
   fireEvent.click(screen.getByRole("button", { name: "Send request" }));
   await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Request sent"));
+});
+
+test("the note of a request opens on a click", async () => {
+  localStorage.setItem("specula-sample-session", "jonas");
+  render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /^Mossfox knows me/ }));
+  within(await screen.findByRole("dialog", { name: "Note from redstone_rike" })).getByText(/storage room at spawn/);
+  // Answered by someone else meanwhile.
+  await act(async () => {
+    applyEvent({ type: "server", server: { ...useStore.getState().servers[0], requests: [] } });
+    await new Promise((done) => setTimeout(done, 100));
+  });
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Wants to join" }));
 });

@@ -252,8 +252,8 @@ dt {
   box-shadow: none;
 }
 
-/* On a phone the drawer keeps its own surface, only its corners go. */
-:root .beySheet--left .beySheet__panel {
+/* A drawer keeps its own surface, only its corners go. */
+:root :is(.beySheet--left, .beySheet--right) .beySheet__panel {
   border-radius: 0;
 }
 

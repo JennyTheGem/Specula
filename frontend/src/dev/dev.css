@@ -1,0 +1,74 @@
+/* The dev tools, see DevTools.tsx. Only loaded in development. */
+.devPanel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 20rem;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+  border-inline-start: 1px solid var(--surface-border);
+  background: var(--glass);
+}
+
+/* The page beside it gets narrower, and messages stay over the page. */
+:root:has(.devPanel) #root {
+  padding-inline-end: 20rem;
+}
+
+:root:has(.devPanel) .beyToast--floating {
+  inset-inline-end: 20rem;
+}
+
+.devPanel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  padding-inline: var(--padding-lg) var(--padding-md);
+  border-block-end: 1px solid var(--surface-border);
+  box-shadow: var(--glass-edge);
+}
+
+.devPanel__head h2 {
+  font-size: var(--type-bar-title);
+}
+
+.devPanel__scroll {
+  flex: 1;
+}
+
+.devPart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  padding: var(--padding-md) var(--padding-lg) var(--padding-lg);
+}
+
+.beySheet .devPart {
+  padding-inline: 0;
+}
+
+.devPart + .devPart {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.devPart h3 {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-tight);
+}
+
+.devPart__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs);
+}
+
+.devPart__buttons > * {
+  max-inline-size: 100%;
+}

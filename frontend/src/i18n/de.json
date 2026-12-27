@@ -372,5 +372,47 @@
     "contrastHint": "Kräftigerer Text auf deckenden Flächen",
     "motion": "Weniger Bewegung",
     "motionHint": "Die Einstellung deines Systems gilt zusätzlich."
+  },
+  "dev": {
+    "title": "Dev-Tools",
+    "close": "Dev-Tools schließen",
+    "lookAs": "Ansehen als",
+    "look": {
+      "admin": "Admin",
+      "moderator": "Moderator",
+      "helper": "Helfer",
+      "signedOut": "Abgemeldet",
+      "setup": "Erste Einrichtung"
+    },
+    "pages": "Seiten",
+    "missing": "Unbekannter Server",
+    "invite": {
+      "fresh": "Whitelist-Link",
+      "soon": "Whitelist-Link, noch 15 Sekunden",
+      "expired": "Whitelist-Link, abgelaufen",
+      "used": "Whitelist-Link, schon benutzt"
+    },
+    "trigger": "Auslösen",
+    "triggerOn": "Auslösen auf {{name}}",
+    "triggers": {
+      "join": "Spieler kommt",
+      "leave": "Spieler geht",
+      "chat": "Chat-Zeile",
+      "request": "Anfrage",
+      "requestNote": "Anfrage mit Notiz",
+      "lag": "Lag-Warnung",
+      "error": "Fehler im Log",
+      "lines": "200 Log-Zeilen",
+      "load": "Speicher und CPU hoch",
+      "crash": "Absturz",
+      "online": "Wieder online"
+    },
+    "answers": "Antworten",
+    "fail": "Jede Aktion schlägt fehl",
+    "slow": "Langsame Antworten, 2 Sekunden",
+    "data": "Daten",
+    "addServers": "Fünf Server hinzufügen",
+    "removeServers": "Alle Server entfernen",
+    "reset": "Beispieldaten zurücksetzen"
   }
 }
