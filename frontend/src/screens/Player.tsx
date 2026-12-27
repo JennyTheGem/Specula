@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { copy } from "../actions";
 import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Server } from "../api";
@@ -29,13 +29,17 @@ const WEEK = 7 * 24 * 60 * 60_000;
 const Day = ({ at }: { at: number }) => <RelativeTime date={at} threshold={-1} />;
 const lost = () => document.activeElement === document.body;
 
-function BackLink({ server, tone = "ghost" }: { server: Server; tone?: "ghost" | "secondary" }) {
+const listOf = (server: Server) => [`/servers/${server.id}/players`, { state: { toTitle: true } }] as const;
+
+/** To where the person came from. A page opened by its address has nothing before it, so that one goes to the players. */
+function BackButton({ server }: { server: Server }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  // Every link to a player in the app sets it, and it survives a reload.
+  const fromApp = Boolean(useLocation().state?.toTitle);
   return (
-    <Button asChild size={tone === "ghost" ? "sm" : "md"} tone={tone} icon={tone === "ghost" ? <DrawnIcon icon={arrowLeft} /> : undefined}>
-      <Link to={`/servers/${server.id}/players`} state={{ toTitle: true }}>
-        {t("player.back")}
-      </Link>
+    <Button size="sm" tone="ghost" icon={<DrawnIcon icon={arrowLeft} />} onClick={() => void (fromApp ? navigate(-1) : navigate(...listOf(server)))}>
+      {t("player.back")}
     </Button>
   );
 }
@@ -50,7 +54,7 @@ function Nobody({ server, gone }: { server: Server; gone?: string }) {
   useEffect(() => {
     if (lost()) document.querySelector<HTMLElement>("main")?.focus();
   }, []);
-  return <EmptyState titleAs="h1" icon={<DrawnIcon icon={user} dashed />} title={title} description={t(!all ? "player.helperHint" : gone ? "player.goneHint" : "player.missingHint")} action={<BackLink server={server} tone="secondary" />} />;
+  return <EmptyState titleAs="h1" icon={<DrawnIcon icon={user} dashed />} title={title} description={t(!all ? "player.helperHint" : gone ? "player.goneHint" : "player.missingHint")} action={<Button asChild tone="secondary"><Link to={listOf(server)[0]} {...listOf(server)[1]}>{t("player.all")}</Link></Button>} />;
 }
 
 function Asked({ server, request }: { server: Server; request: JoinRequest }) {
@@ -163,7 +167,7 @@ function Known({ server, player, request, old }: { server: Server; player: Playe
     <div className="playerPage">
       <div className="column">
         <section className="pane playerHead" aria-labelledby={id}>
-          <BackLink server={server} />
+          <BackButton server={server} />
           {old !== undefined && <Alert tone="danger">{t("player.old", { time: new Date(old).toLocaleTimeString(i18n.resolvedLanguage, { timeStyle: "short" }) })}</Alert>}
           <div className="playerHead__who">
             <PlayerFace name={name} src={api.face(name)} size="xl" />
@@ -249,7 +253,7 @@ function Unreachable({ server, name }: { server: Server; name: string }) {
   useTitle(name, server.name);
   return (
     <div className="playerHead">
-      <BackLink server={server} />
+      <BackButton server={server} />
       <h1>{name}</h1>
       <Alert tone="danger">{t("player.unreachable")}</Alert>
     </div>

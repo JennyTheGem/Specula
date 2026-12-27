@@ -788,7 +788,8 @@
     "wrong": "Das Passwort stimmt nicht"
   },
   "player": {
-    "back": "Alle Spieler",
+    "back": "Zurück",
+    "all": "Alle Spieler",
     "asks": "Möchte mitspielen",
     "missing": "Hier war niemand mit diesem Namen",
     "missingHint": "Prüf die Schreibweise. Eine Seite gibt es ab dem ersten Besuch oder einer Anfrage.",

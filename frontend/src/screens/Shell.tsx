@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 
@@ -41,11 +41,18 @@ export default function Shell() {
   const listed = !folds || unfolded ? servers : server && !head.includes(server) ? [...head.slice(0, -1), server] : head;
 
   // A new page starts at its top. Back and forward keep the browser's place.
+  const shown = useRef(pathname);
   useEffect(() => {
-    if (navigation === "POP") return;
+    const first = shown.current === pathname;
+    shown.current = pathname;
+    const lost = document.activeElement === document.body;
+    if (navigation === "POP") {
+      if (lost && !first) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+      return;
+    }
     window.scrollTo(0, 0);
     if (toTitle) document.querySelector<HTMLElement>("h1")?.focus();
-    else if (document.activeElement === document.body) document.querySelector<HTMLElement>("main")?.focus();
+    else if (lost) document.querySelector<HTMLElement>("main")?.focus();
   }, [pathname, navigation, toTitle]);
 
   const sidebar = (

@@ -44,8 +44,24 @@ test("a click on a player opens their page with the focus on the title, and back
   const heading = await title("Kupferkessel");
   expect(router.state.location.pathname).toBe("/servers/survival/players/Kupferkessel");
   await waitFor(() => expect(document.activeElement).toBe(heading));
-  fireEvent.click(screen.getByRole("link", { name: "All players" }));
+  fireEvent.click(button("Back"));
+  await screen.findByRole("heading", { level: 1, name: "Players" });
+  expect(document.activeElement?.tagName).toBe("MAIN");
+});
+
+test("back goes to where the person came from, and to the players from a bare address", async () => {
+  const router = open("admin", "");
+  const list = within((await screen.findByRole("heading", { name: "Whitelist" })).closest("section")!);
+  fireEvent.click(list.getByRole("link", { name: "Kupferkessel" }));
+  await title("Kupferkessel");
+  fireEvent.click(button("Back"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/servers/survival"));
+  cleanup();
+  const bare = open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  fireEvent.click(button("Back"));
   await waitFor(() => expect(document.activeElement?.textContent).toBe("Players"));
+  expect(bare.state.location.pathname).toBe("/servers/survival/players");
 });
 
 test("each list and its menu lead there, a note still opens on its own", async () => {

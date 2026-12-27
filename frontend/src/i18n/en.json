@@ -788,7 +788,8 @@
     "wrong": "This password is wrong"
   },
   "player": {
-    "back": "All players",
+    "back": "Back",
+    "all": "All players",
     "asks": "Wants to join",
     "missing": "Nobody by that name was here",
     "missingHint": "Check the spelling. A page starts with the first visit or a join request.",
