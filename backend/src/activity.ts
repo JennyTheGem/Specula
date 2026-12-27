@@ -2,8 +2,8 @@ import type { By, Deed } from "../../shared/activity.ts";
 import type { Db } from "./db.ts";
 import type { Clock } from "./parts.ts";
 
-/** Who did it. An account with its id, because its name stays as text when it is removed. "script" is a command on the machine. */
-export type Doer = { id: string; name: string } | Extract<By, string> | "script";
+/** Who did it. An account with its id, because its name stays as text when it is removed. */
+export type Doer = { id: string; name: string } | Extract<By, string>;
 
 export type ActivityLog = {
   /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. */

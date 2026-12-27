@@ -198,6 +198,13 @@ test("going back from a player keeps the older entries, another account starts o
   expect(rows()).toHaveLength(0);
 });
 
+test("a command on the machine has its own words", async () => {
+  const { texts } = await open("?kind=accounts");
+  expect(texts().join()).toContain("By command lineChanged the account jonas: password");
+  await act(() => i18n.changeLanguage("de"));
+  expect(texts().join()).toContain("Per KommandozeileKonto jonas geändert: Passwort");
+});
+
 test("a moderator has no such page, and an admin who loses the role is sent away", async () => {
   const { router } = await open();
   act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a2", name: "mira", admin: false, servers: { survival: "moderator" }, ownPassword: true } }));

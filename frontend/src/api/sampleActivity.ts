@@ -94,6 +94,7 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [24 * DAY + 2 * HOUR + 49 * MINUTE, admin, { kind: "backupMade" }, survival],
     [25 * DAY, admin, { kind: "signIn" }],
     [30 * DAY + 5 * HOUR + 19 * MINUTE, admin, { kind: "accountAdded", account: "tobi" }],
+    [33 * DAY + 2 * HOUR, "script", { kind: "accountChanged", account: "jonas", parts: ["password"] }],
     [38 * DAY, mira, { kind: "unbanned", player: "oxid4te" }, survival],
     [41 * DAY, admin, { kind: "banned", player: "oxid4te", reason: "Duplicated diamonds" }, survival],
     [TOKEN_AGE, admin, { kind: "discordTokenSet" }],

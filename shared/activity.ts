@@ -84,8 +84,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   discordTokenRemoved: "settings",
 };
 
-/** An account, or what stands in its place: a failed sign in with a name no account has, a planned job, or the server by itself. */
-export type By = { name: string } | "unknown" | "schedule" | "server";
+/** An account, or what stands in its place: a failed sign in with a name no account has, a planned job, the server by itself, or a command on the machine. */
+export type By = { name: string } | "unknown" | "schedule" | "server" | "script";
 
 /** Names stay as they were when it happened. playerThere: whether that player has a page now. */
 export type Activity = Deed & { id: string; at: number; by: By; server: { id: string; name: string } | null; playerThere?: boolean };
