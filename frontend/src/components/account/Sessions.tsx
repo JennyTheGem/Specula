@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { attempt, copy, holdFocus } from "../../actions";
@@ -64,6 +64,8 @@ export default function Sessions() {
   const ending = useRef(new Set<string>());
   /** Brings lost focus back once a row that was ended here has left. */
   const leaving = useRef<() => void>(null);
+  /** The same, for the list that is about to be drawn. */
+  const redrawn = useRef<() => void>(null);
   const [sessions, setSessions] = useState<OpenSession[] | null>(null);
   const [failed, setFailed] = useState(false);
   const changed = useStore((s) => s.sessionsChanged);
@@ -76,11 +78,10 @@ export default function Sessions() {
         if (over) return;
         // The row with focus may be gone, ended here or elsewhere.
         const focused = document.activeElement;
-        const refocus = leaving.current ?? (focused && list.current?.contains(focused) ? holdFocus(focused) : null);
+        redrawn.current = leaving.current ?? (focused && list.current?.contains(focused) ? holdFocus(focused) : null);
         leaving.current = null;
         setSessions(all);
         setFailed(false);
-        if (refocus) requestAnimationFrame(refocus);
       },
       () => over || setFailed(true),
     );
@@ -88,6 +89,12 @@ export default function Sessions() {
       over = true;
     };
   }, [changed]);
+
+  // Once the rows are really gone: a frame can come before they are.
+  useLayoutEffect(() => {
+    redrawn.current?.();
+    redrawn.current = null;
+  }, [sessions]);
 
   const end = async (from: Element, { id, current }: OpenSession, name: string) => {
     if (current) return void attempt(signOut);
