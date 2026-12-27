@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Account } from "../../shared/contract.ts";
 import type { ActivityLog } from "./activity.ts";
 import { createPasswords, type Passwords } from "./auth/passwords.ts";
@@ -202,4 +202,165 @@ test("what happens to the admin while scrypt runs counts for a new account", asy
     }
   }
   expect([lines, parts.db.prepare("SELECT 1 FROM accounts WHERE name = 'nils'").get()]).toEqual([[], undefined]);
+});
+
+const patch = (page: Page, id: string, values: object) => page.call("PATCH", `/api/accounts/${id}`, values);
+/** All that is stored of an account, and how many sessions it has. */
+const stored = ({ parts }: Awaited<ReturnType<typeof filled>>, id: string) => ({
+  account: parts.db.prepare("SELECT hash, admin, ownPassword FROM accounts WHERE id = ?").get(id),
+  roles: parts.db.prepare("SELECT server, role FROM roles WHERE account = ? ORDER BY server").all(id),
+  sessions: parts.sessions.list(id).length,
+});
+
+test("a change does only what was sent, ends the sessions and says what it was about", async () => {
+  const all = await filled();
+  const { as, ids, lines, parts } = all;
+  const page = await as("adam");
+  const is = async (values: object, expected: object, changed: string[]) => {
+    const [device, stranger] = [await as("mira"), await as("jonas")];
+    const heard: string[][] = [];
+    const stop = parts.sessions.onEnd((gone) => heard.push(gone));
+    expect(await patch(page, ids.mira, values)).toEqual([204, ""]);
+    stop();
+    expect([values, await one(page, "mira")]).toEqual([values, { id: ids.mira, name: "mira", ownPassword: false, ...expected }]);
+    expect([heard.flat().length, await status(device), await status(stranger), await status(page)]).toEqual([1, "signedOut", "signedIn", "signedIn"]);
+    expect(lines).toEqual([[expect.objectContaining({ id: ids.adam }), { kind: "accountChanged", account: "mira", parts: changed }]]);
+  };
+  await is({ servers: { survival: "helper", creative: "moderator", old: "helper", invented: "helper" } }, { admin: false, servers: { survival: "helper", creative: "moderator" } }, ["role", "servers"]);
+  expect(stored(all, ids.mira).roles).toHaveLength(2);
+  await is({ admin: true }, { admin: true, servers: { survival: "helper", creative: "moderator" } }, ["role"]);
+  await is({ admin: false, servers: {} }, { admin: false, servers: {} }, ["role"]);
+  await is({ admin: false, servers: { survival: "helper" } }, { admin: false, servers: { survival: "helper" } }, ["servers"]);
+});
+
+test("a new password from an admin is not the person's own, and the old one and the known browsers are out", async () => {
+  const { as, open, app, ids, parts, lines } = await filled();
+  const page = await as("adam");
+  const device = await as("mira");
+  parts.db.exec("UPDATE accounts SET ownPassword = 1");
+  const known = (each: Page, id: string) => parts.sessions.knownBrowser(each.cookies.get("specula-known")!, id) !== null;
+  // A change of anything else leaves both.
+  await patch(page, ids.mira, { servers: {} });
+  expect([known(device, ids.mira), await one(page, "mira")]).toMatchObject([true, { ownPassword: true }]);
+  lines.length = 0;
+  expect(await patch(page, ids.mira, { password: NEXT })).toEqual([204, ""]);
+  expect([known(device, ids.mira), known(page, ids.adam), await one(page, "mira"), await one(page, "adam")]).toMatchObject([false, true, { ownPassword: false, servers: {} }, { ownPassword: true }]);
+  expect(lines.map(([, deed]) => deed)).toEqual([{ kind: "accountChanged", account: "mira", parts: ["password"] }]);
+  expect((await open().signIn("mira")).json()).toBeNull();
+  expect((await browser(app).signIn("mira", NEXT)).json().status).toBe("signedIn");
+});
+
+test("hashing for an admin does not wait behind strangers and is no try", async () => {
+  const { as, ids, parts, tries } = await filled();
+  const page = await as("adam");
+  const hash = vi.spyOn(parts.passwords, "hash");
+  tries.length = 0;
+  expect([await add(page), await patch(page, ids.mira, { password: NEXT })]).toEqual([[204, ""], [204, ""]]);
+  expect([hash.mock.calls, tries]).toEqual([[[NEXT, "known"], [NEXT, "known"]], []]);
+});
+
+test("a change of nothing does nothing and ends nothing", async () => {
+  const all = await filled();
+  const { as, ids, lines, time } = all;
+  const page = await as("adam");
+  await as("mira");
+  // It does not even ask for the password.
+  time.now += 11 * MINUTE;
+  const before = stored(all, ids.mira);
+  for (const values of [{}, { admin: false }, { servers: { survival: "moderator" } }, { admin: false, servers: { survival: "moderator", old: "helper", invented: "moderator" } }]) {
+    expect([values, ...(await patch(page, ids.mira, values))]).toEqual([values, 204, ""]);
+  }
+  // An admin has every server.
+  const olivia = await as("olivia");
+  expect(await patch(olivia, ids.adam, { servers: { survival: "helper" } })).toEqual([204, ""]);
+  expect([stored(all, ids.mira), stored(all, ids.adam).roles, lines]).toEqual([before, [], []]);
+});
+
+test("what may not be changed stays, the reasons in their order", async () => {
+  const all = await filled();
+  const { as, ids, fill, time, late, lines } = all;
+  const second = await fill.account("second", { admin: true });
+  const page = await as("adam");
+  const everyone = [...Object.values(ids), second];
+  const before = everyone.map((id) => stored(all, id));
+  time.now += 11 * MINUTE;
+  late.hashed = 0;
+  const refused: [string, object, number, string][] = [
+    ["nobody", { password: "short" }, 404, "unknown"],
+    ["__proto__", { admin: true }, 404, "unknown"],
+    ["%00", { admin: true }, 404, "unknown"],
+    ["'%20OR%201=1%20--", { admin: true }, 404, "unknown"],
+    [ids.adam, { admin: false }, 403, "forbidden"],
+    [ids.adam, { password: "short" }, 403, "forbidden"],
+    [ids.olivia, { admin: false }, 403, "forbidden"],
+    [ids.olivia, { password: NEXT }, 403, "forbidden"],
+    [ids.olivia, {}, 403, "forbidden"],
+    [second, { password: "short" }, 400, "invalid"],
+    [ids.mira, { password: "Minecraft123", admin: true }, 400, "tooCommon"],
+    [ids.mira, { password: "mira123456789" }, 400, "tooCommon"],
+    // Last. It makes an admin, takes that away or sets the password of one.
+    [ids.mira, { admin: true }, 403, "confirm"],
+    [second, { admin: false }, 403, "confirm"],
+    [second, { password: NEXT }, 403, "confirm"],
+    [ids.mira, { owner: true }, 400, "invalid"],
+    [ids.mira, { id: ids.olivia }, 400, "invalid"],
+    [ids.mira, { role: "admin" }, 400, "invalid"],
+    [ids.mira, { name: "other" }, 400, "invalid"],
+    [ids.mira, { ownPassword: true }, 400, "invalid"],
+    [ids.mira, { admin: "true" }, 400, "invalid"],
+    [ids.mira, { admin: null }, 400, "invalid"],
+    [ids.mira, { password: null }, 400, "invalid"],
+    [ids.mira, { servers: { survival: "owner" } }, 400, "invalid"],
+  ];
+  for (const [id, values, code, error] of refused) expect([id, values, ...(await patch(page, id, values))]).toEqual([id, values, code, { error }]);
+  expect([everyone.map((id) => stored(all, id)), lines, late.hashed]).toEqual([before.map((each, i) => (everyone[i] === ids.adam ? { ...each, sessions: 1 } : each)), [], 0]);
+  // What makes nobody an admin works without the password.
+  expect([await patch(page, ids.mira, { password: NEXT }), await patch(page, ids.jonas, { servers: {} })]).toEqual([[204, ""], [204, ""]]);
+});
+
+test("what happens while scrypt runs counts for a change: other rights, a new owner, a removed account, a removed server", async () => {
+  const all = await filled();
+  const { as, ids, parts, late, fill } = all;
+  const sql = (text: string) => () => void parts.db.exec(text);
+  const during = async (happens: () => void, id: string, values: object) => {
+    const page = await as("olivia");
+    late.hash = happens;
+    const answer = await patch(page, id, values);
+    late.hash = () => {};
+    return answer;
+  };
+  // An old form with only a password does not give a right back.
+  parts.db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(ids.mira);
+  expect(await during(sql("UPDATE accounts SET admin = 0; DELETE FROM roles"), ids.mira, { password: NEXT })).toEqual([204, ""]);
+  expect(await one(await as("olivia"), "mira")).toMatchObject({ admin: false, servers: {} });
+  expect(await during(sql("UPDATE servers SET removedAt = 1 WHERE id = 'creative'"), ids.mira, { password: NEXT, servers: { creative: "helper", survival: "helper" } })).toEqual([204, ""]);
+  expect(stored(all, ids.mira).roles).toEqual([{ server: "survival", role: "helper" }]);
+  parts.db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(ids.adam);
+  const { hash } = stored(all, ids.adam).account as { hash: string };
+  const handOver = () => parts.db.prepare("UPDATE owner SET account = ?").run(ids.adam);
+  parts.db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(ids.olivia);
+  expect(await during(handOver, ids.adam, { password: NEXT })).toEqual([403, { error: "forbidden" }]);
+  expect(stored(all, ids.adam).account).toMatchObject({ hash });
+  parts.db.prepare("UPDATE owner SET account = ?").run(ids.olivia);
+  expect(await during(() => parts.sessions.change(({ end }) => end({ account: ids.olivia })), ids.adam, { password: NEXT })).toEqual([401, { error: "signedOut" }]);
+  expect(await during(() => parts.db.prepare("DELETE FROM accounts WHERE id = ?").run(ids.jonas), ids.jonas, { password: NEXT })).toEqual([404, { error: "unknown" }]);
+  // The next one with that name is someone else.
+  await fill.account("jonas");
+  expect(await patch(await as("olivia"), ids.jonas, { admin: false })).toEqual([404, { error: "unknown" }]);
+  expect(stored(all, ids.adam).account).toMatchObject({ hash });
+});
+
+test("an admin who loses the right while the call is on the way changes nothing", async () => {
+  const all = await filled();
+  const { as, ids, parts, late, lines } = all;
+  const before = stored(all, ids.mira);
+  const calls: ((page: Page) => Promise<[number, never]>)[] = [(page) => patch(page, ids.mira, { servers: {} })];
+  for (const call of calls) {
+    const page = await as("adam");
+    late.act = () => void parts.db.prepare("UPDATE accounts SET admin = 0 WHERE id = ?").run(ids.adam);
+    expect(await call(page)).toEqual([403, { error: "forbidden" }]);
+    late.act = () => {};
+    parts.db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(ids.adam);
+  }
+  expect([stored(all, ids.mira), lines]).toEqual([before, []]);
 });

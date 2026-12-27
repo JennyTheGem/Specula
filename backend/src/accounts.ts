@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { isUserName } from "../../shared/access.ts";
+import { changedParts } from "../../shared/activity.ts";
 import type { Access, Account, OpenSession } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
 import { TYPED } from "./auth/signIn.ts";
@@ -43,6 +44,8 @@ export function ownSessions(app: FastifyInstance, parts: Parts) {
 
 const ACCESS = { admin: { type: "boolean" }, servers: { type: "object", additionalProperties: { type: "string", enum: ["moderator", "helper"] } } };
 const NEW = { body: { type: "object", additionalProperties: false, required: ["name", "password", "admin", "servers"], properties: { name: TYPED, password: TYPED, ...ACCESS } } };
+/** Only what changes, the rest stays: an old form must not give back a right that someone just took. */
+const CHANGES = { body: { type: "object", additionalProperties: false, properties: { password: TYPED, ...ACCESS } } };
 
 /** The accounts of everyone, for admins. */
 export function accounts(app: FastifyInstance, parts: Parts) {
@@ -53,6 +56,13 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   const addRole = db.prepare("INSERT INTO roles (account, server, role) VALUES (?, ?, ?)");
   /** Without the roles on servers that are not there. */
   const realRoles = (roles: Access["servers"]) => Object.entries(roles).filter(([server]) => isServer.get(server));
+  /** Nobody changes their own account or the owner's here. */
+  const someoneElse = (me: Account, id: string) => {
+    const other = accountOf(db, id);
+    if (!other) throw new Refusal("unknown");
+    if (other.id === me.id || other.owner) throw new Refusal("forbidden");
+    return other;
+  };
 
   app.get("/api/accounts", { config: { access: "admin" } }, async (): Promise<Account[]> => ids.all().map((id) => accountOf(db, id)!));
 
@@ -75,6 +85,41 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, 0, ?)").run(id, name, hash, Number(admin), clock());
       for (const [server, role] of realRoles(servers)) addRole.run(id, server, role);
       log.add(me, { kind: "accountAdded", account: name });
+    });
+    return reply.code(204).send();
+  });
+
+  app.patch<{ Params: { id: string }; Body: Partial<Access> & { password?: string } }>("/api/accounts/:id", { config: { access: "admin" }, schema: CHANGES }, async (request, reply) => {
+    const { password, admin, servers } = request.body;
+    /** What there is to do, null when it is all like that already. */
+    const allowed = () => {
+      const { account: me } = askAgain(parts, request);
+      const before = someoneElse(me, request.params.id);
+      const problem = password === undefined ? null : passwords.problem(password, before.name);
+      if (problem) throw new Refusal(problem);
+      const after = { admin: admin ?? before.admin, servers: servers ? Object.fromEntries(realRoles(servers)) : before.servers };
+      const changed = changedParts(before, after, password !== undefined);
+      if (!changed.length) return null;
+      if (before.admin ? password !== undefined || !after.admin : after.admin) askAgain(parts, request, { confirmed: true });
+      return { me, before, after, changed };
+    };
+    if (password !== undefined) sessions.change(allowed);
+    const hash = password === undefined ? null : await passwords.hash(password, "known");
+    sessions.change(({ end, forget }) => {
+      const todo = allowed();
+      if (!todo) return;
+      const { me, before, after, changed } = todo;
+      const { id, name } = before;
+      db.prepare("UPDATE accounts SET admin = ? WHERE id = ?").run(Number(after.admin), id);
+      db.prepare("DELETE FROM roles WHERE account = ?").run(id);
+      for (const [server, role] of Object.entries(after.servers)) addRole.run(id, server, role);
+      if (hash !== null) {
+        // Whoever set it knows it.
+        db.prepare("UPDATE accounts SET hash = ?, ownPassword = 0 WHERE id = ?").run(hash, id);
+        forget(id);
+      }
+      end({ account: id });
+      log.add(me, { kind: "accountChanged", account: name, parts: changed });
     });
     return reply.code(204).send();
   });
