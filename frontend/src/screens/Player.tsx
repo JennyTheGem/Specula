@@ -17,6 +17,7 @@ import { usePlayer, useRequest } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
 import ServerPage from "../components/ServerPage";
+import TimeLeft from "../components/TimeLeft";
 import { usePlaytime } from "../components/usePlaytime";
 import { samePlayer } from "../playerName";
 import { useCan } from "../store";
@@ -83,7 +84,7 @@ function Marks({ marks }: { marks: PlayerMark[] }) {
     <Pane fill={false} title={t("player.marks")} note={marks.length ? undefined : t("player.noMarks")}>
       {marks.length > 0 && (
         <ul className="playerMarks">
-          {marks.map(({ action, at, by, reason, lifted }) => (
+          {marks.map(({ action, at, by, reason, until, lifted }) => (
             <li key={`${action} ${at}`}>
               <DrawnIcon icon={action === "ban" ? block : userRemove} />
               <div>
@@ -92,9 +93,15 @@ function Marks({ marks }: { marks: PlayerMark[] }) {
                 <p className="meta">
                   <RelativeTime date={at} threshold={WEEK} />, {t("player.by", { name: by })}
                 </p>
+                {action === "ban" && !lifted && (
+                  <p className="meta">
+                    <TimeLeft until={until ?? null} />
+                  </p>
+                )}
                 {lifted && (
                   <p className="meta">
-                    {t("player.lifted")} <RelativeTime date={lifted.at} threshold={WEEK} />, {t("player.by", { name: lifted.by })}
+                    {t(lifted.by === null ? "bans.ranOut" : "player.lifted")} <RelativeTime date={lifted.at} threshold={WEEK} />
+                    {lifted.by !== null && `, ${t("player.by", { name: lifted.by })}`}
                   </p>
                 )}
               </div>
@@ -154,7 +161,7 @@ function Known({ server, player, request, old }: { server: Server; player: Playe
   const { name, discord, played, listed, marks } = player;
   const { allowed, acts } = usePlayer(server);
   const here = server.online.find((p) => samePlayer(p.name, name));
-  const banned = server.banned.some((other) => samePlayer(other, name));
+  const banned = server.banned.some((ban) => samePlayer(ban.player, name));
   const white = server.whitelist.some((other) => samePlayer(other, name));
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
@@ -266,7 +273,8 @@ function View({ server, name }: { server: Server; name: string }) {
   const is = (other: string) => samePlayer(other, name);
   const request = requests.find((r) => is(r.name));
   // What a live event can change here.
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), banned.some(is), request?.id, useCan(id)("players")].join(" ");
+  const ban = banned.find((b) => is(b.player));
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), request?.id, useCan(id)("players")].join(" ");
   const { data: player, failed, at } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
   const [shown, setShown] = useState<string>();
   if (player && player.name !== shown) setShown(player.name);

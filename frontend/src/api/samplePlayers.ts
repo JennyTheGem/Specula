@@ -57,11 +57,15 @@ function firstMarks(server: string, name: string, now: number): PlayerMark[] {
 function firstOf(server: Server, name: string, now: number): Kept {
   const between = numbers(`${server.id} ${key(name)}`);
   const marks = firstMarks(server.id, name, now);
+  const lifted = marks[0]?.lifted;
   const by = server.id === "modded" || between(0, 1) < 0.5 ? "admin" : "mira";
   if (name === NEVER_JOINED) return { ...newcomer(name), listed: { at: now - 2 * DAY, by }, marks };
 
   const online = server.online.find((p) => same(name)(p.name));
-  const banned = server.banned.some(same(name));
+  const ban = server.banned.find((b) => same(name)(b.player));
+  // The list says when it ends.
+  if (ban && marks[0]?.action === "ban") marks[0].until = ban.until;
+  const banned = ban !== undefined;
   // Its log has oxid4te in the crash.
   const last = banned ? { from: marks[0].at - 50 * MINUTE, to: marks[0].at } : server.id === "modded" && name === "oxid4te" ? { from: now - 40 * MINUTE, to: server.since } : null;
   const end = (online?.joinedAt ?? last?.from ?? (server.state === "online" ? now : server.since)) - 2 * HOUR;
@@ -86,7 +90,7 @@ function firstOf(server: Server, name: string, now: number): Kept {
     sessions,
     stats: { deaths: Math.round(hours * between(0.2, 0.9) * danger), mobs: Math.round(hours * between(15, 60) * danger), blocks: Math.round(hours * between(150, 700)), distance: Math.round(hours * between(900, 2600)) },
     // A ban took them off, so they are back since it was lifted.
-    listed: server.whitelist.some(same(name)) ? (marks[0]?.lifted ?? { at: now - age * DAY - between(1, 40) * HOUR, by }) : null,
+    listed: server.whitelist.some(same(name)) ? (lifted?.by ? { at: lifted.at, by: lifted.by } : { at: now - age * DAY - between(1, 40) * HOUR, by }) : null,
     marks,
   };
 }
@@ -104,7 +108,7 @@ export function createPlayers(servers: Server[], timeZone: string) {
     return known;
   };
   const start = Date.now();
-  for (const server of servers) for (const name of [...server.whitelist, ...server.banned]) of(server.id).set(key(name), firstOf(server, name, start));
+  for (const server of servers) for (const name of [...server.whitelist, ...server.banned.map((b) => b.player)]) of(server.id).set(key(name), firstOf(server, name, start));
 
   const midnights = (now: number) => {
     const found: number[] = [];
@@ -129,10 +133,11 @@ export function createPlayers(servers: Server[], timeZone: string) {
     list(id: string, name: string, by: string) {
       keep(id, name).listed = { at: Date.now(), by };
     },
-    mark(id: string, name: string, action: PlayerMark["action"], by: string, reason = "") {
-      keep(id, name).marks.unshift({ action, at: Date.now(), by, reason, ...(action === "ban" && { lifted: null }) });
+    mark(id: string, name: string, action: PlayerMark["action"], by: string, reason = "", until: number | null = null) {
+      keep(id, name).marks.unshift({ action, at: Date.now(), by, reason, ...(action === "ban" && { until, lifted: null }) });
     },
-    lift(id: string, name: string, by: string) {
+    /** by is null when the time ran out. */
+    lift(id: string, name: string, by: string | null) {
       const known = keep(id, name);
       known.marks = known.marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted: { at: Date.now(), by } } : mark));
     },
@@ -146,7 +151,7 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const request = requests.find((r) => is(r.name));
       if (!all && !here && !request) return null;
       const listed = whitelist.find(is);
-      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.find(is) ?? (known?.marks.length ? known.name : undefined);
+      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined);
       if (spelled === undefined) return null;
 
       const now = Date.now();

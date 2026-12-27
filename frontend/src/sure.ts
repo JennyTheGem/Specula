@@ -34,8 +34,8 @@ function asker<Q extends object, A>(no: A) {
 /** PasswordDialog's: true once the password was right. */
 export const [useSure, askPassword] = asker<Question, boolean>(false);
 
-/** BanDialog's: the reason, it can be empty, or null for no ban. */
-export const [useBan, askBan] = asker<{ name: string }, string | null>(null);
+/** BanDialog's: the reason, it can be empty, and how long in ms, null is forever. No ban: the whole answer is null. */
+export const [useBan, askBan] = asker<{ name: string }, { reason: string; lasts: number | null } | null>(null);
 
 /** Asks before something dangerous, in the same dialog also for the password when it is needed again. */
 export const askSure = (question: Question) => (passwordNeeded() ? askPassword(question) : confirm({ ...question, cancelLabel: i18n.t("power.cancel") }));

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 
 import { attempt, attemptInRow, copy } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
+import { spanText } from "../banTime";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { useCan } from "../store";
 import { askBan } from "../sure";
@@ -33,7 +34,7 @@ function useOpenEntry(serverId: string) {
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
 export function usePlayer({ id, state, online, whitelist, banned, discordNames }: Server) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
 
@@ -51,8 +52,11 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames }
   };
 
   const ban = async (from: Element, name: string) => {
-    const reason = await askBan({ name });
-    if (reason !== null) await attemptInRow(from, () => api.ban(id, name, reason.trim()), { done: t("players.bannedDone", { name }) });
+    const answer = await askBan({ name });
+    if (!answer) return;
+    const { reason, lasts } = answer;
+    const done = lasts === null ? t("players.bannedDone", { name }) : t("bans.done", { name, time: spanText(lasts, i18n.resolvedLanguage) });
+    await attemptInRow(from, () => api.ban(id, name, reason.trim(), lasts), { done });
   };
 
   const unban = (from: Element, name: string) => attemptInRow(from, () => api.unban(id, name), { done: t("players.unbanned", { name }) });
@@ -67,7 +71,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames }
 
   /** Whitelist, kick, ban, always in this order. */
   const acts = (name: string): [Act, Act, Act] => {
-    const out = banned.some((other) => samePlayer(other, name));
+    const out = banned.some((ban) => samePlayer(ban.player, name));
     return [
       whitelist.some((other) => samePlayer(other, name))
         ? { id: "remove", label: t("menu.disallow"), icon: close, run: (from) => void remove(from, name) }

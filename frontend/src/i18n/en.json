@@ -493,6 +493,7 @@
       "leave": "Player leaves",
       "chat": "Chat line",
       "request": "Join request",
+      "banEnds": "A temporary ban runs out",
       "requestNote": "Join request with a note",
       "lag": "Lag warning",
       "error": "Error in the log",
@@ -819,6 +820,15 @@
     "submit": "Confirm",
     "wrong": "This password is wrong"
   },
+  "bans": {
+    "how": "How long",
+    "forever": "Forever",
+    "left": "{{time}} left",
+    "hint": "{{name}} is disconnected and cannot join for {{time}}, unless you unban them sooner.",
+    "done": "{{name}} is banned for {{time}}",
+    "reasonTitle": "Why {{name}} is banned",
+    "ranOut": "Ran out"
+  },
   "player": {
     "back": "Back",
     "all": "All players",
@@ -963,6 +973,8 @@
       "kicked": "Kicked {{player}}",
       "banned": "Banned {{player}}",
       "unbanned": "Unbanned {{player}}",
+      "bannedFor": "Banned {{player}} for {{time}}",
+      "banEnded": "The ban of {{player}} ran out",
       "listed": "Added {{player}} to the whitelist",
       "unlisted": "Removed {{player}} from the whitelist",
       "accepted": "Accepted the join request from {{player}}",

@@ -68,7 +68,7 @@ test("requests: a helper searches them too, and an accepted last match leaves th
 test("a ban from a list asks for a reason: Escape bans nobody, Enter bans, the focus goes to the pane's title", async () => {
   open("admin");
   const online = await pane("Playing now");
-  const banned = () => useStore.getState().servers[0].banned.includes("Kupferkessel");
+  const banned = () => useStore.getState().servers[0].banned.some((b) => b.player === "Kupferkessel");
   const ask = async () => {
     const button = online.getByRole("button", { name: "Ban Kupferkessel" });
     button.focus();
@@ -98,4 +98,24 @@ test("a ban from a list asks for a reason: Escape bans nobody, Enter bans, the f
   await waitFor(() => expect(banned()).toBe(true));
   expect((await api.player("survival", "Kupferkessel"))!.marks![0]).toMatchObject({ action: "ban", reason: "Took my boat" });
   await waitFor(() => expect(document.activeElement?.textContent).toBe("Playing now"));
+});
+
+test("a ban can have an end: the question says so and the list shows what is left", async () => {
+  open("admin");
+  const online = await pane("Playing now");
+  const ask = async (name: string) => {
+    fireEvent.click(online.getByRole("button", { name: `Ban ${name}` }));
+    return within(await screen.findByRole("alertdialog", { name: `Ban ${name}?` }));
+  };
+
+  const dialog = await ask("Kupferkessel");
+  expect(dialog.getByRole("radio", { name: "Forever" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(dialog.getByRole("radio", { name: "7 days" }));
+  dialog.getByText("Kupferkessel is disconnected and cannot join for 7 days, unless you unban them sooner.");
+  await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Ban" })));
+
+  const list = await pane("Banned");
+  await list.findByText("7 days left");
+  // The next question starts at forever again.
+  expect((await ask("Mossfox")).getByRole("radio", { name: "Forever" }).getAttribute("aria-checked")).toBe("true");
 });

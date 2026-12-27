@@ -75,7 +75,13 @@ test("no action leaves a password, token, code or link in the log", async () => 
       for (const text of [`login ${S}`, `/register ${S} ${S}`, `msg Mossfox ${S}`, `minecraft:tell Mossfox ${S}`, `execute as Mossfox run login ${S}`, `EXECUTE run ExEcUtE run auth\t${S}`, `say ${link}`, `say example.org/join/${S}`, `say example.org:8443/join/${S}`, `say example.org?code=${S}`, `login\u00a0${S}`]) await api.command("survival", text);
     },
     kick: () => api.kick("survival", "Mossfox", `see ${link}`),
-    ban: () => api.ban("survival", "TinkerTom", `see ${link}`),
+    // The second one runs out by itself.
+    ban: async () => {
+      await api.ban("survival", "TinkerTom", `see ${link}`);
+      await api.ban("survival", "Nachtfalter", "", 3_600_000);
+      await vi.advanceTimersByTimeAsync(3_700_000);
+      justSignedIn();
+    },
     unban: () => api.unban("survival", "TinkerTom"),
     allow: () => api.allow("survival", "TinkerTom"),
     disallow: () => api.disallow("survival", "TinkerTom"),
@@ -101,7 +107,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "settingsSaved", "command", "kicked", "banned", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "settingsSaved", "command", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
   expect(text).not.toMatch(/:\/\/|data:/);
@@ -159,6 +165,8 @@ test("each action is there once, with who did it, also when two press at once", 
 
 test("what changes nothing or fails is not logged", async () => {
   const { api, hands, settle, since } = setup();
+  // Forever twice is one ban.
+  await settle(api.ban("survival", "xX_griefer_Xx", ""));
   hands.expirePassword();
   const added = await since(async () => {
     await settle(api.allow("survival", "mossfox"));

@@ -18,6 +18,7 @@ import RelativeTime from "./beyond/primitives/relativeTime";
 import Pane from "./Pane";
 import { usePlayer, useRequest } from "./playerActions";
 import PlayerFace from "./PlayerFace";
+import TimeLeft from "./TimeLeft";
 
 type Row = { name: string; discord?: string; showDiscord?: boolean; description?: ReactNode; actions?: ReactNode; menu?: (row: Element) => MenuEntry[]; id?: string };
 
@@ -92,8 +93,7 @@ function Rows({ serverId, rows, empty }: { serverId: string; rows: Row[]; empty:
 }
 
 /** One line in the row, all of it on a click. */
-function RequestNote({ name, note }: { name: string; note: string }) {
-  const { t } = useTranslation();
+function RequestNote({ title, note }: { title: string; note: string }) {
   const [open, setOpen] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
 
@@ -112,7 +112,7 @@ function RequestNote({ name, note }: { name: string; note: string }) {
           <span>{note}</span>
         </button>
       </Popover.Trigger>
-      <Popover.Content title={t("players.noteFrom", { name })}>
+      <Popover.Content title={title}>
         <p className="requestNote__all">{note}</p>
       </Popover.Content>
     </Popover>
@@ -138,7 +138,7 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
         description: (
           <>
             <RelativeTime date={request.at} />
-            {request.note && <RequestNote name={request.name} note={request.note} />}
+            {request.note && <RequestNote title={t("players.noteFrom", { name: request.name })} note={request.note} />}
           </>
         ),
         actions: (
@@ -250,10 +250,16 @@ export function BannedPane({ server }: { server: Server }) {
       title={t("players.banned")}
       note={t("players.count", { count: banned.length })}
       empty={t("players.noneBanned")}
-      rows={banned.map((name) => ({
+      rows={banned.map(({ player: name, until, reason }) => ({
         name,
         discord: discordOf(name),
         menu: menu(name),
+        description: (
+          <>
+            <TimeLeft until={until} />
+            {reason && <RequestNote title={t("bans.reasonTitle", { name })} note={reason} />}
+          </>
+        ),
         actions: (
           <Button size="sm" tone="ghost" onClick={(event) => void unban(event.currentTarget, name)}>
             {t("players.unban")}

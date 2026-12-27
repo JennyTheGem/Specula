@@ -230,7 +230,7 @@ test("an answer closes the question before the caller goes on, so the focus is b
   const answered = askBan({ name: "Mossfox" }).then(() => order.push("goes on"));
   // As React does: it renders in a microtask queued when the store changes.
   const stop = useBan.subscribe(() => queueMicrotask(() => order.push("renders")));
-  useBan.getState().asked!.answer("");
+  useBan.getState().asked!.answer({ reason: "", lasts: null });
   await answered;
   stop();
   expect(order).toEqual(["renders", "goes on"]);

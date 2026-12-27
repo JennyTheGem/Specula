@@ -23,10 +23,10 @@ test.each([
   vi.setSystemTime(new Date(now));
   const { api, hands } = createSample();
   for (const { id, online, whitelist, banned } of hands.servers()) {
-    for (const name of [...whitelist, ...banned]) {
+    for (const name of [...whitelist, ...banned.map((b) => b.player)]) {
       const { played, listed, marks } = (await api.player(id, name))!;
       expect(Boolean(listed)).toBe(whitelist.includes(name));
-      expect(marks!.some((m) => m.action === "ban" && !m.lifted)).toBe(banned.includes(name));
+      expect(marks!.some((m) => m.action === "ban" && !m.lifted)).toBe(banned.some((b) => b.player === name));
       for (const { lifted } of marks!) if (lifted && listed) expect(listed.at).toBeGreaterThanOrEqual(lifted.at);
       if (!played) continue;
       expect(played.days).toHaveLength(14);

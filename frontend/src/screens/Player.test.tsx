@@ -76,7 +76,7 @@ test("the browser's back with the ban question open bans nobody, and the focus g
   await act(() => router.navigate(-1));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await waitFor(() => expect(document.activeElement?.tagName).toBe("MAIN"));
-  expect(useStore.getState().servers[0].banned).not.toContain("Kupferkessel");
+  expect(useStore.getState().servers[0].banned.map((b) => b.player)).not.toContain("Kupferkessel");
 });
 
 test("each list and its menu lead there, a note still opens on its own", async () => {

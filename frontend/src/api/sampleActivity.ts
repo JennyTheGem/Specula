@@ -70,7 +70,7 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [now - stop, admin, { kind: "stopped" }, survival],
     [4 * DAY, mira, { kind: "signIn" }],
     [4 * DAY - 9 * MINUTE, mira, { kind: "passwordChanged" }],
-    [5 * DAY, admin, { kind: "banned", player: "xX_griefer_Xx", reason: "Took apart three houses at spawn" }, survival],
+    [5 * DAY, admin, { kind: "banned", player: "xX_griefer_Xx", reason: "Took apart three houses at spawn", lasts: 7 * DAY }, survival],
     [6 * DAY, mira, { kind: "kicked", player: "xX_griefer_Xx", reason: "Leave other people's chests alone" }, survival],
     [7 * DAY + HOUR + 23 * MINUTE, mira, { kind: "listed", player: "lena_baut" }, creative],
     [9 * DAY, admin, { kind: "signIn" }],

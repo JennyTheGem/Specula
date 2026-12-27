@@ -1,5 +1,6 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
+import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { MAX_REASON } from "../playerName";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
@@ -12,6 +13,7 @@ import type { JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { changedParts, createActivity } from "./sampleActivity";
+import { createBanTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
 import { createSamplePages, type Pages } from "./samplePages";
@@ -21,7 +23,7 @@ import { createSchedules } from "./sampleSchedule";
 import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
-import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
+import type { Access, Account, Api, Backup, Ban, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -79,7 +81,7 @@ function samples(now: number): Server[] {
       cpu: 38,
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
       whitelist: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter", "Birkenrinde", "oxid4te", "PixelPaula"],
-      banned: ["xX_griefer_Xx"],
+      banned: [{ player: "xX_griefer_Xx", until: now + 2 * DAY, reason: "Took apart three houses at spawn" }],
       discordNames: [
         { player: "Mossfox", discord: "mossfox" },
         { player: "Kupferkessel", discord: "kessel.k" },
@@ -409,12 +411,22 @@ export function createSample(changed = () => {}) {
     const crashed = server.state === "crashed" && get(id).state !== "crashed";
     players.follow(id, get(id).online, server.online);
     hours.follow(server);
+    const rebanned = server.banned !== get(id).banned;
     servers = servers.map((s) => (s.id === id ? server : s));
+    if (rebanned) bans.watch(id);
     send({ type: "server", server });
     if (crashed) activity.add("server", { kind: "crashed" }, server);
     if (interrupted) schedules.interrupted(id);
     if (cameOnline) schedules.look(id);
   };
+  const bans = createBanTimers({
+    of: (id) => servers.find((s) => s.id === id)?.banned ?? [],
+    end(id, over) {
+      for (const { player } of over) players.lift(id, player, null);
+      change(id, { banned: get(id).banned.filter((ban) => !over.includes(ban)) });
+      for (const { player } of over) activity.add("server", { kind: "banEnded", player }, get(id));
+    },
+  });
   const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
     const { type, version, memory, maxPlayers } = get(id);
@@ -578,7 +590,7 @@ export function createSample(changed = () => {}) {
       const drift = (value: number, by: number, low: number, high: number) => Math.min(high, Math.max(low, value + (Math.random() - 0.5) * by));
       change(id, { cpu: drift(cpu, 12, 8, 92), memory: { ...memory, used: drift(memory.used, 0.2, memory.limit * 0.3, memory.limit * 0.92) } });
       const roll = Math.random();
-      const away = whitelist.filter((name) => !online.some((p) => p.name === name) && !banned.some(same(name)));
+      const away = whitelist.filter((name) => !online.some((p) => p.name === name) && !banned.some((ban) => same(name)(ban.player)));
       if (roll < 0.12 && away.length && online.length < maxPlayers) {
         const name = pick(away);
         log(id, line(`${name} joined the game`));
@@ -634,6 +646,7 @@ export function createSample(changed = () => {}) {
     servers = [];
     logs.clear();
     for (const { id } of gone) {
+      bans.forget(id);
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
@@ -828,6 +841,7 @@ export function createSample(changed = () => {}) {
       needPassword();
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
+      bans.forget(id);
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
@@ -928,22 +942,31 @@ export function createSample(changed = () => {}) {
       leave(id, player, `Kicked ${player}: ${why || "Kicked by an operator"}`);
       activity.add(by, { kind: "kicked", player, reason: why }, get(id));
     },
-    async ban(id, player, reason) {
+    async ban(id, player, reason, lasts = null) {
       const by = need("players", id);
+      if (!isBanTime(lasts)) throw new Error("Not a length for a ban");
       const why = plain(reason, MAX_REASON);
-      const first = !get(id).banned.some(same(player));
-      if (first) players.mark(id, player, "ban", by.name, why);
+      const is = (ban: Ban) => same(player)(ban.player);
+      const old = get(id).banned.find(is);
+      const fresh = !old || old.until !== null || lasts !== null;
+      const until = lasts === null ? null : Date.now() + lasts;
+      if (old && fresh) players.lift(id, player, by.name);
+      if (fresh) players.mark(id, player, "ban", by.name, why, until);
       leave(id, player, `Banned ${player}: ${why || "Banned by an operator"}`);
       const { banned, whitelist } = get(id);
-      change(id, { banned: [player, ...without(banned, player)], whitelist: without(whitelist, player) });
-      if (first) activity.add(by, { kind: "banned", player, reason: why }, get(id));
+      const entry = fresh ? { player, until, reason: why } : old;
+      // One with an end leaves the whitelist alone, or they could not join after it either.
+      change(id, { banned: [entry, ...banned.filter((ban) => !is(ban))], ...(until === null && { whitelist: without(whitelist, player) }) });
+      if (fresh) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }) }, get(id));
     },
     async unban(id, player) {
       const by = need("players", id);
       const { banned } = get(id);
+      const rest = banned.filter((ban) => !same(player)(ban.player));
+      if (rest.length === banned.length) return;
       players.lift(id, player, by.name);
-      change(id, { banned: without(banned, player) });
-      if (banned.some(same(player))) activity.add(by, { kind: "unbanned", player }, get(id));
+      change(id, { banned: rest });
+      activity.add(by, { kind: "unbanned", player }, get(id));
     },
     async allow(id, player) {
       const by = need("players", id);
@@ -1077,6 +1100,7 @@ export function createSample(changed = () => {}) {
     end() {
       streams.clear();
       for (const { id } of servers) {
+        bans.forget(id);
         countdowns.end(id);
         schedules.forget(id);
         pages.forget(id);
@@ -1085,6 +1109,8 @@ export function createSample(changed = () => {}) {
   };
   const lastWeek = nextRun(SKIPPED, Date.now() - 7 * DAY, TIME_ZONE);
   for (const [id, jobs] of firstJobs()) schedules.save(id, jobs, [{ job: SKIPPED.id, at: lastWeek, why: "countdown" }]);
+
+  for (const { id } of servers) bans.watch(id);
 
   // A production build drops them.
   return { api, hands: import.meta.env.DEV ? hands : (null as never) };

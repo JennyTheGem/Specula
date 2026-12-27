@@ -6,6 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { attempt } from "../actions";
 import { api, type Activity as Entry, type ActivityFilter, type ActivityPage } from "../api";
 import { ACTIVITY_GROUPS, KEEP_DAYS } from "../api/activity";
+import { spanText } from "../banTime";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { history } from "../components/beyond/icons/plain";
 import Alert from "../components/beyond/primitives/alert";
@@ -53,10 +54,12 @@ function useWords() {
         return { text: t("activity.did.settingsSaved"), more: list(entry.tabs.map((tab) => t(`settings.server.${tab}`))) };
       case "command":
         return { text: t("activity.did.command"), more: <code>{entry.text}</code> };
-      case "kicked":
       case "banned":
+        return { text: entry.lasts ? t("activity.did.bannedFor", { player: SLOT, time: spanText(entry.lasts, language) }) : t("activity.did.banned", { player: SLOT }), more: entry.reason };
+      case "kicked":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }), more: entry.reason };
       case "unbanned":
+      case "banEnded":
       case "listed":
       case "unlisted":
       case "accepted":

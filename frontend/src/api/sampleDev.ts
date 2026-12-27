@@ -76,6 +76,10 @@ export function createSampleDev() {
     },
     leave: { when: busy, run: ({ id, online }: Server) => sample.hands.leave(id, online[0].name, `${online[0].name} lost connection: Disconnected`) },
     chat: { when: busy, run: ({ id, online }: Server) => sample.hands.log(id, line(`<${pick(online).name}> ${pick(CHAT)}`)) },
+    banEnds: {
+      when: ({ banned }: Server) => banned.some((ban) => ban.until !== null),
+      run: ({ id, banned }: Server) => sample.hands.change(id, { banned: banned.map((ban) => (ban.until === null ? ban : { ...ban, until: Date.now() })) }),
+    },
     request: { when: () => true, run: (server: Server) => request(server) },
     requestNote: { when: () => true, run: (server: Server) => request(server, "Mossfox told me about you, I mostly build with redstone") },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },

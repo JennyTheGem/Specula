@@ -1,0 +1,10 @@
+.banTimes.beyBtnGroup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 44.99rem) {
+  .banTimes.beyBtnGroup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -493,6 +493,7 @@
       "leave": "Spieler geht",
       "chat": "Chat-Zeile",
       "request": "Anfrage",
+      "banEnds": "Ein befristeter Bann läuft ab",
       "requestNote": "Anfrage mit Notiz",
       "lag": "Lag-Warnung",
       "error": "Fehler im Log",
@@ -819,6 +820,15 @@
     "submit": "Bestätigen",
     "wrong": "Das Passwort stimmt nicht"
   },
+  "bans": {
+    "how": "Wie lange",
+    "forever": "Für immer",
+    "left": "Noch {{time}}",
+    "hint": "{{name}} wird getrennt und kann {{time}} lang nicht beitreten, außer du hebst den Bann früher auf.",
+    "done": "{{name}} ist für {{time}} gebannt",
+    "reasonTitle": "Warum {{name}} gebannt ist",
+    "ranOut": "Abgelaufen"
+  },
   "player": {
     "back": "Zurück",
     "all": "Alle Spieler",
@@ -963,6 +973,8 @@
       "kicked": "{{player}} gekickt",
       "banned": "{{player}} gebannt",
       "unbanned": "Bann von {{player}} aufgehoben",
+      "bannedFor": "{{player}} für {{time}} gebannt",
+      "banEnded": "Bann von {{player}} ist abgelaufen",
       "listed": "{{player}} auf die Whitelist gesetzt",
       "unlisted": "{{player}} von der Whitelist genommen",
       "accepted": "Beitrittsanfrage von {{player}} angenommen",

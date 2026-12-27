@@ -55,7 +55,7 @@ test("a ban removes the player everywhere, an accepted request lands on the whit
   await api.ban("survival", "Mossfox", "");
   expect(get("survival").online.map((p) => p.name)).not.toContain("Mossfox");
   expect(get("survival").whitelist).not.toContain("Mossfox");
-  expect(get("survival").banned[0]).toBe("Mossfox");
+  expect(get("survival").banned[0]).toEqual({ player: "Mossfox", until: null, reason: "" });
   await api.answerRequest("survival", "r1", true);
   expect(get("survival").whitelist[0]).toBe("Haselmaus");
   expect(get("survival").requests.map((r) => r.id)).toEqual(["r2"]);

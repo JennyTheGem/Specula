@@ -20,8 +20,11 @@ export type Deed =
   /** Without the arguments of a command that can carry secrets. */
   | { kind: "command"; text: string }
   /** The reason can be empty. */
-  | { kind: "kicked" | "banned"; player: string; reason: string }
-  | { kind: "unbanned" | "listed" | "unlisted" | "accepted" | "declined"; player: string }
+  | { kind: "kicked"; player: string; reason: string }
+  /** lasts in ms, left out for forever. */
+  | { kind: "banned"; player: string; reason: string; lasts?: number }
+  /** banEnded: its time ran out, by the server itself. */
+  | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined"; player: string }
   /** `of` is when the backup was made. */
   | { kind: "backupDeleted" | "backupDownloaded"; of: number };
 export type ActivityKind = Deed["kind"];
@@ -51,6 +54,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   kicked: "players",
   banned: "players",
   unbanned: "players",
+  banEnded: "players",
   listed: "players",
   unlisted: "players",
   accepted: "players",
