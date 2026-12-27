@@ -25,6 +25,8 @@ export type Server = {
   whitelist: string[];
   banned: string[];
   requests: JoinRequest[];
+  /** Who joined through a Discord link. Stays when they leave the whitelist. */
+  discordNames: { player: string; discord: string }[];
   /** Newest first. */
   backups: Backup[];
   /** The live map page, shown in a frame. Null while there is none. */

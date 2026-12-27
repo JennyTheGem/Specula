@@ -37,7 +37,7 @@ function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** What can be done with a player. Every list opens the same menu. */
-function usePlayer({ id, state, online, whitelist, banned }: Server) {
+function usePlayer({ id, state, online, whitelist, banned, discordNames }: Server) {
   const { t } = useTranslation();
 
   const kick = async (from: Element, name: string) => {
@@ -74,8 +74,11 @@ function usePlayer({ id, state, online, whitelist, banned }: Server) {
   const menu = (name: string) => (row: Element): MenuEntry[] => {
     const off = state !== "online" || !online.some((p) => same(p.name, name));
     const out = banned.some((other) => same(other, name));
+    // Unknown for a player who was added by hand.
+    const discord = discordNames.find((d) => same(d.player, name))?.discord;
     return [
       { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(name) },
+      { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} dashed={!discord} />, disabled: !discord, onSelect: () => discord && copy(discord) },
       whitelist.some((other) => same(other, name))
         ? { id: "remove", label: t("menu.disallow"), icon: <DrawnIcon icon={close} />, onSelect: () => void remove(row, name) }
         : { id: "allow", label: t("menu.allow"), icon: <DrawnIcon icon={userAdd} dashed={out} />, disabled: out, onSelect: () => void attempt(() => api.allow(id, name), { done: t("players.added", { name }) }) },

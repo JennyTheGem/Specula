@@ -51,6 +51,7 @@ test("a ban removes the player everywhere, an accepted request lands on the whit
   await api.answerRequest("survival", "r1", true);
   expect(get("survival").whitelist[0]).toBe("Haselmaus");
   expect(get("survival").requests.map((r) => r.id)).toEqual(["r2"]);
+  expect(get("survival").discordNames[0]).toEqual({ player: "Haselmaus", discord: "haselmaus" });
   await expect(api.answerRequest("survival", "r1", false)).rejects.toThrow("already");
   await expect(api.kick("survival", "Mossfox", "")).rejects.toThrow("not online");
 });

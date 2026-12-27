@@ -50,6 +50,15 @@ function samples(now: number): Server[] {
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
       whitelist: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter", "Birkenrinde", "oxid4te", "PixelPaula"],
       banned: ["xX_griefer_Xx"],
+      discordNames: [
+        { player: "Mossfox", discord: "mossfox" },
+        { player: "Kupferkessel", discord: "kessel.k" },
+        { player: "lena_baut", discord: "lena.b" },
+        { player: "Nachtfalter", discord: "falter_n" },
+        { player: "oxid4te", discord: "oxid" },
+        { player: "PixelPaula", discord: "paula.px" },
+        { player: "xX_griefer_Xx", discord: "grief3r" },
+      ],
       requests: [
         { id: "r1", name: "Haselmaus", discord: "haselmaus", at: now - 18 * MINUTE },
         { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
@@ -71,6 +80,7 @@ function samples(now: number): Server[] {
       cpu: 0,
       online: [],
       whitelist: ["Mossfox", "lena_baut", "PixelPaula"],
+      discordNames: [{ player: "lena_baut", discord: "lena.b" }],
       banned: [],
       requests: [],
       backups: nightly(now, 2, 0.8),
@@ -90,6 +100,7 @@ function samples(now: number): Server[] {
       cpu: 0,
       online: [],
       whitelist: ["Kupferkessel", "TinkerTom", "oxid4te"],
+      discordNames: [{ player: "oxid4te", discord: "oxid" }],
       banned: [],
       requests: [],
       backups: [],
@@ -285,6 +296,7 @@ export function createSampleApi(): Api {
       cpu: 0,
       online: [],
       whitelist: [],
+      discordNames: [],
       banned: [],
       requests: [],
       backups: [],
@@ -401,12 +413,15 @@ export function createSampleApi(): Api {
     },
     deleteBackup: async (id, backupId) => change(id, { backups: get(id).backups.filter((b) => b.id !== backupId) }),
     async answerRequest(id, requestId, accept) {
-      const { requests, whitelist } = get(id);
+      const { requests, whitelist, discordNames } = get(id);
       const request = requests.find((r) => r.id === requestId);
       if (!request) throw new Error("This request was answered already");
       change(id, {
         requests: requests.filter((r) => r !== request),
-        whitelist: accept ? [request.name, ...without(whitelist, request.name)] : whitelist,
+        ...(accept && {
+          whitelist: [request.name, ...without(whitelist, request.name)],
+          discordNames: [{ player: request.name, discord: request.discord }, ...discordNames.filter((d) => !same(request.name)(d.player))],
+        }),
       });
     },
     async invite(token) {

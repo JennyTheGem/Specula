@@ -109,7 +109,7 @@ Boundary between install-time and the browser wizard:
   5. The page needs no login. It shows server and Discord name, asks for the Minecraft name and an optional note (200 characters), and counts down. The countdown is only for show, the backend checks token, expiry and name again on send.
   6. Opening the page must not use the link up, since chat apps fetch links for previews. Only a request that went through does, a refused name leaves it open. An unknown token gets the same answer as an expired one. Both endpoints are rate limited, and the page is served with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
   7. The backend looks the name up at Mojang (if that is on) and stores the UUID. One open request per Discord user and server, the newest counts. A name already on the whitelist is refused.
-  8. The request shows in the dashboard. Accept or decline, and the bot tells the player by direct message, or not at all if they block those.
+  8. The request shows in the dashboard. Accept or decline, and the bot tells the player by direct message, or not at all if they block those. On accept the Discord id and name stay with the player, so moderators and admins can copy the name later. Helpers do not get them.
   - Note and names are written by strangers: always render them as text.
 - Channel setup: bot auto-creates whatever Discord channels/category it needs (status voice channel, notification channel) when a server is registered to a guild; admin doesn't manually create channels or paste IDs.
 - Status notifications: bot posts server crashed / backup finished / started / stopped events to a channel in that server's guild (per-server guild mapping, see Multi-server above).
