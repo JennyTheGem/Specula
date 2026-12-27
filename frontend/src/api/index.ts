@@ -9,5 +9,6 @@ export const api: Api = sample?.api ?? createSampleApi();
 /** For src/dev only. Null in a production build. */
 export const dev = sample?.dev ?? null;
 
+export { ConfirmError } from "./confirm";
 export type * from "./game";
 export type * from "./types";

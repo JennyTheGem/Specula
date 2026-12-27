@@ -63,7 +63,10 @@
     "editName": "{{name}} bearbeiten",
     "remove": "Konto entfernen",
     "removeHint": "Das Konto wird abgemeldet und kann sich nicht mehr anmelden.",
-    "removed": "Konto von {{name}} entfernt"
+    "removed": "Konto von {{name}} entfernt",
+    "makeAdmin": "{{name}} zum Admin machen?",
+    "makeAdminHint": "Admins dürfen alles auf jedem Server und verwalten die Konten.",
+    "adminPassword": "Passwort von {{name}} ändern?"
   },
   "state": {
     "online": "Online",
@@ -298,7 +301,10 @@
     "deleteHint": "Das Backup vom {{when}} ist dann endgültig weg.",
     "deleted": "Backup gelöscht",
     "stopTitle": "{{name}} für ein Backup stoppen?",
-    "stopHint": "Danach startet er von selbst wieder."
+    "stopHint": "Danach startet er von selbst wieder.",
+    "downloadTitle": "Dieses Backup herunterladen?",
+    "downloadHint": "Im Backup vom {{when}} steckt die ganze Welt.",
+    "downloadFailed": "Der Download ist nicht gestartet. Versuch es noch einmal."
   },
   "backingUp": {
     "label": "Backup läuft",
@@ -413,7 +419,8 @@
       "pages": "Seiten",
       "keepSchedule": "Wann Backups von allein laufen:",
       "toSchedule": "Zeitplan",
-      "schedule": "Zeitplan"
+      "schedule": "Zeitplan",
+      "keepFewer": "Weniger Backups behalten?"
     }
   },
   "serverAccent": {
@@ -483,7 +490,8 @@
       "mapNoPlayers": "Öffentliche Karte ohne Spieler",
       "mapPrivate": "Private Karte, abgemeldet",
       "mapMember": "Karte, angemeldet"
-    }
+    },
+    "expirePassword": "Passwort wieder nötig"
   },
   "countdown": {
     "when": "Wann",
@@ -747,5 +755,12 @@
       "stopped": "Zuletzt ausgefallen, {{when}}: Der Server war aus",
       "missed": "Zuletzt ausgefallen, {{when}}: Specula lief nicht"
     }
+  },
+  "confirm": {
+    "title": "Gib dein Passwort ein",
+    "password": "Dein Passwort",
+    "hint": "Du hast es zuletzt vor mehr als 10 Minuten eingegeben.",
+    "submit": "Bestätigen",
+    "wrong": "Das Passwort stimmt nicht"
   }
 }

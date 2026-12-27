@@ -130,7 +130,10 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     if (wrong) return void (wrong !== tab && navigate(`${base}/${wrong.path}`));
     setBusy(true);
     const sent = draft;
-    const worked = await attempt(async () => onSaved(await api.saveSettings(id, changes)), { failed: t("accounts.changeFailed") });
+    const worked = await attempt(async () => onSaved(await api.saveSettings(id, changes)), {
+      failed: t("accounts.changeFailed"),
+      question: { title: t("settings.server.keepFewer"), description: t("settings.server.keepHint"), confirmLabel: t("accounts.save") },
+    });
     setBusy(false);
     if (!worked) return;
     // What was typed meanwhile stays.

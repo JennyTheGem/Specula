@@ -254,6 +254,9 @@ test("the timers end with a removed server and with the sample, the first server
   expect(vi.getTimerCount()).toBe(0);
 
   const api = createSampleApi();
+  const sure = api.confirmPassword("long enough");
+  await pass(600);
+  await sure;
   const before = vi.getTimerCount();
   await api.removeServer("creative");
   expect(vi.getTimerCount()).toBe(before - 1);

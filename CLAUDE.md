@@ -48,6 +48,7 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - A server's accent (`Server.accent`) goes through `src/accent.ts`: `isAccent` checks it, `ServerTile` draws its tile. Never draw a server's letters with a bare `Avatar`.
 - Restart, stop and backup go through `askWhen` (`src/when.ts`): with players online it asks right away or after a countdown, else it just runs. While a countdown runs it always asks, because doing it now ends that one. The countdown is `Server.countdown` with `api.plan` and `cancelPlan` (admins), its rules are in `src/countdown.ts`. Steps and chat texts are per server, on the Countdown tab of its settings (`components/settings/AnnounceSection.tsx`).
 - Planned backups and restarts (`src/schedule.ts` has the rules): `schedule` in the server settings, `Server.nextJob` for the dashboard, `api/sampleSchedule.ts` runs them. Times are in the time zone of the host (`SetupInfo.timeZone`).
+- Dangerous actions ask for the password again when it was typed more than 10 minutes ago, signing in counts. A new one: `needPassword()` last in `sample.ts`, "Asks" in `types.ts`, then run it through `attempt` with a `question`, or `askSure` first when it asks anyway (`src/sure.ts`).
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
 
 ## What it is
@@ -103,7 +104,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 - Security (decided 2026-12-27, each has its goal):
   - Sessions are random tokens, stored hashed in SQLite, no JWT: each can be ended at once. Cookies are HttpOnly, Secure and SameSite. A password change ends all other sessions.
   - Sign in: slower after wrong tries, per account and per address. An unknown name and a wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula.
-  - Dangerous actions ask for the password again: removing a server, making an admin, changing the Discord token, downloading or deleting backups, keeping fewer of them.
+  - Dangerous actions ask for the password again after 10 minutes, the backend decides: removing a server, making an admin or setting an admin's password, changing the Discord token, downloading or deleting backups, keeping fewer of them. Wrong tries slow down as at the sign in. A download gets an address that works once and only shortly.
   - Every page sends a strict Content-Security-Policy. Every change has a CSRF check, WebSocket and SSE check the origin. Uploads and the map can never run code as Specula.
   - Every change by a person lands in the activity log, without passwords or tokens.
   - Containers run without root and extra rights. Each Minecraft server has its own network. RCON and the socket proxy never get a public port.

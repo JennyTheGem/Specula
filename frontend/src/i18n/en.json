@@ -63,7 +63,10 @@
     "editName": "Edit {{name}}",
     "remove": "Remove account",
     "removeHint": "They are signed out and cannot sign in again.",
-    "removed": "{{name}}'s account was removed"
+    "removed": "{{name}}'s account was removed",
+    "makeAdmin": "Make {{name}} an admin?",
+    "makeAdminHint": "Admins can do everything on every server and manage the accounts.",
+    "adminPassword": "Change {{name}}'s password?"
   },
   "state": {
     "online": "Online",
@@ -298,7 +301,10 @@
     "deleteHint": "The backup from {{when}} is gone for good.",
     "deleted": "Backup deleted",
     "stopTitle": "Stop {{name}} for a backup?",
-    "stopHint": "It starts again on its own."
+    "stopHint": "It starts again on its own.",
+    "downloadTitle": "Download this backup?",
+    "downloadHint": "The backup from {{when}} has the whole world in it.",
+    "downloadFailed": "The download did not start. Try again."
   },
   "backingUp": {
     "label": "Backing up",
@@ -413,7 +419,8 @@
       "pages": "Pages",
       "keepSchedule": "When backups happen on their own:",
       "toSchedule": "Schedule",
-      "schedule": "Schedule"
+      "schedule": "Schedule",
+      "keepFewer": "Keep fewer backups?"
     }
   },
   "serverAccent": {
@@ -483,7 +490,8 @@
       "mapNoPlayers": "Public map without players",
       "mapPrivate": "Private map, signed out",
       "mapMember": "Map, signed in"
-    }
+    },
+    "expirePassword": "Password needed again"
   },
   "countdown": {
     "when": "When",
@@ -747,5 +755,12 @@
       "stopped": "Last run skipped, {{when}}: the server was not running",
       "missed": "Last run skipped, {{when}}: Specula was not running"
     }
+  },
+  "confirm": {
+    "title": "Enter your password",
+    "password": "Your password",
+    "hint": "You last typed it more than 10 minutes ago.",
+    "submit": "Confirm",
+    "wrong": "This password is wrong"
   }
 }

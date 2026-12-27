@@ -107,6 +107,7 @@ test("a server that is removed and a new setup leave no page and no file", async
   const background = await upload("status");
   await save("survival", { status: { look: { form: "side", background } }, map: { public: true } });
   hands.change("survival", { state: "offline" });
+  await settle(api.confirmPassword("long enough"));
   await api.removeServer("survival");
   expect(revoked).toEqual([background.url]);
   hands.saveSession(null);

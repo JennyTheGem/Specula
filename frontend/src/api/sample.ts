@@ -3,6 +3,7 @@ import { can, isPassword, isUserName, type Right } from "../access";
 import { checkAnnounce, type PlannedAction } from "../countdown";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
+import { ConfirmError } from "./confirm";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import type { JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
@@ -11,7 +12,7 @@ import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
 import { publicStatus } from "./statusPage";
 import { createSchedules } from "./sampleSchedule";
-import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
+import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -25,6 +26,7 @@ const VERSIONS = ["26.4.1", "1.21.11", "1.20.1"];
 const SESSION_KEY = "specula-sample-session";
 const STEP = 700;
 const KEEP = 10;
+const CONFIRMED = 10 * MINUTE;
 
 const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB");
 export const line = (message: string, level: LogLine["level"] = "info", source = "Server thread", at = Date.now()): LogLine => ({ level, message, source, time: clock(at) });
@@ -41,7 +43,6 @@ const backup = (at: number, size: number, automatic = true): Backup => ({
   at,
   size,
   automatic,
-  url: "data:text/plain,This is sample data. The real backend serves the backup here.",
 });
 const nightly = (now: number, count: number, size: number) => {
   const last = new Date(now).setHours(4, 0, 0, 0);
@@ -282,25 +283,29 @@ export function createSample(changed = () => {}) {
   };
 
   let kept: string | null = null;
-  // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin.
-  const saved = (): { name: string | null; access: Access } => {
+  // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
+  const saved = (): { name: string | null; access: Access; typedAt: number } => {
     let text = kept;
     try {
       text = localStorage.getItem(SESSION_KEY);
-      const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) } };
     } catch {
-      // Storage is blocked, or it is a name alone.
+      // Storage is blocked.
     }
-    return { name: text, access: { admin: true, servers: {} } };
+    try {
+      const value = JSON.parse(text ?? "");
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, typedAt: Number(value.typedAt) || 0 };
+    } catch {
+      // It is a name alone.
+    }
+    return { name: text, access: { admin: true, servers: {} }, typedAt: 0 };
   };
   const savedName = () => saved().name;
-  const saveSession = (name: string | null) => {
-    kept = name;
+  const saveSession = (name: string | null, typedAt = Date.now()) => {
     const account = name ? named(name) : undefined;
+    kept = account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt }) : name;
     try {
-      if (name === null) localStorage.removeItem(SESSION_KEY);
-      else localStorage.setItem(SESSION_KEY, account ? JSON.stringify({ name, admin: account.admin, servers: account.servers }) : name);
+      if (kept === null) localStorage.removeItem(SESSION_KEY);
+      else localStorage.setItem(SESSION_KEY, kept);
     } catch {
       // Storage is blocked: the session lasts until a reload.
     }
@@ -326,6 +331,17 @@ export function createSample(changed = () => {}) {
     if (can(account, id, right)) return account!;
     throw new Error(id !== undefined && !can(account, id, "answer") ? `No server called ${id}` : "Not allowed");
   };
+
+  const confirmedFor = () => {
+    const left = saved().typedAt + CONFIRMED - Date.now();
+    // More than that: the clock was set back.
+    return left > CONFIRMED ? 0 : Math.max(0, left);
+  };
+  /** Comes last, right before a dangerous action does its work. */
+  const needPassword = () => {
+    if (confirmedFor() === 0) throw new ConfirmError();
+  };
+  const isRightPassword = (password: string) => password !== "" && password !== "wrong";
 
   const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
     const account = accounts.find((a) => a.id === id);
@@ -584,10 +600,11 @@ export function createSample(changed = () => {}) {
     }
   };
 
+  const enter = (account: Account): SignedIn => ({ status: "signedIn", account, confirmedFor: confirmedFor() });
   const readSession = (): Session => {
     if (savedName() === null) return { status: "setup" };
     const account = signedIn();
-    return account ? { status: "signedIn", account } : { status: "signedOut" };
+    return account ? enter(account) : { status: "signedOut" };
   };
   // Open until there is an admin.
   const needSetup = () => void (savedName() === null || need("manage"));
@@ -601,9 +618,19 @@ export function createSample(changed = () => {}) {
       const before = savedName();
       await wait(400);
       if (savedName() !== before) throw new Error("Another session started");
-      const account = password === "wrong" ? null : accountFor(name);
-      if (account) saveSession(account.name);
-      return account;
+      const account = isRightPassword(password) ? accountFor(name) : null;
+      if (!account) return null;
+      saveSession(account.name);
+      return enter(account);
+    },
+    async confirmPassword(password) {
+      const before = signedIn();
+      await wait(400);
+      const account = signedIn();
+      if (!account || account.id !== before?.id) throw new Error("Another session started");
+      if (!isRightPassword(password)) return null;
+      saveSession(account.name);
+      return confirmedFor();
     },
     signOut: async () => saveSession(""),
     async setupInfo(): Promise<SetupInfo> {
@@ -633,7 +660,7 @@ export function createSample(changed = () => {}) {
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
       saveSession(admin.name);
-      return admin;
+      return enter(admin);
     },
     async accounts() {
       need("manage");
@@ -644,12 +671,15 @@ export function createSample(changed = () => {}) {
       need("manage");
       if (!isUserName(name) || !isPassword(password)) throw new Error("Name or password is too short");
       if (named(name)) throw new Error(`${name} exists already`);
+      if (admin) needPassword();
       accounts = [...accounts, { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles) }];
     },
     async changeAccount(id, { password, admin, servers: roles }) {
       await wait(400);
       someoneElse(id);
       if (password !== undefined && !isPassword(password)) throw new Error("The password is too short");
+      const was = accounts.find((a) => a.id === id)!.admin;
+      if (was ? password !== undefined : admin) needPassword();
       endStreams(id);
       accounts = accounts.map((a) => (a.id === id ? { ...a, admin, servers: realRoles(roles) } : a));
     },
@@ -688,6 +718,7 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       const { name, state } = get(id);
       if ((state !== "offline" && state !== "crashed") || writing.has(id)) throw new Error(`${name} is not stopped`);
+      needPassword();
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
       countdowns.forget(id);
@@ -739,6 +770,7 @@ export function createSample(changed = () => {}) {
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
+      if (backups.keep !== undefined && backups.keep < settingsOf(id).backups.keep) needPassword();
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
       // Back at what runs is nothing to wait for.
       const runs = running(id);
@@ -789,7 +821,15 @@ export function createSample(changed = () => {}) {
     },
     async deleteBackup(id, backupId) {
       need("manage", id);
-      change(id, { backups: get(id).backups.filter((b) => b.id !== backupId) });
+      const { backups } = get(id);
+      needPassword();
+      change(id, { backups: backups.filter((b) => b.id !== backupId) });
+    },
+    async backupLink(id, backupId) {
+      need("manage", id);
+      if (!get(id).backups.some((b) => b.id === backupId)) throw new Error("This backup is gone");
+      needPassword();
+      return "data:text/plain,This is sample data. The real backend serves the backup here.";
     },
     async answerRequest(id, requestId, accept) {
       need("answer", id);
@@ -844,6 +884,8 @@ export function createSample(changed = () => {}) {
     servers: () => servers,
     session: readSession,
     saveSession,
+    /** As if the 10 minutes were over. */
+    expirePassword: () => saveSession(savedName(), 0),
     /** Puts one of the first accounts back as it was. */
     restoreAccount(name: string) {
       removedNames.delete(name);

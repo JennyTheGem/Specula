@@ -117,6 +117,8 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
 
+**Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it.
+
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
 
 **Backing up.** Comes from `Server.backingUp`, so it survives a reload. The backups pane shows `BackingUp` (spinner and line) above its list, its button is disabled with the reason as tooltip, `StateText` adds it after the state. The power switch spins until the copy is done, Start and Remove are disabled.

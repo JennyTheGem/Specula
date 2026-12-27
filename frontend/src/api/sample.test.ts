@@ -5,10 +5,11 @@ import { createSampleDev } from "./sampleDev";
 import type { Server, ServerEvent, SettingsChanges } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
+const justSignedIn = () => as(JSON.stringify({ name: "admin", admin: true, typedAt: Date.now() }));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  as("admin");
+  justSignedIn();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -295,7 +296,7 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   await api.kick("survival", "Mossfox", "");
   expect(events).toHaveLength(seen);
   expect(await settle(api.signIn("Jonas", "long enough"))).toBeNull();
-  expect(await settle(api.signIn("NILS", "long enough"))).toMatchObject({ id: nils.id });
+  expect(await settle(api.signIn("NILS", "long enough"))).toMatchObject({ account: { id: nils.id } });
   as("jonas");
   expect(await api.session()).toEqual({ status: "signedOut" });
 });

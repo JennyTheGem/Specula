@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { ConfirmError } from "./confirm";
+import { createSample } from "./sample";
+
+const MINUTE = 60_000;
+const access = { admin: false, servers: {} };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // Signed in long ago.
+  localStorage.setItem("specula-sample-session", "admin");
+});
+afterEach(() => vi.useRealTimers());
+
+function setup() {
+  const { api, hands } = createSample();
+  /** What it answers, or how it fails. */
+  const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((error: Error) => error), vi.advanceTimersByTimeAsync(500)]))[0];
+  const confirm = () => settle(api.confirmPassword("long enough"));
+  const [backup] = hands.servers()[0].backups;
+  return { api, hands, settle, confirm, backup };
+}
+
+test("every dangerous action fails without the password, changes nothing, and works right after it", async () => {
+  const { api, hands, settle, confirm, backup } = setup();
+  const dangerous: [string, () => Promise<unknown>][] = [
+    ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
+    ["a moderator becomes an admin", () => api.changeAccount("a2", { ...access, admin: true })],
+    ["an admin's password", () => api.changeAccount("a2", { ...access, admin: true, password: "long enough" })],
+    ["a backup's address", () => api.backupLink("survival", backup.id)],
+    ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
+    ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
+    ["a removed server", () => api.removeServer("creative")],
+  ];
+  const all = async () => JSON.stringify([hands.servers(), await api.accounts(), await api.settings("survival")]);
+  for (const [name, run] of dangerous) {
+    hands.expirePassword();
+    const before = await all();
+    const refused = await settle(run());
+    expect(refused, name).toBeInstanceOf(ConfirmError);
+    expect(refused, name).toMatchObject({ code: "confirm" });
+    expect(await all(), name).toBe(before);
+    expect(await confirm(), name).toBe(10 * MINUTE);
+    expect(await settle(run()), name).not.toBeInstanceOf(Error);
+  }
+  expect(hands.servers().map((s) => s.name)).toEqual(["Other", "Modded"]);
+});
+
+test("harmless actions never ask", async () => {
+  const { api, settle } = setup();
+  const harmless: Promise<unknown>[] = [
+    api.saveSettings("survival", { general: { name: "Renamed" }, backups: { keep: 11 } }),
+    api.saveSettings("creative", { backups: { keep: 10 } }),
+    api.addAccount({ ...access, name: "nils", password: "long enough" }),
+    api.changeAccount("a2", { ...access, password: "long enough" }),
+    api.removeAccount("a3"),
+    api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 1 }),
+  ];
+  for (const work of harmless) expect(await settle(work)).not.toBeInstanceOf(Error);
+});
+
+test("signing in counts, a reload keeps it, and after 10 minutes it is over", async () => {
+  const { api, settle, backup } = setup();
+  expect(await settle(api.signIn("admin", "long enough"))).toMatchObject({ confirmedFor: 10 * MINUTE });
+  await vi.advanceTimersByTimeAsync(9 * MINUTE);
+  expect(await settle(createSample().api.backupLink("survival", backup.id))).toContain("data:");
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
+  expect(await api.session()).toMatchObject({ confirmedFor: 0 });
+});
+
+test("a wrong password confirms nothing, and nobody confirms for another session", async () => {
+  const { api, hands, settle, backup } = setup();
+  expect(await settle(api.confirmPassword("wrong"))).toBeNull();
+  expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
+  const late = api.confirmPassword("long enough");
+  localStorage.setItem("specula-sample-session", "someone");
+  expect(await settle(late)).toMatchObject({ message: "Another session started" });
+  expect(hands.session()).toMatchObject({ account: { name: "someone" }, confirmedFor: 0 });
+  hands.saveSession("");
+  expect(await settle(api.confirmPassword("long enough"))).toBeInstanceOf(Error);
+});
+
+test("who may not do it hears that, not a question for the password", async () => {
+  const { api, settle } = setup();
+  localStorage.setItem("specula-sample-session", "mira");
+  expect(await settle(api.removeServer("creative"))).toMatchObject({ message: "Not allowed" });
+  expect(await settle(api.backupLink("survival", "x"))).toMatchObject({ message: "Not allowed" });
+});
+
+test("the password is saved nowhere", async () => {
+  const { api, settle } = setup();
+  await settle(api.signIn("admin", "very secret one"));
+  await settle(api.confirmPassword("very secret one"));
+  expect(JSON.stringify({ ...localStorage })).not.toContain("secret");
+});
+
+test("an admin's password asks too when the same change takes the admin right away", async () => {
+  const { api, hands, settle } = setup();
+  await settle(api.confirmPassword("long enough"));
+  await settle(api.changeAccount("a2", { ...access, admin: true }));
+  hands.expirePassword();
+  expect(await settle(api.changeAccount("a2", { ...access, password: "long enough" }))).toBeInstanceOf(ConfirmError);
+  expect((await api.accounts()).find((a) => a.id === "a2")?.admin).toBe(true);
+});
+
+test("an empty password confirms nothing, and a clock that was set back makes it ask", async () => {
+  const { api, settle, backup } = setup();
+  expect(await settle(api.confirmPassword(""))).toBeNull();
+  await settle(api.confirmPassword("long enough"));
+  vi.setSystemTime(Date.now() - 24 * 60 * MINUTE);
+  expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
+});

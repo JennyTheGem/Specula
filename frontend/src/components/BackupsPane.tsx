@@ -1,14 +1,14 @@
 import { useTranslation } from "react-i18next";
 
-import { attemptInRow } from "../actions";
+import { attempt, attemptInRow } from "../actions";
 import { api, type Backup, type Server } from "../api";
+import { askSure } from "../sure";
 import BackingUp from "./BackingUp";
 import BackupButton from "./BackupButton";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { download, trash } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import ContextMenu from "./beyond/primitives/contextMenu";
-import { confirm } from "./beyond/primitives/dialog";
 import ListRow from "./beyond/primitives/listRow";
 import RelativeTime from "./beyond/primitives/relativeTime";
 import Pane from "./Pane";
@@ -20,15 +20,20 @@ export default function BackupsPane({ server }: { server: Server }) {
   const size = (gb: number) => gb.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
 
   const remove = async (from: Element, { id: backup, at }: Backup) => {
-    const sure = await confirm({
+    const question = {
       title: t("backups.deleteTitle"),
       description: t("backups.deleteHint", { when: when(at) }),
       confirmLabel: t("backups.delete"),
-      cancelLabel: t("power.cancel"),
       destructive: true,
-    });
-    if (sure) await attemptInRow(from, () => api.deleteBackup(id, backup), { done: t("backups.deleted") });
+    };
+    if (await askSure(question)) await attemptInRow(from, () => api.deleteBackup(id, backup), { done: t("backups.deleted"), question });
   };
+
+  const save = ({ id: backup, at }: Backup) =>
+    attempt(async () => Object.assign(document.createElement("a"), { href: await api.backupLink(id, backup), download: `${id}-${backup}` }).click(), {
+      failed: t("backups.downloadFailed"),
+      question: { title: t("backups.downloadTitle"), description: t("backups.downloadHint", { when: when(at) }), confirmLabel: t("menu.download") },
+    });
 
   return (
     <Pane
@@ -53,7 +58,7 @@ export default function BackupsPane({ server }: { server: Server }) {
                   key={backup.id}
                   label={when(backup.at)}
                   items={(row) => [
-                    { id: "download", label: t("menu.download"), icon: <DrawnIcon icon={download} />, onSelect: () => row.closest("li")?.querySelector<HTMLElement>("a[download]")?.click() },
+                    { id: "download", label: t("menu.download"), icon: <DrawnIcon icon={download} />, onSelect: () => void save(backup) },
                     { id: "delete", label: t("backups.delete"), icon: <DrawnIcon icon={trash} />, tone: "danger", onSelect: () => void remove(row, backup) },
                   ]}
                 >
@@ -65,9 +70,7 @@ export default function BackupsPane({ server }: { server: Server }) {
                     actionsLabel={when(backup.at)}
                     actions={
                       <>
-                        <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={download} />} label={t("backups.download", { when: when(backup.at) })} asChild>
-                          <a href={backup.url} download={`${id}-${backup.id}`} />
-                        </Button>
+                        <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={download} />} label={t("backups.download", { when: when(backup.at) })} onClick={() => void save(backup)} />
                         <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={trash} />} label={t("backups.deleteName", { when: when(backup.at) })} onClick={(event) => void remove(event.currentTarget, backup)} />
                       </>
                     }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { showDev } from "./dev/open";
 import i18n from "./i18n";
-import { applyEvent, setSession, useStore } from "./store";
+import { applyEvent, passwordNeeded, setSession, useStore } from "./store";
 
 const state = (id: string) => useStore.getState().servers.find((s) => s.id === id)?.state;
 
@@ -106,13 +106,13 @@ test("another account gets its own live data", async () => {
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByRole("link", { name: "Modded" });
   localStorage.setItem("specula-sample-session", "jonas");
-  act(() => setSession({ status: "signedIn", account: { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } } }));
+  act(() => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } } }));
   expect(useStore.getState().servers.map((s) => s.id)).toEqual(["survival"]);
 });
 
 test("a session that ended elsewhere leads to the sign in page", async () => {
   localStorage.setItem("specula-sample-session", "");
-  setSession({ status: "signedIn", account: { id: "a1", name: "admin", admin: true, servers: {} } });
+  setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a1", name: "admin", admin: true, servers: {} } });
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByLabelText("Password");
 });
@@ -133,6 +133,10 @@ test("the dev tools switch the role, open any page and stay there on the whiteli
   // An admin's page from the sign in page.
   press("Accounts");
   await screen.findByRole("heading", { name: "Accounts" });
+  const again = panel.getByRole("button", { name: "Password needed again" });
+  expect([passwordNeeded(), again.getAttribute("aria-disabled")]).toEqual([false, null]);
+  press("Password needed again");
+  expect([passwordNeeded(), again.getAttribute("aria-disabled")]).toEqual([true, "true"]);
   press("Reset sample data");
   await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
 

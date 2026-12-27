@@ -1,19 +1,25 @@
-import { api, type Server } from "./api";
-import { confirm } from "./components/beyond/primitives/dialog";
+import { api, ConfirmError, type Server } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
+import { accountId } from "./store";
+import { askPassword, askSure, type Question } from "./sure";
 import { askWhen } from "./when";
 
-type Messages = { done?: string; failed?: string };
+/** The question goes above the password, when the backend wants it. */
+type Messages = { done?: string; failed?: string; question?: Question };
 
-/** Runs it and says how it went. False when it failed. */
-export async function attempt(work: () => Promise<unknown>, { done, failed = i18n.t("players.failed") }: Messages = {}) {
+/** Runs it and says how it went. False when it failed. A dangerous action asks for the password first if it has to, a cancel is silent. */
+export async function attempt(work: () => Promise<unknown>, messages: Messages = {}): Promise<boolean> {
+  const { done, failed = i18n.t("players.failed"), question = { title: i18n.t("confirm.title") } } = messages;
+  const from = accountId();
   try {
     await work();
     if (done) toast.success(done);
     return true;
-  } catch {
+  } catch (error) {
+    // Someone else signed in meanwhile: not their question.
+    if (error instanceof ConfirmError) return accountId() === from && (await askPassword(question)) && attempt(work, messages);
     toast.error(failed);
     return false;
   }
@@ -47,12 +53,11 @@ export const copy = (text: string) => void attempt(() => copyText(text), { done:
 export const isStopped = ({ state }: Server) => state === "offline" || state === "crashed";
 
 export async function removeServer(from: Element, { id, name }: Server) {
-  const sure = await confirm({
+  const question = {
     title: i18n.t("servers.removeTitle", { name }),
     description: i18n.t("servers.removeHint"),
     confirmLabel: i18n.t("servers.remove"),
-    cancelLabel: i18n.t("power.cancel"),
     destructive: true,
-  });
-  return sure && attemptInRow(from, () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }) });
+  };
+  return (await askSure(question)) && attemptInRow(from, () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }), question });
 }

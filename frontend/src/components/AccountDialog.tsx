@@ -50,6 +50,11 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     const saved = await attempt(() => work().finally(onChanged), {
       done: t(account ? "accounts.changed" : "accounts.added", { name: wanted }),
       failed: t(account ? "accounts.changeFailed" : "accounts.addFailed"),
+      question: {
+        title: t(account?.admin ? "accounts.adminPassword" : "accounts.makeAdmin", { name: wanted }),
+        description: t("accounts.makeAdminHint"),
+        confirmLabel: t(account ? "accounts.save" : "accounts.add"),
+      },
     });
     onBusy(false);
     if (saved) onClose();

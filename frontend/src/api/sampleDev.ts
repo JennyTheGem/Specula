@@ -122,6 +122,11 @@ export function createSampleDev() {
       if (name && lookOf(sample.hands.session()) !== look) sample.hands.restoreAccount(name);
       return sample.hands.session();
     },
+    /** As if the 10 minutes were over. */
+    expirePassword(): Session {
+      sample.hands.expirePassword();
+      return sample.hands.session();
+    },
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {
       const token = `${kind}-${++count}`;

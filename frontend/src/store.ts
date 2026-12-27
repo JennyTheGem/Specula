@@ -11,9 +11,11 @@ type State = {
   logs: Record<string, LogLine[]>;
   /** Goes up when settings changed somewhere, so an open form loads them again. */
   settingsChanged: number;
+  /** On performance.now(): until then dangerous actions work without the password. */
+  confirmedUntil: number;
 };
 
-export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0 }));
+export const useStore = create<State>(() => ({ session: null, servers: [], loaded: false, logs: {}, settingsChanged: 0, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -21,7 +23,9 @@ export const useServer = (id: string | undefined) => useStore((s) => s.servers.f
 const logOf = (logs: State["logs"], id: string) => (Object.hasOwn(logs, id) ? logs[id] : NONE);
 export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
 
-export const useAccount = () => useStore((s) => (s.session?.status === "signedIn" ? s.session.account : null));
+const accountOf = ({ session }: State) => (session?.status === "signedIn" ? session.account : null);
+export const useAccount = () => useStore(accountOf);
+export const accountId = () => accountOf(useStore.getState())?.id;
 /** What the signed-in account may do on a server, or without one on the whole install. */
 export function useCan(serverId?: string) {
   const account = useAccount();
@@ -52,10 +56,16 @@ export function connect() {
   return api.connect(applyEvent);
 }
 
-export const setSession = (session: Session) => useStore.setState({ session });
+/** The page only guesses, the backend decides. */
+export const passwordNeeded = () => performance.now() >= useStore.getState().confirmedUntil;
+const confirmed = (left: number) => ({ confirmedUntil: performance.now() + left });
+export const passwordConfirmed = (left: number) => useStore.setState(confirmed(left));
+
+const entered = (session: Session) => ({ session, ...confirmed(session.status === "signedIn" ? session.confirmedFor : 0) });
+export const setSession = (session: Session) => useStore.setState(entered(session));
 
 /** Another session, without anything the last one saw. */
-export const startSession = (session: Session) => useStore.setState({ session, servers: [], loaded: false, logs: {} });
+export const startSession = (session: Session) => useStore.setState({ ...entered(session), servers: [], loaded: false, logs: {} });
 
 export async function signOut() {
   await api.signOut();

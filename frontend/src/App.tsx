@@ -1,10 +1,11 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes, useMatch } from "react-router";
+import { Navigate, Route, Routes, useLocation, useMatch } from "react-router";
 
 import { barColor, pageTokens } from "./accent";
 import { api } from "./api";
 import Backdrop from "./components/Backdrop";
+import { DialogHost } from "./components/beyond/primitives/dialog";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
@@ -66,6 +67,7 @@ function Pages() {
 export default function App() {
   const { t, i18n } = useTranslation();
   const { accent, glass } = useLook();
+  const { pathname } = useLocation();
   const inApp = useMatch("/servers/:id/*")?.params.id;
   const onMap = useMatch("/map/:id")?.params.id;
   const opened = inApp ?? onMap;
@@ -74,7 +76,7 @@ export default function App() {
   const tokens = useMemo(() => ({ ...pageTokens(accent, serverAccent), "--see-through": String(glass) }), [accent, serverAccent, glass]);
   useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent)), [accent, serverAccent]);
   return (
-    <BeyondProvider persist="specula-settings" tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
+    <BeyondProvider persist="specula-settings" dialogs={false} tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
       <Backdrop />
       <Stage>
         <Routes>
@@ -84,6 +86,8 @@ export default function App() {
           <Route path="*" element={<Pages />} />
         </Routes>
       </Stage>
+      {/* A new page answers an open question with no. */}
+      <DialogHost key={pathname} />
       {DevTools && (
         <Suspense>
           <DevTools />

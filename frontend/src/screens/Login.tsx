@@ -33,8 +33,8 @@ export default function Login() {
     }
     setBusy(true);
     try {
-      const account = await api.signIn(name.trim(), password);
-      if (account) return setSession({ status: "signedIn", account });
+      const session = await api.signIn(name.trim(), password);
+      if (session) return setSession(session);
       setProblem("wrong");
       setPassword("");
       setTried(false);

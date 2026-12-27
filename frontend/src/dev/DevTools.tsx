@@ -13,7 +13,7 @@ import Field from "../components/beyond/primitives/field";
 import ScrollArea from "../components/beyond/primitives/scrollArea";
 import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
-import { startSession, useStore } from "../store";
+import { passwordNeeded, setSession, startSession, useStore } from "../store";
 import DevPublic from "./DevPublic";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
@@ -184,6 +184,9 @@ export default function DevTools() {
             }}
           >
             {t("dev.removeServers")}
+          </Press>
+          <Press disabled={session?.status !== "signedIn" || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
+            {t("dev.expirePassword")}
           </Press>
           <Press
             onClick={() => {

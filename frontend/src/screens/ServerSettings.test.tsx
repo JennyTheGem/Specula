@@ -12,7 +12,7 @@ beforeEach(async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   await i18n.changeLanguage("en");
-  localStorage.setItem("specula-sample-session", "admin");
+  localStorage.setItem("specula-sample-session", JSON.stringify({ name: "admin", admin: true, typedAt: Date.now() }));
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {

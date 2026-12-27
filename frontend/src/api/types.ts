@@ -12,8 +12,8 @@ export type { PageLook } from "./pageLook";
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
 export type Player = { name: string; joinedAt: number };
-/** Size in GB. The url downloads it. */
-export type Backup = { id: string; at: number; size: number; automatic: boolean; url: string };
+/** Size in GB. */
+export type Backup = { id: string; at: number; size: number; automatic: boolean };
 export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
 export type ServerType = "Fabric" | "NeoForge" | "Forge" | "Vanilla";
 
@@ -89,7 +89,9 @@ export type Role = "moderator" | "helper";
 /** An admin can do everything on every server, servers is ignored then. For everyone else a server without a role does not exist. */
 export type Account = { id: string; name: string; admin: boolean; servers: Record<string, Role> };
 export type Access = Pick<Account, "admin" | "servers">;
-export type Session = { status: "setup" | "signedOut" } | { status: "signedIn"; account: Account };
+/** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
+export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
+export type Session = { status: "setup" | "signedOut" } | SignedIn;
 
 /** timeZone is a name like Europe/Berlin. */
 export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: string[] };
@@ -102,20 +104,22 @@ export type PublicPageName = "join" | "status";
 /** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
 export type Invite = { status: "open"; server: string; accent: string | null; discord: string; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
 
-/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. */
+/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. */
 export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */
-  signIn(name: string, password: string): Promise<Account | null>;
+  signIn(name: string, password: string): Promise<SignedIn | null>;
+  /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count together with those of signIn. */
+  confirmPassword(password: string): Promise<number | null>;
   signOut(): Promise<void>;
   /** For the setup, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
   /** Creates the first admin and the first server, with one daily backup planned. Fails once there is an admin. */
-  finishSetup(values: SetupValues): Promise<Account>;
+  finishSetup(values: SetupValues): Promise<SignedIn>;
   accounts(): Promise<Account[]>;
-  /** The name is unique, ignoring case, and stays. */
+  /** The name is unique, ignoring case, and stays. Asks for a new admin. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account, so one admin always remains. They end its sessions and live data. */
+  /** These two never work on your own account, so one admin always remains. They end its sessions and live data. A change asks when it makes an admin, or sets the password of one. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
@@ -124,7 +128,7 @@ export type Api = {
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */
   addServer(values: NewServer): Promise<void>;
-  /** Only a stopped server with no backup running. Its world and backups stay on disk. */
+  /** Only a stopped server with no backup running. Its world and backups stay on disk. Asks. */
   removeServer(id: string): Promise<void>;
   /** These three settle once the server got there. */
   start(id: string): Promise<void>;
@@ -138,7 +142,7 @@ export type Api = {
   announce(id: string): Promise<Announce>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   command(id: string, text: string): Promise<void>;
   kick(id: string, player: string, reason: string): Promise<void>;
@@ -148,7 +152,10 @@ export type Api = {
   disallow(id: string, player: string): Promise<void>;
   /** A running server stops for it and starts again. Settles once the backup is written. */
   createBackup(id: string): Promise<void>;
+  /** Asks. */
   deleteBackup(id: string, backupId: string): Promise<void>;
+  /** An address that downloads the backup, once and soon. Asks. */
+  backupLink(id: string, backupId: string): Promise<string>;
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
   /** Fails on anything but a picture, GIF or video, and on a big one. It counts once the page is saved with it. */
   uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;

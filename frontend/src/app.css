@@ -1286,7 +1286,7 @@ html:has(.saveBar) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .whenForm .beyDialog__actions > .beyBtn {
+  .beyDialog__actions > .beyBtn {
     flex: 1 0 auto;
   }
 

@@ -11,6 +11,7 @@ import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
+import PasswordDialog from "../components/PasswordDialog";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
@@ -157,6 +158,7 @@ export default function Shell() {
     >
       <Outlet />
       <WhenDialog />
+      <PasswordDialog />
     </AppShell>
   );
 }
