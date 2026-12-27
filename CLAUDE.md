@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, accounts with roles, server settings, settings, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, a page for each player, accounts with roles, server settings, settings, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -63,6 +63,8 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - Restart, stop and backup go through `askWhen` (`src/when.ts`): with players online it asks right away or after a countdown, else it just runs. While a countdown runs it always asks, because doing it now ends that one. The countdown is `Server.countdown` with `api.plan` and `cancelPlan` (admins), its rules are in `src/countdown.ts`. Steps and chat texts are per server, on the Countdown tab of its settings (`components/settings/AnnounceSection.tsx`).
 - Planned backups and restarts (`src/schedule.ts` has the rules): `schedule` in the server settings, `Server.nextJob` for the dashboard, `api/sampleSchedule.ts` runs them. Times are in the time zone of the host (`SetupInfo.timeZone`).
 - Dangerous actions ask for the password again when it was typed more than 10 minutes ago, signing in counts. A new one: `needPassword()` last in `sample.ts`, "Asks" in `types.ts`, then run it through `attempt` with a `question`, or `askSure` first when it asks anyway (`src/sure.ts`).
+- Player page (`screens/Player.tsx`, `/servers/:id/players/:name`): every row's name is a link to it. `components/playerActions.tsx` has the actions for lists, menus and this page. The answer is `api.player`, its sample is `api/samplePlayers.ts`: `change` and the actions in `sample.ts` tell it what happened. A helper gets only players who are online or ask to join, without whitelist, kicks and bans, and only the Discord name of an open request.
+- Its real data later: deaths, mobs, blocks, distance and total playtime from Minecraft's own `stats/<uuid>.json` in each world (play time in ticks, 20 a second). First seen, visits and playtime per day come from the join and leave events Specula records itself, who accepted, kicked or banned from its activity log.
 - The map is a page in a sandboxed frame (`Server.map`), `public/sample-map.html` stands in for BlueMap.
 
 ## What it is

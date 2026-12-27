@@ -12,6 +12,34 @@ export type { PageLook } from "./pageLook";
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
 export type Player = { name: string; joinedAt: number };
+/** A kick or a ban that happened. The reason can be empty. lifted is for bans: null while it lasts. */
+export type PlayerMark = { action: "kick" | "ban"; at: number; by: string; reason: string; lifted?: { at: number; by: string } | null };
+/** One player on one server. Lengths of time in ms. */
+export type PlayerInfo = {
+  /** Spelled as in the game. */
+  name: string;
+  /** Null when it is not known. Missing without the right for players, unless their join request is open. */
+  discord?: string | null;
+  /** Null for someone who never joined. */
+  played: {
+    firstSeen: number;
+    /** Now, for someone who is online. */
+    lastSeen: number;
+    playtime: number;
+    visits: number;
+    /** The last 14 days, today last. A day is YYYY-MM-DD in the time zone of the host. */
+    days: { day: string; playtime: number }[];
+    deaths: number;
+    mobs: number;
+    blocks: number;
+    /** In blocks, a block is a metre. */
+    distance: number;
+  } | null;
+  /** Since when they are on the whitelist and who put them there, null when they are not or nobody knows. Missing without the right for players, as marks. */
+  listed?: { at: number; by: string } | null;
+  /** Newest first. */
+  marks?: PlayerMark[];
+};
 /** Size in GB. */
 export type Backup = { id: string; at: number; size: number; automatic: boolean };
 export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
@@ -151,6 +179,8 @@ export type Api = {
   /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   command(id: string, text: string): Promise<void>;
+  /** Names compare without case. Null when nobody by that name was there or asked to join. Without the right for players that is also the answer for everyone who is not online and has no open request. */
+  player(id: string, name: string): Promise<PlayerInfo | null>;
   kick(id: string, player: string, reason: string): Promise<void>;
   ban(id: string, player: string): Promise<void>;
   unban(id: string, player: string): Promise<void>;

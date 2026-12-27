@@ -1,0 +1,530 @@
+/* physical-file: the value axis and bars are placed by data position, never mirrored. */
+.beyBarChart {
+    --bey-bar-chart-color: var(--color-accent-solid);
+    --bey-bar-chart-fill: 0.72;
+    --bey-bar-chart-thickness: 3rem;
+    --bey-bar-chart-radius: var(--radius-xs);
+    --bey-bar-chart-row: 1.75rem;
+    --bey-bar-chart-grow: var(--duration-very-slow);
+    --bey-bar-chart-stagger: var(--duration-medium);
+    --bey-bar-chart-collapse: 1 0;
+
+    position: relative;
+    display: grid;
+    grid-template: "plot" minmax(0, 1fr) "labels" auto / minmax(0, 1fr);
+    /* The bars run left to right in every writing direction, so the labels follow them. */
+    direction: ltr;
+    gap: var(--gap-xs);
+    width: 100%;
+    height: 10rem;
+    border-radius: var(--radius-xs);
+}
+
+.beyBarChart[data-orientation="horizontal"] {
+    --bey-bar-chart-collapse: 0 1;
+
+    grid-template: "labels plot" auto / fit-content(40%) minmax(0, 1fr);
+    gap: var(--gap-sm);
+    height: auto;
+}
+
+/* Without labels the plot takes the whole box. */
+.beyBarChart:not(:has(> .beyBarChart__labels)) {
+    grid-template: "plot" minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+/* Values take a column of their own. Short of room the labels give way first, the bars keep a fifth. */
+.beyBarChart[data-orientation="horizontal"]:has(> .beyBarChart__amounts) {
+    grid-template: "labels plot amounts" auto / fit-content(40%) minmax(20%, 1fr) fit-content(45%);
+}
+
+.beyBarChart:not(:has(> .beyBarChart__labels)):has(> .beyBarChart__amounts) {
+    grid-template: "plot amounts" auto / minmax(20%, 1fr) fit-content(45%);
+}
+
+/* The shown table reads in the page's direction, not the bars'. */
+.beyBarChart:has(> .beyChartTable--shown) {
+    direction: unset;
+}
+
+.beyBarChart--interactive {
+    cursor: crosshair;
+    /* Vertical drags still scroll the page. */
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.beyBarChart--selectable {
+    cursor: pointer;
+}
+
+/* A press shows on the bar it will select. */
+.beyBarChart--selectable:active .beyBarChart__band {
+    background: var(--fill-strong);
+}
+
+/* Each row is something a finger taps. */
+@media (pointer: coarse) {
+    .beyBarChart--tappable[data-orientation="horizontal"] {
+        --bey-bar-chart-row: max(44px, 1.75rem);
+    }
+
+    .beyBarChart--grouped.beyBarChart--tappable[data-orientation="horizontal"] {
+        --bey-bar-chart-row: max(44px, var(--bey-cols) * 1.25rem);
+    }
+}
+
+.beyBarChart--interactive:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--gap-xs);
+}
+
+.beyBarChart__plot {
+    position: relative;
+    grid-area: plot;
+    min-height: 0;
+    /* Its size comes from the grid, and cq units let the readout move on translate alone. */
+    container-type: size;
+}
+
+.beyBarChart[data-orientation="horizontal"] :is(.beyBarChart__plot, .beyChartTable--shown) {
+    height: calc(var(--bey-n) * var(--bey-bar-chart-row));
+}
+
+/* Pieces sit on --bey-i (the slot) and --bey-from, --bey-to and --bey-at, 0 to 100 along the value axis. */
+.beyBarChart__bar,
+.beyBarChart__band,
+.beyBarChart__guide,
+.beyBarChart__zero,
+.beyBarChart__readout {
+    position: absolute;
+    pointer-events: none;
+}
+
+.beyBarChart__bar {
+    background: var(--bey-bar-chart-color);
+    opacity: var(--bey-chart-quiet);
+}
+
+/* Over the plot. */
+.beyBarChart > :is(.beyChartPlaceholder, .beyChartEmpty) {
+    grid-area: plot;
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar {
+    left: calc((var(--bey-i) + 0.5) / var(--bey-n) * 100%);
+    bottom: calc(var(--bey-from) * 1%);
+    width: min(calc(100% / var(--bey-n) * var(--bey-bar-chart-fill)), var(--bey-bar-chart-thickness));
+    height: calc((var(--bey-to) - var(--bey-from)) * 1%);
+    border-radius: var(--bey-bar-chart-radius) var(--bey-bar-chart-radius) 0 0;
+    translate: -50% 0;
+    transform-origin: bottom;
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar[data-sign="negative"] {
+    border-radius: 0 0 var(--bey-bar-chart-radius) var(--bey-bar-chart-radius);
+    transform-origin: top;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar {
+    top: calc((var(--bey-i) + 0.5) / var(--bey-n) * 100%);
+    left: calc(var(--bey-from) * 1%);
+    width: calc((var(--bey-to) - var(--bey-from)) * 1%);
+    height: min(calc(var(--bey-bar-chart-row) * var(--bey-bar-chart-fill)), var(--bey-bar-chart-thickness));
+    border-radius: 0 var(--bey-bar-chart-radius) var(--bey-bar-chart-radius) 0;
+    translate: 0 -50%;
+    transform-origin: left;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar[data-sign="negative"] {
+    border-radius: var(--bey-bar-chart-radius) 0 0 var(--bey-bar-chart-radius);
+    transform-origin: right;
+}
+
+/* With series a category's bars share a group, each at --bey-left and --bey-width of it, both 0 to 1. */
+.beyBarChart__bar--series {
+    --bey-span: calc((var(--bey-to) - var(--bey-from)) * 1%);
+    --bey-gap-start: 0px;
+    --bey-gap-end: 0px;
+    --bey-side: 0px;
+}
+
+.beyBarChart__bar--series[data-gap="start"] {
+    --bey-gap-start: var(--gap-2xs);
+}
+
+.beyBarChart__bar--series[data-gap="end"] {
+    --bey-gap-end: var(--gap-2xs);
+}
+
+.beyBarChart--grouped .beyBarChart__bar--series {
+    --bey-side: 1px;
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar.beyBarChart__bar--series {
+    --bey-group: min(calc(100% / var(--bey-n) * var(--bey-bar-chart-fill)), calc(var(--bey-bar-chart-thickness) * var(--bey-group-cols)));
+
+    left: calc((var(--bey-i) + 0.5) / var(--bey-n) * 100% - var(--bey-group) / 2 + var(--bey-group) * var(--bey-left) + var(--bey-side));
+    bottom: calc(var(--bey-from) * 1% + var(--bey-gap-start));
+    width: max(1px, calc(var(--bey-group) * var(--bey-width) - 2 * var(--bey-side)));
+    /* A part thinner than its gap still shows. */
+    height: max(min(1px, var(--bey-span)), calc(var(--bey-span) - var(--bey-gap-start) - var(--bey-gap-end)));
+    border-radius: 0;
+    translate: none;
+    /* The zero line, so the parts of a stack grow as one. */
+    transform-origin: 50% calc(100% + (var(--bey-from) - var(--bey-zero)) * 1cqh);
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar.beyBarChart__bar--series[data-sign="negative"] {
+    transform-origin: 50% calc((var(--bey-to) - var(--bey-zero)) * 1cqh);
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar.beyBarChart__bar--series[data-cap="end"] {
+    border-radius: var(--bey-bar-chart-radius) var(--bey-bar-chart-radius) 0 0;
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__bar.beyBarChart__bar--series[data-cap="start"] {
+    border-radius: 0 0 var(--bey-bar-chart-radius) var(--bey-bar-chart-radius);
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar.beyBarChart__bar--series {
+    --bey-group: min(calc(var(--bey-bar-chart-row) * var(--bey-bar-chart-fill)), calc(var(--bey-bar-chart-thickness) * var(--bey-group-cols)));
+
+    top: calc((var(--bey-i) + 0.5) / var(--bey-n) * 100% - var(--bey-group) / 2 + var(--bey-group) * var(--bey-left) + var(--bey-side));
+    left: calc(var(--bey-from) * 1% + var(--bey-gap-start));
+    width: max(min(1px, var(--bey-span)), calc(var(--bey-span) - var(--bey-gap-start) - var(--bey-gap-end)));
+    height: max(1px, calc(var(--bey-group) * var(--bey-width) - 2 * var(--bey-side)));
+    border-radius: 0;
+    translate: none;
+    transform-origin: calc((var(--bey-zero) - var(--bey-from)) * 1cqw) 50%;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar.beyBarChart__bar--series[data-sign="negative"] {
+    transform-origin: calc(100% + (var(--bey-zero) - var(--bey-to)) * 1cqw) 50%;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar.beyBarChart__bar--series[data-cap="end"] {
+    border-radius: 0 var(--bey-bar-chart-radius) var(--bey-bar-chart-radius) 0;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__bar.beyBarChart__bar--series[data-cap="start"] {
+    border-radius: var(--bey-bar-chart-radius) 0 0 var(--bey-bar-chart-radius);
+}
+
+/* Upright the legend takes its row from the chart's height. */
+.beyBarChart--legend[data-orientation="vertical"] {
+    height: 12rem;
+}
+
+.beyBarChart > .beyChartLegend {
+    grid-column: 1 / -1;
+}
+
+/* A row holds one bar a series. */
+.beyBarChart--grouped[data-orientation="horizontal"] {
+    --bey-bar-chart-row: max(1.75rem, var(--bey-cols) * 1.25rem);
+}
+
+/* One value beside each bar of the group. */
+.beyBarChart__amount--group {
+    display: grid;
+    grid-auto-rows: calc(min(var(--bey-bar-chart-row) * var(--bey-bar-chart-fill), var(--bey-bar-chart-thickness) * var(--bey-cols)) / var(--bey-cols));
+    align-items: center;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* The slot being read, a quiet column behind its bar. */
+.beyBarChart__band {
+    border-radius: var(--radius-xs);
+    background: var(--fill-subtle-hover);
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__band {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(100% / var(--bey-n));
+    translate: calc(var(--bey-i) * 100%) 0;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__band {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(100% / var(--bey-n));
+    translate: 0 calc(var(--bey-i) * 100%);
+}
+
+.beyBarChart__guide,
+.beyBarChart__zero {
+    border: 0 solid var(--color-divider);
+}
+
+.beyBarChart__guide {
+    border-style: dashed;
+}
+
+.beyBarChart[data-orientation="vertical"] :is(.beyBarChart__guide, .beyBarChart__zero) {
+    left: 0;
+    right: 0;
+    bottom: calc(var(--bey-at) * 1%);
+    border-bottom-width: 1px;
+    translate: 0 50%;
+}
+
+.beyBarChart[data-orientation="horizontal"] :is(.beyBarChart__guide, .beyBarChart__zero) {
+    top: 0;
+    bottom: 0;
+    left: calc(var(--bey-at) * 1%);
+    border-left-width: 1px;
+    translate: -50% 0;
+}
+
+/* Above the bar, sliding from left aligned at the start to right aligned at the end. */
+.beyBarChart__readout {
+    z-index: 1;
+    display: flex;
+    gap: var(--gap-sm);
+    align-items: baseline;
+    padding: var(--padding-xs) var(--padding-sm);
+    border: var(--surface-border-width) solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-ui);
+    box-shadow: var(--shadow-md);
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.beyBarChart[data-orientation="vertical"] .beyBarChart__readout {
+    --bey-x: calc((var(--bey-i) + 0.5) / var(--bey-n) * 100);
+
+    bottom: calc(100% + var(--gap-sm));
+    left: 0;
+    translate: calc(var(--bey-x) * 1cqw - var(--bey-x) * 1%) 0;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__readout {
+    top: 0;
+    left: 0;
+    translate: calc(var(--bey-to) * 1cqw - var(--bey-to) * 1%) calc(var(--bey-i) / var(--bey-n) * 100cqh - 100% - var(--gap-xs));
+}
+
+/* With the values drawn it only holds a cut off name, which wraps to show all of it. */
+.beyBarChart:has(> .beyBarChart__amounts) .beyBarChart__readout {
+    box-sizing: border-box;
+    width: max-content;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* A narrow plot lets it reach over the labels beside it. */
+.beyBarChart:has(> .beyBarChart__amounts):has(> .beyBarChart__labels) .beyBarChart__readout {
+    max-width: max(100%, min(10rem, 180%));
+}
+
+/* Translate only, so gliding between bars stays on the compositor. */
+.beyBarChart__band,
+.beyBarChart__readout {
+    transition: translate var(--duration-instant) var(--ease-out);
+}
+
+.beyBarChart__value {
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.beyBarChart__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+}
+
+/* What the empty words stand on, where a guide could run through them. */
+.beyBarChart:has(.beyBarChart__guide) {
+    --bey-chart-ground: var(--color-background);
+}
+
+.beyBarChart__labels {
+    display: grid;
+    grid-area: labels;
+    grid-template-columns: repeat(var(--bey-n), minmax(0, 1fr));
+}
+
+/* A line's room is there before the names are. */
+.beyBarChart__labels[data-room]:empty::before {
+    content: "\200b";
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__labels {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--bey-n), var(--bey-bar-chart-row));
+    align-items: center;
+}
+
+.beyBarChart__amounts {
+    display: grid;
+    grid-area: amounts;
+    grid-template-rows: repeat(var(--bey-n), var(--bey-bar-chart-row));
+    align-items: center;
+}
+
+.beyBarChart__name,
+.beyBarChart__label,
+.beyBarChart__amount {
+    unicode-bidi: plaintext;
+}
+
+.beyBarChart__label {
+    padding-inline: var(--padding-2xs);
+    color: var(--color-fg-secondary);
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+    text-align: center;
+    transition: color var(--duration-fast) var(--ease-out);
+}
+
+.beyBarChart[data-orientation="horizontal"] .beyBarChart__label {
+    padding-inline: 0;
+    text-align: end;
+}
+
+.beyBarChart__blank {
+    justify-self: end;
+    max-width: 100%;
+    font-size: 0.75rem;
+    letter-spacing: 0.01em;
+}
+
+/* Left out in even steps: a drawn label reaches over the ones beside it that are not. */
+.beyBarChart__labels[data-stepped] .beyBarChart__label {
+    justify-self: center;
+    padding-inline: 0;
+    width: max-content;
+    max-width: min(8em, calc(var(--bey-every) * 100% - var(--gap-sm)));
+}
+
+.beyBarChart__labels[data-stepped] .beyBarChart__label:first-child {
+    justify-self: start;
+}
+
+.beyBarChart__labels[data-stepped] .beyBarChart__label[data-end] {
+    justify-self: end;
+}
+
+.beyBarChart__label[data-skipped] {
+    visibility: hidden;
+}
+
+/* Two lines fit a row, so a long value wraps and no digit is cut. */
+.beyBarChart__amount {
+    color: var(--color-fg-secondary);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    text-align: right;
+    transition: color var(--duration-fast) var(--ease-out);
+}
+
+.beyBarChart__amount[data-active],
+.beyBarChart__label[data-active] {
+    color: var(--color-foreground);
+}
+
+/* Grows from the zero line once in view, one bar a beat after the last. */
+.beyBarChart[data-state] .beyBarChart__bar {
+    transition: scale var(--bey-bar-chart-grow) var(--ease-out-strong) calc(var(--bey-i) / var(--bey-n) * var(--bey-bar-chart-stagger));
+}
+
+.beyBarChart[data-state="hidden"] .beyBarChart__bar {
+    scale: var(--bey-bar-chart-collapse);
+    transition: none;
+}
+
+/* No growing and no gliding, only a short fade. */
+html[data-reduce-motion] .beyBarChart[data-state] .beyBarChart__bar {
+    scale: none;
+    transition: opacity var(--duration-reduced) var(--ease-default);
+}
+
+html[data-reduce-motion] .beyBarChart[data-state="hidden"] .beyBarChart__bar {
+    opacity: 0;
+}
+
+html[data-reduce-motion] .beyBarChart__band,
+html[data-reduce-motion] .beyBarChart__readout {
+    transition: opacity var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyBarChart[data-state] .beyBarChart__bar {
+        scale: none;
+        transition: opacity var(--duration-reduced) var(--ease-default);
+    }
+
+    html:not([data-full-motion]) .beyBarChart[data-state="hidden"] .beyBarChart__bar {
+        opacity: 0;
+    }
+
+    html:not([data-full-motion]) .beyBarChart__band,
+    html:not([data-full-motion]) .beyBarChart__readout {
+        transition: opacity var(--duration-reduced) var(--ease-default);
+    }
+}
+
+/* Printed, or with no script to grow them, the bars are simply there.
+   !important: the hidden and reduce motion rules above weigh more. */
+@media print, (scripting: none) {
+    .beyBarChart[data-state] .beyBarChart__bar {
+        scale: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* Forced colours strip fills and backgrounds, so each piece names its system colour. */
+@media (forced-colors: active) {
+    .beyBarChart__bar {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+
+    .beyBarChart__bar[data-active] {
+        --bey-fill-ink: Highlight;
+
+        background: Highlight;
+    }
+
+    .beyBarChart__band {
+        display: none;
+    }
+
+    .beyBarChart__guide,
+    .beyBarChart__zero {
+        border-color: GrayText;
+    }
+
+    .beyBarChart__readout {
+        border: 1px solid CanvasText !important;
+    }
+
+    .beyBarChart__name,
+    .beyBarChart__label,
+    .beyBarChart__amount {
+        color: CanvasText !important;
+    }
+
+    /* A bar at zero has nothing to highlight. */
+    .beyBarChart__amount[data-active] {
+        text-decoration: underline;
+    }
+}

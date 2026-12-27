@@ -345,7 +345,8 @@
     "disallow": "Von der Whitelist nehmen",
     "accept": "Annehmen",
     "decline": "Ablehnen",
-    "download": "Herunterladen"
+    "download": "Herunterladen",
+    "openPlayer": "Spieler öffnen"
   },
   "join": {
     "page": "Server beitreten",
@@ -512,7 +513,9 @@
       "code": "Einrichtung, fragt nach dem Code",
       "wait": "Einrichtung, fünf falsche Codes",
       "open": "Einrichtung, Code angenommen"
-    }
+    },
+    "player": "Spielerseite",
+    "noPlayer": "Unbekannter Spieler"
   },
   "countdown": {
     "when": "Wann",
@@ -783,5 +786,56 @@
     "hint": "Du hast es zuletzt vor mehr als 10 Minuten eingegeben.",
     "submit": "Bestätigen",
     "wrong": "Das Passwort stimmt nicht"
+  },
+  "player": {
+    "back": "Alle Spieler",
+    "asks": "Möchte mitspielen",
+    "missing": "Hier war niemand mit diesem Namen",
+    "missingHint": "Prüf die Schreibweise. Eine Seite gibt es ab dem ersten Besuch oder einer Anfrage.",
+    "notHere": "Gerade ist niemand mit diesem Namen hier",
+    "helperHint": "Du siehst Spieler, die online sind oder mitspielen möchten.",
+    "gone": "Zu {{name}} gibt es nichts mehr zu zeigen",
+    "goneHint": "Noch kein Besuch und keine offene Anfrage. Ab dem ersten Besuch ist die Seite wieder da.",
+    "loading": "Spieler wird geladen",
+    "unreachable": "Das konnte nicht geladen werden. Specula versucht es weiter.",
+    "old": "Specula ist nicht erreichbar. Das hier ist von {{time}}.",
+    "online": "Online, beigetreten",
+    "lastSeen": "Zuletzt gesehen",
+    "never": "War noch nie da",
+    "banned": "Gebannt",
+    "discord": "Discord-Name",
+    "unknown": "Nicht bekannt",
+    "firstSeen": "Zuerst gesehen",
+    "notYet": "Noch nicht",
+    "listed": "Auf der Whitelist seit",
+    "notListed": "Nicht drauf",
+    "by": "von {{name}}",
+    "days": "Spielzeit pro Tag",
+    "daysNote_one": "{{time}} am letzten Tag",
+    "daysNote_other": "{{time}} in den letzten {{count}} Tagen",
+    "daysSummary_one": "An {{count}} von {{total}} Tagen gespielt, {{time}} am {{day}}",
+    "daysSummary_other": "An {{count}} von {{total}} Tagen gespielt, am längsten am {{day}} mit {{time}}",
+    "daysKeys": "Mit den Pfeiltasten liest du jeden Tag.",
+    "noDays_one": "Am letzten Tag nicht gespielt.",
+    "noDays_other": "In den letzten {{count}} Tagen nicht gespielt.",
+    "notPlayed": "Nicht gespielt",
+    "day": "Tag",
+    "time": "Spielzeit",
+    "underMinute": "Unter einer Minute",
+    "stats": "Statistik",
+    "statsNote": "Seit dem ersten Besuch",
+    "noStats": "{{name}} war noch nie auf dem Server. Spielzeit und Statistik gibt es ab dem ersten Besuch.",
+    "playtime": "Spielzeit insgesamt",
+    "visits": "Besuche",
+    "deaths": "Tode",
+    "mobs": "Getötete Mobs",
+    "blocks": "Abgebaute Blöcke",
+    "distance": "Gelaufene Strecke",
+    "marks": "Kicks und Banns",
+    "noMarks": "Bisher keine",
+    "wasKicked": "Gekickt",
+    "wasBanned": "Gebannt",
+    "noReason": "Kein Grund angegeben",
+    "lifted": "Aufgehoben"
   }
 }

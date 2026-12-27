@@ -54,7 +54,8 @@ function momentOf(wall: number, timeZone: string): number {
   return found.length ? Math.min(...found) : momentOf(wall + MINUTE, timeZone);
 }
 
-const dayOf = (at: number, timeZone: string) => Math.floor(wallTime(at, timeZone) / DAY);
+/** Days since 1970, as the clock there counts them. */
+export const dayOf = (at: number, timeZone: string) => Math.floor(wallTime(at, timeZone) / DAY);
 // Day 0, the 1st of January 1970, was a Thursday.
 const weekdayOf = (day: number) => ((day + 3) % 7) + 1;
 

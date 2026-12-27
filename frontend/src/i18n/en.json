@@ -345,7 +345,8 @@
     "disallow": "Remove from whitelist",
     "accept": "Accept",
     "decline": "Decline",
-    "download": "Download"
+    "download": "Download",
+    "openPlayer": "Open player"
   },
   "join": {
     "page": "Join a server",
@@ -512,7 +513,9 @@
       "code": "Setup, asks for the code",
       "wait": "Setup, five wrong codes",
       "open": "Setup, code accepted"
-    }
+    },
+    "player": "Player page",
+    "noPlayer": "Unknown player"
   },
   "countdown": {
     "when": "When",
@@ -783,5 +786,56 @@
     "hint": "You last typed it more than 10 minutes ago.",
     "submit": "Confirm",
     "wrong": "This password is wrong"
+  },
+  "player": {
+    "back": "All players",
+    "asks": "Wants to join",
+    "missing": "Nobody by that name was here",
+    "missingHint": "Check the spelling. A page starts with the first visit or a join request.",
+    "notHere": "Nobody by that name is here right now",
+    "helperHint": "You can see players who are online or want to join.",
+    "gone": "Nothing left to show about {{name}}",
+    "goneHint": "They have not joined yet and no request is open. The page is back with their first visit.",
+    "loading": "Loading the player",
+    "unreachable": "This player could not be loaded. Specula keeps trying.",
+    "old": "Specula cannot be reached. This is from {{time}}.",
+    "online": "Online, joined",
+    "lastSeen": "Last seen",
+    "never": "Never joined",
+    "banned": "Banned",
+    "discord": "Discord name",
+    "unknown": "Not known",
+    "firstSeen": "First seen",
+    "notYet": "Not yet",
+    "listed": "On the whitelist since",
+    "notListed": "Not on it",
+    "by": "by {{name}}",
+    "days": "Playtime per day",
+    "daysNote_one": "{{time}} in the last day",
+    "daysNote_other": "{{time}} in the last {{count}} days",
+    "daysSummary_one": "Played on {{count}} of {{total}} days, {{time}} on {{day}}",
+    "daysSummary_other": "Played on {{count}} of {{total}} days, longest on {{day}} with {{time}}",
+    "daysKeys": "Arrow keys read each day.",
+    "noDays_one": "Not played in the last day.",
+    "noDays_other": "Not played in the last {{count}} days.",
+    "notPlayed": "Not played",
+    "day": "Day",
+    "time": "Playtime",
+    "underMinute": "Under a minute",
+    "stats": "Stats",
+    "statsNote": "Since the first visit",
+    "noStats": "{{name}} has never joined. Playtime and stats start with the first visit.",
+    "playtime": "Total playtime",
+    "visits": "Visits",
+    "deaths": "Deaths",
+    "mobs": "Mobs killed",
+    "blocks": "Blocks mined",
+    "distance": "Distance walked",
+    "marks": "Kicks and bans",
+    "noMarks": "None so far",
+    "wasKicked": "Kicked",
+    "wasBanned": "Banned",
+    "noReason": "No reason given",
+    "lifted": "Lifted"
   }
 }

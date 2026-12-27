@@ -1,0 +1,175 @@
+/* A player's page: who and what to do on the left, the numbers on the right. The page scrolls, not its panes. */
+.playerPage {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.playerHead {
+  display: grid;
+  gap: var(--gap-lg);
+  justify-items: start;
+  padding: var(--padding-md) var(--padding-lg) var(--padding-lg);
+}
+
+/* Its arrow stands where the text starts. */
+.playerHead > a.beyBtn {
+  margin-inline-start: calc(-1 * var(--padding-sm));
+}
+
+.playerHead__who {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-lg);
+  max-inline-size: 100%;
+}
+
+.playerHead__who > div {
+  min-inline-size: 0;
+}
+
+.playerHead__name {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+}
+
+.playerActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.playerPart {
+  display: grid;
+  gap: var(--gap-md);
+  padding: 0 var(--padding-lg) var(--padding-lg);
+}
+
+.playerFacts {
+  padding: 0 var(--padding-lg) var(--padding-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.playerHead > .playerFacts {
+  inline-size: 100%;
+  padding: 0;
+}
+
+.playerFacts > div {
+  display: grid;
+  grid-template-columns: minmax(0, min(10rem, 45%)) minmax(0, 1fr);
+  gap: var(--gap-lg);
+  padding-block: var(--padding-sm);
+}
+
+.playerFacts > div + div {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.playerFacts :is(dt, dd) {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .playerFacts > div {
+    align-items: center;
+  }
+
+  .playerFacts .beyCopyText {
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+}
+
+/* The chip's text lines up with the other values. */
+.playerFacts .beyCopyText {
+  margin-inline-start: calc(-1 * var(--padding-xs));
+}
+
+.playerMarks {
+  margin: 0;
+  padding: 0 var(--padding-lg) var(--padding-sm);
+  list-style: none;
+}
+
+.playerMarks > li {
+  display: flex;
+  gap: var(--gap-md);
+  padding-block: var(--padding-md);
+}
+
+.playerMarks > li:first-child {
+  padding-block-start: 0;
+}
+
+.playerMarks > li + li {
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.playerMarks svg {
+  flex: none;
+}
+
+.playerMarks > li > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.playerMarks h3 {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-snug);
+  letter-spacing: 0;
+}
+
+.playDays {
+  display: grid;
+  gap: var(--gap-xs);
+  container-type: inline-size;
+}
+
+.playDays__days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  margin: 0 0 var(--gap-sm);
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.playDays__days > li {
+  display: grid;
+}
+
+.playDays__days > [data-off] {
+  color: var(--color-fg-secondary);
+  text-decoration: line-through;
+}
+
+.playDays__short {
+  display: none;
+}
+
+@container (min-width: 32rem) {
+  .playDays__short {
+    display: inline;
+  }
+
+  .playDays__letter {
+    display: none;
+  }
+}
+
+@media (max-width: 45rem) {
+  .playerPage {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .playerPage > .column + .column {
+    border-block-start: 1px solid var(--surface-border);
+    border-inline-start: 0;
+  }
+}

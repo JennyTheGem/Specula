@@ -1,0 +1,234 @@
+/* physical-file: everything is placed by data position, never mirrored. */
+.beyChartSwatch {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    fill: var(--bey-series);
+    overflow: visible;
+}
+
+.beyChartSwatch--box {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: var(--radius-xs);
+    background: var(--bey-series);
+}
+
+/* Each line's own dashes, and a swatch that is a piece of that line. A chart turns them on with beyChartDashes. */
+.beyChartDash[data-dash="1"] { --bey-dash: 8 4; }
+.beyChartDash[data-dash="2"] { --bey-dash: 2 3; }
+.beyChartDash[data-dash="3"] { --bey-dash: 16 5; }
+.beyChartDash[data-dash="4"] { --bey-dash: 10 3 2 3; }
+.beyChartDash[data-dash="5"] { --bey-dash: 10 3 2 3 2 3; }
+
+.beyChartDashSwatch { --bey-dash-ink: var(--bey-series); }
+.beyChartDashSwatch[data-dash="1"] { --bey-dash-image: repeating-linear-gradient(90deg, var(--bey-dash-ink) 0 8px, transparent 8px 12px); }
+.beyChartDashSwatch[data-dash="2"] { --bey-dash-image: repeating-linear-gradient(90deg, var(--bey-dash-ink) 0 2px, transparent 2px 5px); }
+.beyChartDashSwatch[data-dash="3"] { --bey-dash-image: repeating-linear-gradient(90deg, var(--bey-dash-ink) 0 16px, transparent 16px 21px); }
+.beyChartDashSwatch[data-dash="4"] { --bey-dash-image: repeating-linear-gradient(90deg, var(--bey-dash-ink) 0 10px, transparent 10px 13px, var(--bey-dash-ink) 13px 15px, transparent 15px 18px); }
+.beyChartDashSwatch[data-dash="5"] { --bey-dash-image: repeating-linear-gradient(90deg, var(--bey-dash-ink) 0 10px, transparent 10px 13px, var(--bey-dash-ink) 13px 15px, transparent 15px 18px, var(--bey-dash-ink) 18px 20px, transparent 20px 23px); }
+
+.beyChartDashes .beyChartDash {
+    stroke-dasharray: var(--bey-dash, none);
+    stroke-linecap: butt;
+}
+
+/* Doubled, so they win over a chart's own swatch size in either order of the sheets. */
+.beyChartDashes .beyChartDashSwatch.beyChartDashSwatch {
+    width: 25px;
+    height: var(--bey-chart-dash-width, 2px);
+    border-radius: 0;
+    background: var(--bey-dash-image, var(--bey-dash-ink));
+}
+
+.beyChartLegend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-xs) var(--gap-md);
+    margin: 0;
+    padding: 0;
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+    list-style: none;
+}
+
+.beyChartLegend__item {
+    display: flex;
+    gap: var(--gap-xs);
+    align-items: center;
+    /* A name longer than the chart breaks, so it never widens the page. */
+    overflow-wrap: anywhere;
+}
+
+/* Over its point, sliding from left aligned at the start to right aligned at the end.
+   The side is a transform with no transition, so the panel never glides across the entry to get there. */
+.beyChartReadout {
+    position: absolute;
+    top: calc(var(--bey-y) * 1%);
+    left: calc(var(--bey-x) * 1%);
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    width: max-content;
+    max-width: 100%;
+    padding: var(--padding-xs) var(--padding-sm);
+    border: var(--surface-border-width) solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-ui-solid);
+    box-shadow: var(--shadow-md);
+    translate: calc(var(--bey-x) * -1%) 0;
+    transform: translateY(calc(-100% - var(--bey-gap) - var(--gap-sm)));
+    transition: left var(--duration-instant) var(--ease-out), top var(--duration-instant) var(--ease-out), translate var(--duration-instant) var(--ease-out);
+    pointer-events: none;
+}
+
+.beyChartReadout[data-below] {
+    transform: translateY(calc(var(--bey-gap) + var(--gap-sm)));
+}
+
+.beyChartReadout__title {
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.beyChartReadout__row {
+    display: flex;
+    gap: var(--gap-sm);
+    align-items: center;
+}
+
+.beyChartReadout__row--total {
+    padding-top: var(--padding-xs);
+    border-top: 1px solid var(--color-divider);
+}
+
+.beyChartReadout__name {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+}
+
+.beyChartReadout__value {
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.beyChartAxis {
+    display: grid;
+    color: var(--color-fg-secondary);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+/* All in one cell, so the axis takes the size of its longest label. */
+.beyChartAxis__tick {
+    grid-area: 1 / 1;
+}
+
+.beyChartAxis__label {
+    position: relative;
+    display: block;
+}
+
+/* Keeps its size, so leaving it out never changes what fits. */
+.beyChartAxis__tick[data-skipped] {
+    visibility: hidden;
+}
+
+.beyChartAxis--start {
+    text-align: end;
+}
+
+.beyChartAxis--start .beyChartAxis__label {
+    top: calc(var(--bey-at) * 1%);
+    translate: 0 -50%;
+}
+
+.beyChartAxis--bottom .beyChartAxis__label {
+    left: calc(var(--bey-at) * 1%);
+    width: max-content;
+    /* Starts at the left edge in a right to left page too. */
+    margin-right: auto;
+    translate: -50% 0;
+}
+
+/* The last label ends with the plot, so it never leaves the chart. */
+.beyChartAxis--bottom [data-end] .beyChartAxis__label {
+    translate: -100% 0;
+}
+
+html[data-reduce-motion] .beyChartReadout {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyChartReadout {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .beyChartSwatch {
+        forced-color-adjust: none;
+        fill: CanvasText;
+    }
+
+    .beyChartReadout {
+        border: 1px solid CanvasText !important;
+    }
+
+    .beyChartSwatch--box {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+
+    /* One colour for every series here, so the dashes are always on. */
+    .beyChartDash.beyChartDash {
+        stroke-dasharray: var(--bey-dash, none);
+    }
+
+    .beyChartDashSwatch.beyChartDashSwatch {
+        --bey-dash-ink: CanvasText;
+
+        width: 25px;
+        height: var(--bey-chart-dash-width, 2px);
+        border-radius: 0;
+        background: var(--bey-dash-image, var(--bey-dash-ink));
+    }
+
+    /* Bars: solid, outlined, then stripes four ways. --bey-fill-ink marks the one being read. */
+    .beyChartFill.beyChartFill {
+        forced-color-adjust: none;
+        box-sizing: border-box;
+        background: var(--bey-fill-ink, CanvasText);
+    }
+
+    .beyChartFill.beyChartFill:not([data-fill="0"]) {
+        border: 1px solid var(--bey-fill-ink, CanvasText);
+    }
+
+    .beyChartFill.beyChartFill[data-fill="1"] { border-width: 2px; background: Canvas; }
+    .beyChartFill.beyChartFill[data-fill="2"] { background: repeating-linear-gradient(45deg, var(--bey-fill-ink, CanvasText) 0 2px, Canvas 2px 4px); }
+    .beyChartFill.beyChartFill[data-fill="3"] { background: repeating-linear-gradient(-45deg, var(--bey-fill-ink, CanvasText) 0 2px, Canvas 2px 4px); }
+    .beyChartFill.beyChartFill[data-fill="4"] { background: repeating-linear-gradient(0deg, var(--bey-fill-ink, CanvasText) 0 2px, Canvas 2px 4px); }
+    .beyChartFill.beyChartFill[data-fill="5"] { background: repeating-linear-gradient(90deg, var(--bey-fill-ink, CanvasText) 0 2px, Canvas 2px 4px); }
+
+    .beyChartReadout__name,
+    .beyChartAxis {
+        color: CanvasText;
+    }
+}

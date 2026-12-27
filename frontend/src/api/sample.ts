@@ -10,6 +10,7 @@ import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { createCountdowns } from "./sampleCountdown";
 import { createSamplePages, type Pages } from "./samplePages";
+import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
 import { createSchedules } from "./sampleSchedule";
 import { createSampleSetup } from "./sampleSetup";
@@ -267,6 +268,7 @@ export function createSample(changed = () => {}) {
 
   const pages = createSamplePages();
   const joinPage = (id: string) => pages.of(id).join;
+  const players = createPlayers(servers, TIME_ZONE);
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
@@ -374,6 +376,7 @@ export function createSample(changed = () => {}) {
       server.countdown = null;
     }
     const cameOnline = server.state === "online" && get(id).state !== "online";
+    players.follow(id, get(id).online, server.online);
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
     if (interrupted) schedules.interrupted(id);
@@ -506,9 +509,10 @@ export function createSample(changed = () => {}) {
 
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
-    if (!online.some((p) => p.name === player)) return;
-    log(id, line(message), line(`${player} left the game`));
-    change(id, { online: online.filter((p) => p.name !== player) });
+    const there = online.find((p) => same(player)(p.name));
+    if (!there) return;
+    log(id, line(message), line(`${there.name} left the game`));
+    change(id, { online: online.filter((p) => p !== there) });
   };
 
   const command = async (id: string, text: string) => {
@@ -588,6 +592,7 @@ export function createSample(changed = () => {}) {
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
+      players.forget(id);
       send({ type: "removed", serverId: id });
     }
   };
@@ -730,6 +735,7 @@ export function createSample(changed = () => {}) {
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
+      players.forget(id);
       send({ type: "removed", serverId: id });
     },
     async start(id) {
@@ -797,25 +803,35 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       await command(id, text);
     },
+    async player(id, name) {
+      const account = need("answer", id);
+      return players.info(get(id), name, can(account, id, "players"));
+    },
     async kick(id, player, reason) {
-      need("players", id);
+      const { name } = need("players", id);
       const { state, online } = get(id);
-      if (state !== "online" || !online.some((p) => p.name === player)) throw new Error(`${player} is not online`);
+      if (state !== "online" || !online.some((p) => same(player)(p.name))) throw new Error(`${player} is not online`);
+      players.mark(id, player, "kick", name, reason);
       leave(id, player, `Kicked ${player}: ${reason || "Kicked by an operator"}`);
     },
     async ban(id, player) {
-      need("players", id);
+      const { name } = need("players", id);
+      if (!get(id).banned.some(same(player))) players.mark(id, player, "ban", name);
       leave(id, player, `Banned ${player}: Banned by an operator`);
       const { banned, whitelist } = get(id);
       change(id, { banned: [player, ...without(banned, player)], whitelist: without(whitelist, player) });
     },
     async unban(id, player) {
-      need("players", id);
-      change(id, { banned: without(get(id).banned, player) });
+      const { name } = need("players", id);
+      const { banned } = get(id);
+      players.lift(id, player, name);
+      change(id, { banned: without(banned, player) });
     },
     async allow(id, player) {
-      need("players", id);
-      change(id, { whitelist: [player, ...without(get(id).whitelist, player)] });
+      const { name } = need("players", id);
+      const { whitelist } = get(id);
+      if (!whitelist.some(same(player))) players.list(id, player, name);
+      change(id, { whitelist: [player, ...without(whitelist, player)] });
     },
     async disallow(id, player) {
       need("players", id);
@@ -838,10 +854,11 @@ export function createSample(changed = () => {}) {
       return "data:text/plain,This is sample data. The real backend serves the backup here.";
     },
     async answerRequest(id, requestId, accept) {
-      need("answer", id);
+      const { name } = need("answer", id);
       const { requests, whitelist, discordNames } = get(id);
       const request = requests.find((r) => r.id === requestId);
       if (!request) throw new Error("This request was answered already");
+      if (accept && !whitelist.some(same(request.name))) players.list(id, request.name, name);
       change(id, {
         requests: requests.filter((r) => r !== request),
         ...(accept && {

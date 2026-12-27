@@ -1,0 +1,146 @@
+/* Shown, it fills the chart's box and scrolls inside it, so the page never moves. */
+.beyChartTable {
+    --bey-chart-table-ground: var(--color-background);
+}
+
+.beyChartTable--shown {
+    height: 100%;
+    min-height: 0;
+    container-type: inline-size;
+    overflow: auto;
+    /* Sideways too: scroll-contain only watches up and down. */
+    overscroll-behavior-x: contain;
+    border-radius: var(--radius-xs);
+}
+
+.beyChartTable--shown:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--gap-xs);
+}
+
+.beyChartTable__table {
+    width: 100%;
+    /* Separate, so the sticky header keeps its rule. */
+    border-collapse: separate;
+    border-spacing: 0;
+    color: var(--color-foreground);
+    font-size: var(--text-control);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.beyChartTable__caption {
+    padding: var(--padding-xs) var(--padding-sm);
+    text-align: start;
+    color: var(--color-fg-secondary);
+    font-weight: 550;
+}
+
+.beyChartTable th,
+.beyChartTable td {
+    padding: var(--padding-xs) var(--padding-sm);
+    text-align: start;
+    font-weight: 400;
+}
+
+/* The header stays in view while the rows scroll under it. */
+.beyChartTable thead th {
+    position: sticky;
+    top: 0;
+    border-bottom: 1px solid var(--color-divider);
+    background: var(--bey-chart-table-ground);
+    color: var(--color-fg-secondary);
+    font-weight: 550;
+}
+
+.beyChartTable tbody th {
+    color: var(--color-fg-secondary);
+    overflow-wrap: break-word;
+}
+
+/* Fills its cell, so the whole name can be pressed. */
+.beyChartTable__select {
+    --bey-room: var(--padding-sm);
+
+    width: calc(100% + 2 * var(--bey-room));
+    margin: calc(var(--padding-xs) * -1) calc(var(--bey-room) * -1);
+    padding: var(--padding-xs) var(--bey-room);
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-color: var(--color-track);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.beyChartTable__select:active {
+    color: var(--color-foreground);
+    background: var(--fill-subtle-hover);
+}
+
+.beyChartTable__select:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+@media (hover: hover) {
+    .beyChartTable__select:hover {
+        color: var(--color-foreground);
+        text-decoration-color: currentColor;
+    }
+}
+
+@media (pointer: coarse) {
+    .beyChartTable--shown .beyChartTable__select {
+        min-height: 44px;
+    }
+}
+
+.beyChartTable td.beyChartTable__text {
+    color: var(--color-fg-secondary);
+}
+
+.beyChartTable tbody tr + tr :is(th, td) {
+    border-top: 1px solid var(--color-border-subtle);
+}
+
+.beyChartTable .beyChartTable__value {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.beyChartTable thead .beyChartTable__value {
+    white-space: normal;
+}
+
+/* Names and values stay whole. In a narrow box headers wrap and cells move closer first, then it scrolls sideways. */
+@container (max-width: 24rem) {
+    .beyChartTable :is(th, td, caption) {
+        padding-inline: var(--padding-xs);
+    }
+
+    .beyChartTable__select {
+        --bey-room: var(--padding-xs);
+    }
+}
+
+.beyChartTable td.beyChartTable__value {
+    font-weight: 500;
+}
+
+/* A second value, such as a share, reads after the first. */
+.beyChartTable td.beyChartTable__value ~ td.beyChartTable__value {
+    color: var(--color-fg-secondary);
+    font-weight: 400;
+}
+
+@media (forced-colors: active) {
+    .beyChartTable thead th {
+        border-bottom-color: CanvasText;
+    }
+}

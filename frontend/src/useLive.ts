@@ -11,8 +11,8 @@ const inTime = <T>(answer: Promise<T>) => {
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 };
 
-/** Asks again every 15 seconds while the tab is visible. ask keeps its identity, the last answer stays when one fails. */
-export function useLive<T>(ask: () => Promise<T>): Live<T> {
+/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. */
+export function useLive<T>(ask: () => Promise<T>, changed?: string): Live<T> {
   const [live, setLive] = useState<Live<T>>({ failed: false, at: 0 });
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useLive<T>(ask: () => Promise<T>): Live<T> {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", again);
     };
-  }, [ask]);
+  }, [ask, changed]);
 
   return live;
 }

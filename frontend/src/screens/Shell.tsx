@@ -33,6 +33,7 @@ export default function Shell() {
   const manage = useCan()("manage");
   const base = `/servers/${server?.id}`;
   const inSettings = pathname.startsWith(`${base}/settings`);
+  const inPlayers = pathname.startsWith(`${base}/players`);
   const [unfolded, setUnfolded] = useState(false);
   // Folded, the open server stays in sight.
   const folds = servers.length > NAV_SERVERS;
@@ -49,7 +50,7 @@ export default function Shell() {
 
   const sidebar = (
     <Sidebar
-      value={inSettings ? `${base}/settings` : pathname}
+      value={inSettings ? `${base}/settings` : inPlayers ? `${base}/players` : pathname}
       drawerBelow={flat ? 1025 : 641}
       label={t("nav.label")}
       storageKey="specula-nav"
@@ -117,7 +118,7 @@ export default function Shell() {
               <Link to={`${base}/console`}>{t("nav.console")}</Link>
             </Sidebar.Item>
           )}
-          <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={pathname === `${base}/players`} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
+          <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={inPlayers} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>
           <Sidebar.Item value={`/map/${server.id}`} icon={<DrawnIcon icon={mapPin} />} asChild>

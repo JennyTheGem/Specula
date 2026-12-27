@@ -1,0 +1,84 @@
+/* How strong what is drawn looks: 1, and less while new data is on its way. */
+@property --bey-chart-quiet {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 1;
+}
+
+.beyChart {
+    transition: --bey-chart-quiet var(--duration-fast) var(--ease-default);
+}
+
+.beyChart[data-loading="refresh"] {
+    --bey-chart-quiet: 0.65;
+}
+
+.beyChartPlaceholder,
+.beyChartEmpty {
+    position: absolute;
+    inset: 0;
+}
+
+.beyChartPlaceholder {
+    pointer-events: none;
+}
+
+.beyChartPlaceholder .beyChartPlaceholder__shape {
+    height: 100%;
+    border-radius: 0;
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+}
+
+.beyChartBlank {
+    box-sizing: border-box;
+    width: min(12rem, 60%);
+}
+
+.beyChartEmpty {
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
+.beyChartEmpty__content {
+    max-width: 100%;
+    color: var(--color-fg-secondary);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+}
+
+/* An outline in the colour behind the chart, so no guide or ring runs through the letters. Only a chart that draws lines there sets one. */
+.beyChartEmpty__content[data-words] {
+    -webkit-text-stroke: 0.625rem var(--bey-chart-ground, transparent);
+    paint-order: stroke fill;
+}
+
+html[data-reduce-motion] .beyChart {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyChart {
+        transition: none;
+    }
+}
+
+/* Forced colours strip the fill. */
+@media (forced-colors: active) {
+    .beyChartPlaceholder .beySkeleton {
+        forced-color-adjust: none;
+        border: 0;
+        background: color-mix(in srgb, GrayText 50%, Canvas);
+    }
+
+    .beyChartEmpty__content {
+        color: CanvasText;
+        -webkit-text-stroke-color: Canvas !important;
+    }
+}

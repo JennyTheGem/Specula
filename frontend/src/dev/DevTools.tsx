@@ -13,6 +13,7 @@ import Field from "../components/beyond/primitives/field";
 import ScrollArea from "../components/beyond/primitives/scrollArea";
 import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
+import { playerPath } from "../playerName";
 import { passwordNeeded, setSession, startSession, useStore } from "../store";
 import DevPublic from "./DevPublic";
 import { restage, showDev, useDev } from "./open";
@@ -112,6 +113,7 @@ export default function DevTools() {
     </Press>
   );
   const base = `/servers/${server?.id}`;
+  const someone = server && (server.online.at(0)?.name ?? server.whitelist.at(0) ?? server.requests.at(0)?.name);
   const look = lookOf(session ?? dev.session());
 
   const content = (
@@ -135,6 +137,8 @@ export default function DevTools() {
               {page(t("nav.overview"), base, () => visit(base, (a) => can(a, server.id, "answer")))}
               {page(t("nav.console"), `${base}/console`, () => visit(`${base}/console`, (a) => can(a, server.id, "manage")))}
               {page(t("nav.players"), `${base}/players`, () => visit(`${base}/players`, (a) => can(a, server.id, "answer")))}
+              {someone && page(t("dev.player"), playerPath(server.id, someone), () => visit(playerPath(server.id, someone), (a) => can(a, server.id, "answer")))}
+              {page(t("dev.noPlayer"), playerPath(server.id, "Nobody"), () => visit(playerPath(server.id, "Nobody"), (a) => can(a, server.id, "answer")))}
               {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
               {(["minecraft", "backups", "schedule", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
             </>

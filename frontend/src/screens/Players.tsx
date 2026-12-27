@@ -12,7 +12,7 @@ function Lists({ server }: { server: Server }) {
   useTitle(t("players.title"), server.name);
   return (
     <>
-      <h1 className="sr-only">{t("players.title")}</h1>
+      <h1 className="sr-only" tabIndex={-1}>{t("players.title")}</h1>
       <div className="board board--even">
         {lists.map((List, i) => (
           <div key={i} className="column">

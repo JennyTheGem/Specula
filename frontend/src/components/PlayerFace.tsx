@@ -1,5 +1,5 @@
 import { faceOf } from "../faces";
-import Avatar from "./beyond/primitives/avatar";
+import Avatar, { type AvatarSize } from "./beyond/primitives/avatar";
 
 function DrawnFace({ name }: { name: string }) {
   const { colors, rows } = faceOf(name);
@@ -14,6 +14,6 @@ function DrawnFace({ name }: { name: string }) {
   );
 }
 
-export default function PlayerFace({ name, src }: { name: string; src?: string | null }) {
-  return <Avatar src={src ?? undefined} shape="rounded" size="sm" decorative placeholder={<DrawnFace name={name} />} />;
+export default function PlayerFace({ name, src, size = "sm" }: { name: string; src?: string | null; size?: AvatarSize }) {
+  return <Avatar className="playerFace" src={src ?? undefined} shape="rounded" size={size} decorative placeholder={<DrawnFace name={name} />} />;
 }
