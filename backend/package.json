@@ -1,6 +1,6 @@
 {
   "name": "@specula/backend",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
@@ -10,6 +10,7 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.10"
   },
