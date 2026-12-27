@@ -116,7 +116,7 @@ export default function Servers() {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
   const loaded = useStore((s) => s.loaded);
-  const lost = useStore((s) => s.lost);
+  const lost = useStore((s) => s.lost && !s.loaded);
   const connecting = useStore((s) => s.connecting);
   const loading = !loaded && !lost && servers.length === 0;
   const manage = useCan()("manage");

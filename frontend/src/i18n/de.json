@@ -77,6 +77,7 @@
     "makeOwnerTitle": "{{name}} zum Owner machen?",
     "makeOwnerHint": "{{name}} kann dann alle anderen Konten ändern oder entfernen, auch deins, aber niemand das von {{name}}. Du wirst Admin. Nur {{name}} kann dich wieder zum Owner machen.",
     "handedOver": "{{name}} ist jetzt Owner",
+    "removeFailed": "{{name}} wurde nicht entfernt",
     "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal."
   },
   "state": {
@@ -1212,6 +1213,7 @@
   "load": {
     "again": "Nochmal versuchen",
     "failed": "Specula ist nicht erreichbar",
+    "lost": "Gerade kommen keine Live-Daten. Was du siehst, kann veraltet sein.",
     "start": "Specula wird geladen",
     "failedHint": "Specula antwortet nicht. Schau nach, ob es läuft und ob du online bist."
   }

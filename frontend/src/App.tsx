@@ -30,12 +30,15 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
-import { checkSession, connect, useAccount, useCan, useStore } from "./store";
+import { checkSession, connect, reconnect, useAccount, useCan, useStore } from "./store";
 import { showTheme } from "./theme";
 import { useLive } from "./useLive";
 
 const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
 const Stage = import.meta.env.DEV ? DevStage : Fragment;
+
+/** How long it waits before it connects again by itself. */
+const AGAIN = 15_000;
 
 const readSession = () => api.session().then(checkSession);
 
@@ -46,7 +49,14 @@ function Pages() {
   const connects = useStore((s) => s.connects);
   const { failed, again, trying } = useLive(readSession, undefined, null);
 
+  const down = useStore((s) => s.lost && !s.connecting);
+
   useEffect(() => (account ? connect() : undefined), [account, connects]);
+  useEffect(() => {
+    if (!down || !account) return;
+    const timer = setTimeout(reconnect, AGAIN);
+    return () => clearTimeout(timer);
+  }, [down, account]);
 
   if (!status) return <Starting failed={failed} again={again} trying={trying} />;
   if (status !== "signedIn") {

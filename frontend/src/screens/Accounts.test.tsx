@@ -229,3 +229,24 @@ test("the own account page says Owner, and Admin once it is handed over", async 
   await act(() => api.handOver("a4", "long enough"));
   expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Admin");
 });
+
+test("the list can be loaded again, and the button of a removal runs until it is done", async () => {
+  as("owner");
+  const list = vi.spyOn(api, "accounts").mockRejectedValue(new Error("no"));
+  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/accounts"] })} useTransitions={false} />);
+  const again = await screen.findByRole("button", { name: "Try again" });
+  list.mockRestore();
+  fireEvent.click(again);
+  await screen.findByText("mira");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  let fail!: () => void;
+  const remove = vi.spyOn(api, "removeAccount").mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error("no")))));
+  const button = () => within(row("mira")).getByRole("button", { name: "Remove mira" });
+  fireEvent.click(button());
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove account" }));
+  await vi.waitFor(() => expect(button().getAttribute("aria-busy")).toBe("true"));
+  expect(remove).toHaveBeenCalledOnce();
+  await act(async () => fail());
+  await screen.findByText("mira was not removed");
+  expect(button().getAttribute("aria-busy")).not.toBe("true");
+});

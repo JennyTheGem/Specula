@@ -1,22 +1,23 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../../actions";
+import { run } from "../../actions";
 import { api, type DiscordBot } from "../../api";
 import { inviteUrl } from "../../api/discord";
+import { useRunning } from "../../store";
 import { askSure } from "../../sure";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
 import { trash } from "../beyond/icons/plain";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import BotPermissions from "./BotPermissions";
-import TokenForm from "./TokenForm";
+import TokenForm, { TOKEN } from "./TokenForm";
 
 /** The bot once it has a token: how it is, its token and its invite. */
 export default function BotDetails({ bot: { tokenSetAt, state, name, applicationId } }: { bot: DiscordBot }) {
   const { t, i18n } = useTranslation();
   const [replacing, setReplacing] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const removing = useRunning()(TOKEN)?.act === "remove";
   const replace = useRef<HTMLButtonElement>(null);
   const when = new Date(tokenSetAt).toLocaleString(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
 
@@ -30,9 +31,7 @@ export default function BotDetails({ bot: { tokenSetAt, state, name, application
   const remove = async () => {
     const question = { title: t("discord.removeTitle"), description: t("discord.removeHint"), confirmLabel: t("discord.remove"), destructive: true };
     if (!(await askSure(question))) return;
-    setRemoving(true);
-    await attempt(() => api.removeDiscordToken(), { done: t("discord.removed"), failed: t("discord.removeFailed"), question });
-    setRemoving(false);
+    await run(TOKEN, "remove", () => api.removeDiscordToken(), { done: t("discord.removed"), failed: t("discord.removeFailed"), question });
   };
 
   return (

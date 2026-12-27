@@ -1,11 +1,15 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { attempt } from "../../actions";
+import { run } from "../../actions";
 import { api } from "../../api";
 import { isBotToken } from "../../api/discord";
+import { useRunning } from "../../store";
 import Button from "../beyond/primitives/button";
 import TokenField from "./TokenField";
+
+/** What it is about, for useRunning: only one thing at a time happens to the token. */
+export const TOKEN = "discord/token";
 
 /** The bot's first token, or with onDone a new one in its place. */
 export default function TokenForm({ onDone }: { onDone?: () => void }) {
@@ -13,7 +17,7 @@ export default function TokenForm({ onDone }: { onDone?: () => void }) {
   const field = useRef<HTMLInputElement>(null);
   const [token, setToken] = useState("");
   const [checked, setChecked] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const busy = useRunning()(TOKEN) !== undefined;
 
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -21,13 +25,11 @@ export default function TokenForm({ onDone }: { onDone?: () => void }) {
     const wanted = token.trim();
     setChecked(!isBotToken(wanted));
     if (!isBotToken(wanted)) return field.current?.focus();
-    setBusy(true);
-    const saved = await attempt(() => api.setDiscordToken(wanted), {
+    const saved = await run(TOKEN, "save", () => api.setDiscordToken(wanted), {
       done: t("discord.saved"),
       failed: t("discord.saveFailed"),
       question: { title: t("discord.replaceTitle"), description: t("discord.replaceHint"), confirmLabel: t("discord.replace") },
     });
-    setBusy(false);
     if (saved) onDone?.();
   };
 

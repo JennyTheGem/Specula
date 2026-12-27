@@ -11,13 +11,14 @@ import AppShell from "../components/beyond/primitives/appShell";
 import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
+import Failed from "../components/Failed";
 import LanguagePicker from "../components/LanguagePicker";
 import BanDialog from "../components/BanDialog";
 import PasswordDialog from "../components/PasswordDialog";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
-import { signOut, useCan, useServer, useStore } from "../store";
+import { reconnect, signOut, useCan, useServer, useStore } from "../store";
 
 const NAV_SERVERS = 5;
 
@@ -32,6 +33,9 @@ export default function Shell() {
   const navigation = useNavigationType();
   const servers = useStore((s) => s.servers);
   const server = useServer(id);
+  // Before the first data the pages say it themselves.
+  const lost = useStore((s) => s.lost && s.loaded);
+  const connecting = useStore((s) => s.connecting);
   const manage = useCan()("manage");
   const base = `/servers/${server?.id}`;
   const inSettings = pathname.startsWith(`${base}/settings`);
@@ -175,6 +179,11 @@ export default function Shell() {
         </>
       }
     >
+      {lost && (
+        <Failed className="lostLine" again={reconnect} trying={connecting}>
+          {t("load.lost")}
+        </Failed>
+      )}
       <Outlet />
       <WhenDialog />
       <BanDialog />

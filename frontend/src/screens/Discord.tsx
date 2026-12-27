@@ -2,12 +2,12 @@ import { useId, useLayoutEffect, useRef, type RefObject, type SubmitEvent } from
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot, Server, ServerSettings } from "../api";
-import Alert from "../components/beyond/primitives/alert";
-import Skeleton from "../components/beyond/primitives/skeleton";
 import BotDetails from "../components/discord/BotDetails";
 import BotSetup from "../components/discord/BotSetup";
 import Guilds from "../components/discord/Guilds";
 import { useDiscord } from "../components/discord/useDiscord";
+import Failed from "../components/Failed";
+import Loading, { LoadingFields } from "../components/Loading";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import DiscordSection from "../components/settings/DiscordSection";
@@ -81,12 +81,33 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
   );
 }
 
+const LoadingParts = () => (
+  <Loading label={useTranslation().t("discord.loading")}>
+    <LoadingFields count={3} />
+    <LoadingFields count={3} />
+  </Loading>
+);
+
+/** Until the servers have arrived. */
+function LoadingPage() {
+  const { t } = useTranslation();
+  useTitle(t("discord.title"));
+  return (
+    <div className="settingsPage">
+      <header className="pageHead">
+        <h1>{t("discord.title")}</h1>
+      </header>
+      <LoadingParts />
+    </div>
+  );
+}
+
 function View({ server }: { server: Server }) {
   const { t } = useTranslation();
-  const { saved, setSaved, failed } = useSavedSettings(server.id);
-  const { bot, failed: botFailed } = useDiscord();
+  const { saved, setSaved, ...settings } = useSavedSettings(server.id);
+  const { bot, ...discord } = useDiscord();
   const loaded = useStore((s) => s.loaded);
-  const wrong = botFailed || (failed && !saved);
+  const wrong = [settings, discord].filter(({ failed }) => failed);
   useTitle(t("discord.title"), server.name);
 
   return (
@@ -94,15 +115,11 @@ function View({ server }: { server: Server }) {
       <header className="pageHead">
         <h1 tabIndex={-1}>{t("discord.title")}</h1>
       </header>
-      {wrong && (
-        <Alert className="loadingPage" tone="danger">
-          {t("login.failed")}
-        </Alert>
-      )}
+      {wrong.length > 0 && <Failed className="loadingPage" again={() => wrong.forEach(({ again }) => again())} trying={wrong.some(({ trying }) => trying)} />}
       {loaded && saved && bot !== undefined ? (
         <Parts server={server} bot={bot} saved={saved} onSaved={setSaved} />
       ) : (
-        !wrong && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("discord.loading")} />
+        !wrong.length && <LoadingParts />
       )}
     </div>
   );
@@ -110,5 +127,5 @@ function View({ server }: { server: Server }) {
 
 /** What the bot does for the open server, then the bot itself, one for the whole install. */
 export default function Discord() {
-  return <ServerPage>{(server) => <View key={server.id} server={server} />}</ServerPage>;
+  return <ServerPage loading={<LoadingPage />}>{(server) => <View key={server.id} server={server} />}</ServerPage>;
 }

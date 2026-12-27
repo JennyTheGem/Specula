@@ -2,22 +2,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useTranslation } from "react-i18next";
 
 import { useAccessText } from "../accessText";
-import { attemptInRow, holdFocus } from "../actions";
+import { holdFocus, run } from "../actions";
 import { api, type Account } from "../api";
 import AccountDialog from "../components/AccountDialog";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { crown, edit, trash } from "../components/beyond/icons/plain";
-import Alert from "../components/beyond/primitives/alert";
 import Avatar from "../components/beyond/primitives/avatar";
 import Badge from "../components/beyond/primitives/badge";
 import Button from "../components/beyond/primitives/button";
 import ContextMenu from "../components/beyond/primitives/contextMenu";
 import { confirm } from "../components/beyond/primitives/dialog";
 import ListRow from "../components/beyond/primitives/listRow";
-import Skeleton from "../components/beyond/primitives/skeleton";
 import { toast } from "../components/beyond/primitives/toast";
-import { useAccount, useStore } from "../store";
+import Failed from "../components/Failed";
+import Loading, { LoadingRows } from "../components/Loading";
+import { reconnect, useAccount, useRunning, useStore } from "../store";
 import { askPassword, askSure } from "../sure";
+
+const keyOf = (id: string) => `accounts/${id}`;
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void; onHandOver: () => void };
 
@@ -25,6 +27,7 @@ function AccountRow({ account: { id, name, admin, owner }, access, onEdit, onRem
   const { t } = useTranslation();
   const me = useAccount();
   const own = me?.id === id;
+  const removing = useRunning()(keyOf(id)) !== undefined;
   const canTake = Boolean(me?.owner && admin);
   const row = { title: name, description: access, leading: <Avatar name={name} shape="rounded" decorative /> };
   // Nobody can change or remove their own account here, or the owner's.
@@ -47,7 +50,7 @@ function AccountRow({ account: { id, name, admin, owner }, access, onEdit, onRem
           <>
             <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={edit} />} label={t("accounts.editName", { name })} onClick={onEdit} />
             {canTake && <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={crown} />} label={t("accounts.makeOwner", { name })} onClick={onHandOver} />}
-            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={trash} />} label={t("servers.removeName", { name })} onClick={(event) => onRemove(event.currentTarget)} />
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={trash} />} label={t("servers.removeName", { name })} status={removing ? "loading" : "idle"} onClick={(event) => onRemove(event.currentTarget)} />
           </>
         }
       />
@@ -59,8 +62,12 @@ export default function Accounts() {
   const { t } = useTranslation();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [trying, setTrying] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; account: Account | null }>({ open: false, account: null });
   const loaded = useStore((s) => s.loaded);
+  // The names of the servers do not come.
+  const lost = useStore((s) => s.lost && !s.loaded);
+  const connecting = useStore((s) => s.connecting);
   const ownerChanged = useStore((s) => s.ownerChanged);
   const accessText = useAccessText();
   const newest = useRef(0);
@@ -98,7 +105,7 @@ export default function Accounts() {
       destructive: true,
     };
     const sure = await (admin ? askSure(question) : confirm({ ...question, cancelLabel: t("power.cancel") }));
-    if (sure) await attemptInRow(from, () => api.removeAccount(id).finally(load), { done: t("accounts.removed", { name }), question });
+    if (sure) await run(keyOf(id), "remove", () => api.removeAccount(id).finally(load), { done: t("accounts.removed", { name }), failed: t("accounts.removeFailed", { name }), question }, from);
   };
 
   const handOver = async ({ id, name }: Account) => {
@@ -118,6 +125,13 @@ export default function Accounts() {
     if (given) requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
   };
 
+  const again = () => {
+    if (lost) reconnect();
+    if (!failed) return;
+    setTrying(true);
+    void load().finally(() => setTrying(false));
+  };
+
   const ready = loaded && accounts;
   return (
     <div>
@@ -127,8 +141,12 @@ export default function Accounts() {
           {t("accounts.add")}
         </Button>
       </div>
-      {failed && <Alert className="loadingPage" tone="danger">{t("login.failed")}</Alert>}
-      {!ready && !failed && <Skeleton className="loadingPage" role="status" aria-hidden={false} aria-label={t("accounts.loading")} />}
+      {(failed || lost) && <Failed className="loadingPage" again={again} trying={trying || (lost && connecting)} />}
+      {!ready && !failed && !lost && (
+        <Loading label={t("accounts.loading")}>
+          <LoadingRows className="" group="serverList" />
+        </Loading>
+      )}
       {ready && (
         <>
           <ListRow.Group className="serverList">

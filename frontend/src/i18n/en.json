@@ -77,6 +77,7 @@
     "makeOwnerTitle": "Make {{name}} the owner?",
     "makeOwnerHint": "{{name}} can then change or remove every account, yours too, and nobody can do that to theirs. You become an admin. Only {{name}} can make you the owner again.",
     "handedOver": "{{name}} is the owner now",
+    "removeFailed": "{{name}} was not removed",
     "handOverFailed": "{{name}} did not become the owner. Try again."
   },
   "state": {
@@ -1212,6 +1213,7 @@
   "load": {
     "again": "Try again",
     "failed": "Could not reach Specula",
+    "lost": "No live data right now. What you see can be old.",
     "start": "Loading Specula",
     "failedHint": "Specula did not answer. Check that it runs and that you are online."
   }

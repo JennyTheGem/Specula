@@ -473,6 +473,13 @@ dt {
   margin: var(--padding-xl);
 }
 
+/* Above the page, which keeps the rest of the height. */
+:root .lostLine {
+  flex: none;
+  inline-size: auto;
+  margin: var(--padding-md) var(--padding-xl);
+}
+
 /* Board: columns of panes. On a wide window only the panes scroll, never the page. */
 .board {
   display: grid;

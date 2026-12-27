@@ -1,0 +1,85 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import App from "./App";
+import { api, dev, type ServerEvent } from "./api";
+import i18n from "./i18n";
+import { useStore } from "./store";
+
+const LINE = "No live data right now. What you see can be old.";
+let sends: ((event: ServerEvent) => void)[];
+
+beforeEach(async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  for (const name of ["ResizeObserver", "IntersectionObserver"]) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
+  await i18n.changeLanguage("en");
+  dev!.reset();
+  useStore.setState({ session: null, servers: [], real: [], loaded: false, lost: false, connecting: false });
+  localStorage.setItem("specula-sample-session", "admin");
+  // The first connection is real, the ones after it answer when told.
+  sends = [];
+  const real = api.connect.bind(api);
+  vi.spyOn(api, "connect").mockImplementation((onEvent) => (sends.push(onEvent) === 1 ? real(onEvent) : () => {}));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function open(path: string) {
+  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+}
+const again = () => screen.getByRole("button", { name: "Try again" });
+
+test("one line says that no live data comes, on any page, and what was typed is still there after it connected again", async () => {
+  await open("/servers/survival/settings");
+  const name = await screen.findByLabelText<HTMLInputElement>("Name");
+  fireEvent.change(name, { target: { value: "Half typed" } });
+  act(() => sends[0]({ type: "lost" }));
+  screen.getByText(LINE);
+  fireEvent.click(again());
+  fireEvent.click(again());
+  expect(sends).toHaveLength(2);
+  expect(again().getAttribute("aria-busy")).toBe("true");
+  const { real: servers, logs } = useStore.getState();
+  const survival = servers.find(({ id }) => id === "survival")!;
+  // Only this one is left, and it has new data.
+  act(() => {
+    sends[1]({ type: "server", server: { ...survival, name: "Survival two" } });
+    sends[1]({ type: "log", serverId: "survival", lines: logs.survival.slice(0, 3) });
+  });
+  expect(useStore.getState().real).toBe(servers);
+  act(() => sends[1]({ type: "ready" }));
+  expect(screen.queryByText(LINE)).toBeNull();
+  expect(useStore.getState().servers.map((s) => s.name)).toEqual(["Survival two"]);
+  expect(useStore.getState().logs.survival).toHaveLength(3);
+  expect(screen.getByLabelText("Name")).toBe(name);
+  expect(name.value).toBe("Half typed");
+});
+
+test("it connects again by itself after a while, and keeps trying", async () => {
+  await open("/settings");
+  vi.useFakeTimers();
+  act(() => sends[0]({ type: "lost" }));
+  for (const count of [2, 3]) {
+    await act(() => vi.advanceTimersByTimeAsync(14_000));
+    expect(sends).toHaveLength(count - 1);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(sends).toHaveLength(count);
+    act(() => sends[count - 1]({ type: "lost" }));
+    expect(again().getAttribute("aria-busy")).not.toBe("true");
+  }
+});
+
+test("another account never sees what the last one had", async () => {
+  await open("/settings");
+  const { session } = useStore.getState();
+  act(() => useStore.setState({ session: { ...session, status: "signedIn", account: { id: "a9", name: "nils", admin: true, servers: {} } } as typeof session }));
+  expect(sends).toHaveLength(2);
+  expect(useStore.getState().servers).toEqual([]);
+  expect(useStore.getState().loaded).toBe(false);
+});

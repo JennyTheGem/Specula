@@ -100,10 +100,25 @@ const shown = (real: Server[], waiting: Change[]) => ({ real, ...lay(real, waiti
 export const layOver = (change: Change) => useStore.setState((s) => shown(s.real, [...s.waiting, change]));
 export const takeOff = (id: number) => useStore.setState((s) => (s.waiting.some((change) => change.id === id) ? shown(s.real, s.waiting.filter((change) => change.id !== id)) : s));
 
-/** Live data while signed in. Starts clean, so a reconnect never doubles the log. */
+/** Whose data is there. */
+let fedFor: string | undefined;
+
+/** Live data while signed in. Starts clean, so a reconnect never doubles the log. What the same account had stays until the new data is complete: an open form keeps what was typed. */
 export function connect() {
-  useStore.setState(EMPTY);
-  return api.connect(applyEvent);
+  const account = accountId();
+  let early: ServerEvent[] | null = useStore.getState().loaded && fedFor === account ? [] : null;
+  fedFor = account;
+  if (!early) useStore.setState(EMPTY);
+  return api.connect((event) => {
+    if (!early || event.type === "lost" || event.type === "ended") return applyEvent(event);
+    early.push(event);
+    if (event.type !== "ready") return;
+    const all = early;
+    early = null;
+    // What changed meanwhile was not told.
+    useStore.setState((s) => ({ ...EMPTY, loaded: true, settingsChanged: s.settingsChanged + 1, sessionsChanged: s.sessionsChanged + 1, activityChanged: s.activityChanged + 1, discordChanged: s.discordChanged + 1 }));
+    all.forEach(applyEvent);
+  });
 }
 
 const withOwner = (session: Session | null, id: string): Session | null => {
