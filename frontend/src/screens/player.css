@@ -46,6 +46,11 @@
   padding: 0 var(--padding-lg) var(--padding-lg);
 }
 
+/* A join note can be one endless word. */
+.playerPart > .ownText {
+  overflow-wrap: anywhere;
+}
+
 .playerFacts {
   padding: 0 var(--padding-lg) var(--padding-sm);
   font-variant-numeric: tabular-nums;
