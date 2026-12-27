@@ -82,7 +82,7 @@ The app speaks English and German.
 | Part | State |
 | --- | --- |
 | Web app | Works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status and map pages, your account with its open sessions, settings |
-| Backend | Starts, answers a health check and has its database. It does not control servers yet |
+| Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. The web app does not use it yet, and it does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |
 
