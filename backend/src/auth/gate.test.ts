@@ -18,6 +18,8 @@ const LINES: Record<string, string> = {
   "GET /api/sessions": "signedOut in in in in - signedOut",
   "DELETE /api/sessions": "signedOut in in in in - signedOut",
   "DELETE /api/sessions/:id": "signedOut unknown unknown unknown unknown - signedOut",
+  "GET /api/accounts": "signedOut forbidden forbidden in in - signedOut",
+  "POST /api/accounts": "signedOut forbidden forbidden in in - signedOut",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",

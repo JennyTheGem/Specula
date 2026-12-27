@@ -9,7 +9,7 @@ import { samePassword } from "./passwords.ts";
 import type { Changing } from "./sessions.ts";
 
 /** Longer than any real one, also with letters typed as two characters. */
-const TYPED = { type: "string", maxLength: 1000 };
+export const TYPED = { type: "string", maxLength: 1000 };
 const bodyOf = (...names: string[]) => ({ body: { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, TYPED])) } });
 
 type Stored = { id: string; name: string; hash: string };

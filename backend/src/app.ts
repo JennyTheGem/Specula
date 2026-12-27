@@ -1,5 +1,5 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
-import { ownSessions } from "./accounts.ts";
+import { accounts, ownSessions } from "./accounts.ts";
 import { activity } from "./activity.ts";
 import { gate } from "./auth/gate.ts";
 import { signIn } from "./auth/signIn.ts";
@@ -26,6 +26,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   });
   signIn(app, parts);
   ownSessions(app, parts);
+  accounts(app, parts);
   activity(app, parts);
   pages(app, parts);
 

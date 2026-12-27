@@ -1,17 +1,31 @@
 import { expect, test } from "vitest";
+import type { Account } from "../../shared/contract.ts";
 import type { ActivityLog } from "./activity.ts";
-import { browser, filledApp } from "./testAccounts.ts";
+import { createPasswords, type Passwords } from "./auth/passwords.ts";
+import { browser, filledApp, PASSWORD } from "./testAccounts.ts";
 
 const MINUTE = 60_000;
 
 type Page = ReturnType<typeof browser>;
 
-/** The filled app with a clock to move, what the log got, and what happens once the gate let a call in. */
-async function filled(given: Parameters<typeof filledApp>[0] = {}) {
+/** The filled app with a clock to move, what the log got, and what happens once the gate let a call in and while scrypt runs. */
+async function filled() {
   const time = { now: Date.UTC(2026, 11, 27) };
   const lines: Parameters<ActivityLog["add"]>[] = [];
-  const all = await filledApp({ clock: () => time.now, log: { add: (...line) => void lines.push(line) }, ...given });
-  const late = { act: () => {} };
+  const late = { act: () => {}, hash: () => {}, hashed: 0 };
+  const real = createPasswords({ N: 16, r: 1, p: 1 });
+  const passwords: Passwords = {
+    ...real,
+    async hash(...given) {
+      const hash = await real.hash(...given);
+      // Long enough that calls of the same moment overlap.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      late.hashed++;
+      late.hash();
+      return hash;
+    },
+  };
+  const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) } });
   all.app.addHook("preHandler", async () => late.act());
   /** A page where someone is signed in. Their sign in is not in lines. */
   const as = async (name: string) => {
@@ -92,4 +106,100 @@ test("a session that ends while its call is on the way changes nothing", async (
     late.act = () => {};
     expect([parts.sessions.list(ids.mira).some(({ id }) => id === other.id), lines]).toEqual([true, []]);
   }
+});
+
+const NEXT = "another-fine-horse";
+const people = async (page: Page) => (await page.send("GET", "/api/accounts")).json() as Account[];
+const one = async (page: Page, name: string) => (await people(page)).find((account) => account.name === name);
+const add = (page: Page, values: object = {}) => page.call("POST", "/api/accounts", { name: "nils", password: NEXT, admin: false, servers: {}, ...values });
+
+test("an admin sees every account with its rights, without a hash", async () => {
+  const { as, ids } = await filled();
+  const answer = await (await as("adam")).send("GET", "/api/accounts");
+  expect(answer.json()).toEqual([
+    { id: ids.olivia, name: "olivia", admin: true, owner: true, ownPassword: false, servers: {} },
+    { id: ids.adam, name: "adam", admin: true, ownPassword: false, servers: {} },
+    { id: ids.mira, name: "mira", admin: false, ownPassword: false, servers: { survival: "moderator" } },
+    { id: ids.jonas, name: "jonas", admin: false, ownPassword: false, servers: { survival: "helper" } },
+  ]);
+});
+
+test("a new account can sign in and has the roles on servers that are there", async () => {
+  const { as, open, parts, ids, lines } = await filled();
+  const page = await as("adam");
+  expect(await add(page, { servers: { creative: "helper", old: "moderator", invented: "helper", constructor: "helper" } })).toEqual([204, ""]);
+  expect(await one(page, "nils")).toEqual({ id: expect.stringMatching(/^[\da-f-]{36}$/), name: "nils", admin: false, ownPassword: false, servers: { creative: "helper" } });
+  expect(parts.db.prepare("SELECT server FROM roles WHERE account NOT IN (?, ?)").pluck().all(ids.mira, ids.jonas)).toEqual(["creative"]);
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.adam, name: "adam" }), { kind: "accountAdded", account: "nils" }]]);
+  expect((await open().signIn("nils", NEXT)).json().account).toMatchObject({ name: "nils", servers: { creative: "helper" } });
+  expect(await add(page, { name: "Second.admin", admin: true })).toEqual([204, ""]);
+  expect(await one(page, "Second.admin")).toMatchObject({ admin: true });
+});
+
+test("a new account that may not be is refused before any work, the reasons in their order", async () => {
+  const { as, time, late, lines } = await filled();
+  const page = await as("adam");
+  const before = await people(page);
+  time.now += 11 * MINUTE;
+  late.hashed = 0;
+  const refused: [object, number, string][] = [
+    [{ name: "ab", admin: true }, 400, "invalid"],
+    [{ name: "mir\u0430" }, 400, "invalid"],
+    [{ name: "<b>nils</b>" }, 400, "invalid"],
+    [{ name: "x'; DROP TABLE accounts; --" }, 400, "invalid"],
+    [{ name: "" }, 400, "invalid"],
+    [{ password: "123456789" }, 400, "invalid"],
+    [{ password: "x".repeat(201) }, 400, "invalid"],
+    [{ password: "nils12345678", admin: true }, 400, "tooCommon"],
+    ...["minecraft123", "Password123!", "1234567890"].map((password): [object, number, string] => [{ password }, 400, "tooCommon"]),
+    [{ name: "MIRA", admin: true }, 409, "taken"],
+    // Last, so that the page asks for the password only when that would help.
+    [{ admin: true }, 403, "confirm"],
+    [{ owner: true }, 400, "invalid"],
+    [{ id: "x" }, 400, "invalid"],
+    [{ role: "owner" }, 400, "invalid"],
+    [{ admin: "true" }, 400, "invalid"],
+    [{ admin: 1 }, 400, "invalid"],
+    [{ admin: undefined }, 400, "invalid"],
+    [{ servers: undefined }, 400, "invalid"],
+    [{ servers: ["survival"] }, 400, "invalid"],
+    [{ servers: { survival: "admin" } }, 400, "invalid"],
+    [{ servers: { survival: null } }, 400, "invalid"],
+  ];
+  for (const [values, status, error] of refused) expect([values, ...(await add(page, values))]).toEqual([values, status, { error }]);
+  expect([late.hashed, lines, await people(page)]).toEqual([0, [], before]);
+  expect(await add(page)).toEqual([204, ""]);
+});
+
+test("the same new name twice at once is one account", async () => {
+  const { as, late, lines } = await filled();
+  const [page, other] = [await as("adam"), await as("olivia")];
+  late.hashed = 0;
+  const answers = await Promise.all([add(page, { name: "nils" }), add(other, { name: "NILS" }), add(page, { name: "Nils" })]);
+  expect(answers.map(([code]) => code).sort()).toEqual([204, 409, 409]);
+  expect([late.hashed, lines.length]).toEqual([3, 1]);
+  expect((await people(page)).filter(({ name }) => name.toLowerCase() === "nils")).toHaveLength(1);
+});
+
+test("what happens to the admin while scrypt runs counts for a new account", async () => {
+  const { as, parts, ids, late, time, lines } = await filled();
+  const sql = (text: string) => () => void parts.db.prepare(text).run(ids.adam);
+  const during: [() => void, object, number, string][] = [
+    [sql("UPDATE accounts SET admin = 0 WHERE id = ?"), {}, 403, "forbidden"],
+    [sql("DELETE FROM sessions WHERE account = ?"), {}, 401, "signedOut"],
+    [() => (time.now += 11 * MINUTE), { admin: true }, 403, "confirm"],
+    [sql("DELETE FROM accounts WHERE id = ?"), {}, 401, "signedOut"],
+  ];
+  for (const when of ["hash", "act"] as const) {
+    for (const [happens, values, status, error] of during) {
+      if (!parts.db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(ids.adam)) parts.db.prepare("INSERT INTO accounts VALUES (?, 'adam', ?, 1, 0, 0)").run(ids.adam, await parts.passwords.hash(PASSWORD, "known"));
+      sql("UPDATE accounts SET admin = 1 WHERE id = ?")();
+      const page = await as("adam");
+      late[when] = happens;
+      const answer = await add(page, values);
+      late[when] = () => {};
+      expect([when, ...answer]).toEqual([when, status, { error }]);
+    }
+  }
+  expect([lines, parts.db.prepare("SELECT 1 FROM accounts WHERE name = 'nils'").get()]).toEqual([[], undefined]);
 });
