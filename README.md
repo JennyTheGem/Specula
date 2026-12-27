@@ -28,6 +28,12 @@ The page can look like your server: your own picture, GIF or video behind it, th
 
 ![Left: the form a player fills in. Right: the same request waiting in the dashboard](docs/images/join.webp)
 
+## A page for every player
+
+Click a name anywhere to see when that person first joined, how long they played on each of the last 14 days, and their deaths, mobs, blocks and distance. Kicks and bans are listed with their reason and who did it. You can kick, ban or whitelist them from the same page.
+
+![The page of a player: actions and Discord name on the left, playtime per day and stats on the right](docs/images/player.webp)
+
 ## Pages for everyone
 
 An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It can have its own background and texts too. The map also has a page of its own, for the people with access to the server or for everyone. Both are private until you make them public.
@@ -35,6 +41,8 @@ An admin can give a server a status page that needs no sign-in: whether it is on
 ## Who may do what
 
 An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
+
+Everyone can see where their own account is signed in and sign out any of those devices. Changing the password signs out all the others.
 
 | Role | Can do |
 | --- | --- |
@@ -60,7 +68,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players, accounts with roles, server settings, an activity log, whitelist link, public status and map pages, your account with its open sessions, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, an activity log, whitelist link, public status and map pages, your account with its open sessions, settings |
 | Backend | Starts, answers a health check and has its database. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |
