@@ -436,6 +436,7 @@
       "body": "Sessions are stored on the server, so each can be ended at once, short idle limit, HttpOnly, Secure and SameSite cookies. A page shows where you are signed in, with sign out everywhere. Changing the password ends all others. A signed JWT alone cannot be taken back.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-27T04:27:14.127Z",
       "size": "M",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -550,8 +551,7 @@
       "title": "Player page with stats",
       "body": "click a player anywhere (playing now, whitelist, banned, requests) and see their info. Face, Minecraft and Discord name with copy, online or last seen, first seen, total playtime, playtime per day for the last weeks, number of visits, deaths, mobs and blocks, on the whitelist since and who accepted them, bans and kicks with reason. Actions there by role: kick, ban, whitelist. Own address: /servers/:id/players/:name.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T03:44:46.591Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
@@ -562,7 +562,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Own page per player: playtime chart, stats, history, actions by role"
     },
     {
       "id": "decorative-icons-are-no-tab-stops-the-whitelist",
@@ -598,6 +599,17 @@
           "Every page in both modes, contrast measured, no flash on reload."
         ]
       },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "optional-reason-when-banning-a-player",
+      "section": 1,
+      "title": "Optional reason when banning a player",
+      "body": "Kicking asks for an optional reason, banning does not, so new bans show \"No reason given\" on the player page. Same field in the ban question, everywhere a ban starts.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
