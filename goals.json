@@ -72,12 +72,12 @@
     {
       "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
       "section": 1,
-      "title": "Auth (JWT cookie, bcrypt, per-server roles: admin/mod/viewer ACL)",
-      "body": "Auth (JWT cookie, bcrypt, per-server roles: admin/mod/viewer ACL), admin-created accounts only, no public self-registration; password recovery via CLI script, no email flow",
+      "title": "Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server",
+      "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Passwords hashed. Admin flag on the account, moderator and helper per server, checked on every call. Accounts created by admins only, no public self-registration; password recovery via CLI script, no email flow.",
       "phase": "next",
       "status": "planned",
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2026-12-27"
     },
     {
       "id": "server-start-stop-restart-with-live-console-rcon",
@@ -294,6 +294,7 @@
       "body": "Starting a server while its backup runs waits, but the switch shows nothing until the copy is done. Needs a backing up state in the api contract.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-27T01:07:33.219Z",
       "size": "S",
       "pointers": {
         "files": [
@@ -310,6 +311,7 @@
       "body": "An admin sets it per server on a new server settings page with a live preview. Background: upload an image, GIF or video (png, jpg, webp, avif, gif, mp4, webm, no svg because it can carry scripts), or none for the normal light. Form centred or at the side. Video plays muted and looped, stands still with reduced motion. The form keeps its dark glass, so text stays readable over any picture. Texts: heading, intro, the question above the note (and whether to ask it at all), button, and the message after sending, each for German and English. An empty one uses the built-in text. {server} and {name} are filled in. Plain text with line breaks and a length limit, never HTML. The hint for the Minecraft name, errors, countdown and expired page stay built in. Frontend first on sample data. Backend later: check type by content, size limit, serve from its own folder with fixed content types.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T01:07:31.999Z",
       "size": "M",
       "pointers": {
         "files": [
@@ -326,6 +328,7 @@
       "body": "A page anyone can open without signing in, /status/<server>, off until an admin turns it on for that server. Shows online or not, player count, who is playing with faces, uptime, address, version, map, and a button how to join. Each part has its own switch per server, player names start off. Same background and form position choice as the whitelist page. The backend sends only the parts that are on, never the rest hidden in the answer. A server that is off gets the same answer as one that does not exist. Cached a few seconds and rate limited. Uptime needs a history of state changes: show since when it runs now first, percent over 30 days once the backend records it.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T01:07:32.412Z",
       "size": "M",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -337,6 +340,7 @@
       "body": "The map fills the window at /map/<server>. Signed-in people who can see the server open it from the nav and the map pane. An admin can make it public per server, off at the start and separate from the status page's switch. With both public, the status page links to it. Private or unknown servers give the same answer. Player markers on the map have their own switch, off at the start, because they show where people are. Backend later: the BlueMap proxy checks this switch on every request, tiles and live player data included.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T01:07:32.810Z",
       "size": "S",
       "related": [
         "specula:public-status-page-per-server"
@@ -351,6 +355,7 @@
       "body": "One settings page per server, /servers/<id>/settings, admin only, in the nav under the server and in its right-click menu. Sections: General (name, accent colour, address shown to players, type, Minecraft version, memory and CPU cap, restart after a crash). Game (max players, difficulty, game mode, PvP, message in the server list, view distance, spawn protection, whitelist on or off, hardcore only shown, not changed). Backups (automatic on or off, time, how many to keep). Pages (whitelist page, status page, map page, see their goals). Danger (remove the server). Changes are saved together with one Save bar, leaving with unsaved ones asks. Whatever needs a restart says so and offers to restart, asking first when people play. A version change warns that a world cannot go back and offers a backup first. Frontend first on sample data. Backend later: only an allowlist of server.properties keys and template fields, each validated. Accent colour per server: same picker and presets as the personal one, or none. While that server is open its colour replaces the personal accent and tints the background light, its tile in the nav and lists has it too, and so do its public pages (whitelist, status, map). Without one the personal accent stays, public pages use the green. Text contrast has to hold for every colour.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T01:05:39.179Z",
       "size": "L",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -362,11 +367,125 @@
       "body": "When players are online, Restart, Stop and Back up now ask: right away or in 1, 5, 10, 15 or 30 minutes, with an own message for the chat. Standard countdown, asked for by the owner: 30 min, 15 min, 1 min, 10 seconds, then 3, 2, 1. Steps longer than the chosen wait are left out, and the chosen wait itself is always announced. The steps can be changed per server in the settings. The dashboard shows the countdown with a Cancel button, and cancelling is announced too. Nobody online: it just runs. If the last player leaves during the countdown it still waits, so nobody who comes back is surprised. Texts per server in the settings, one language per server since players read it, with {action} and {time} filled in, the last three are only the number. One countdown per server at a time. Admins only. Backend later: messages go over RCON say or tellraw as plain text, never as a command, line breaks removed.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T01:07:31.423Z",
       "size": "M",
       "related": [
         "specula:scheduled-backups-restarts",
         "specula:server-settings-page"
       ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "optional-two-factor-sign-in",
+      "section": 1,
+      "title": "Two-factor sign in, optional or required by an admin",
+      "body": "Asked for by the owner on 2026-12-27, for later. Each account can turn it on for itself with an authenticator app (TOTP): scan a QR code, confirm with one code, get one-time recovery codes. Sign in then asks for the code after the password. Off by default. Turning it off needs the password and a code. An admin can reset it for someone who lost their phone, and the password reset script on the server can reset it for the last admin. Backend: secret encrypted at rest like the RCON passwords, recovery codes stored hashed, each code works once, attempts limited. The QR code is drawn in Specula, nothing is sent to another service. Admins can require it: for single accounts on the accounts page, or for everyone. Whoever has to and has not set it up yet is led through the setup right after the password and gets nowhere else before it is done, checked by the backend on every call, not only by the pages. A required one cannot be turned off by that person. The accounts page shows who has it on. Requiring it for everyone includes the admin who turns it on, so they set up their own first.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "related": [
+        "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "setup-code-from-the-server-s-log",
+      "section": 1,
+      "title": "Setup code from the server's log",
+      "body": "The setup wizard is open to whoever reaches it first, and before a proxy is set up that is plain HTTP on the public IP. The backend prints a random one-time code at first boot, the wizard asks for it before anything else, attempts are limited. Without it a stranger could create the first admin.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "no-passwords-over-plain-http",
+      "section": 1,
+      "title": "No passwords over plain HTTP",
+      "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "protection-against-password-guessing",
+      "section": 1,
+      "title": "Protection against password guessing",
+      "body": "Sign in gets slower after wrong tries, per account and per address, without locking a real person out for good. Unknown name and wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula, nothing is sent out.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "see-your-open-sessions-and-end-them",
+      "section": 1,
+      "title": "See your open sessions and end them",
+      "body": "Sessions are stored on the server, so each can be ended at once, short idle limit, HttpOnly, Secure and SameSite cookies. A page shows where you are signed in, with sign out everywhere. Changing the password ends all others. A signed JWT alone cannot be taken back.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "activity-log",
+      "section": 1,
+      "title": "Activity log",
+      "body": "Who did what and when: sign ins, failed ones, role changes, bans, commands, start and stop, backups, settings. Admins read it, nobody can edit or delete it in the app, kept for a set time. No passwords or tokens in it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "password-again-before-dangerous-actions",
+      "section": 1,
+      "title": "Password again before dangerous actions",
+      "body": "Removing a server, making someone an admin, changing the Discord token, downloading or deleting backups and turning off two-factor ask for the password or a code again if the last one is older than about 10 minutes. A session left open or stolen then does less damage.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "browser-protection-for-every-page",
+      "section": 1,
+      "title": "Browser protection for every page",
+      "body": "Strict Content-Security-Policy, no framing except the own map, no-sniff, CSRF check on every change, WebSocket and live streams only from the own address. Uploaded pictures and the map are served so that they can never run code as Specula. A test checks the headers.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "locked-down-containers",
+      "section": 1,
+      "title": "Locked down containers",
+      "body": "Specula, bot and Minecraft servers run without root, without extra rights and with a read-only system where possible. Each Minecraft server has its own network, so a bad mod reaches neither the dashboard, nor another server, nor RCON of others. RCON and the Docker proxy never get a public port.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "security-check-before-the-first-release",
+      "section": 1,
+      "title": "Security check before the first release",
+      "body": "A full security review of the backend, automatic checks for known holes in packages, a SECURITY.md with how to report one, and an update notice in the app that can be turned off.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
       "created": "2026-12-27",
       "updated": "2026-12-27"
     },
