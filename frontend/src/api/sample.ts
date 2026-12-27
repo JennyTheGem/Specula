@@ -3,7 +3,7 @@ import { can, isPassword, isUserName, type Right } from "../access";
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
-import { isPlayerName, MAX_REASON } from "../playerName";
+import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
@@ -397,6 +397,10 @@ export function createSample(changed = () => {}) {
   const tellAccount = (account: string, event: ServerEvent) => {
     for (const stream of streams) if (stream.account === account) tell(stream, event);
   };
+  /** The session of this browser is over, and its live data with it. */
+  const closeStreams = (account?: string) => {
+    for (const stream of streams) if (stream.account === account) streams.delete(stream);
+  };
   const endSessions = (account: string) => {
     sessions.endOthers(account);
     for (const stream of streams) {
@@ -416,6 +420,10 @@ export function createSample(changed = () => {}) {
   /** Names end up in commands, files and the log. As a name, @a would be everyone. */
   const realName = (name: unknown) => {
     if (!isPlayerName(name)) throw new Error("Not a player name");
+  };
+  /** Someone to kick or ban: also a name the server gave, as long as it is safe in a command. */
+  const realTarget = (id: string, name: string) => {
+    if (!isServerName(name) || players.info(get(id), name, true)?.name !== name) realName(name);
   };
   const realAccount = (name: string, password: string) => {
     if (!isUserName(name)) throw new Error("Not an account name");
@@ -743,6 +751,10 @@ export function createSample(changed = () => {}) {
         if (before !== null) activity.add(named(name) ?? "unknown", { kind: "signInFailed" });
         return null;
       }
+      // It replaces the session of whoever was signed in here, maybe still open in another tab.
+      const replaced = signedIn()?.id;
+      if (replaced) tellAccount(replaced, { type: "ended" });
+      closeStreams(replaced);
       saveSession(account.name);
       activity.add(account, { kind: "signIn" });
       return enter(account);
@@ -761,7 +773,7 @@ export function createSample(changed = () => {}) {
       if (savedName() === null) return;
       const account = signedIn();
       saveSession("");
-      for (const stream of streams) if (stream.account === account?.id) streams.delete(stream);
+      closeStreams(account?.id);
       if (account) activity.add(account, { kind: "signOut" });
     },
     sessions: async () => sessions.of(own(), signedInAt()),
@@ -1094,6 +1106,7 @@ export function createSample(changed = () => {}) {
       const { state, online } = get(id);
       const player = online.find((p) => same(name)(p.name))?.name;
       if (state !== "online" || player === undefined) throw new Error(`${name} is not online`);
+      realTarget(id, player);
       // No line breaks or control characters fit in a command.
       const why = plain(reason, MAX_REASON);
       players.mark(id, player, "kick", by.name, why);
@@ -1102,7 +1115,7 @@ export function createSample(changed = () => {}) {
     },
     async ban(id, player, reason, lasts = null) {
       const by = need("players", id);
-      realName(player);
+      realTarget(id, player);
       if (!isBanTime(lasts)) throw new Error("Not a length for a ban");
       const why = plain(reason, MAX_REASON);
       const is = (ban: Ban) => same(player)(ban.player);
@@ -1235,6 +1248,7 @@ export function createSample(changed = () => {}) {
       const account = own();
       saveSession("");
       tellAccount(account, { type: "ended" });
+      closeStreams(account);
     },
     /** As if the owner handed over to another admin on another device. */
     moveOwner() {

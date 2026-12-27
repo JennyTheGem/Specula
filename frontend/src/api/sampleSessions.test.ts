@@ -107,6 +107,32 @@ test("a new sign in is told to that account alone, and so is the end of a sessio
   expect(await api.session()).toEqual({ status: "signedOut" });
 });
 
+test("live data ends with its session: another sign in, or an end from elsewhere", async () => {
+  const { api, hands, settle } = setup();
+  const old = vi.fn();
+  const hear = () => {
+    let heard = 0;
+    api.connect(() => heard++);
+    return () => {
+      const before = heard;
+      hands.log("survival", { level: "info", message: "Hello", time: "", source: "test" });
+      return heard - before;
+    };
+  };
+  const first = hear();
+  expect(first()).toBe(1);
+  api.connect(({ type }) => old(type));
+  await settle(api.signIn("mira", "right password"));
+  expect(old).toHaveBeenLastCalledWith("ended");
+  expect(first()).toBe(0);
+  await settle(api.signIn("admin", "right password"));
+  const second = hear();
+  expect(second()).toBe(1);
+  hands.endSession();
+  as("admin");
+  expect(second()).toBe(0);
+});
+
 test("a changed or removed account loses all its sessions", async () => {
   const { api, hands, listen, settle, ids } = setup();
   as("mira");

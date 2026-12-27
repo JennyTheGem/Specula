@@ -70,6 +70,7 @@
     "makeAdminHint": "Admins can do everything on every server and manage the accounts.",
     "takeAdmin": "Take the admin role from {{name}}?",
     "takeAdminHint": "They are signed out and keep only the roles you picked.",
+    "passwordToo": "They also get the new password.",
     "adminPassword": "Change {{name}}'s password?",
     "handOver": "Hand over ownership",
     "handOverConfirm": "Hand over",

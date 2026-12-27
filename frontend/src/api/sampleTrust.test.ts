@@ -27,6 +27,27 @@ test("only a real player name gets banned, on the whitelist or into a request", 
   expect(await api.requestJoin("demo", "Wandervogel", "")).toBe("sent");
 });
 
+test("a Bedrock player can be banned by the name the server gave, a name that is a command never", async () => {
+  const { api, hands } = createSample();
+  const { servers } = hands;
+  hands.change("survival", { online: [{ name: ".Steve", joinedAt: 0 }] });
+  await api.ban("survival", ".Steve", "");
+  const { banned, online } = servers()[0];
+  expect([banned[0].player, online]).toEqual([".Steve", []]);
+  await expect(api.ban("survival", ".Alex", "")).rejects.toThrow("Not a player name");
+  // Someone who left while the reason was typed.
+  hands.change("survival", { online: [{ name: ".Alex", joinedAt: 0 }] });
+  hands.leave("survival", ".Alex", "gone");
+  await api.ban("survival", ".Alex", "");
+  expect(servers()[0].banned[0].player).toBe(".Alex");
+  // An offline server lets such names in.
+  for (const name of ["@a", "@e[type=!cow]", "Alex griefed", "..", "a\nb", ""]) {
+    hands.change("survival", { online: [{ name, joinedAt: 0 }] });
+    await expect(api.ban("survival", name, "")).rejects.toThrow("Not a player name");
+    await expect(api.kick("survival", name, "")).rejects.toThrow("Not a player name");
+  }
+});
+
 test("a bot token is text", () => {
   expect(isBotToken("a.b.c")).toBe(true);
   for (const fake of [["a.b.c"], null, 5, {}, `a.b.${"c".repeat(200)}`]) expect(isBotToken(fake)).toBe(false);

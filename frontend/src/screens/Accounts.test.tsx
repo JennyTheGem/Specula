@@ -191,8 +191,10 @@ test("taking the role from an admin or removing one asks for the password, for o
 
   fireEvent.click(screen.getByRole("button", { name: "Edit admin" }));
   fireEvent.click(await screen.findByRole("switch", { name: "Admin" }));
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another long one" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const take = await screen.findByRole("alertdialog", { name: "Take the admin role from admin?" });
+  within(take).getByText(/also get the new password/);
   expect(roles()).toContain("admin: Admin");
   await type(take, "Save");
   await vi.waitFor(() => expect(roles()).not.toContain("admin: Admin"));
@@ -208,6 +210,20 @@ test("taking the role from an admin or removing one asks for the password, for o
   expect(removed).not.toHaveBeenCalled();
   await type(gone, "Remove account");
   await vi.waitFor(() => expect(row("admin")).toBeUndefined());
+});
+
+test("a wrong field gets the focus, the first one first", async () => {
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+  const dialog = await screen.findByRole("dialog");
+  const add = within(dialog).getByRole("button", { name: "Add account" });
+  add.focus();
+  fireEvent.click(add);
+  expect(document.activeElement).toBe(within(dialog).getByLabelText("User name"));
+  fireEvent.change(within(dialog).getByLabelText("User name"), { target: { value: "wanda" } });
+  add.focus();
+  fireEvent.click(add);
+  expect(document.activeElement).toBe(within(dialog).getByLabelText("Password"));
 });
 
 test("the question says what happens, also when someone became an admin after the page loaded", async () => {

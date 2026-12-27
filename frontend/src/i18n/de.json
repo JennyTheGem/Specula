@@ -70,6 +70,7 @@
     "makeAdminHint": "Admins dürfen alles auf jedem Server und verwalten die Konten.",
     "takeAdmin": "{{name}} die Admin-Rolle nehmen?",
     "takeAdminHint": "Das Konto wird abgemeldet und behält nur die Rollen, die du ausgewählt hast.",
+    "passwordToo": "Es bekommt auch das neue Passwort.",
     "adminPassword": "Passwort von {{name}} ändern?",
     "handOver": "Owner-Rolle übergeben",
     "handOverConfirm": "Übergeben",

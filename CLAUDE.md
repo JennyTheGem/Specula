@@ -159,6 +159,8 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
   - Helper: accept or decline join requests, nothing else.
   - A server without a role does not exist for that account: it gets the same answer as an unknown one.
   - The backend checks the right on every call and filters every live event: only servers the account can see, no log lines or backups without admin, no whitelist or bans for helpers. The UI only hides.
+  - A live stream belongs to one session and ends with it: on a sign out, when the session is ended elsewhere, and when another sign in replaces it. One that is still open in another tab hears `ended`.
+  - A name only goes into a command when it fits `isServerName` (`playerName.ts`), also one the server gave: on an offline server someone can be called `@a`.
   - A role change or removal ends that account's open live streams and sessions at once. A hand over does not, both can still do everything.
   - Nobody can remove their own account or change its role, or touch the owner's, so the owner always remains.
 - Discord (decided 2026-12-27): one bot, so one token, for the whole install. Each MC server is tied to one guild or none, several can share one. The bot routes `/whitelist` by the guild it was typed in.

@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName, roleOn } from "../access";
@@ -38,13 +39,14 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     return accounts.some((a) => a.name.toLowerCase() === wanted.toLowerCase()) ? t("accounts.nameTaken") : undefined;
   };
 
-  const save = async (event: SubmitEvent) => {
+  const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const wanted = account?.name ?? name.trim();
     const found = { name: nameError(wanted), password: isPassword(password) || (account && !password) ? undefined : t("setup.passwordError") };
-    setErrors(found);
-    if (found.name || found.password) return;
+    flushSync(() => setErrors(found));
+    // It can be out of sight, far above the button.
+    if (found.name || found.password) return event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
     onBusy(true);
     const work = () => (account ? api.changeAccount(account.id, { password: password || undefined, admin, servers: roles }) : api.addAccount({ name: wanted, password, admin, servers: roles }));
     const saved = await attempt(() => work().finally(onChanged), {
@@ -52,7 +54,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       failed: t(account ? "accounts.changeFailed" : "accounts.addFailed"),
       question: {
         title: t(!admin ? "accounts.takeAdmin" : account?.admin && password ? "accounts.adminPassword" : "accounts.makeAdmin", { name: wanted }),
-        description: t(admin ? "accounts.makeAdminHint" : "accounts.takeAdminHint"),
+        description: [t(admin ? "accounts.makeAdminHint" : "accounts.takeAdminHint"), account && password && admin !== account.admin && t("accounts.passwordToo")].filter(Boolean).join(" "),
         confirmLabel: t(account ? "accounts.save" : "accounts.add"),
       },
     });
