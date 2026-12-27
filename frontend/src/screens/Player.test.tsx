@@ -173,7 +173,7 @@ test("an unknown name, and an answer that does not come", async () => {
   dev!.setAnswers({ fail: true });
   await act(() => router.navigate("/servers/survival/players/Mossfox"));
   await screen.findByText(/could not be loaded/);
-  expect(document.title).toBe("Mossfox - Survival - Specula");
+  await vi.waitFor(() => expect(document.title).toBe("Mossfox - Survival - Specula"));
 });
 
 test("the dev tools open a player and an unknown one", async () => {

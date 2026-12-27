@@ -72,7 +72,7 @@ test("a server removed while its page is open leaves focus and title in place", 
   act(() => applyEvent({ type: "removed", serverId: "creative" }));
   await screen.findByRole("heading", { name: "This server does not exist" });
   expect(document.activeElement?.tagName).toBe("MAIN");
-  expect(document.title).toBe("This server does not exist - Specula");
+  await vi.waitFor(() => expect(document.title).toBe("This server does not exist - Specula"));
 });
 
 test("a server can have the id constructor", async () => {

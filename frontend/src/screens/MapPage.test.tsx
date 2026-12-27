@@ -30,7 +30,7 @@ test("the dashboard and the nav lead to the map, and it leads back", async () =>
   expect((await screen.findByRole("link", { name: "Open the full map" })).getAttribute("href")).toBe("/map/survival");
   fireEvent.click(screen.getByRole("link", { name: "World map" }));
   await screen.findByTitle("Map of Survival");
-  expect(document.title).toBe("Survival - World map - Specula");
+  await vi.waitFor(() => expect(document.title).toBe("Survival - World map - Specula"));
   fireEvent.click(screen.getByRole("link", { name: "Back to the dashboard" }));
   await screen.findByRole("switch", { name: "Run Survival" });
 });
