@@ -56,6 +56,12 @@ Every page has a phone layout, down to 320 pixels wide. A long press opens the s
 
 ![Servers, dashboard, players and console on a phone](docs/images/phone.webp)
 
+## Dark or light
+
+Dark is the default. Light is a switch in the settings, with colours of its own.
+
+![The same dashboard in light mode](docs/images/light.webp)
+
 ## Your colour
 
 Pick any accent colour and the whole app follows, including the light behind the glass. A colour that would be hard to read is adjusted until text on it reaches a contrast of 4.5 to 1. A server can have its own colour, for its pages and its tile. You can also change text size and spacing, or turn the light and the motion off.
