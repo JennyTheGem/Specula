@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { GROUP_OF, type ActivityKind, type Deed } from "../../shared/activity.ts";
-import { createActivityLog } from "./activity.ts";
+import { GROUP_OF, type Activity, type ActivityKind, type ActivityPage, type Deed } from "../../shared/activity.ts";
+import { createActivityLog, type Doer } from "./activity.ts";
 import { openDb } from "./db.ts";
-import { filledApp } from "./testAccounts.ts";
+import { browser, filledApp } from "./testAccounts.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -120,7 +120,7 @@ test("a failed sign in writes just as much for a known name, an unknown one and 
     rmSync(folder, { recursive: true, force: true });
   });
   const { log, rows } = filled(db);
-  const written = (by: Parameters<typeof log.add>[0]) => {
+  const written = (by: Doer) => {
     const size = () => statSync(join(folder, "specula.db-wal")).size;
     const before = size();
     log.add(by, { kind: "signInFailed" });
@@ -150,4 +150,116 @@ test("entries go after 90 days, with the next entry or the next start", () => {
   // An id never comes back.
   log.add(adam, { kind: "signIn" });
   expect(rows().map(({ id }) => id)).toEqual([5]);
+});
+
+type Entry = [by: Doer, deed: Deed, server?: string];
+/** The page of an admin whose own sign in is not in the log, a clock to move, and a way to write entries a minute apart. */
+async function reading() {
+  const time = { now: Date.UTC(2026, 11, 27) };
+  const { parts, open } = await filledApp({ clock: () => time.now });
+  const page = open();
+  await page.signIn("adam");
+  parts.db.exec("DELETE FROM activity");
+  const write = (...entries: Entry[]) => {
+    for (const entry of entries) {
+      time.now += MINUTE;
+      parts.log.add(...entry);
+    }
+  };
+  const read = async (query = "") => (await page.send("GET", `/api/activity${query}`)).json() as ActivityPage;
+  return { parts, page, time, write, read };
+}
+
+test("an admin reads what happened, newest first, with the names of then", async () => {
+  const { parts, time, write, read } = await reading();
+  expect(await read()).toEqual({ entries: [], more: false, people: [], servers: [] });
+  write([mira, { kind: "accepted", player: "Mossfox" }, "survival"], ["unknown", { kind: "signInFailed" }]);
+  parts.db.exec("UPDATE servers SET name = 'Other' WHERE id = 'survival'");
+  write([{ id: "z", name: "Zoe" }, { kind: "started" }, "survival"], [adam, { kind: "accountChanged", account: "mira", parts: ["role"] }]);
+  const page = await read();
+  const id = (i: number) => page.entries[i].id;
+  expect(page).toEqual({
+    entries: [
+      { id: id(0), at: time.now, by: { name: "adam" }, server: null, kind: "accountChanged", account: "mira", parts: ["role"] },
+      { id: id(1), at: time.now - MINUTE, by: { name: "Zoe" }, server: { id: "survival", name: "Other" }, kind: "started" },
+      { id: id(2), at: time.now - 2 * MINUTE, by: "unknown", server: null, kind: "signInFailed" },
+      { id: id(3), at: time.now - 3 * MINUTE, by: { name: "mira" }, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox" },
+    ],
+    more: false,
+    people: ["adam", "mira", "Zoe"],
+    servers: [{ id: "survival", name: "Other" }],
+  });
+});
+
+test("every filter narrows the whole log, also together, and pages meet without a gap", async () => {
+  const { write, read } = await reading();
+  const some: Entry[] = [[mira, { kind: "listed", player: "Mossfox" }, "survival"], [adam, { kind: "started" }, "creative"], ["schedule", { kind: "backupMade" }, "survival"], [{ id: "s", name: "schedule" }, { kind: "signIn" }], [mira, { kind: "signIn" }], [adam, { kind: "settingsSaved", tabs: ["general"] }, "survival"], [{ id: "m2", name: "mira" }, { kind: "signOut" }]];
+  write(...Array.from({ length: 20 }, () => some).flat());
+  const all = async (query: string) => {
+    const entries: Activity[] = [];
+    for (let more = true; more; ) {
+      const page = await read(`?${query}${entries.length ? `&before=${entries.at(-1)!.id}` : ""}`);
+      expect(page.entries.length).toBeLessThanOrEqual(50);
+      entries.push(...page.entries);
+      more = page.more;
+    }
+    return entries;
+  };
+  const everything = await all("");
+  expect([everything.length, new Set(everything.map(({ id }) => id)).size]).toEqual([140, 140]);
+  const by = (name: string) => (e: Activity) => typeof e.by === "object" && e.by.name === name;
+  const narrowed: [string, (e: Activity) => boolean][] = [
+    ["server=survival", (e) => e.server?.id === "survival"],
+    // Also the one who had that name before.
+    ["person=mira", by("mira")],
+    ["person=schedule", by("schedule")],
+    ["groups=backups", (e) => e.kind === "backupMade"],
+    ["groups=backups,settings", (e) => ["backupMade", "settingsSaved"].includes(e.kind)],
+    ["groups=accounts&person=mira", (e) => by("mira")(e) && e.kind.startsWith("sign")],
+    ["groups=players&person=mira&server=survival", (e) => e.kind === "listed"],
+  ];
+  for (const [query, is] of narrowed) {
+    const found = await all(query);
+    expect(found.length, query).toBeGreaterThan(0);
+    expect(found, query).toEqual(everything.filter(is));
+  }
+  for (const query of ["groups=", "server=constructor", "person=unknown", "person=MIRA", "person=%27%20OR%201%3D1%20--", "server=", "before=1"]) expect(await all(query), query).toEqual([]);
+  // The lists for the filters are of the whole log.
+  expect(await read("?groups=backups&before=1")).toMatchObject({ people: ["adam", "mira", "schedule"], servers: [{ id: "survival" }, { id: "creative" }] });
+});
+
+test("exactly 50 are one page", async () => {
+  const { write, read } = await reading();
+  write(...Array.from({ length: 50 }, (): Entry => [mira, { kind: "signIn" }]));
+  expect(await read()).toMatchObject({ more: false });
+  write([mira, { kind: "signIn" }]);
+  const { entries, more } = await read();
+  expect([entries.length, more]).toEqual([50, true]);
+});
+
+test("what is older than 90 days is not shown, also when nothing was written since", async () => {
+  const { time, write, read, page } = await reading();
+  write([mira, { kind: "started" }, "survival"], [adam, { kind: "signIn" }]);
+  time.now += 90 * DAY;
+  await page.signIn("olivia");
+  expect((await read()).entries.map(({ kind }) => kind)).toEqual(["signIn", "signIn"]);
+  time.now += MINUTE;
+  expect(await read()).toMatchObject({ entries: [{ by: { name: "olivia" } }], people: ["olivia"], servers: [] });
+});
+
+test("a question of a wrong form is refused", async () => {
+  const { page } = await reading();
+  for (const query of ["groups=secrets", "groups=accounts,", "groups=accounts&groups=server", "before=x", "before=-1", "before=1.5", "before=1e3", "person=a&person=b", `person=${"x".repeat(101)}`, "__proto__=x", "account=x"]) {
+    expect([query, ...(await page.call("GET", `/api/activity?${query}`))]).toEqual([query, 400, { error: "invalid" }]);
+  }
+});
+
+test("only admins read it", async () => {
+  const { app } = await filledApp();
+  for (const [who, code] of [["jonas", 403], ["mira", 403], ["adam", 200], ["olivia", 200], ["", 401]] as const) {
+    const page = browser(app);
+    if (who) await page.signIn(who);
+    const { statusCode, body } = await page.send("GET", "/api/activity");
+    expect([who, statusCode, body.includes("entries")]).toEqual([who, code, code === 200]);
+  }
 });

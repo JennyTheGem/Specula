@@ -1,4 +1,5 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
+import { activity } from "./activity.ts";
 import { gate } from "./auth/gate.ts";
 import { signIn } from "./auth/signIn.ts";
 import { errors } from "./http/errors.ts";
@@ -23,6 +24,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
     return { ok: true };
   });
   signIn(app, parts);
+  activity(app, parts);
   pages(app, parts);
 
   notFound(app);
