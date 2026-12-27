@@ -1,4 +1,6 @@
 import { configure } from "@testing-library/react";
+import { vi } from "vitest";
+
 // Tests start around 14:00 in Europe/Berlin, far from the planned jobs of the sample.
 const { now } = Date;
 const DAY = 86_400_000;
@@ -7,6 +9,8 @@ Date.now = () => now() + shift;
 
 // A busy computer needs more than the usual second to open a page.
 configure({ asyncUtilTimeout: 5000 });
+const { waitFor } = vi;
+vi.waitFor = (check, options = 5000) => waitFor(check, options);
 
 // jsdom walks the whole page for the labels of each field, again after every change: seconds on a full page.
 for (const field of [HTMLButtonElement, HTMLInputElement, HTMLMeterElement, HTMLOutputElement, HTMLProgressElement, HTMLSelectElement, HTMLTextAreaElement]) {
