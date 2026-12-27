@@ -1033,10 +1033,11 @@
       "title": "Turn on GitHub's secret scanning when the repo goes public",
       "body": "Secret scanning and push protection in the repo's settings under Advanced Security. It stops tokens and passwords that get pushed by accident, on top of our own check.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-28",
+      "note": "Secret Protection, push protection and private vulnerability reporting are on"
     },
     {
       "id": "a-backup-by-hand-never-pushes-out-one-that-is",
@@ -1190,6 +1191,9 @@
       "working": "2026-12-27T23:27:05.416Z",
       "size": "M",
       "pointers": {
+        "how": [
+          "Backend: the gate refuses with 403 mustChangePassword while ownPassword is false, before it looks at rights or servers, so the answer tells nothing about them. Allowed are only the public routes, reading the session, signing in and out, and changing the own password. The live stream is refused too, and askAgain checks it again inside each change."
+        ],
         "check": [
           "Sign in with a password an admin set: only the page for a new password and signing out are there, also after a reload or with a direct address. After the change the page they wanted opens."
         ]
