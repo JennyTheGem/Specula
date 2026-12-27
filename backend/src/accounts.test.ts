@@ -12,17 +12,26 @@ type Page = ReturnType<typeof browser>;
 async function filled() {
   const time = { now: Date.UTC(2026, 11, 27) };
   const lines: Parameters<ActivityLog["add"]>[] = [];
-  const late = { act: () => {}, hash: () => {}, hashed: 0 };
+  const late = { act: () => {}, hash: () => {}, check: () => {}, hashed: 0 };
   const real = createPasswords({ N: 16, r: 1, p: 1 });
+  // Long enough that calls of the same moment overlap.
+  const slow = async <T>(work: Promise<T>) => {
+    const result = await work;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return result;
+  };
   const passwords: Passwords = {
     ...real,
     async hash(...given) {
-      const hash = await real.hash(...given);
-      // Long enough that calls of the same moment overlap.
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      const hash = await slow(real.hash(...given));
       late.hashed++;
       late.hash();
       return hash;
+    },
+    async check(...given) {
+      const right = await slow(real.check(...given));
+      late.check();
+      return right;
     },
   };
   const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) } });
@@ -399,4 +408,109 @@ test("nobody removes the owner or themselves, and an admin only right after the 
   expect(await remove(page, ids.jonas)).toEqual([204, ""]);
   await page.call("POST", "/api/session/confirm", { password: PASSWORD });
   expect([await remove(page, second), await names()]).toEqual([[204, ""], ["olivia", "adam", "mira"]]);
+});
+
+const handOver = (page: Page, id: string, password = PASSWORD) => page.call("POST", "/api/owner", { id, password });
+/** The filled app where adam has a password only he knows. */
+async function handing() {
+  const all = await filled();
+  const sql = (text: string, ...values: unknown[]) => all.parts.db.prepare(text).run(...values);
+  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", all.ids.adam);
+  const owners = () => all.parts.db.prepare("SELECT account FROM owner").pluck().all();
+  return { ...all, sql, owners };
+}
+
+test("the owner makes an admin the owner and stays an admin, both go on without signing in again", async () => {
+  const { as, ids, lines, tries, owners, parts, time } = await handing();
+  const marks = () => parts.db.prepare("SELECT name, admin FROM accounts WHERE id IN (?, ?) ORDER BY name").raw().all(ids.adam, ids.olivia);
+  // Whatever the owner's was before.
+  expect(marks()).toEqual([["adam", 1], ["olivia", 0]]);
+  const [adam, olivia] = [await as("adam"), await as("olivia")];
+  time.now += 11 * MINUTE;
+  tries.length = 0;
+  expect(await handOver(olivia, ids.adam)).toEqual([200, 10 * MINUTE]);
+  expect([owners(), marks()]).toEqual([[ids.adam], [["adam", 1], ["olivia", 1]]]);
+  expect([await one(adam, "adam"), await one(olivia, "olivia")]).toEqual([
+    { id: ids.adam, name: "adam", admin: true, owner: true, ownPassword: true, servers: {} },
+    { id: ids.olivia, name: "olivia", admin: true, ownPassword: false, servers: {} },
+  ]);
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.olivia }), { kind: "handedOver", account: "adam" }]]);
+  expect(tries).toEqual([{ who: { session: expect.any(String) }, outcome: "finished" }]);
+  // The last owner is an admin like any other now.
+  expect(await handOver(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
+  expect(await remove(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
+  await adam.call("POST", "/api/session/confirm", { password: PASSWORD });
+  expect(await patch(adam, ids.olivia, { admin: false })).toEqual([204, ""]);
+  expect(await status(olivia)).toBe("signedOut");
+});
+
+test("only the owner hands over, to an admin with an own password, and with the right one", async () => {
+  const { as, ids, fill, sql, lines, tries, owners } = await handing();
+  const second = await fill.account("second", { admin: true });
+  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", ids.mira);
+  const page = await as("olivia");
+  tries.length = 0;
+  for (const [id, password, status, answer] of [
+    [ids.adam, "wrong", 200, null],
+    [ids.adam, "", 200, null],
+    [ids.mira, PASSWORD, 403, { error: "forbidden" }],
+    [ids.olivia, PASSWORD, 403, { error: "forbidden" }],
+    ["nobody", PASSWORD, 404, { error: "unknown" }],
+    ["__proto__", PASSWORD, 404, { error: "unknown" }],
+    // Whatever password came with it.
+    [second, PASSWORD, 409, { error: "notOwnPassword" }],
+    [second, "wrong", 409, { error: "notOwnPassword" }],
+  ] as const) expect([id, password, ...(await handOver(page, id, password))]).toEqual([id, password, status, answer]);
+  for (const body of [{ id: ids.adam }, { password: PASSWORD }, { id: ids.adam, password: PASSWORD, owner: true }, { id: [ids.adam], password: PASSWORD }, { id: null, password: PASSWORD }]) expect([body, ...(await page.call("POST", "/api/owner", body))]).toEqual([body, 400, { error: "invalid" }]);
+  // Only what got to the password counts as a try.
+  expect(tries.map(({ outcome }) => outcome)).toEqual(["wrong", "wrong"]);
+  for (const name of ["adam", "mira", "jonas"]) expect([name, ...(await handOver(await as(name), ids.adam))]).toEqual([name, 403, { error: "forbidden" }]);
+  expect([owners(), lines]).toEqual([[ids.olivia], []]);
+});
+
+test("a password that was not really changed is still not an own one", async () => {
+  const { as, ids, fill, owners } = await handing();
+  const second = await fill.account("second", { admin: true });
+  const [page, other] = [await as("olivia"), await as("second")];
+  const change = (next: string) => other.call("POST", "/api/session/password", { current: PASSWORD, next });
+  expect(await change(PASSWORD)).toEqual([400, { error: "same" }]);
+  expect(await handOver(page, second)).toEqual([409, { error: "notOwnPassword" }]);
+  expect(owners()).toEqual([ids.olivia]);
+  expect(await change(NEXT)).toEqual([200, 10 * MINUTE]);
+  expect([await handOver(page, second), owners()]).toEqual([[200, 10 * MINUTE], [second]]);
+});
+
+test("what happens while scrypt runs counts for a hand over, and the password is not confirmed by one that failed", async () => {
+  const { as, ids, sql, late, lines, owners, parts } = await handing();
+  const otherHash = parts.db.prepare("SELECT hash FROM accounts WHERE id = ?").pluck().get(ids.mira);
+  const during: [() => unknown, number, unknown][] = [
+    [() => sql("UPDATE accounts SET ownPassword = 0 WHERE id = ?", ids.adam), 409, { error: "notOwnPassword" }],
+    [() => sql("UPDATE accounts SET admin = 0 WHERE id = ?", ids.adam), 403, { error: "forbidden" }],
+    [() => sql("UPDATE owner SET account = ?", ids.adam), 403, { error: "forbidden" }],
+    [() => sql("UPDATE accounts SET hash = ? WHERE id = ?", otherHash, ids.olivia), 200, null],
+    [() => parts.sessions.change(({ end }) => end({ account: ids.olivia })), 401, { error: "signedOut" }],
+    [() => sql("DELETE FROM accounts WHERE id = ?", ids.adam), 404, { error: "unknown" }],
+  ];
+  for (const [happens, status, answer] of during) {
+    sql("UPDATE accounts SET ownPassword = 1, admin = 1 WHERE id = ?", ids.adam);
+    sql("UPDATE owner SET account = ?", ids.olivia);
+    const page = await as("olivia");
+    sql("UPDATE sessions SET confirmedAt = 0");
+    late.check = () => void happens();
+    const got = await handOver(page, ids.adam);
+    late.check = () => {};
+    expect([String(happens), ...got]).toEqual([String(happens), status, answer]);
+    expect(parts.db.prepare("SELECT max(confirmedAt) FROM sessions").pluck().get() ?? 0).toBe(0);
+  }
+  expect([owners(), lines]).toEqual([[ids.olivia], []]);
+});
+
+test("two hand overs at once leave one owner", async () => {
+  const { as, ids, fill, sql, lines, owners } = await handing();
+  const second = await fill.account("second", { admin: true });
+  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", second);
+  const [page, other] = [await as("olivia"), await as("olivia")];
+  const answers = await Promise.all([handOver(page, ids.adam), handOver(other, second), handOver(page, ids.adam)]);
+  expect(answers.map(([code]) => code)).toEqual([200, 403, 403]);
+  expect([owners(), lines.length]).toEqual([[ids.adam], 1]);
 });

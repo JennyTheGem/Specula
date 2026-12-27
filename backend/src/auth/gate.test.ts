@@ -22,6 +22,7 @@ const LINES: Record<string, string> = {
   "POST /api/accounts": "signedOut forbidden forbidden in in - signedOut",
   "PATCH /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
   "DELETE /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
+  "POST /api/owner": "signedOut forbidden forbidden forbidden in - signedOut",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
@@ -82,7 +83,7 @@ async function answerOf(page: ReturnType<typeof browser>, method: string, url: s
 /** The filled app with one more route per access. */
 async function withRoutes() {
   const all = await filledApp();
-  for (const access of ["account", "admin", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
+  for (const access of ["account", "admin", "owner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
   all.app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
@@ -91,13 +92,13 @@ const answers = async (page: ReturnType<typeof browser>, urls: string[]) => Prom
 
 test("each access lets in who it names", async () => {
   const { open } = await withRoutes();
-  const urls = ["try/account", "try/admin", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage"].map((url) => `/api/${url}`);
+  const urls = ["try/account", "try/admin", "try/owner", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage"].map((url) => `/api/${url}`);
   const table = {
-    "": "signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut",
-    jonas: "in forbidden forbidden forbidden forbidden in forbidden forbidden",
-    mira: "in forbidden forbidden forbidden forbidden in in forbidden",
-    adam: "in in forbidden forbidden in in in in",
-    olivia: "in in forbidden forbidden in in in in",
+    "": "signedOut signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut",
+    jonas: "in forbidden forbidden forbidden forbidden forbidden in forbidden forbidden",
+    mira: "in forbidden forbidden forbidden forbidden forbidden in in forbidden",
+    adam: "in in forbidden forbidden forbidden in in in in",
+    olivia: "in in in forbidden forbidden in in in in",
   };
   for (const [who, line] of Object.entries(table)) {
     const page = open();

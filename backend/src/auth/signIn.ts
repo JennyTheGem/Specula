@@ -10,7 +10,7 @@ import type { Changing } from "./sessions.ts";
 
 /** Longer than any real one, also with letters typed as two characters. */
 export const TYPED = { type: "string", maxLength: 1000 };
-const bodyOf = (...names: string[]) => ({ body: { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, TYPED])) } });
+export const bodyOf = (...names: string[]) => ({ body: { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, TYPED])) } });
 
 type Stored = { id: string; name: string; hash: string };
 const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELECT hash FROM accounts WHERE id = ?").pluck().get(id);

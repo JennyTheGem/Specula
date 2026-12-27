@@ -20,6 +20,8 @@ export type RouteAccess =
   /** Only for GET /api/events, which answers without a session too. */
   | "stream"
   | "admin"
+  /** Only for handing over. */
+  | "owner"
   /** For a route with :server. */
   | { right: Right };
 
@@ -88,13 +90,16 @@ function check(parts: Parts, request: FastifyRequest, access: RouteAccess, me: M
     case "admin":
       if (!can(signedIn(me).account, undefined, "manage")) throw new Refusal("forbidden");
       return;
+    case "owner":
+      if (!signedIn(me).account.owner) throw new Refusal("forbidden");
+      return;
     default:
       access satisfies never;
       throw new Refusal("forbidden");
   }
 }
 
-const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrAdmin", "account", "stream", "admin"]);
+const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrAdmin", "account", "stream", "admin", "owner"]);
 const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
 /** Access that is only for one address. */
 const ONLY = new Map<unknown, string>([

@@ -4,7 +4,7 @@ import { isUserName } from "../../shared/access.ts";
 import { changedParts } from "../../shared/activity.ts";
 import type { Access, Account, OpenSession } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
-import { TYPED } from "./auth/signIn.ts";
+import { bodyOf, TYPED, withPassword } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 
@@ -135,5 +135,26 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       log.add(me, { kind: "accountRemoved", account: name });
     });
     return reply.code(204).send();
+  });
+
+  app.post<{ Body: { id: string; password: string } }>("/api/owner", { config: { access: "owner" }, schema: bodyOf("id", "password") }, async (request) => {
+    const { id, password } = request.body;
+    const allowed = () => {
+      const { account: me } = askAgain(parts, request);
+      const next = someoneElse(me, id);
+      if (!next.admin) throw new Refusal("forbidden");
+      // Someone else knows it and would be the owner too.
+      if (!next.ownPassword) throw new Refusal("notOwnPassword");
+      return { me, next };
+    };
+    // The owner sees all of this in the list, so no password is needed to tell.
+    sessions.change(allowed);
+    return withPassword(parts, request, password, () => {
+      const { me, next } = allowed();
+      db.prepare("UPDATE owner SET account = ? WHERE id = 1").run(next.id);
+      // While they were the owner it counted for nothing, so it can be 0.
+      db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(me.id);
+      log.add(me, { kind: "handedOver", account: next.name });
+    });
   });
 }
