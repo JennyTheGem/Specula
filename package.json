@@ -1,6 +1,6 @@
 {
   "name": "specula",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "private": true,
   "description": "Self-hosted, Discord-integrated dashboard to run Minecraft servers",
   "author": "Uplift Beyond",
@@ -19,7 +19,8 @@
     "build": "npm run build --workspaces",
     "lint": "eslint .",
     "test": "vitest run",
-    "check:public": "node scripts/check-public.mjs"
+    "check:public": "node scripts/check-public.mjs",
+    "bump": "node scripts/bump.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

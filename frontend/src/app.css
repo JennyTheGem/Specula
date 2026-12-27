@@ -126,6 +126,7 @@ textarea,
 .bad,
 .playerRow .beyListRow__title,
 .requestNote__all,
+.settings__version,
 .beyLogViewer__view,
 .beyAlert,
 .beyField__error {
@@ -867,6 +868,12 @@ html:has(.saveBar) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-sm);
+}
+
+.settings__version {
+  padding-block-start: var(--padding-xl);
+  color: var(--color-fg-secondary);
+  font-size: var(--type-meta);
 }
 
 .settings__note {

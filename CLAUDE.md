@@ -26,6 +26,13 @@ This repo is public. Nothing private goes into a tracked file, a commit message 
 - Where: `[fe]` frontend, `[be]` backend, `[bot]` Discord bot. Two of them: `[fe][be]`. The whole repo, such as docs, goals or tooling: no handle.
 - Kind: `feat:`, `fix:`, `fix(security):`, `perf:`, `refactor:`, `docs:`, `chore:`.
 
+## Versions
+
+Frontend, backend and bot each have their own version in their `package.json`. The one in the root is the project's: it goes up with every part, the app shows it at the end of its settings, releases use it.
+
+- Once per commit, right before it: `npm run bump -- patch fe` or `npm run bump -- minor fe be`. It raises the named parts and the project by the same step. Never edit a version by hand.
+- Only parts whose users or operators get something new. Commits with only docs, goals or tooling raise nothing.
+
 ## Commands
 
 npm workspaces: `frontend`, `backend`, `bot`. Run from the root.

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { version } from "../../../package.json";
 import { GREEN } from "../accent";
 import Button, { Switch } from "../components/beyond/primitives/button";
 import Field from "../components/beyond/primitives/field";
@@ -75,6 +76,7 @@ export default function Settings() {
           <span>{t("language.label")}</span>
           <LanguagePicker />
         </div>
+        <p className="settings__version">Specula {version}</p>
       </section>
     </div>
   );
