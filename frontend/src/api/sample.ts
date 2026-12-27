@@ -1,7 +1,7 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import type { PlannedAction } from "../countdown";
-import { differing, isAddress, nameProblem } from "../serverRules";
+import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { createCountdowns } from "./sampleCountdown";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
@@ -16,6 +16,7 @@ const TYPES: ServerType[] = ["Fabric", "NeoForge", "Forge", "Vanilla"];
 const VERSIONS = ["26.4.1", "1.21.11", "1.20.1"];
 const SESSION_KEY = "specula-sample-session";
 const STEP = 700;
+const KEEP = 10;
 
 const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB");
 export const line = (message: string, level: LogLine["level"] = "info", source = "Server thread", at = Date.now()): LogLine => ({ level, message, source, time: clock(at) });
@@ -162,7 +163,7 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
 };
 
 const isRight = (section: string, key: string, value: unknown) =>
-  section === "general" ? Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value) : isGameValue(section as keyof Game, key, value);
+  section === "general" ? Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value) : section === "backups" ? key === "keep" && isKeep(value) : isGameValue(section as keyof Game, key, value);
 
 type StoredGame = { game: Omit<GameSettings, "maxPlayers">; rules: WorldRules };
 const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
@@ -226,6 +227,7 @@ export function createSample(changed = () => {}) {
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
+  const keeps = new Map<string, number>();
   // Saved while the server ran: used once it stopped or starts again.
   const waiting = new Map<string, Pick<SettingsChanges, "general" | "game">>();
   // Without the player limit, that one is Server.maxPlayers.
@@ -343,7 +345,7 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules, backups: { keep: keeps.get(id) ?? KEEP } };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
@@ -410,7 +412,8 @@ export function createSample(changed = () => {}) {
     if (running) await stop(id);
     await wait(STEP * 3);
     const { backups } = get(id);
-    change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, false), ...backups] });
+    // Old ones go only now that the new one is there.
+    change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, false), ...backups].slice(0, keeps.get(id) ?? KEEP) });
     if (running) void boot(id);
   };
 
@@ -568,6 +571,7 @@ export function createSample(changed = () => {}) {
       cores.clear();
       waiting.clear();
       games.clear();
+      keeps.clear();
       addServer(values.server);
       const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
@@ -669,11 +673,11 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {}, rules = {} }) {
+    async saveSettings(id, { general = {}, game = {}, rules = {}, backups = {} }) {
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
-      const wrong = Object.entries({ general, game, rules }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
+      const wrong = Object.entries({ general, game, rules, backups }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
@@ -684,6 +688,7 @@ export function createSample(changed = () => {}) {
       const later = { general: differing({ ...held?.general, ...rest }, runs.general), game: differing({ ...held?.game, ...game }, runs.game) };
       waiting.set(id, later);
       games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
+      if (backups.keep !== undefined) keeps.set(id, backups.keep);
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       send({ type: "settings", serverId: id });
       return settingsOf(id);

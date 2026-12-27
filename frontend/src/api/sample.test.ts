@@ -494,3 +494,40 @@ test("Minecraft settings of a running server wait for a restart, and taking them
   expect(get("survival")).toMatchObject({ maxPlayers: 40, restartNeeded: false, memory: { limit: 8 } });
   expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, pvp: false, difficulty: "normal" });
 });
+
+test("a new backup pushes out the oldest ones over the limit, saving alone and a failed one delete nothing", async () => {
+  const { api, get } = setup();
+  expect((await api.settings("survival")).backups).toEqual({ keep: 10 });
+  const before = get("survival").backups.map((b) => b.id);
+  const save = api.saveSettings("survival", { backups: { keep: 3 } });
+  await vi.advanceTimersByTimeAsync(500);
+  await save;
+  expect(get("survival").backups).toHaveLength(7);
+  // The disk is full.
+  vi.spyOn(Date.prototype, "toISOString").mockImplementationOnce(() => {
+    throw new Error("no space");
+  });
+  const failed = expect(api.createBackup("survival")).rejects.toThrow("no space");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await failed;
+  expect(get("survival").backups.map((b) => b.id)).toEqual(before);
+  const done = api.createBackup("survival");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await done;
+  expect(get("survival").backups.slice(1).map((b) => b.id)).toEqual(before.slice(0, 2));
+});
+
+test("the number of kept backups is checked, all or nothing, and needs an admin", async () => {
+  const { api } = setup();
+  for (const keep of [0, 101, 2.5, NaN, "5"]) {
+    const refused = expect(api.saveSettings("creative", { general: { name: "Other" }, backups: { keep: keep as number } })).rejects.toThrow("keep is not valid");
+    await vi.advanceTimersByTimeAsync(500);
+    await refused;
+  }
+  const now = await api.settings("creative");
+  expect([now.general.name, now.backups.keep]).toEqual(["Creative", 10]);
+  as("mira");
+  const denied = expect(api.saveSettings("creative", { backups: { keep: 5 } })).rejects.toThrow("Not allowed");
+  await vi.advanceTimersByTimeAsync(500);
+  await denied;
+});

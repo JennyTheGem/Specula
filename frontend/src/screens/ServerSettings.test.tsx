@@ -287,3 +287,27 @@ test("a server is not removed during a backup", async () => {
   await screen.findByText(`${creative.name} cannot be removed during a backup`);
   expect(screen.getByRole("button", { name: "Remove server" }).getAttribute("aria-disabled")).toBe("true");
 });
+
+test("a lower number says how many backups go, and a wrong one is not sent", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  await open("survival");
+  const keep = screen.getByLabelText<HTMLInputElement>("Keep the newest backups");
+  const type = (value: string) => {
+    fireEvent.change(keep, { target: { value } });
+    fireEvent.blur(keep);
+  };
+  const gone = () => screen.queryByText(/next successful backup deletes/)?.textContent;
+  expect([keep.value, gone()]).toEqual(["10", undefined]);
+  type("5");
+  expect(gone()).toBe("The next successful backup deletes the 3 oldest backups you have now.");
+  type("101");
+  press("Save");
+  await vi.waitFor(() => expect(document.activeElement).toBe(keep));
+  expect(keep.getAttribute("aria-invalid")).toBe("true");
+  expect(save).not.toHaveBeenCalled();
+  type("5");
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  expect(save.mock.calls).toEqual([["survival", { backups: { keep: 5 } }]]);
+  expect(useStore.getState().servers[0].backups).toHaveLength(7);
+});

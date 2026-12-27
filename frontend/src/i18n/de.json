@@ -399,7 +399,12 @@
       "leave": "Verlassen",
       "stay": "Bleiben",
       "minecraft": "Minecraft",
-      "tabs": "Bereiche der Einstellungen"
+      "tabs": "Bereiche der Einstellungen",
+      "keep": "Neueste Backups behalten",
+      "keepHint": "Nach jedem neuen Backup werden ältere gelöscht.",
+      "keepGone_one": "Beim nächsten erfolgreichen Backup wird dein ältestes Backup gelöscht.",
+      "keepGone_other": "Beim nächsten erfolgreichen Backup werden deine {{count}} ältesten Backups gelöscht.",
+      "backups": "Backups"
     }
   },
   "serverAccent": {

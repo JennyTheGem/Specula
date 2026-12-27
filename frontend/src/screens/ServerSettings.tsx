@@ -11,12 +11,13 @@ import GeneralSettings from "../components/GeneralSettings";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
+import BackupsSection from "../components/settings/BackupsSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import RemoveSection from "../components/settings/RemoveSection";
 import RulesSection from "../components/settings/RulesSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
-import { differing, isAddress, nameProblem } from "../serverRules";
+import { differing, isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
 import { useStore } from "../store";
 import { useTitle } from "../useTitle";
 
@@ -24,6 +25,7 @@ import { useTitle } from "../useTitle";
 const TABS = [
   { path: "", label: "general", sections: ["general"] },
   { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
+  { path: "backups", label: "backups", sections: ["backups"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
 type Tab = (typeof TABS)[number];
 
@@ -77,6 +79,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     },
     game: gameErrors(t, "game", changes.game),
     rules: gameErrors(t, "rules", changes.rules),
+    backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
   };
   const isWrong = ({ sections }: Tab) => sections.some((section) => Object.values(errors[section]).some(Boolean));
 
@@ -135,6 +138,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <div {...at("minecraft")}>
         <GameSection {...part("game")} />
         <RulesSection {...part("rules")} />
+      </div>
+      <div {...at("backups")}>
+        <BackupsSection {...part("backups")} />
       </div>
       <SaveBar
         changed={changed}

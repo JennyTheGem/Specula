@@ -22,3 +22,7 @@ export function isAddress(address: string) {
   const port = Number(match?.[1] ?? 25565);
   return match !== null && port >= 1 && port <= 65535;
 }
+
+export const KEEP_LIMITS = { min: 1, max: 100 };
+/** How many backups a server may keep. */
+export const isKeep = (value: unknown) => Number.isInteger(value) && Number(value) >= KEEP_LIMITS.min && Number(value) <= KEEP_LIMITS.max;
