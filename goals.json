@@ -315,8 +315,7 @@
       "title": "Whitelist page per server: own texts, own picture, GIF or video, form centred or at the side",
       "body": "An admin sets it per server on a new server settings page with a live preview. Background: upload an image, GIF or video (png, jpg, webp, avif, gif, mp4, webm, no svg because it can carry scripts), or none for the normal light. Form centred or at the side. Video plays muted and looped, stands still with reduced motion. The form keeps its dark glass, so text stays readable over any picture. Texts: heading, intro, the question above the note (and whether to ask it at all), button, and the message after sending, each for German and English. An empty one uses the built-in text. {server} and {name} are filled in. Plain text with line breaks and a length limit, never HTML. The hint for the Minecraft name, errors, countdown and expired page stay built in. Frontend first on sample data. Backend later: check type by content, size limit, serve from its own folder with fixed content types.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:07:31.999Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "files": [
@@ -324,7 +323,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "0.7.0: Pages tab with background, form position, texts and a preview."
     },
     {
       "id": "public-status-page-per-server",
@@ -332,11 +332,11 @@
       "title": "Public status page per server",
       "body": "A page anyone can open without signing in, /status/<server>, off until an admin turns it on for that server. Shows online or not, player count, who is playing with faces, uptime, address, version, map, and a button how to join. Each part has its own switch per server, player names start off. Same background and form position choice as the whitelist page. The backend sends only the parts that are on, never the rest hidden in the answer. A server that is off gets the same answer as one that does not exist. Cached a few seconds and rate limited. Uptime needs a history of state changes: show since when it runs now first, percent over 30 days once the backend records it.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:07:32.412Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "0.8.0: /status/:id, off at first, each part can be switched off."
     },
     {
       "id": "world-map-as-its-own-page-public-if-wanted",
@@ -344,14 +344,14 @@
       "title": "World map as its own page, public if wanted",
       "body": "The map fills the window at /map/<server>. Signed-in people who can see the server open it from the nav and the map pane. An admin can make it public per server, off at the start and separate from the status page's switch. With both public, the status page links to it. Private or unknown servers give the same answer. Player markers on the map have their own switch, off at the start, because they show where people are. Backend later: the BlueMap proxy checks this switch on every request, tiles and live player data included.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T01:07:32.810Z",
+      "status": "done",
       "size": "S",
       "related": [
         "specula:public-status-page-per-server"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "0.9.0: /map/:id, public if an admin wants it."
     },
     {
       "id": "server-settings-page",
@@ -456,11 +456,11 @@
       "title": "Password again before dangerous actions",
       "body": "Removing a server, making someone an admin, changing the Discord token, downloading or deleting backups and turning off two-factor ask for the password or a code again if the last one is older than about 10 minutes. A session left open or stolen then does less damage. Decided 2026-12-27: keeping fewer backups in the settings asks too, since it deletes old ones later.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T02:21:57.391Z",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "0.10.1: on sample data, keeping fewer backups asks too. The real backend has to enforce it."
     },
     {
       "id": "browser-protection-for-every-page",
@@ -527,6 +527,42 @@
       "updated": "2026-12-27"
     },
     {
+      "id": "search-in-the-whitelist",
+      "section": 1,
+      "title": "Search in all player lists",
+      "body": "search for Playing now, Whitelist, Wants to join and Banned, by Minecraft name and Discord name. Says so when nothing matches, works on a phone. Each role searches the lists it sees.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/components/PlayerPanes.tsx"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "0.10.2: all four lists, Minecraft and Discord name."
+    },
+    {
+      "id": "player-page-with-stats",
+      "section": 1,
+      "title": "Player page with stats",
+      "body": "click a player anywhere (playing now, whitelist, banned, requests) and see their info. Face, Minecraft and Discord name with copy, online or last seen, first seen, total playtime, playtime per day for the last weeks, number of visits, deaths, mobs and blocks, on the whitelist since and who accepted them, bans and kicks with reason. Actions there by role: kick, ban, whitelist. Own address: /servers/:id/players/:name.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "Sample data now. Real data later: Minecraft keeps stats per player in the world folder (stats/<uuid>.json, play time in ticks), visits and playtime per day come from the join and leave events Specula records itself. Helpers see only what they may see. Deleted and unknown players get a plain empty state."
+        ],
+        "check": [
+          "Click a player in each list, reload the address, try as admin, moderator, helper, phone size."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
@@ -550,11 +586,11 @@
       "title": "Schedule backups and restarts per server, announced in the game",
       "body": "On the server settings page, per server: a list of planned jobs, each with what (backup or restart), days, time, on or off, and how long before players are told. Replaces the single automatic backup time in the Backups section, how many to keep stays there. The dashboard shows the next one. Uses the countdown of announce-restart-stop-and-backup-in-the-game. A stopped server gets its backup without a countdown and no restart. Two jobs at the same time: backup first, and its restart counts for both. Times are the server machine's time zone, shown next to them. Frontend first on sample data. Backend later: jobs live in SQLite and survive a restart of Specula, a missed one is skipped and shown, not run late.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T02:21:57.881Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-26",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "0.10.0: Schedule tab, countdown in the game, next job on the dashboard."
     },
     {
       "id": "ops-management",

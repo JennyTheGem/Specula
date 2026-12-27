@@ -33,9 +33,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next)
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `maps-for-servers-added-in-the-dashboard` Maps for servers added in the dashboard (next)
-- `whitelist-page-look-per-server-own-picture-gif` Whitelist page per server: own texts, own picture, GIF or video, form centred or at the side (now, working on)
-- `public-status-page-per-server` Public status page per server (now, working on)
-- `world-map-as-its-own-page-public-if-wanted` World map as its own page, public if wanted (now, working on)
 - `server-settings-page` Server settings page (now, working on)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
 - `setup-code-from-the-server-s-log` Setup code from the server's log (next)
@@ -43,17 +40,16 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `protection-against-password-guessing` Protection against password guessing (next)
 - `see-your-open-sessions-and-end-them` See your open sessions and end them (next)
 - `activity-log` Activity log (next)
-- `password-again-before-dangerous-actions` Password again before dangerous actions (now, working on)
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
+- `player-page-with-stats` Player page with stats (now)
 
 ## 2. Phase 2: Hosting panel expansion
 
 - `server-properties-editor` server.properties editor (later)
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
-- `scheduled-backups-restarts` Schedule backups and restarts per server, announced in the game (now, working on)
 - `ops-management` Ops management (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
 - `customizable-dashboard-layout-widgets-rearrange` Customizable dashboard layout/widgets (rearrange/add/remove panels) (later)
