@@ -169,6 +169,16 @@
     "stopped": "Start the server to send commands",
     "send": "Send",
     "failed": "The command was not sent",
+    "sure": "Send {{command}} to {{name}}?",
+    "sureSend": "Send",
+    "danger": {
+      "stop": "The server shuts down and everyone on it is thrown out.",
+      "op": "Whoever gets this can then use every command in the game.",
+      "whitelist": "Anyone who knows the address can join then.",
+      "save": "The world no longer saves itself until someone sends save-on or the server restarts. A crash then loses everything since the last save.",
+      "everyone": "This can hit every player who is online.",
+      "all": "This hits everything in the loaded world that the command does not leave out: players, animals, villagers and items."
+    },
     "log": "Log of {{name}}",
     "filter": "Levels",
     "search": "Search the log",

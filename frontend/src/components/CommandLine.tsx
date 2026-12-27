@@ -3,13 +3,18 @@ import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
 import { api, type Server } from "../api";
+import { dangerOf } from "../dangerousCommand";
 import { asTyped, MAX_LINE, tidyCommand } from "../savedCommands";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { chevronRight, plus } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
+import { confirm } from "./beyond/primitives/dialog";
 import Input from "./beyond/primitives/input";
 import { CommandsDialog, SavedRow, type CommandsView } from "./SavedCommands";
+
+/** Letters of a command in the question. */
+const SHOWN = 60;
 
 export default function CommandLine({ server }: { server: Server }) {
   const { t } = useTranslation();
@@ -29,6 +34,20 @@ export default function CommandLine({ server }: { server: Server }) {
     setDialog({ on: server.id, open: true, view });
   };
 
+  /** Asks before what is hard to take back. All others do not wait. */
+  const ifSure = async (command: string, then: () => unknown) => {
+    const danger = dangerOf(command);
+    const line = asTyped(command);
+    const yes = !danger || (await confirm({
+      title: t("console.sure", { name: server.name, command: line.length > SHOWN ? `${line.slice(0, SHOWN)}...` : line }),
+      description: t(`console.danger.${danger}`),
+      confirmLabel: t("console.sureSend"),
+      cancelLabel: t("power.cancel"),
+      destructive: true,
+    }));
+    if (yes) await then();
+  };
+
   /** A typed command and a saved one take the same way. False when it was not sent. */
   const give = (command: string, key: string) => {
     if (past.current.at(-1) !== command) past.current = [...past.current.slice(-49), command];
@@ -40,9 +59,11 @@ export default function CommandLine({ server }: { server: Server }) {
     event.preventDefault();
     const command = tidyCommand(text);
     if (!command || off || sending) return;
-    setText("");
-    // Gives the command back, unless something new was typed meanwhile.
-    if (!(await give(command, typed))) setText((now) => now || asTyped(command));
+    await ifSure(command, async () => {
+      setText("");
+      // Gives the command back, unless something new was typed meanwhile.
+      if (!(await give(command, typed))) setText((now) => now || asTyped(command));
+    });
   };
 
   const recall = (event: KeyboardEvent) => {
@@ -59,7 +80,7 @@ export default function CommandLine({ server }: { server: Server }) {
 
   return (
     <>
-      <SavedRow server={server} off={off} run={(command, key) => void (off || give(command, key))} keyOf={(id) => `${typed}:${id}`} open={open} lost={lost} />
+      <SavedRow server={server} off={off} run={(command, key) => void (off || ifSure(command, () => give(command, key)))} keyOf={(id) => `${typed}:${id}`} open={open} lost={lost} />
       <form className="inlineForm commandLine" onSubmit={send}>
         <Input
           ref={input}

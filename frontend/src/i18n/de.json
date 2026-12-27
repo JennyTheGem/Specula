@@ -169,6 +169,16 @@
     "stopped": "Starte den Server, um Befehle zu senden",
     "send": "Senden",
     "failed": "Der Befehl wurde nicht gesendet",
+    "sure": "{{command}} an {{name}} senden?",
+    "sureSend": "Senden",
+    "danger": {
+      "stop": "Der Server geht aus und alle fliegen raus.",
+      "op": "Wer das bekommt, kann danach jeden Befehl im Spiel benutzen.",
+      "whitelist": "Danach kommt jeder rein, der die Adresse kennt.",
+      "save": "Die Welt speichert nicht mehr von selbst, bis jemand save-on sendet oder der Server neu startet. Bei einem Absturz fehlt dann alles seit dem letzten Speichern.",
+      "everyone": "Das kann alle treffen, die gerade online sind.",
+      "all": "Das trifft alles in der geladenen Welt, was der Befehl nicht ausnimmt: Spieler, Tiere, Dorfbewohner und Gegenstände."
+    },
     "log": "Log von {{name}}",
     "filter": "Stufen",
     "search": "Log durchsuchen",
