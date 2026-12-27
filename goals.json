@@ -447,11 +447,11 @@
       "title": "Activity log",
       "body": "Who did what and when: sign ins, failed ones, role changes, bans, commands, start and stop, backups, settings. Admins read it, nobody can edit or delete it in the app, kept for a set time. No passwords or tokens in it.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-27T13:57:53.848Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Activity page for admins: who did what and when, filters by server, person and kind, live, 90 days, no secrets in it"
     },
     {
       "id": "password-again-before-dangerous-actions",

@@ -36,7 +36,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (later)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (next)
 - `protection-against-password-guessing` Protection against password guessing (next)
-- `activity-log` Activity log (next, working on)
 - `browser-protection-for-every-page` Browser protection for every page (next)
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
