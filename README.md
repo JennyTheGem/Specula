@@ -22,6 +22,8 @@ Several servers run side by side. Right-click one for everything you can do with
 
 A player types `/whitelist` in your Discord and gets a private link that works once, for five minutes. The page already knows who they are on Discord, so all they fill in is their Minecraft name. You see the request with their note and accept it with one click.
 
+The page can look like your server: your own picture, GIF or video behind it, the form in the middle or at the side, and your own texts in English and German.
+
 ![Left: the form a player fills in. Right: the same request waiting in the dashboard](docs/images/join.webp)
 
 ## Who may do what

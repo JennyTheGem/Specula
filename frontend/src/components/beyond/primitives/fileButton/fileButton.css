@@ -1,0 +1,125 @@
+/* The trigger first, the picked names after it. The row wraps, so on a narrow
+   box the names drop under the button instead of squeezing it. */
+.beyFileBtn {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-sm) var(--gap-md);
+    min-width: 0;
+}
+
+/* No names beside it: as wide as the button. */
+.beyFileBtn--solo {
+    width: fit-content;
+}
+
+/* Out of sight, the tab order and the accessibility tree, still part of the form. */
+.beyFileBtn__input {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* No button: the input is the control, so it stays in the tab order. */
+.beyFileBtn__input--focusable {
+    visibility: visible;
+}
+
+.beyFileBtn__trigger {
+    flex: none;
+}
+
+/* Stands in for the button text when trigger is false. */
+.beyFileBtn__text {
+    color: var(--color-foreground);
+    font-family: inherit;
+    font-size: var(--text-control);
+    line-height: 1.25;
+}
+
+.beyFileBtn__picked {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-xs);
+    flex: 1 1 12ch;
+    min-width: 0;
+}
+
+.beyFileBtn__names {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-foreground);
+    font-family: inherit;
+    font-size: var(--text-control);
+    line-height: 1.25;
+}
+
+.beyFileBtn__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+        min-width: 0;
+    }
+}
+
+.beyFileBtn__none {
+    color: var(--color-fg-secondary);
+}
+
+/* A new pick fades in, so the change reads without anything travelling. */
+.beyFileBtn__names--fresh {
+    transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+@starting-style {
+    .beyFileBtn__names--fresh {
+        opacity: 0;
+    }
+}
+
+/* The same 2px danger ring as every other control, focus outside it. */
+.beyFileBtn--invalid .beyFileBtn__trigger {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+.beyFileBtn--invalid .beyFileBtn__trigger:focus-visible {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger), 0 0 0 calc(var(--status-ring-width) + var(--focus-ring-width)) var(--color-focus-ring);
+}
+
+html[data-reduce-motion] .beyFileBtn__names--fresh {
+    transition: opacity var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyFileBtn__names--fresh {
+        transition: opacity var(--duration-reduced);
+    }
+}
+
+/* box-shadow is dropped here, so the invalid ring becomes an outline. */
+@media (forced-colors: active) {
+    .beyFileBtn--invalid .beyFileBtn__trigger {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    .beyFileBtn--invalid .beyFileBtn__trigger:focus-visible {
+        outline-color: Highlight !important;
+    }
+
+    .beyFileBtn__none {
+        color: GrayText;
+    }
+}

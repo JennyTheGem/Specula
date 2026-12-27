@@ -777,7 +777,7 @@ dt {
   margin: 0 var(--padding-xl) var(--padding-lg);
 }
 
-.settingsForm :is(.beyInput, .beySelect, .beySlider) {
+.settingsForm :is(.beyInput, .beySelect, .beySlider):not(:where(.publicPage *)) {
   inline-size: 18rem;
   max-inline-size: 100%;
 }
@@ -1121,7 +1121,7 @@ html:has(.saveBar) {
     inline-size: 9rem;
   }
 
-  .settingsForm :is(.beyInput, .beySelect, .beySlider) {
+  .settingsForm :is(.beyInput, .beySelect, .beySlider):not(:where(.publicPage *)) {
     inline-size: 100%;
   }
 
@@ -1194,4 +1194,9 @@ html:has(.saveBar) {
 /* Only the control itself reacts, not its name or the space beside it. */
 .beyField__label {
   pointer-events: none;
+}
+
+/* Focused by script so a screen reader starts there. It cannot be used, so it needs no ring. */
+:is(h1, h2)[tabindex="-1"]:focus-visible {
+  outline: 0;
 }

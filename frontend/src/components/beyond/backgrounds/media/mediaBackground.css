@@ -1,0 +1,68 @@
+/* Fills its positioned parent; the parent decides the stacking. */
+.beyMedia {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: var(--z-background);
+    pointer-events: none;
+}
+
+/* The decode source, never the drawn layer: the canvas is what is composited.
+   Kept in the layout at 1px rather than display:none, which lets the browser
+   stop feeding it frames. */
+.beyMediaSource {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+/* An <img> only advances its frames while it is painted, so a GIF's source stays
+   painted: one pixel at 1%, under the canvas anyway. */
+.beyMediaSourceAnimated {
+    opacity: 0.01;
+}
+
+.beyMediaLayer {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--bey-media-fit, cover);
+    object-position: var(--bey-media-position, center);
+    user-select: none;
+}
+
+/* Only set at a non-zero blur, together with the overscan that hides the edges. */
+.beyMediaBlurred .beyMediaLayer {
+    filter: blur(var(--bey-media-blur));
+    transform: scale(var(--bey-media-scale));
+}
+
+/* Over the media until its first frame, so a slow or failed file never leaves the box empty. */
+.beyMediaPoster {
+    position: absolute;
+    inset: 0;
+    transition: opacity var(--duration-medium) var(--ease-out);
+}
+
+.beyMedia[data-status="ready"] .beyMediaPoster {
+    opacity: 0;
+}
+
+html[data-reduce-motion] .beyMediaPoster {
+    transition: opacity var(--duration-reduced) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyMediaPoster {
+        transition: opacity var(--duration-reduced) var(--ease-out);
+    }
+}
+
+/* A scrim dims, so it stays dark in every theme. The amount is a prop. */
+.beyMediaDim {
+    position: absolute;
+    inset: 0;
+    background: var(--color-pure-black);
+    opacity: var(--bey-media-dim, 0);
+}

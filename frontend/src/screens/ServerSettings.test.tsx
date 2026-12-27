@@ -357,3 +357,21 @@ test("a countdown time that is taken out and put back is no change, and only wha
   await vi.waitFor(() => expect(bar()).toBeNull());
   expect(save.mock.calls).toEqual([["survival", { announce: { steps: [1800, 60, 10, 3, 2, 1], start: "Heads up: {action}" } }]]);
 });
+
+test("the whitelist page is saved with everything else, and its texts back as they were are no change", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  await open("survival", "settings/pages");
+  const heading = screen.getByLabelText<HTMLInputElement>("Heading");
+  const type = (value: string) => fireEvent.change(heading, { target: { value } });
+  const bar = () => screen.queryByRole("button", { name: "Save" });
+  type("Hi");
+  expect(bar()).not.toBeNull();
+  type("");
+  expect(bar()).toBeNull();
+  type("Hi");
+  fireEvent.click(screen.getByRole("radio", { name: "Centred" }));
+  press("Save");
+  await vi.waitFor(() => expect(bar()).toBeNull());
+  expect(save.mock.calls).toMatchObject([["survival", { join: { look: { form: "center" }, texts: { en: { heading: "Hi" } } } }]]);
+  expect(heading.value).toBe("Hi");
+});

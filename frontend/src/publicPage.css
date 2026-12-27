@@ -1,0 +1,90 @@
+/* The pages anyone with the link can open. Their own width counts, so a preview lays out like the real thing. */
+.publicPage {
+  --page-height: 100dvh;
+  --media-height: 100lvh;
+
+  container: public-page / inline-size;
+  position: relative;
+  isolation: isolate;
+  min-block-size: var(--page-height);
+}
+
+/* It stays in the window while a long form scrolls. */
+.publicPage__media {
+  position: absolute;
+  inset: 0;
+}
+
+.publicPage__media > div {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: min(100%, var(--media-height));
+}
+
+.publicPage > .gate {
+  --type-display: clamp(1.75rem, 1.4rem + 1.5cqi, 2.25rem);
+
+  position: relative;
+  min-block-size: var(--page-height);
+}
+
+.publicPage[data-form="center"] > .gate {
+  margin-inline: auto;
+  padding-inline: 0;
+  border-inline: 1px solid var(--surface-border);
+}
+
+/* A picture can be white, the light never is. */
+.publicPage[data-media] > .gate {
+  background: color-mix(in srgb, var(--color-background) 65%, var(--glass));
+}
+
+.publicPage .gateMain {
+  margin-block-start: clamp(1rem, var(--page-height) * 0.14, 9rem);
+}
+
+.publicPage[data-form="center"] .gateMain {
+  margin-block: auto;
+  padding-block-start: var(--padding-xl);
+}
+
+:root .publicPage .beyField__error {
+  color: color-mix(in srgb, var(--color-danger) 50%, var(--color-foreground));
+}
+
+.ownText {
+  white-space: pre-line;
+}
+
+/* Own texts can hold long words. */
+.publicPage :is(.ownText, .beyField__label) {
+  overflow-wrap: anywhere;
+}
+
+.publicPage :is(.gateMain, .joinHead, .outcome, .stack) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Below 45rem the form takes the whole width, and a background shows above it. */
+@container public-page (max-width: 45rem) {
+  .publicPage > .gate.gate {
+    --strip: 0px;
+
+    max-inline-size: none;
+    min-block-size: calc(var(--page-height) - var(--strip));
+    margin-block-start: var(--strip);
+    padding-inline: var(--safe-left) var(--safe-right);
+    border-inline: 0;
+  }
+
+  .publicPage[data-media] > .gate.gate {
+    --strip: clamp(4rem, var(--page-height) * 0.22, 11rem);
+
+    border-block-start: 1px solid var(--surface-border);
+  }
+
+  .publicPage[data-media] .gateMain.gateMain {
+    margin-block-start: var(--padding-xl);
+    padding-block-start: 0;
+  }
+}

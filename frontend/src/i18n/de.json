@@ -405,7 +405,8 @@
       "keepGone_one": "Beim nächsten erfolgreichen Backup wird dein ältestes Backup gelöscht.",
       "keepGone_other": "Beim nächsten erfolgreichen Backup werden deine {{count}} ältesten Backups gelöscht.",
       "backups": "Backups",
-      "countdown": "Countdown"
+      "countdown": "Countdown",
+      "pages": "Seiten"
     }
   },
   "serverAccent": {
@@ -459,7 +460,11 @@
     "data": "Daten",
     "addServers": "Fünf Server hinzufügen",
     "removeServers": "Alle Server entfernen",
-    "reset": "Beispieldaten zurücksetzen"
+    "reset": "Beispieldaten zurücksetzen",
+    "joinLook": {
+      "side": "Link mit eigenem Look an der Seite",
+      "center": "Link mit eigenem Look in der Mitte"
+    }
   },
   "countdown": {
     "when": "Wann",
@@ -595,5 +600,41 @@
     "phantomsHint": "Sie greifen Spieler an, die drei Nächte nicht geschlafen haben.",
     "sleepPercent": "Prozent, die schlafen müssen",
     "sleepPercentHint": "Schläft dieser Anteil der Spieler, ist die Nacht vorbei. Bei 0 reicht einer."
+  },
+  "joinPage": {
+    "title": "Whitelist-Seite",
+    "hint": "Das sieht ein Spieler nach /whitelist in Discord.",
+    "background": "Hintergrund",
+    "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 oder WebM, bis {{size}} MB. Videos laufen in Schleife und ohne Ton.",
+    "drop": "Datei hier ablegen",
+    "choose": "Datei auswählen",
+    "uploaded": "Hochgeladen",
+    "removeFile": "{{name}} entfernen",
+    "wrongType": "{{name}} ist kein Bild, GIF oder Video",
+    "tooBig": "{{name}} ist größer als {{size}} MB",
+    "oneFile": "Bitte nur eine Datei",
+    "uploadFailed": "Diese Datei ließ sich nicht hochladen. Versuch eine andere.",
+    "broken": "Dein Browser kann diese Datei nicht anzeigen. Versuch eine andere.",
+    "form": "Position des Formulars",
+    "side": "An der Seite",
+    "center": "In der Mitte",
+    "texts": "Texte",
+    "textsHint": "Bleibt ein Feld leer, gilt der graue Text darin. {server} wird zum Namen des Servers, {name} zum Discord-Namen des Spielers.",
+    "language": "Sprache der Texte",
+    "heading": "Überschrift",
+    "intro": "Text darunter",
+    "askNote": "Nach einer Notiz fragen",
+    "askNoteHint": "Spieler können etwas zu ihrer Anfrage schreiben.",
+    "question": "Frage",
+    "button": "Text auf dem Button",
+    "sent": "Nach dem Senden",
+    "preview": "Vorschau",
+    "device": "Größe der Vorschau",
+    "computer": "Computer",
+    "phone": "Handy",
+    "step": "Ansicht",
+    "stepForm": "Formular",
+    "stepSent": "Gesendet",
+    "optional": "Optional"
   }
 }

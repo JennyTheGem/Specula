@@ -1,5 +1,10 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { Game } from "./game";
+import type { JoinPage } from "./joinPage";
+import type { Media } from "./pageLook";
+
+export type { JoinPage, Media };
+export type { PageLook } from "./pageLook";
 
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
@@ -52,6 +57,8 @@ export type ServerSettings = Game & {
   backups: { keep: number };
   /** What the chat says in a countdown. A running one keeps what it started with. */
   announce: Announce;
+  /** The look and texts of the page a sign-up link leads to. Its background is null or one that was uploaded for it. A replaced file is deleted. */
+  join: JoinPage;
 };
 /** Only the fields that change. */
 export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<ServerSettings[Section]> };
@@ -77,8 +84,11 @@ export type SetupInfo = { hostMemory: number; hostCores: number; types: ServerTy
 export type NewServer = Pick<Server, "name" | "type" | "version"> & { memory: number };
 export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
 
-/** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. */
-export type Invite = { status: "open"; server: string; discord: string; expiresIn: number } | { status: "expired" | "used" };
+/** The pages of a server that are open to everyone with the link. */
+export type PublicPageName = "join";
+
+/** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
+export type Invite = { status: "open"; server: string; accent: string | null; discord: string; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
 
 /** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. */
 export type Api = {
@@ -128,6 +138,8 @@ export type Api = {
   createBackup(id: string): Promise<void>;
   deleteBackup(id: string, backupId: string): Promise<void>;
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
+  /** Fails on anything but a picture, GIF or video, and on a big one. It counts once the page is saved with it. */
+  uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;
   /** These two need no session, the token is the key. Looking at an invite does not use it up. */
   invite(token: string): Promise<Invite>;
   requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "expired" | "used">;

@@ -1,3 +1,4 @@
+import type { JoinPage } from "./joinPage";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { Api, Server, Session } from "./types";
 
@@ -19,6 +20,14 @@ const ACCENTS = [null, "#ffee00", "#ffffff", "#000000", "#0000ff"];
 const running = ({ state }: Server) => state === "online";
 const busy = (server: Server) => running(server) && server.online.length > 0;
 const free = (server: Server) => running(server) && !server.countdown;
+
+// A small sky over hills, drawn for the sample.
+const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAABb0lEQVR42tWVSSuGURiG719y/4P7b5jneZ7naWNjY2NjY2MjIUlIEpKEJCHZmOd59jssvpQS3/ud71XnqWt/Xec8Z0DJwIdpUDn4bhrUDb2ZBs0jr6ZBx+iLadA59mwadI0/mQbdE4+mQc/Ug2nQO31vGvTN3JkG/bO3psHA3I1pMLxwbRqMLV6ZBpNLl6bBzPKFaTC/cm4aLK2dmQar66ehw2QxSywUK8R6sU1MFXPEYrFKbFSILmxsnIQIk8RMsUAsF+vEVjFFzBaLxEqxQWwX08RcsUShGLG9eRwKTBQzxHyxTKwVWxR1DkwQ0xWnF3tbR3ES6WCeWCrWiM2KaQ6sVjx2RPZjf+fQje8dbJLzHJjn2IDv+3GyexCc3zqc5xBZf2wNjcLPjsu9/b8J0uE8h8j6ozd8efGvHc5zCO6FJx3OXnjS4eyFV+fBwQuvzoODFx7ey5i88PBexuSFt+9jQC+8fR8DeuH5PxXV+wm9hExsrI+KaAAAAABJRU5ErkJggg==";
+
+const OWN_TEXTS: JoinPage["texts"] = {
+  en: { heading: "Come build with us", intro: "Hi {name}, you are one step from {server}.\nWe answer within a day.", question: "What do you like to build?", button: "Ask to join", sent: "Thanks {name}. We will message you in Discord." },
+  de: { heading: "Bau mit uns", intro: "Hallo {name}, nur noch ein Schritt bis {server}.\nWir antworten innerhalb eines Tages.", question: "Was baust du gern?", button: "Anfrage schicken", sent: "Danke {name}. Wir schreiben dir in Discord." },
+};
 
 /** The sample with a second way in for the dev tools, past the rights. The api itself keeps them. */
 export function createSampleDev() {
@@ -112,6 +121,11 @@ export function createSampleDev() {
       const until = { fresh: 0, used: 0, soon: Date.now() + 15_000, expired: 1 }[kind];
       sample.hands.invites.set(token, { server, discord: "wanda.w", until, used: kind === "used" });
       return token;
+    },
+    /** An own look and own texts for the whitelist page. The centred one asks for no note. */
+    joinLook(server: string, form: JoinPage["look"]["form"]) {
+      const file = new File([Uint8Array.from(atob(PICTURE), (c) => c.charCodeAt(0))], "hills.png");
+      return sample.hands.showJoinPage(server, { look: { background: null, form }, askNote: form === "side", texts: OWN_TEXTS }, file);
     },
     triggers,
     answers: () => answers,

@@ -8,6 +8,7 @@ import Backdrop from "./components/Backdrop";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import { DevStage } from "./dev/DevParts";
 import { useLook } from "./look";
+import { usePublicAccent } from "./publicAccent";
 import Accounts from "./screens/Accounts";
 import Console from "./screens/Console";
 import Join from "./screens/Join";
@@ -64,7 +65,8 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const { accent, glass } = useLook();
   const opened = useMatch("/servers/:id/*")?.params.id;
-  const serverAccent = useStore((s) => s.servers.find((server) => server.id === opened)?.accent ?? null);
+  const publicAccent = usePublicAccent((s) => s.accent);
+  const serverAccent = useStore((s) => s.servers.find((server) => server.id === opened)?.accent ?? null) ?? publicAccent;
   const tokens = useMemo(() => ({ ...pageTokens(accent, serverAccent), "--see-through": String(glass) }), [accent, serverAccent, glass]);
   useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent)), [accent, serverAccent]);
   return (

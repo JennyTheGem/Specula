@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, accounts with roles, server settings, settings, whitelist sign-up). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, accounts with roles, server settings, settings, whitelist sign-up). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link. Each server can give that page its own background, form position and texts. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -101,7 +101,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 - Security (decided 2026-12-27, each has its goal):
   - Sessions are random tokens, stored hashed in SQLite, no JWT: each can be ended at once. Cookies are HttpOnly, Secure and SameSite. A password change ends all other sessions.
   - Sign in: slower after wrong tries, per account and per address. An unknown name and a wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula.
-  - Dangerous actions ask for the password again: removing a server, making an admin, changing the Discord token, downloading or deleting backups.
+  - Dangerous actions ask for the password again: removing a server, making an admin, changing the Discord token, downloading or deleting backups, keeping fewer of them.
   - Every page sends a strict Content-Security-Policy. Every change has a CSRF check, WebSocket and SSE check the origin. Uploads and the map can never run code as Specula.
   - Every change by a person lands in the activity log, without passwords or tokens.
   - Containers run without root and extra rights. Each Minecraft server has its own network. RCON and the socket proxy never get a public port.
@@ -129,7 +129,7 @@ Boundary between install-time and the browser wizard:
   2. The bot sends Discord user id, user name and server to the backend over the internal API and gets a link back. It answers with an ephemeral reply only that player sees, and says not to pass the link on: whoever has it can use it.
   3. The link is `<public address>/join/<token>`. The token is random (at least 128 bits) and stored only as a hash, with Discord id, server and expiry beside it. The Discord id is never in the link, or anyone could sign up as someone else by editing it.
   4. It lives 5 minutes and works once. A new `/whitelist` ends the player's older link for that server.
-  5. The page needs no login. It shows server and Discord name, asks for the Minecraft name and an optional note (200 characters), and counts down. The countdown is only for show, the backend checks token, expiry and name again on send.
+  5. The page needs no login. It shows server and Discord name, asks for the Minecraft name and an optional note (200 characters), and counts down. The countdown is only for show, the backend checks token, expiry and name again on send. An admin can give it per server a background (picture, GIF or video up to 20 MB, checked by content, no svg), the form centred or at the side, and own texts in German and English, plain text where `{server}` and `{name}` are filled in. Empty texts are Specula's own, the note question can be off, and errors, countdown and the expired page always stay Specula's. Players get the background without its file name (contract: `ServerSettings.join`, `Invite.page`, `uploadBackground`).
   6. Opening the page must not use the link up, since chat apps fetch links for previews. Only a request that went through does, a refused name leaves it open. An unknown token gets the same answer as an expired one. Both endpoints are rate limited, and the page is served with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
   7. The backend looks the name up at Mojang (if that is on) and stores the UUID. One open request per Discord user and server, the newest counts. A name already on the whitelist is refused.
   8. The request shows in the dashboard. Accept or decline, and the bot tells the player by direct message, or not at all if they block those. On accept the Discord id and name stay with the player, so moderators and admins can copy the name later. Helpers do not get them.

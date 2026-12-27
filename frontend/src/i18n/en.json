@@ -405,7 +405,8 @@
       "keepGone_one": "The next successful backup deletes the oldest backup you have now.",
       "keepGone_other": "The next successful backup deletes the {{count}} oldest backups you have now.",
       "backups": "Backups",
-      "countdown": "Countdown"
+      "countdown": "Countdown",
+      "pages": "Pages"
     }
   },
   "serverAccent": {
@@ -459,7 +460,11 @@
     "data": "Data",
     "addServers": "Add five servers",
     "removeServers": "Remove all servers",
-    "reset": "Reset sample data"
+    "reset": "Reset sample data",
+    "joinLook": {
+      "side": "Link, own look at the side",
+      "center": "Link, own look centred"
+    }
   },
   "countdown": {
     "when": "When",
@@ -595,5 +600,41 @@
     "phantomsHint": "They attack players who have not slept for three nights.",
     "sleepPercent": "Percent who must sleep",
     "sleepPercentHint": "This share of the players has to sleep to skip the night. At 0 one is enough."
+  },
+  "joinPage": {
+    "title": "Whitelist page",
+    "hint": "What a player sees after /whitelist in Discord.",
+    "background": "Background",
+    "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 or WebM, up to {{size}} MB. Videos loop without sound.",
+    "drop": "Drop a file here",
+    "choose": "Choose a file",
+    "uploaded": "Uploaded",
+    "removeFile": "Remove {{name}}",
+    "wrongType": "{{name}} is not a picture, GIF or video",
+    "tooBig": "{{name}} is over {{size}} MB",
+    "oneFile": "One file at a time",
+    "uploadFailed": "This file did not work. Try another one.",
+    "broken": "Your browser cannot show this file. Try another one.",
+    "form": "Form position",
+    "side": "At the side",
+    "center": "Centred",
+    "texts": "Texts",
+    "textsHint": "An empty field uses the grey text shown in it. {server} becomes the server's name, {name} the player's name in Discord.",
+    "language": "Language of the texts",
+    "heading": "Heading",
+    "intro": "Text below it",
+    "askNote": "Ask for a note",
+    "askNoteHint": "Players can write something with their request.",
+    "question": "Question",
+    "button": "Button text",
+    "sent": "After sending",
+    "preview": "Preview",
+    "device": "Preview size",
+    "computer": "Computer",
+    "phone": "Phone",
+    "step": "View",
+    "stepForm": "Form",
+    "stepSent": "Sent",
+    "optional": "Optional"
   }
 }

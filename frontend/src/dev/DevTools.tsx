@@ -91,6 +91,8 @@ export default function DevTools() {
     go(`/join/${token}`);
   };
 
+  const visitOwnLook = (form: "side" | "center") => server && void dev.joinLook(server.id, form).then(() => visitInvite("fresh"));
+
   const page = (label: string, to: string, onClick: () => void, current = pathname === to) => (
     <Press key={to} className={current ? "beyBtn--active" : undefined} aria-current={current ? "page" : undefined} onClick={onClick}>
       {label}
@@ -121,7 +123,7 @@ export default function DevTools() {
               {page(t("nav.console"), `${base}/console`, () => visit(`${base}/console`, (a) => can(a, server.id, "manage")))}
               {page(t("nav.players"), `${base}/players`, () => visit(`${base}/players`, (a) => can(a, server.id, "answer")))}
               {page(t("settings.server.title"), `${base}/settings`, () => visit(`${base}/settings`, (a) => can(a, server.id, "manage")))}
-              {(["minecraft", "backups", "countdown"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
+              {(["minecraft", "backups", "countdown", "pages"] as const).map((tab) => page(t(`settings.server.${tab}`), `${base}/settings/${tab}`, () => visit(`${base}/settings/${tab}`, (a) => can(a, server.id, "manage"))))}
             </>
           )}
           {page(t("nav.servers"), "/servers", () => visit("/servers"))}
@@ -131,6 +133,7 @@ export default function DevTools() {
           {page(t("login.title"), "/login", () => enter(dev.lookAs("signedOut"), "/login"))}
           {page(t("setup.title"), "/setup", () => enter(dev.lookAs("setup"), "/setup"))}
           {INVITES.map((kind) => page(t(`dev.invite.${kind}`), kind, () => visitInvite(kind), pathname.startsWith(`/join/${kind}-`)))}
+          {server && (["side", "center"] as const).map((form) => page(t(`dev.joinLook.${form}`), form, () => visitOwnLook(form), false))}
         </Buttons>
       </Part>
       <Part title={server ? t("dev.triggerOn", { name: server.name }) : t("dev.trigger")}>

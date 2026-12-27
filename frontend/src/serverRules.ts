@@ -2,7 +2,7 @@ import type { Server } from "./api/types";
 
 // The forms and the backend ask the same questions.
 
-const isSame = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.join() === b.join());
+const isSame = (a: unknown, b: unknown) => a === b || (typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
 
 /** The values that are not the same in `from`. */
 export function differing<T extends object>(values: Partial<T>, from: T) {
