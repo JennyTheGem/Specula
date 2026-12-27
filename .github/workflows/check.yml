@@ -1,9 +1,12 @@
 name: check
 
+# Docs and goals alone need no test, the commit hook checks them for private data.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**", goals.json]
   pull_request:
+    paths-ignore: ["**/*.md", "docs/**", goals.json]
 
 # It only reads the code, no secrets.
 permissions:

@@ -67,7 +67,7 @@ Nobody clicks and wonders (decided 2026-12-27). The dev tools have "slow answers
 
 Everything runs on both (decided 2026-12-27): installing, building, developing, tests and later the Docker setup. A change is done when it works on both.
 
-- GitHub installs, builds and tests every push on both (`.github/workflows/check.yml`). Red: fix it before anything else. Its actions are pinned to a commit.
+- GitHub installs, builds and tests every push on both (`.github/workflows/check.yml`), except when only docs or goals changed. Red: fix it before anything else. Its actions are pinned to a commit.
 - Paths with `node:path`, imports with the exact upper and lower case of the file name, scripts in Node and never in one shell, CRLF and LF both read.
 - `.npmrc` turns install scripts of packages off: npm 10 would compile better-sqlite3 although it ships ready for both, which needs make and Python. It also keeps foreign code from running at install. A package that needs its script is not for us.
 - Docker: its socket on Linux, Docker Desktop on Windows, world folders as decided in Deployment, their paths built for the system it runs on.
