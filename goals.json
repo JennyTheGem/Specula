@@ -908,8 +908,7 @@
       "title": "The new owner has a password only they know",
       "body": "From the security review of the owner role on 2026-12-27: an admin who created another admin or set their password knows that password. If the owner hands over to that account, that admin can sign in as the owner. Fix: an account remembers whether its password was last set by someone else, and a hand over is refused until the person chose an own one, with a text that says so. Needs a decision.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T21:30:35.855Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -920,7 +919,8 @@
         "specula:an-owner-no-admin-can-touch"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Account.ownPassword: false while someone else set the password last. handOver refuses it in the api, the accounts page says why, the own account page asks to choose an own one. Two commits, security reviewed, clicked through at three sizes."
     },
     {
       "id": "everything-in-a-server-s-folder-is-untrusted",
