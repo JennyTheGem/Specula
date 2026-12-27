@@ -1,6 +1,16 @@
+import { createHash, randomUUID } from "node:crypto";
+import { deviceOf } from "../../../shared/device.ts";
 import type { Db } from "../db.ts";
-import { notBuilt } from "../notBuilt.ts";
+import { LASTS, newToken } from "../http/cookies.ts";
 import type { Clock } from "../parts.ts";
+
+const MINUTE = 60_000;
+/** A session ends after this long without use. */
+export const UNUSED = 14 * 86_400_000;
+/** How long dangerous actions work after the password was typed. */
+export const CONFIRMED = 10 * MINUTE;
+export const MAX_SESSIONS = 50;
+export const MAX_KNOWN = 20;
 
 /** A row of the table without its hash. The id is public, it opens nothing. Times in ms since 1970. */
 export type SessionRow = {
@@ -27,10 +37,12 @@ export type Changing = {
   end(which: Ending): void;
   /** The password was typed now. */
   confirm(id: string): void;
-  /** Notes a finished sign in for this browser. Returns the token for its cookie, a new one when it had none. */
+  /** The session goes on with a new token, a copy of the old one opens nothing any more. */
+  renew(id: string): string;
+  /** Notes a finished sign in for this browser. Returns the token for its cookie, always a new one: the old one could be known to someone else. */
   remember(account: string, token: string | null): string;
-  /** Forgets the known browsers of an account, but not the one with this token. */
-  forget(account: string, exceptToken?: string | null): void;
+  /** Forgets the known browsers of an account. */
+  forget(account: string): void;
 };
 
 export type Sessions = {
@@ -44,7 +56,7 @@ export type Sessions = {
   use(id: string): void;
   /** How many ms dangerous actions still work without the password. */
   confirmedFor(session: SessionRow): number;
-  /** A key for the limits when this browser has signed in to this account before, else null. */
+  /** A key for the limits when this browser has signed in to this account before, else null. It stays the same until the next sign in to this account, whoever else signs in there. */
   knownBrowser(token: string | null, account: string): string | null;
   /** Runs work in one immediate transaction: read session, account, right and target again in it. The listeners hear of ended sessions once it is written, never when it threw. */
   change<T>(work: (changing: Changing) => T): T;
@@ -52,6 +64,127 @@ export type Sessions = {
   onEnd(listener: (ids: string[]) => void): () => void;
 };
 
-export function createSessions(_db: Db, _clock: Clock): Sessions {
-  return { read: notBuilt, byId: notBuilt, list: notBuilt, use: notBuilt, confirmedFor: notBuilt, knownBrowser: notBuilt, change: notBuilt, onEnd: notBuilt };
+const hashOf = (token: string) => createHash("sha256").update(token).digest();
+
+export function createSessions(db: Db, clock: Clock): Sessions {
+  const ROW = "SELECT id, account, signedInAt, usedAt, confirmedAt, address, browser, system FROM sessions";
+  const byToken = db.prepare<[Buffer], SessionRow>(`${ROW} WHERE tokenHash = ?`);
+  const byId = db.prepare<[string], SessionRow>(`${ROW} WHERE id = ?`);
+  const ofAccount = db.prepare<[string], SessionRow>(`${ROW} WHERE account = ? ORDER BY usedAt DESC, signedInAt DESC, rowid DESC`);
+  const touch = db.prepare("UPDATE sessions SET usedAt = ? WHERE id = ?");
+  const known = db.prepare<[Buffer, string], { row: number; signedInAt: number }>("SELECT rowid AS row, signedInAt FROM knownBrowsers WHERE tokenHash = ? AND account = ?");
+  const listeners = new Set<(ids: string[]) => void>();
+
+  /** The latest time there was, also before a restart. */
+  let latest = db.prepare<[], number>("SELECT max(coalesce((SELECT max(max(usedAt, confirmedAt)) FROM sessions), 0), coalesce((SELECT max(signedInAt) FROM knownBrowsers), 0))").pluck().get()!;
+  /** Now, never before the latest. When the clock was set back by more than a minute nobody can tell how old a session is, so all end. */
+  const now = () => {
+    const time = clock();
+    // Inside a transaction it could be undone. The next call outside finds it.
+    if (time < latest - MINUTE && !db.inTransaction) {
+      write(({ all }) => {
+        all("DELETE FROM sessions");
+        db.exec("DELETE FROM knownBrowsers");
+      });
+      // Only once it is written, else the next call takes them for young ones.
+      latest = time;
+    }
+    latest = Math.max(latest, time);
+    return latest;
+  };
+
+  const lasts = (row: SessionRow | undefined, time: number) => (row && time < row.usedAt + UNUSED && time < row.signedInAt + LASTS.session ? row : null);
+
+  /** One immediate transaction. all runs a DELETE on sessions and collects who has to hear of it. */
+  function write<T>(work: (tools: { all: (sql: string, ...values: unknown[]) => void }) => T): T {
+    if (db.inTransaction) throw new Error("A change cannot run inside another transaction");
+    const ended: string[] = [];
+    const all = (sql: string, ...values: unknown[]) => void ended.push(...(db.prepare(`${sql} RETURNING id`).pluck().all(...values) as string[]));
+    const result = db.transaction(() => work({ all })).immediate();
+    if (ended.length) {
+      for (const listener of [...listeners]) {
+        try {
+          listener(ended);
+        } catch (error) {
+          // The change is written, and the others have to hear of it too.
+          process.emitWarning(error instanceof Error ? error : String(error));
+        }
+      }
+    }
+    return result;
+  }
+
+  // now comes first everywhere: it can end what would be read.
+  return {
+    read(token) {
+      if (token === null) return null;
+      const time = now();
+      return lasts(byToken.get(hashOf(token)), time);
+    },
+    byId(id) {
+      const time = now();
+      return lasts(byId.get(id), time);
+    },
+    list(account) {
+      const time = now();
+      return ofAccount.all(account).filter((row) => lasts(row, time));
+    },
+    use(id) {
+      const time = now();
+      const row = lasts(byId.get(id), time);
+      if (row && time - row.usedAt >= MINUTE) touch.run(time, id);
+    },
+    confirmedFor: ({ confirmedAt }) => Math.min(CONFIRMED, Math.max(0, confirmedAt + CONFIRMED - now())),
+    knownBrowser(token, account) {
+      if (token === null) return null;
+      const time = now();
+      const found = known.get(hashOf(token), account);
+      return found && time < found.signedInAt + LASTS.known ? `${account} ${found.row} ${found.signedInAt}` : null;
+    },
+    change(work) {
+      now();
+      return write(({ all }) =>
+        work({
+          open(account, { address, userAgent }) {
+            const time = now();
+            all("DELETE FROM sessions WHERE usedAt <= ? OR signedInAt <= ?", time - UNUSED, time - LASTS.session);
+            const { browser, system } = deviceOf(userAgent);
+            const [id, token] = [randomUUID(), newToken()];
+            db.prepare("INSERT INTO sessions (id, tokenHash, account, signedInAt, usedAt, confirmedAt, address, browser, system) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, hashOf(token), account, time, time, time, address, browser, system);
+            all("DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE account = ? ORDER BY signedInAt DESC, rowid DESC LIMIT -1 OFFSET ?)", account, MAX_SESSIONS);
+            return { id, token };
+          },
+          end(which) {
+            if ("id" in which) all("DELETE FROM sessions WHERE id = ?", which.id);
+            else all("DELETE FROM sessions WHERE account = ? AND id IS NOT ?", which.account, which.except ?? null);
+          },
+          confirm(id) {
+            db.prepare("UPDATE sessions SET confirmedAt = ? WHERE id = ?").run(now(), id);
+          },
+          renew(id) {
+            const token = newToken();
+            db.prepare("UPDATE sessions SET tokenHash = ? WHERE id = ?").run(hashOf(token), id);
+            return token;
+          },
+          remember(account, token) {
+            const time = now();
+            const next = newToken();
+            db.prepare("DELETE FROM knownBrowsers WHERE signedInAt <= ?").run(time - LASTS.known);
+            // The other accounts of this browser come along.
+            if (token !== null) db.prepare("UPDATE knownBrowsers SET tokenHash = ? WHERE tokenHash = ?").run(hashOf(next), hashOf(token));
+            db.prepare("INSERT INTO knownBrowsers (tokenHash, account, signedInAt) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET signedInAt = excluded.signedInAt").run(hashOf(next), account, time);
+            db.prepare("DELETE FROM knownBrowsers WHERE account = ? AND tokenHash NOT IN (SELECT tokenHash FROM knownBrowsers WHERE account = ? ORDER BY signedInAt DESC, rowid DESC LIMIT ?)").run(account, account, MAX_KNOWN);
+            return next;
+          },
+          forget(account) {
+            db.prepare("DELETE FROM knownBrowsers WHERE account = ?").run(account);
+          },
+        }),
+      );
+    },
+    onEnd(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
 }
