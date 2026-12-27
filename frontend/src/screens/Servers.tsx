@@ -58,7 +58,12 @@ function ServerRow({ server }: { server: Server }) {
       <ListRow
         title={name}
         leading={<ServerTile server={server} />}
-        description={!running ? <StateText server={server} /> : server.countdown ? <CountdownText countdown={server.countdown} /> : t("servers.players", { online: online.length, max: maxPlayers })}
+        description={
+          <>
+            {!running ? <StateText server={server} /> : server.countdown ? <CountdownText countdown={server.countdown} /> : t("servers.players", { online: online.length, max: maxPlayers })}
+            {server.maintenance && <span className="maintenanceWord">{`, ${t("maintenance.beside")}`}</span>}
+          </>
+        }
         href={page}
         onSelect={(event) => {
           if (event.ctrlKey || event.metaKey || event.shiftKey) return;

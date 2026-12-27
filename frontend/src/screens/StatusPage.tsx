@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { api, type PublicStatus } from "../api";
 import { DEFAULT_PAGE_LOOK } from "../api/pageLook";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { fullscreen, server as serverIcon } from "../components/beyond/icons/plain";
+import { fullscreen, server as serverIcon, wrench } from "../components/beyond/icons/plain";
 import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import ListRow from "../components/beyond/primitives/listRow";
@@ -22,10 +22,10 @@ import "./statusPage.css";
 
 function Status({ id, status }: { id: string; status: PublicStatus }) {
   const { t, i18n } = useTranslation();
-  const { name, online, texts, players, since, address, version, names, map, mapPage, join } = status;
+  const { name, online, maintenance, texts, players, since, address, version, names, map, mapPage, join } = status;
   const own = texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
   const fill = (text: string) => text.replaceAll("{server}", () => name);
-  const named = t(online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
+  const named = t(maintenance ? "maintenance.isOn" : online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
   const heading = useRef<HTMLHeadingElement>(null);
   // The link that led here is gone, or the map that had the focus.
   useEffect(() => {
@@ -39,12 +39,13 @@ function Status({ id, status }: { id: string; status: PublicStatus }) {
         </h1>
         {own.intro && <p className="ownText">{fill(own.intro)}</p>}
       </div>
-      <div className="statusState" data-online={online}>
+      <div className="statusState" data-online={online && !maintenance}>
         <span className="outcome__icon">
-          <DrawnIcon icon={serverIcon} filled={online} dashed={!online} play="off" />
+          {maintenance ? <DrawnIcon icon={wrench} play="off" /> : <DrawnIcon icon={serverIcon} filled={online} dashed={!online} play="off" />}
         </span>
         <div>
-          <strong>{own.heading ? named : t(online ? "state.online" : "state.offline")}</strong>
+          <strong>{own.heading ? named : t(maintenance ? "maintenance.title" : online ? "state.online" : "state.offline")}</strong>
+          {maintenance && <p className="meta">{t(online ? "maintenance.public" : "maintenance.publicOff")}</p>}
           {since !== undefined && (
             <p className="meta">
               {t("since.online")} <RelativeTime date={since} />

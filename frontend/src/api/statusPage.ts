@@ -23,6 +23,8 @@ export type PublicStatus = {
   name: string;
   accent: string | null;
   online: boolean;
+  /** Hardly anyone can join right now. */
+  maintenance?: true;
   texts: StatusTexts;
   look: PageLook;
   players?: { online: number; max: number };
@@ -69,6 +71,7 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     name: server.name,
     accent: server.accent,
     online,
+    ...(server.maintenance && { maintenance: true }),
     texts,
     look: publicLook(look),
     ...(parts.address && { address: server.address }),
@@ -78,7 +81,8 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     ...(mapPage.public && { mapPage: true }),
     ...(online && {
       ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
-      ...(parts.since && { since: server.since }),
+      // Beside maintenance it would read as when that started.
+      ...(parts.since && !server.maintenance && { since: server.since }),
       ...(parts.names && { names: server.online.map((p) => p.name) }),
     }),
   };

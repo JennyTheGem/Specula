@@ -1,0 +1,129 @@
+/* A removable value inside a text field's box, such as a tag or one of several picks. */
+
+/* The chips join the box's own row, so the text field flows on after them. */
+.beyChip__list {
+    display: contents;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.beyChip__item {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.beyChip {
+    gap: var(--gap-2xs);
+    min-width: 0;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    cursor: default;
+}
+
+.beyChip:has(> .beyChip__remove) {
+    padding-inline-end: var(--padding-2xs);
+}
+
+.beyChip__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Clear by default, a soft fill under a pointer. */
+.beyChip__remove {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background-color: transparent;
+    color: var(--color-fg-secondary);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                color var(--duration-fast) var(--ease-default);
+
+    > svg {
+        width: 0.9em;
+        height: 0.9em;
+    }
+}
+
+.beyChip__remove:disabled {
+    cursor: inherit;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .beyChip__remove:enabled:hover {
+        background-color: var(--fill-subtle-hover);
+        color: var(--color-foreground);
+    }
+}
+
+/* Focus lands on the remove button, and the whole chip shows it: selected, and ringed. */
+.beyChip__remove:focus-visible {
+    outline: none;
+}
+
+.beyChip:has(.beyChip__remove:focus-visible) {
+    --bey-badge-fill: var(--color-accent-strong);
+    --bey-badge-fg: var(--color-on-accent);
+    border-color: transparent;
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.beyChip:has(.beyChip__remove:focus-visible) .beyChip__remove {
+    color: currentColor;
+}
+
+/* Touch: a 44px target drawn out over the chip's own text, never past its end,
+   so the chip keeps its size and the text field after it stays the field's. */
+@media (pointer: coarse) {
+    .beyChip__remove {
+        position: relative;
+    }
+
+    .beyChip__remove::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        inset-inline-end: calc(-1 * var(--padding-2xs));
+        width: 44px;
+        height: 44px;
+        translate: 0 -50%;
+    }
+}
+
+html[data-reduce-motion] .beyChip__remove {
+    transition: background-color var(--duration-reduced), color var(--duration-reduced);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyChip__remove {
+        transition: background-color var(--duration-reduced), color var(--duration-reduced);
+    }
+}
+
+/* Forced colours drop the fill and the ring, so the focused chip gets an outline. */
+@media (forced-colors: active) {
+    .beyChip {
+        border-color: CanvasText;
+    }
+
+    .beyChip:has(.beyChip__remove:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: 1px;
+    }
+
+    .beyChip__remove {
+        color: ButtonText;
+    }
+}

@@ -14,7 +14,19 @@ function View({ server }: { server: Server }) {
   useTitle(t("console.title"), server.name);
   return (
     <div className="board board--one">
-      <Pane as="h1" className="pane--console" title={t("console.title")} note={<StateText server={server} />} action={<PowerSwitch server={server} />} foot={<CommandLine server={server} />}>
+      <Pane
+        as="h1"
+        className="pane--console"
+        title={t("console.title")}
+        note={
+          <>
+            <StateText server={server} />
+            {server.maintenance && `, ${t("maintenance.beside")}`}
+          </>
+        }
+        action={<PowerSwitch server={server} />}
+        foot={<CommandLine server={server} />}
+      >
         <ServerLog server={server} />
       </Pane>
     </div>

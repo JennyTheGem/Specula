@@ -9,13 +9,15 @@ export type AccountPart = (typeof ACCOUNT_PARTS)[number];
 
 /** What happened and what its sentence needs, never a password, token, code or link. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountAdded" | "accountRemoved"; account: string }
   | { kind: "accountChanged"; account: string; parts: AccountPart[] }
   | { kind: "countdownPlanned"; action: PlannedAction; seconds: number }
   | { kind: "countdownCancelled"; action: PlannedAction }
   | { kind: "crashRestart"; on: boolean }
+  /** kicked: how many players had to leave. */
+  | { kind: "maintenanceOn" | "maintenanceChanged"; kicked: number }
   | { kind: "settingsSaved"; tabs: Tab["label"][] }
   /** Without the arguments of a command that can carry secrets. */
   | { kind: "command"; text: string }
@@ -68,6 +70,9 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   backupDownloaded: "backups",
   settingsSaved: "settings",
   crashRestart: "settings",
+  maintenanceOn: "server",
+  maintenanceChanged: "server",
+  maintenanceOff: "server",
   discordTokenSet: "settings",
   discordTokenReplaced: "settings",
   discordTokenRemoved: "settings",

@@ -19,6 +19,7 @@ import { createBanTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
+import { createMaintenances } from "./sampleMaintenance";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
@@ -102,6 +103,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: mapOf("survival"),
       countdown: null,
+      maintenance: null,
       nextJob: null,
       commands: [
         { id: "c1", name: "Who is on", command: "list" },
@@ -132,6 +134,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: null,
       countdown: null,
+      maintenance: null,
       nextJob: null,
       commands: [],
     },
@@ -158,6 +161,7 @@ function samples(now: number): Server[] {
       backingUp: false,
       map: null,
       countdown: null,
+      maintenance: null,
       nextJob: null,
       commands: [],
     },
@@ -576,6 +580,8 @@ export function createSample(changed = () => {}) {
     skippedChanged: (id) => send({ type: "settings", serverId: id }),
   });
 
+  const maintenances = createMaintenances((id) => countdowns.announce(id).language);
+
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
     const there = online.find((p) => same(player)(p.name));
@@ -598,12 +604,13 @@ export function createSample(changed = () => {}) {
 
   // A little life on running servers.
   const tick = () => {
-    for (const { id, state, memory, online, whitelist, banned, maxPlayers, cpu } of servers) {
+    for (const server of servers) {
+      const { id, state, memory, online, maxPlayers, cpu } = server;
       if (state !== "online") continue;
       const drift = (value: number, by: number, low: number, high: number) => Math.min(high, Math.max(low, value + (Math.random() - 0.5) * by));
       change(id, { cpu: drift(cpu, 12, 8, 92), memory: { ...memory, used: drift(memory.used, 0.2, memory.limit * 0.3, memory.limit * 0.92) } });
       const roll = Math.random();
-      const away = whitelist.filter((name) => !online.some((p) => p.name === name) && !banned.some((ban) => same(name)(ban.player)));
+      const away = maintenances.guests(server).filter((name) => !online.some((p) => same(name)(p.name)));
       if (roll < 0.12 && away.length && online.length < maxPlayers) {
         const name = pick(away);
         log(id, line(`${name} joined the game`));
@@ -646,6 +653,7 @@ export function createSample(changed = () => {}) {
       backingUp: false,
       map: null,
       countdown: null,
+      maintenance: null,
       nextJob: null,
       commands: [],
     };
@@ -667,6 +675,7 @@ export function createSample(changed = () => {}) {
       players.forget(id);
       hours.forget(id);
       discord.forget(id);
+      maintenances.forget(id);
       send({ type: "removed", serverId: id });
     }
   };
@@ -891,6 +900,7 @@ export function createSample(changed = () => {}) {
       players.forget(id);
       hours.forget(id);
       discord.forget(id);
+      maintenances.forget(id);
       send({ type: "removed", serverId: id });
       activity.add(by, { kind: "serverRemoved" }, server);
     },
@@ -924,6 +934,25 @@ export function createSample(changed = () => {}) {
       change(id, { restartAfterCrash: on });
       send({ type: "settings", serverId: id });
       if (was !== on) activity.add(by, { kind: "crashRestart", on }, get(id));
+    },
+    async maintenance(id) {
+      need("manage", id);
+      return maintenances.of(get(id).id);
+    },
+    async startMaintenance(id, changes, kick) {
+      const by = need("manage", id);
+      const first = !get(id).maintenance;
+      const changed = maintenances.save(id, changes);
+      if (first) change(id, { maintenance: { since: Date.now() } });
+      const out = kick ? maintenances.strangers(get(id)) : [];
+      for (const player of out) leave(id, player, `Kicked ${player}: ${maintenances.text(id)}`);
+      if (first || changed || out.length) activity.add(by, { kind: first ? "maintenanceOn" : "maintenanceChanged", kicked: out.length }, get(id));
+    },
+    async endMaintenance(id) {
+      const by = need("manage", id);
+      if (!get(id).maintenance) return;
+      change(id, { maintenance: null });
+      activity.add(by, { kind: "maintenanceOff" }, get(id));
     },
     async settings(id) {
       need("manage", id);
@@ -1145,6 +1174,7 @@ export function createSample(changed = () => {}) {
     change,
     log,
     leave,
+    guests: maintenances.guests,
     /** A crashed one comes back by itself. */
     start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
     backUp: (id: string) => backUp(id),

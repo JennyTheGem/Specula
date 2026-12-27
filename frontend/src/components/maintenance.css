@@ -1,0 +1,37 @@
+.maintenanceNote {
+  display: flex;
+  gap: var(--gap-md);
+}
+
+.maintenanceNote > div {
+  min-inline-size: 0;
+  text-wrap: pretty;
+}
+
+.maintenanceNote__title {
+  color: var(--color-foreground);
+  font-weight: var(--weight-heading);
+}
+
+.maintenanceChange {
+  justify-self: start;
+}
+
+.settings > .maintenanceChange {
+  margin-block-end: var(--padding-md);
+}
+
+/* On a phone the longer line gets the whole width, the buttons go below it. */
+@media (max-width: 30rem) {
+  .serverList .beyListRow:has(.maintenanceWord) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-block-end: var(--padding-md);
+  }
+
+  .serverList .beyListRow:has(.maintenanceWord) .beyListRow__main {
+    box-sizing: border-box;
+    flex: 1 1 100%;
+    padding-block-end: 0;
+  }
+}

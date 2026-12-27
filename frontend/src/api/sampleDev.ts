@@ -65,12 +65,15 @@ export function createSampleDev() {
     sample.hands.change(id, { requests: [{ id: `dev${count}`, name, discord: name.toLowerCase(), at: Date.now(), note }, ...requests] });
   };
 
+  const guest = (server: Server) => sample.hands.guests(server).find((name) => !server.online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
+
   /** What can happen to a server, and when. */
   const triggers = {
     join: {
-      when: (server: Server) => running(server) && server.online.length < server.maxPlayers,
-      run({ id, online, whitelist }: Server) {
-        const name = whitelist.find((other) => !online.some((p) => p.name === other)) ?? `Waldkauz${++count}`;
+      when: (server: Server) => running(server) && server.online.length < server.maxPlayers && Boolean(!server.maintenance || guest(server)),
+      run(server: Server) {
+        const { id, online } = server;
+        const name = guest(server) ?? `Waldkauz${++count}`;
         sample.hands.log(id, line(`${name} joined the game`));
         sample.hands.change(id, { online: [{ name, joinedAt: Date.now() }, ...online] });
       },
@@ -103,6 +106,7 @@ export function createSampleDev() {
     countdown: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "restart", 12) },
     countdownLong: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "backup", 10 * 60, "Finish your builds, the backup takes a moment") },
     countdownCancel: { when: ({ countdown }: Server) => countdown !== null, run: ({ id }: Server) => sample.hands.cancelPlan(id) },
+    maintenance: { when: () => true, run: ({ id, maintenance }: Server) => sample.hands.change(id, { maintenance: maintenance ? null : { since: Date.now() } }) },
     job: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, 20) },
     jobMissed: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, -5 * 60) },
     online: {

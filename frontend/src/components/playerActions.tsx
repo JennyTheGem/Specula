@@ -5,7 +5,7 @@ import { attempt, attemptInRow, copy } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { spanText } from "../banTime";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
-import { useCan } from "../store";
+import { useCan, useServer } from "../store";
 import { askBan } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -33,7 +33,7 @@ function useOpenEntry(serverId: string) {
 }
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
-export function usePlayer({ id, state, online, whitelist, banned, discordNames }: Server) {
+export function usePlayer({ id, state, online, whitelist, banned, discordNames, maintenance }: Server) {
   const { t, i18n } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
@@ -41,7 +41,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames }
   const kick = async (from: Element, name: string) => {
     const reason = await prompt({
       title: t("players.kickTitle", { name }),
-      description: t("players.kickHint"),
+      description: t(maintenance ? "maintenance.kickOne" : "players.kickHint"),
       label: t("players.reason"),
       submitLabel: t("players.kick"),
       cancelLabel: t("power.cancel"),
@@ -101,8 +101,9 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames }
 export function useRequest(serverId: string) {
   const { t } = useTranslation();
   const open = useOpenEntry(serverId);
+  const later = useServer(serverId)?.maintenance;
   const answer = ({ id, name }: JoinRequest, accept: boolean) => (from: Element) =>
-    void attemptInRow(from, () => api.answerRequest(serverId, id, accept), { done: t(accept ? "players.accepted" : "players.declined", { name }) });
+    void attemptInRow(from, () => api.answerRequest(serverId, id, accept), { done: t(!accept ? "players.declined" : later ? "maintenance.accepted" : "players.accepted", { name }) });
 
   const menu = (request: JoinRequest) => (row: Element): MenuEntry[] => [
     open(request.name),

@@ -50,6 +50,9 @@ function useWords() {
         return { text: t(`activity.did.countdownCancelled.${entry.action}`) };
       case "crashRestart":
         return { text: t(entry.on ? "activity.did.crashRestartOn" : "activity.did.crashRestartOff") };
+      case "maintenanceOn":
+      case "maintenanceChanged":
+        return { text: t(`activity.did.${entry.kind}`), more: entry.kicked > 0 && t("activity.kickedPlayers", { count: entry.kicked }) };
       case "settingsSaved":
         return { text: t("activity.did.settingsSaved"), more: list(entry.tabs.map((tab) => t(`settings.server.${tab}`))) };
       case "commandSaved":

@@ -1,0 +1,112 @@
+.beyTagInput {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    min-width: 0;
+}
+
+/* The Input box, wrapping: chips first, the text field after the last one. Its padding
+   comes out of the field's, so an empty box is exactly as tall as an Input. */
+.beyTagInput__box {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-xs);
+    padding: var(--padding-2xs) var(--padding-xs);
+    cursor: text;
+}
+
+.beyTagInput__box .beyTagInput__control {
+    flex: 1 1 8ch;
+    width: auto;
+    min-width: 8ch;
+    padding: calc(var(--padding-sm) - var(--padding-2xs)) calc(var(--padding-md) - var(--padding-xs));
+}
+
+.beyTagInput__box:has(.beyChip__item) .beyTagInput__control {
+    padding-inline-start: var(--padding-2xs);
+}
+
+/* Dragging. useChipMoves.tsx moves the chips: data-lifted marks the item of the chip in hand,
+   data-settling one springing into its place, data-dragging the box while a chip is lifted. */
+.beyTagInput__box[data-reorderable] .beyChip {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default),
+                color var(--duration-fast) var(--ease-default),
+                box-shadow var(--duration-fast) var(--ease-default);
+}
+
+.beyTagInput__box[data-dragging] {
+    /* The mark of the free place sits behind the chips and over the box. */
+    isolation: isolate;
+    /* A box kept at its tallest does not spread its rows. */
+    align-content: flex-start;
+}
+
+.beyTagInput__box[data-dragging],
+.beyTagInput__box[data-dragging] * {
+    cursor: grabbing !important;
+}
+
+/* A chip moved by keys passes over the others too. */
+.beyTagInput__box[data-reorderable] .beyChip:has(.beyChip__remove:focus-visible),
+.beyTagInput__box .beyChip__item[data-settling] .beyChip {
+    position: relative;
+    z-index: 1;
+}
+
+.beyTagInput__box .beyChip__item[data-lifted] {
+    position: relative;
+
+    .beyChip {
+        position: relative;
+        z-index: 2;
+        box-shadow: var(--shadow-md);
+    }
+
+    /* The place the chip lands in. */
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        box-sizing: border-box;
+        border: 1px dashed var(--color-track);
+        border-radius: var(--radius-pill);
+        background: var(--fill-subtle);
+    }
+}
+
+html[data-reduce-motion] .beyTagInput__box[data-reorderable] .beyChip {
+    transition: background-color var(--duration-reduced) var(--ease-default),
+                border-color var(--duration-reduced) var(--ease-default),
+                color var(--duration-reduced) var(--ease-default),
+                box-shadow var(--duration-reduced) var(--ease-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyTagInput__box[data-reorderable] .beyChip {
+        transition: background-color var(--duration-reduced) var(--ease-default),
+                    border-color var(--duration-reduced) var(--ease-default),
+                    color var(--duration-reduced) var(--ease-default),
+                    box-shadow var(--duration-reduced) var(--ease-default);
+    }
+}
+
+/* Forced colours drop the shadow and the fills, so the chip in hand gets an outline and its place a visible edge. */
+@media (forced-colors: active) {
+    .beyTagInput__box .beyChip__item[data-lifted] {
+        .beyChip {
+            background: Canvas;
+            outline: 2px solid Highlight;
+            outline-offset: 1px;
+        }
+
+        &::before {
+            border-color: CanvasText;
+        }
+    }
+}

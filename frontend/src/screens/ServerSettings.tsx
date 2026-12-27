@@ -21,6 +21,7 @@ import DiscordSection from "../components/settings/DiscordSection";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
 import JoinPageSection from "../components/settings/JoinPageSection";
+import MaintenanceSection from "../components/settings/MaintenanceSection";
 import MapPageSection from "../components/settings/MapPageSection";
 import PageFold from "../components/settings/PageFold";
 import RemoveSection from "../components/settings/RemoveSection";
@@ -158,6 +159,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <SettingsTabs base={base} current={tab.path} tabs={TABS.map((one) => ({ path: one.path, label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
         <GeneralSettings {...part("general")} />
+        <MaintenanceSection server={server} />
         <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>

@@ -1,4 +1,5 @@
 import type { Announce, Countdown, PlannedAction } from "../countdown";
+import type { Maintenance, MaintenancePlan } from "../maintenance";
 import type { PlayHours } from "../playHours";
 import type { CommandValues } from "../savedCommands";
 import type { Job, NextJob, Skipped } from "../schedule";
@@ -86,6 +87,8 @@ export type Server = {
   map: string | null;
   /** One at a time, only on a running server. Everyone who sees the server sees it. */
   countdown: Countdown | null;
+  /** Since when only operators and picked players can join. In any state, and a restart does not end it. Everyone who sees the server sees it. */
+  maintenance: { since: number } | null;
   /** Shared by everyone with the console. Always empty without the right to manage. */
   commands: SavedCommand[];
   /** The first of the planned jobs. Always null without the right to manage. */
@@ -214,6 +217,11 @@ export type Api = {
   /** For the preview of a countdown. */
   announce(id: string): Promise<Announce>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
+  /** Who can join during maintenance and what everyone else reads, also while it is off. */
+  maintenance(id: string): Promise<Maintenance>;
+  /** What is left out stays as it was saved. kick throws out whoever is online and may not join, they read the message. When it is on already it only changes that. */
+  startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
+  endMaintenance(id: string): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
   /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
