@@ -1181,6 +1181,26 @@
       "note": "Support Specula, next to the source link on the settings page. Opens in a new tab without a referrer, nothing is loaded from Ko-fi."
     },
     {
+      "id": "a-new-person-changes-the-password-an-admin-gave",
+      "section": 1,
+      "title": "A new person changes the password an admin gave them when they first sign in",
+      "body": "Decided 2026-12-28: no one-time link. An admin makes the account with a first password, and whoever signs in with a password somebody else set is asked to choose their own before anything else. The same after an admin sets a new password for someone.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T23:27:05.416Z",
+      "size": "M",
+      "pointers": {
+        "check": [
+          "Sign in with a password an admin set: only the page for a new password and signing out are there, also after a reload or with a direct address. After the change the page they wanted opens."
+        ]
+      },
+      "related": [
+        "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
+      ],
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",

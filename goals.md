@@ -48,6 +48,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-writes-server-properties-and-stores` Backend writes server.properties and stores uploads safely (next)
 - `turn-on-github-s-secret-scanning-when-the-repo` Turn on GitHub's secret scanning when the repo goes public (now)
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
+- `a-new-person-changes-the-password-an-admin-gave` A new person changes the password an admin gave them when they first sign in (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 
