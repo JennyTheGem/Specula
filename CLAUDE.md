@@ -15,6 +15,7 @@ The final logo is in `logos/` (`bare/` without a box, `box/` with one, SVG and P
 This repo is public. Nothing private goes into a tracked file, a commit message or sample data:
 
 - No local paths, real names, email addresses, private project names, server addresses, IPs, tokens or passwords. Samples use invented players and `example.org`.
+- License: AGPL-3.0-only. Code from elsewhere needs a license that fits (MIT, BSD, Apache-2.0, ISC) and keeps its notice. The "Source code" link in the settings stays: the license asks for it.
 - Private notes and paths live in `CLAUDE.local.md`, private terms in `internal-terms.local`, secrets in `.env`. All three are gitignored, never force-add them.
 - `npm run hooks` once per clone: from then on every commit, its message and every push are checked. Cherry-pick and fast-forward check nothing, only the push does. `npm run check:public` checks by hand. Fix what it finds, never bypass it with `--no-verify`.
 - `internal-terms.local` lies in the main checkout only, its worktrees use it too. Without it the check fails, except on GitHub.

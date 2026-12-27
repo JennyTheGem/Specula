@@ -136,4 +136,10 @@ The last one, once per clone, makes git refuse commits and pushes with local pat
 
 [docs/design-system.md](docs/design-system.md) has the design rules. [CLAUDE.md](CLAUDE.md) has the architecture and the reasons behind it.
 
+## License
+
+[AGPL-3.0](LICENSE). You can run Specula for free, change it and pass it on. If others use your changed version, also over the internet, you have to offer them its source code.
+
+The copied [BeyondUI](frontend/src/components/beyond/LICENSE) components are MIT, the [Outfit](frontend/public/fonts/OFL.txt) font is under the SIL Open Font License.
+
 Specula is not affiliated with Mojang or Microsoft.
