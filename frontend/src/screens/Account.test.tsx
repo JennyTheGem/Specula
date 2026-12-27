@@ -152,6 +152,8 @@ test("the line goes for good once a sign in failed", async () => {
   enter("long enough");
   expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("aria-busy")).toBe("true");
   expect(screen.queryByText(/session was ended/, { selector: "p" })).toBeNull();
+  // Else it signs in during the next test.
+  await vi.waitFor(() => expect(useStore.getState().session?.status).toBe("signedIn"));
 });
 
 test("signing out is not told as an ended session, even when its last event comes late", async () => {
