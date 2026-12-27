@@ -25,6 +25,8 @@ test.each<[string, Record<string, string>, string]>([
   ["plain http with an https address", { ALLOW_PLAIN_HTTP: "yes", PUBLIC_URL: URL_, TRUSTED_PROXY: PROXY }, "ALLOW_PLAIN_HTTP=yes needs"],
   ["another word than yes", { ALLOW_PLAIN_HTTP: "true", PUBLIC_URL: "http://specula.example.org" }, "yes or no"],
   ["https without a proxy", { PUBLIC_URL: URL_ }, "needs TRUSTED_PROXY"],
+  ["https open past the proxy", { HOST: "0.0.0.0", PUBLIC_URL: URL_, TRUSTED_PROXY: PROXY }, "around your proxy"],
+  ...["0.0.0.0", "::", "0:0:0:0:0:0:0:0", "::ffff:0.0.0.0"].map((PUBLISHED_ON) => [`https published on ${PUBLISHED_ON}`, { PUBLISHED_ON, PUBLIC_URL: URL_, TRUSTED_PROXY: PROXY }, "around your proxy"] as [string, Record<string, string>, string]),
   ...["192.0.2.0/24", "true", "caddy", "192.0.2.1, 192.0.2.2", "192.0.2.1:80", "loopback"].map((TRUSTED_PROXY) => [`${TRUSTED_PROXY} as proxy`, { PUBLIC_URL: URL_, TRUSTED_PROXY }, "one exact IP address"] as [string, Record<string, string>, string]),
   ...["specula.example.org", "ftp://specula.example.org", `${URL_}/panel`, `${URL_}/?a`, `${URL_}/#a`, "https://me:pw@example.org", "https://"].map((PUBLIC_URL) => [`${PUBLIC_URL} as address`, { PUBLIC_URL, TRUSTED_PROXY: PROXY }, "only scheme, name and port"] as [string, Record<string, string>, string]),
   ["a name to listen on", { HOST: "example.org" }, "HOST has to be"],
@@ -38,7 +40,7 @@ test.each<[string, Record<string, string>, string]>([
 test.each([
   ["in a container, published on this machine only", { HOST: "0.0.0.0", PUBLISHED_ON: "127.0.0.1" }, { publicUrl: null, https: false }],
   ["https behind a proxy", { PUBLIC_URL: `${URL_}/`, TRUSTED_PROXY: "::ffff:192.0.2.1" }, { publicUrl: URL_, https: true, trustedProxy: PROXY }],
-  ["https, published for a proxy elsewhere", { HOST: "0.0.0.0", PUBLIC_URL: "HTTPS://Specula.Example.org:443", TRUSTED_PROXY: PROXY }, { publicUrl: URL_, https: true }],
+  ["https, published for a proxy elsewhere", { HOST: "0.0.0.0", PUBLISHED_ON: "192.0.2.5", PUBLIC_URL: "HTTPS://Specula.Example.org:443", TRUSTED_PROXY: PROXY }, { publicUrl: URL_, https: true }],
   ["plain http, when it is wanted", { HOST: "0.0.0.0", PUBLIC_URL: "http://192.0.2.9:8080", ALLOW_PLAIN_HTTP: "yes" }, { publicUrl: "http://192.0.2.9:8080", https: false, allowPlainHttp: true }],
   ["an http address of this computer", { PUBLIC_URL: "http://localhost:8080" }, { publicUrl: "http://localhost:8080" }],
   ["IPv6 of this computer", { HOST: "::1" }, { host: "::1", publishedOn: "::1" }],

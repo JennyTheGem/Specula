@@ -26,6 +26,9 @@ export type Config = {
 /** Whether only this computer reaches it. An address without the brackets of a URL. */
 const staysHere = (host: string) => host === "localhost" || /^(127\..*|::1)$/.test(addressForm(host));
 
+/** Whether it is every address of this machine. */
+const isAnywhere = (host: string) => ["0.0.0.0", "::"].includes(addressForm(host));
+
 /** Reads and checks the environment once. Throws a StartError. */
 export function readConfig(env: Record<string, string | undefined>): Config {
   const read = (name: string) => env[name]?.trim() ?? "";
@@ -54,6 +57,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const proxy = read("TRUSTED_PROXY");
   if (proxy && !isIP(proxy)) throw new StartError("TRUSTED_PROXY has to be the one exact IP address of your proxy, not a range, a name or a list.");
   if (https && !proxy) throw new StartError("A PUBLIC_URL that starts with https:// needs TRUSTED_PROXY, the IP address of the proxy in front of Specula.");
+
+  if (https && isAnywhere(publishedOn)) throw new StartError("Strangers could go around your proxy: set PUBLISHED_ON (or HOST) to the one address of this machine that the proxy calls, such as 127.0.0.1.");
 
   return { port: Number(port), host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "" };
 }
