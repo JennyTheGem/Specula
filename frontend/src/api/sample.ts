@@ -180,10 +180,14 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
   ]);
 }
 
-const people = (): Account[] => [
-  { id: "a1", name: "admin", admin: true, servers: {} },
+/** Who the owner is stands beside the accounts, so there can never be two. */
+type Kept = Access & Pick<Account, "id" | "name">;
+const OWNER = "a1";
+const people = (): Kept[] => [
+  { id: "a1", name: "owner", admin: true, servers: {} },
   { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" } },
   { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" } },
+  { id: "a4", name: "admin", admin: true, servers: {} },
 ];
 
 const isWhole = (value: unknown, max: number) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= max;
@@ -252,7 +256,7 @@ const firstGames = () =>
   ]);
 
 /** What an account gets of a server it can see. */
-const partOf = (account: Account, server: Server): Server => ({
+const partOf = (account: Kept, server: Server): Server => ({
   ...server,
   ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
   ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
@@ -275,6 +279,7 @@ export function createSample(changed = () => {}) {
   // Ids that have a folder. A removed server keeps its own.
   const folders = new Set(servers.map((s) => s.id));
   let accounts = people();
+  let owner = OWNER;
   let nextAccount = accounts.length + 1;
   const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
@@ -320,11 +325,11 @@ export function createSample(changed = () => {}) {
   const store = stored(SESSION_KEY);
   const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access; typedAt: number; signedInAt?: number } => {
+  const saved = (): { name: string | null; access: Access; owns?: boolean; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)) }, owns: value.admin === true && value.owner === true, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
@@ -333,7 +338,7 @@ export function createSample(changed = () => {}) {
   const savedName = () => saved().name;
   const saveSession = (name: string | null, typedAt = Date.now(), signedInAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, typedAt, signedInAt }) : name);
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, typedAt, signedInAt }) : name);
   };
   const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
   /** The password was typed again in the same session. */
@@ -341,16 +346,17 @@ export function createSample(changed = () => {}) {
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
   // Any name works on sample data. An unknown one is a new admin.
-  const accountFor = (name: string, access: Access = { admin: true, servers: {} }): Account | null => {
+  const accountFor = (name: string, access: Access = { admin: true, servers: {} }, owns = false): Kept | null => {
     const known = named(name);
     if (known || removedNames.has(name.toLowerCase())) return known ?? null;
-    const account: Account = { id: `a${nextAccount++}`, name, ...access };
+    const account: Kept = { id: `a${nextAccount++}`, name, ...access };
     accounts = [...accounts, account];
+    if (owns) owner = account.id;
     return account;
   };
   const signedIn = () => {
-    const { name, access } = saved();
-    return name ? accountFor(name, access) : null;
+    const { name, access, owns } = saved();
+    return name ? accountFor(name, access, owns) : null;
   };
 
   /** Throws unless the signed-in account has the right. */
@@ -376,7 +382,7 @@ export function createSample(changed = () => {}) {
     if (!account) return;
     if (event.type === "server") {
       if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "activity" || event.type === "discord") {
+    } else if (event.type === "activity" || event.type === "discord" || event.type === "owner") {
       if (can(account, undefined, "manage")) onEvent(event);
     } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
@@ -412,7 +418,14 @@ export function createSample(changed = () => {}) {
     if (own.id === id) throw new Error("Not your own account");
     const other = accounts.find((a) => a.id === id);
     if (!other) throw new Error("This account does not exist");
+    if (other.id === owner) throw new Error("Not the owner's account");
     return { own, other };
+  };
+  const giveTo = (next: Kept, by: Kept) => {
+    owner = next.id;
+    typedAgain(saved().typedAt);
+    send({ type: "owner", id: owner });
+    activity.add(by, { kind: "handedOver", account: next.name });
   };
   const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
 
@@ -684,7 +697,8 @@ export function createSample(changed = () => {}) {
     }
   };
 
-  const enter = (account: Account): SignedIn => ({ status: "signedIn", account, confirmedFor: confirmedFor() });
+  const shown = (account: Kept): Account => (account.id === owner ? { ...account, admin: true, owner: true } : account);
+  const enter = (account: Kept): SignedIn => ({ status: "signedIn", account: shown(account), confirmedFor: confirmedFor() });
   const readSession = (): Session => {
     if (savedName() === null) return { status: "setup" };
     const account = signedIn();
@@ -796,8 +810,9 @@ export function createSample(changed = () => {}) {
       discord.clear();
       const first = addServer(values.server);
       schedules.save(first, [{ id: "j1", ...DAILY_BACKUP }]);
-      const admin: Account = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
+      const admin: Kept = { id: `a${nextAccount++}`, name: values.user, admin: true, servers: {} };
       accounts = [admin];
+      owner = admin.id;
       saveSession(admin.name);
       activity.add(admin, { kind: "setUp" });
       if (token) {
@@ -809,7 +824,7 @@ export function createSample(changed = () => {}) {
     },
     async accounts() {
       need("manage");
-      return accounts;
+      return accounts.map(shown);
     },
     async activity(filter, before) {
       need("manage");
@@ -845,6 +860,16 @@ export function createSample(changed = () => {}) {
       accounts = accounts.filter((a) => a.id !== id);
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
+    async handOver(id) {
+      const before = own();
+      await wait(400);
+      const by = me();
+      if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
+      const { other } = someoneElse(id);
+      if (!other.admin) throw new Error("Only an admin can become the owner");
+      needPassword();
+      giveTo(other, by);
+    },
     async discord() {
       need("manage");
       return discord.read();
@@ -876,6 +901,7 @@ export function createSample(changed = () => {}) {
         tell(stream, { type: "server", server });
         tell(stream, { type: "log", serverId: server.id, lines: logs.get(server.id) ?? [] });
       }
+      tell(stream, { type: "owner", id: owner });
       tell(stream, { type: "ready" });
       const timer = setInterval(tick, 2500);
       return () => {
@@ -1173,10 +1199,19 @@ export function createSample(changed = () => {}) {
       saveSession("");
       tellAccount(account, { type: "ended" });
     },
-    /** Puts one of the first accounts back as it was. */
+    /** As if the owner handed over to another admin on another device. */
+    moveOwner() {
+      const next = accounts.find((a) => a.admin && a.id !== owner);
+      if (next) giveTo(next, accounts.find((a) => a.id === owner)!);
+    },
+    /** Puts one of the first accounts back as it was, and the first owner too when it was about them. */
     restoreAccount(name: string) {
-      removedNames.delete(name);
-      accounts = [...accounts.filter((a) => !same(name)(a.name)), ...people().filter((a) => a.name === name)];
+      const first = people().find((a) => a.id === OWNER)!.name;
+      const names = name === first || named(name)?.id === owner ? [first, name] : [name];
+      names.forEach((one) => removedNames.delete(one));
+      accounts = [...accounts.filter((a) => !names.some((one) => same(one)(a.name))), ...people().filter((a) => names.includes(a.name))];
+      if (names.includes(first)) owner = OWNER;
+      saveSession(name);
     },
     invites,
     change,

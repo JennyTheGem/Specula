@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { ConfirmError } from "./confirm";
+import { createSample } from "./sample";
+import { createSampleDev, lookOf } from "./sampleDev";
+import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import type { Account, ServerEvent } from "./types";
+
+const MINUTE = 60_000;
+const KEY = "specula-sample-session";
+const access = { admin: false, servers: {} };
+/** The password was typed just now. */
+const as = (name: string, more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name, admin: true, typedAt: Date.now(), ...more }));
+
+// @ts-expect-error An owner without admin rights cannot be written.
+export const impossible: Account = { id: "a1", name: "owner", admin: false, servers: {}, owner: true };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
+  as("owner");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function setup() {
+  const { api, hands } = createSample();
+  const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((error: Error) => error), vi.advanceTimersByTimeAsync(1000)]))[0];
+  /** Everyone who is the owner. Asked as someone who may read the list. */
+  const owners = async () => {
+    const before = localStorage.getItem(KEY)!;
+    as("admin");
+    const all = await api.accounts();
+    localStorage.setItem(KEY, before);
+    return all.filter((a) => a.owner).map((a) => [a.name, a.admin]);
+  };
+  const refused = async (work: Promise<unknown>, message: string) => {
+    expect(await settle(work)).toMatchObject({ message });
+    expect(await owners()).toEqual([["owner", true]]);
+  };
+  return { api, hands, settle, owners, refused };
+}
+
+test("another admin can do nothing to the owner's account", async () => {
+  const { api, refused } = setup();
+  const sessions = (await api.sessions()).length;
+  const all = JSON.stringify(await api.accounts());
+  const deeds = async () => (await api.activity({ groups: ["accounts"], person: "admin" })).entries.map((e) => e.id);
+  const before = await deeds();
+  const events: ServerEvent[] = [];
+  api.connect((e) => events.push(e));
+  as("admin");
+  const no = "Not the owner's account";
+  await refused(api.changeAccount("a1", access), no);
+  await refused(api.changeAccount("a1", { ...access, admin: true, password: "long enough" }), no);
+  await refused(api.changeAccount("a1", { ...access, admin: true }), no);
+  await refused(api.removeAccount("a1"), no);
+  expect(JSON.stringify(await api.accounts())).toBe(all);
+  as("owner");
+  expect(await api.sessions()).toHaveLength(sessions);
+  expect(events.filter((e) => e.type === "ended" || e.type === "removed")).toEqual([]);
+  expect(await deeds()).toEqual(before);
+});
+
+test("admins still manage each other, and the owner them", async () => {
+  const { api, settle } = setup();
+  await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
+  as("admin");
+  expect(await settle(api.changeAccount("a5", access))).toBeUndefined();
+  as("owner");
+  expect(await settle(api.changeAccount("a4", { ...access, password: "long enough" }))).toBeUndefined();
+  expect(await settle(api.removeAccount("a4"))).toBeUndefined();
+});
+
+test("the owner's own name, role and account stay, the own password can change", async () => {
+  const { api, settle, refused } = setup();
+  await refused(api.changeAccount("a1", access), "Not your own account");
+  await refused(api.removeAccount("a1"), "Not your own account");
+  expect(await settle(api.changePassword("old password", "long enough"))).toBeGreaterThan(0);
+});
+
+test("an owner field from the page is dropped, in a new account and in a change", async () => {
+  const { api, settle, owners } = setup();
+  const sneaky = { admin: true, servers: {}, owner: true, id: "a1" };
+  for (const who of ["admin", "owner"]) {
+    as(who);
+    await settle(api.addAccount({ ...sneaky, name: `new-${who}`, password: "long enough" }));
+    await settle(api.changeAccount("a2", { ...sneaky, servers: { survival: who === "admin" ? "helper" : "moderator" } }));
+    expect(await owners()).toEqual([["owner", true]]);
+  }
+  as("mira");
+  expect(await api.session()).toMatchObject({ account: { id: "a2", admin: true } });
+  expect(await api.session()).not.toHaveProperty("account.owner");
+});
+
+test("handing over makes one the owner and the other an admin, in every open page of both", async () => {
+  const { api, settle, owners } = setup();
+  const listen = (name: string) => {
+    as(name);
+    const events: string[] = [];
+    api.connect((e) => void ((e.type === "owner" && events.push(e.id)) || (e.type === "ended" && events.push("ended"))));
+    return events;
+  };
+  // Every start says who the owner is, so a page that was away knows it too.
+  expect([listen("owner"), listen("admin"), listen("mira")]).toEqual([["a1"], ["a1"], []]);
+  const pages = [listen("owner"), listen("owner"), listen("admin"), listen("admin")];
+  const mira = listen("mira");
+  as("owner");
+  expect(await api.session()).toMatchObject({ account: { id: "a1", owner: true } });
+  expect(await settle(api.handOver("a4"))).toBeUndefined();
+  expect(pages).toEqual(pages.map(() => ["a1", "a4"]));
+  expect(listen("owner")).toEqual(["a4"]);
+  as("owner");
+  expect(mira).toEqual([]);
+  expect(await owners()).toEqual([["admin", true]]);
+  // Still signed in, as an admin.
+  expect(await api.session()).toMatchObject({ status: "signedIn", account: { id: "a1", admin: true } });
+  expect(await api.session()).not.toHaveProperty("account.owner");
+  expect((await api.activity({})).entries[0]).toMatchObject({ kind: "handedOver", by: { name: "owner" }, account: "admin" });
+
+  // The protection went along.
+  expect(await settle(api.removeAccount("a4"))).toMatchObject({ message: "Not the owner's account" });
+  expect(await settle(api.handOver("a1"))).toMatchObject({ message: "Not allowed" });
+  as("admin");
+  expect(await settle(api.handOver("a1"))).toBeUndefined();
+  expect(await owners()).toEqual([["owner", true]]);
+});
+
+test("only the owner hands over, and only to another admin that is there", async () => {
+  const { api, hands, refused } = setup();
+  for (const id of ["a2", "a3", "a1", "a99", "__proto__", "constructor", "toString", ""]) {
+    const message = id === "a1" ? "Not your own account" : id === "a2" || id === "a3" ? "Only an admin can become the owner" : "This account does not exist";
+    await refused(api.handOver(id), message);
+  }
+  for (const who of ["admin", "mira", "jonas"]) for (const id of ["a1", "a4", "a2"]) {
+    as(who);
+    await refused(api.handOver(id), "Not allowed");
+  }
+  hands.saveSession("");
+  await refused(api.handOver("a4"), "Not signed in");
+  as("owner");
+  expect((await api.activity({})).entries.filter((e) => e.kind === "handedOver")).toEqual([]);
+});
+
+test("handing over needs the password of the last 10 minutes", async () => {
+  const { api, hands, settle, owners } = setup();
+  hands.expirePassword();
+  expect(await settle(api.handOver("a4"))).toBeInstanceOf(ConfirmError);
+  expect(await owners()).toEqual([["owner", true]]);
+  await settle(api.confirmPassword("wrong"));
+  expect(await settle(api.handOver("a4"))).toBeInstanceOf(ConfirmError);
+  await settle(api.confirmPassword("long enough"));
+  await vi.advanceTimersByTimeAsync(9 * MINUTE);
+  expect(await settle(api.handOver("a4"))).toBeUndefined();
+  expect(await owners()).toEqual([["admin", true]]);
+  // The time that was left stays.
+  expect(hands.session()).toMatchObject({ confirmedFor: expect.toSatisfy((left: number) => left > 0 && left < MINUTE) });
+});
+
+test("of two hand overs at once only the first works", async () => {
+  const { api, settle, owners } = setup();
+  await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
+  const both = [api.handOver("a5"), api.handOver("a4")].map((work) => work.then(() => "done", (error: Error) => error.message));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await Promise.all(both)).toEqual(["done", "Not allowed"]);
+  expect(await owners()).toEqual([["nils", true]]);
+});
+
+test("a target that was removed or demoted meanwhile, and an owner who left meanwhile, are refused", async () => {
+  const { api, hands, settle } = setup();
+  const late = async (first: () => unknown) => {
+    const work = api.handOver("a4").catch((error: Error) => error.message);
+    first();
+    await vi.advanceTimersByTimeAsync(1000);
+    return work;
+  };
+  expect(await late(() => hands.saveSession(""))).toBe("Not signed in");
+  as("owner");
+  expect(await late(() => as("admin"))).toBe("Not allowed");
+  // Sent as an admin, the owner signs in before it is through.
+  as("admin");
+  expect(await late(() => as("owner"))).toBe("Not allowed");
+
+  const demoted = api.changeAccount("a4", access);
+  expect(await settle(api.handOver("a4"))).toMatchObject({ message: "Only an admin can become the owner" });
+  await demoted;
+  const removed = api.removeAccount("a4");
+  expect(await settle(api.handOver("a4"))).toMatchObject({ message: "This account does not exist" });
+  await removed;
+  expect((await api.accounts()).filter((a) => a.owner).map((a) => a.id)).toEqual(["a1"]);
+});
+
+test("an old or made up session makes nobody the owner", async () => {
+  const owned = async (value: string) => {
+    localStorage.setItem(KEY, value);
+    const { api } = createSample();
+    const session = await api.session();
+    localStorage.setItem(KEY, "admin");
+    return [session.status === "signedIn" && Boolean(session.account.owner), (await api.accounts()).filter((a) => a.owner).map((a) => a.name)];
+  };
+  for (const value of ["boss", '{"name":"boss","admin":true}', '{"name":"boss","admin":false,"owner":true}', '{"name":"boss","admin":true,"owner":"yes"}', '{"name":"mira","admin":true,"owner":true}', '{"name":"admin","admin":true,"owner":true}']) {
+    expect(await owned(value), value).toEqual([false, ["owner"]]);
+  }
+  expect(await owned("owner")).toEqual([true, ["owner"]]);
+  expect(await owned('{"name":"owner","admin":false}')).toEqual([true, ["owner"]]);
+});
+
+test("the setup makes the one owner, also after a reload", async () => {
+  localStorage.removeItem(KEY);
+  const { api, settle } = setup();
+  await settle(api.sendSetupCode(SAMPLE_SETUP_CODE));
+  const done = await settle(api.finishSetup({ user: "boss", password: "long enough", discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
+  expect(done).toMatchObject({ account: { name: "boss", admin: true, owner: true } });
+  expect((await api.accounts()).map((a) => [a.name, a.owner])).toEqual([["boss", true]]);
+  const reloaded = createSample().api;
+  expect(await reloaded.session()).toMatchObject({ account: { name: "boss", owner: true } });
+  expect((await reloaded.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["boss"]);
+  // Handed over, a reload does not give it back.
+  await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
+  await settle(api.handOver((await api.accounts())[1].id));
+  expect(await createSample().api.session()).not.toHaveProperty("account.owner");
+});
+
+test("the dev tools show every role again after the owner changed", async () => {
+  const { api, dev } = createSampleDev();
+  const looks = ["owner", "admin", "moderator", "helper"] as const;
+  const check = async () => {
+    for (const look of looks) expect(lookOf(dev.lookAs(look))).toBe(look);
+    dev.lookAs("owner");
+    expect((await api.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["owner"]);
+  };
+  await check();
+  const settle = (work: Promise<unknown>) => Promise.all([work, vi.advanceTimersByTimeAsync(1000)]);
+  await settle(api.changeAccount("a2", { ...access, admin: true }));
+  await settle(api.handOver("a2"));
+  expect(lookOf(dev.lookAs("moderator"))).toBe("moderator");
+  await check();
+  await settle(api.handOver("a4"));
+  expect(lookOf(dev.lookAs("admin"))).toBe("admin");
+  await check();
+  dev.moveOwner();
+  expect(lookOf(dev.session())).toBe("admin");
+  expect((await api.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["admin"]);
+  await check();
+});

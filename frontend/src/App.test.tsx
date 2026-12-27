@@ -169,7 +169,7 @@ test("an admin adds an account, and cannot change their own", async () => {
   fireEvent.change(name, { target: { value: "nils" } });
   save();
   await screen.findByRole("button", { name: "Edit nils" });
-  expect(screen.getByText("4 accounts")).toBeTruthy();
+  expect(screen.getByText("5 accounts")).toBeTruthy();
   expect(screen.getByText("No servers yet")).toBeTruthy();
 });
 

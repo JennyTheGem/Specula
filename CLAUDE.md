@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, a page for each player, accounts with roles, server settings, activity log, own account, settings, the Discord bot, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do, any other name is an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, a page for each player, accounts with roles, server settings, activity log, own account, settings, the Discord bot, whitelist sign-up, public status and map pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do. `owner` is the owner, `admin` and any other name an admin. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background, form position and texts. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 
@@ -139,14 +139,17 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
 - Adding: the id comes from the name and is never one that exists, or whose folder is still there, so a new server cannot pick up an old world by accident. It starts stopped. Changes to an existing server recreate its container and apply on the next start, not live.
 - Removing: only a stopped or crashed server with no backup running, after a confirm. It removes the container and hides the server. World and backups stay in `data/`, deleting those is not part of it.
 - Trust boundary: the socket proxy gates by endpoint and method, not by request body, so with create allowed the backend itself is the security boundary: whoever takes it over can start any container on the VPS. Containment is "prevent backend RCE" (validate all RCON and file-manager inputs) and one code path that builds the template. Acceptable for a single-tenant self-hosted box, and adding or removing servers needs an admin.
-- Roles (decided 2026-12-27): admin is global, moderator and helper are per server. Needs an admin flag on the account and a table of account, server and role.
+- Roles (decided 2026-12-27): owner, admin, moderator and helper. Owner and admin are two roles, no text calls the owner an admin. Both are global, moderator and helper are per server. Needs an admin flag on the account, one reference to the owner and a table of account, server and role.
+  - Owner: exactly one, the account from the setup. Can do what an admin can, and nobody else can change its role, set its password or remove it. That is all it has more, besides handing over (`handOver` in `src/api/types.ts`): only to an account that is an admin, with the password typed in the last 10 minutes. The old owner becomes an admin.
+  - Its backend: the owner is one row (`id INTEGER PRIMARY KEY CHECK (id = 1)`) that points to an account id with a foreign key, never a flag on accounts, so two are impossible. Whoever it points to can do everything, whatever the admin flag says. A hand over checks owner, target and session and changes that row in one transaction, then sends `owner` to every open admin page. Each live stream of an admin also starts with it, so a reconnect never misses it. Both keep their sessions. Every account endpoint checks the target against that row on the server and drops an `owner` field in the request. Hash a password first, then check session, right and target and write, all in one transaction: a check before the slow hash is old when it writes.
+  - The `reset-password` script also works for the owner. If the owner's access is lost for good, a script on the machine names an admin the owner (e.g. `docker compose exec backend npm run set-owner <user>`), never the web page. It writes an activity entry.
   - Admin: everything on every server. Only admins start, stop and restart, use the console, handle backups, add or remove servers and manage accounts. The console is theirs alone because its log shows players' IP addresses and a command can do anything.
   - Moderator: accept or decline join requests, kick, ban, unban, and edit the whitelist.
   - Helper: accept or decline join requests, nothing else.
   - A server without a role does not exist for that account: it gets the same answer as an unknown one.
   - The backend checks the right on every call and filters every live event: only servers the account can see, no log lines or backups without admin, no whitelist or bans for helpers. The UI only hides.
-  - A role change or removal ends that account's open live streams and sessions at once.
-  - Nobody can remove their own account or change its role, so one admin always remains.
+  - A role change or removal ends that account's open live streams and sessions at once. A hand over does not, both can still do everything.
+  - Nobody can remove their own account or change its role, or touch the owner's, so the owner always remains.
 - Discord (decided 2026-12-27): one bot, so one token, for the whole install. Each MC server is tied to one guild or none, several can share one. The bot routes `/whitelist` by the guild it was typed in.
 
 ## Operational decisions
@@ -161,7 +164,7 @@ Specula manages multiple MC server instances from one dashboard, not just one. A
   - A password set by an admin or with the reset script ends all sessions of that account.
   - A session ends by itself after 14 days without use, and 30 days after its sign in.
   - Sign in: slower after wrong tries, per account and per address. An unknown name and a wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula.
-  - Dangerous actions ask for the password again after 10 minutes, the backend decides: removing a server, making an admin or setting an admin's password, changing the Discord token, downloading or deleting backups, keeping fewer of them. Wrong tries slow down as at the sign in. A download gets an address that works once and only shortly.
+  - Dangerous actions ask for the password again after 10 minutes, the backend decides: removing a server, making an admin or setting an admin's password, handing over ownership, changing the Discord token, downloading or deleting backups, keeping fewer of them. Wrong tries slow down as at the sign in. A download gets an address that works once and only shortly.
   - Every page sends a strict Content-Security-Policy. Every change has a CSRF check, WebSocket and SSE check the origin. Uploads and the map can never run code as Specula.
   - Every change by a person lands in the activity log, without passwords or tokens.
   - Containers run without root and extra rights. Each Minecraft server has its own network. RCON and the socket proxy never get a public port.
@@ -179,7 +182,7 @@ The wizard starts with a one-time setup code that the backend prints into its lo
 
 Boundary between install-time and the browser wizard:
 - Host-side, in `.env`/compose before first boot (can't be done from a browser): the host port range for servers, proxy mode (`COMPOSE_PROFILES`/`DOMAIN`), the public address used in Discord links, and generated secrets. Ships with a sane default (no proxy) so a default install boots without hand-editing.
-- Browser wizard (first boot, works once): admin account creation; the first server (name, type, version, memory); Discord bot token (can be skipped and set later on the Discord page, where a guild is picked per server too); and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
+- Browser wizard (first boot, works once): the owner's account; the first server (name, type, version, memory); Discord bot token (can be skipped and set later on the Discord page, where a guild is picked per server too); and per-server runtime config, feature toggles, display names, crash auto-restart, third-party/telemetry toggles, plus version/type/resource caps (which apply via the backend's recreate path, see Multi-server).
 
 ## Discord bot (decided)
 

@@ -8,7 +8,7 @@ import type { Api, ServerEvent } from "./types";
 
 const DAY = 86_400_000;
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
-const justSignedIn = () => as(JSON.stringify({ name: "admin", admin: true, typedAt: Date.now() }));
+const justSignedIn = (name = "admin") => as(JSON.stringify({ name, admin: true, typedAt: Date.now() }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,6 +62,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     addAccount: () => api.addAccount({ name: "nils", password: `${S} long enough`, admin: false, servers: {} }),
     changeAccount: () => api.changeAccount("a3", { password: `${S} long enough`, admin: false, servers: {} }),
     removeAccount: () => api.removeAccount("a3"),
+    handOver: () => { justSignedIn("owner"); return api.handOver("a4").finally(() => justSignedIn()); },
     addServer: () => api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 2 }),
     removeServer: () => api.removeServer("new"),
     start: () => api.start("creative"),

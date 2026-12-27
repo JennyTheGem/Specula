@@ -5,17 +5,18 @@ import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
 import type { Api, Server, Session } from "./types";
 
-export type Look = "admin" | "moderator" | "helper" | "signedOut" | "setup";
+export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
-const NAMES: Record<Look, string | null> = { admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
+const NAMES: Record<Look, string | null> = { owner: "owner", admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
 
 export function lookOf(session: Session): Look {
   if (session.status !== "signedIn") return session.status;
-  const { admin, servers } = session.account;
+  const { admin, owner, servers } = session.account;
+  if (owner) return "owner";
   if (admin) return "admin";
   return Object.values(servers).includes("moderator") ? "moderator" : "helper";
 }
@@ -150,6 +151,7 @@ export function createSampleDev() {
       sample.hands.act("mira", count % 2 ? { kind: "listed", player: `Waldkauz${count}` } : { kind: "kicked", player: `Waldkauz${count}`, reason: "Took a boat that was not theirs" }, server);
     },
     addSession: () => sample.hands.addSession(),
+    moveOwner: () => sample.hands.moveOwner(),
     endSession: () => sample.hands.endSession(),
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {

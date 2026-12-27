@@ -17,7 +17,7 @@ export function createSampleSessions(now: number) {
   const session = (device: Device, signedInAt: number, usedAt: number): OpenSession => ({ id: `s${++count}`, ...device, signedInAt, usedAt, current: false });
   const others = new Map([
     [
-      "a1",
+      "a4",
       [
         session({ browser: "Safari", system: "iPhone", address: "198.51.100.24" }, now - 9 * DAY, now - 2 * HOUR),
         session({ browser: "Firefox", system: "Linux", address: "192.0.2.10" }, now - 16 * DAY, now - 3 * DAY),

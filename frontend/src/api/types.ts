@@ -131,15 +131,18 @@ export type ServerEvent =
   | { type: "activity" }
   /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. Admins only. */
   | { type: "discord" }
+  /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Admins only. */
+  | { type: "owner"; id: string }
   /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
   | { type: "ready" };
 
 export type Role = "moderator" | "helper";
-/** An admin can do everything on every server, servers is ignored then. For everyone else a server without a role does not exist. */
-export type Account = { id: string; name: string; admin: boolean; servers: Record<string, Role> };
-export type Access = Pick<Account, "admin" | "servers">;
+/** admin: may do everything on every server, servers is ignored then. True for the owner too. For everyone else a server without a role does not exist. */
+export type Access = { admin: boolean; servers: Record<string, Role> };
+/** Exactly one account is the owner, a role of its own above admin: nobody else can change that account. No call takes this field, only handOver moves it. */
+export type Account = { id: string; name: string } & Access & ({ owner?: never } | { admin: true; owner: true });
 /** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
 export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
 export type Session = { status: "setup" | "signedOut" } | SignedIn;
@@ -182,14 +185,16 @@ export type Api = {
   sendSetupCode(code: string): Promise<SetupAccess>;
   /** For the setup, once its code was accepted, and for the form that adds a server. */
   setupInfo(): Promise<SetupInfo>;
-  /** Creates the first admin and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
+  /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. Asks for a new admin. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account, so one admin always remains. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
+  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, or sets the password of one. */
   changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
+  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Asks. */
+  handOver(id: string): Promise<void>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
   /** The one bot of the install, null without a token. Admins only, as the next two. */

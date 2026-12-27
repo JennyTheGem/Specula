@@ -23,7 +23,7 @@ import "./dev.css";
 // This file only loads in development.
 const dev = tools!;
 
-const LOOKS: Look[] = ["admin", "moderator", "helper", "signedOut", "setup"];
+const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
 const TRIGGERS = Object.keys(dev.triggers) as (keyof typeof dev.triggers)[];
@@ -86,7 +86,7 @@ export default function DevTools() {
   const visit = (to: string, may: (account: Account) => boolean = () => true) => {
     const now = dev.session();
     if (now.status === "signedIn" && may(now.account)) go(to);
-    else enter(dev.lookAs("admin"), to);
+    else enter(dev.lookAs("owner"), to);
   };
 
   const visitInvite = (kind: InviteKind) => {
@@ -107,7 +107,7 @@ export default function DevTools() {
     if (kind.startsWith("status")) return restage();
     // Only once the page is there: a new session on the old one would be sent elsewhere.
     setTimeout(() => {
-      startSession(dev.lookAs(kind === "mapMember" ? "admin" : "signedOut"));
+      startSession(dev.lookAs(kind === "mapMember" ? "owner" : "signedOut"));
       restage();
     });
   };
@@ -211,6 +211,7 @@ export default function DevTools() {
           <Press disabled={session?.status !== "signedIn"} onClick={dev.endSession}>
             {t("dev.endSession")}
           </Press>
+          <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
           <Press onClick={dev.addActivity}>{t("dev.addActivity")}</Press>
           <Press
             onClick={() => {

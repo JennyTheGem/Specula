@@ -38,6 +38,7 @@
     "count_other": "{{count}} accounts",
     "loading": "Loading accounts",
     "you": "You",
+    "owner": "Owner",
     "admin": "Admin",
     "adminHint": "Can do everything on every server, and manages accounts",
     "role": {
@@ -66,7 +67,14 @@
     "removed": "{{name}}'s account was removed",
     "makeAdmin": "Make {{name}} an admin?",
     "makeAdminHint": "Admins can do everything on every server and manage the accounts.",
-    "adminPassword": "Change {{name}}'s password?"
+    "adminPassword": "Change {{name}}'s password?",
+    "handOver": "Hand over ownership",
+    "handOverConfirm": "Hand over",
+    "makeOwner": "Make {{name}} the owner",
+    "makeOwnerTitle": "Make {{name}} the owner?",
+    "makeOwnerHint": "{{name}} can then change or remove every account, yours too, and nobody can do that to theirs. You become an admin. Only {{name}} can make you the owner again.",
+    "handedOver": "{{name}} is the owner now",
+    "handOverFailed": "{{name}} did not become the owner. Try again."
   },
   "state": {
     "online": "Online",
@@ -111,7 +119,7 @@
     "nameTaken": "Another server has this name",
     "none": "No servers yet",
     "noneHint": "Add your first one to get going.",
-    "noneGiven": "Nobody has given you a server yet. Ask an admin.",
+    "noneGiven": "Nobody has given you a server yet. Ask the owner or an admin.",
     "remove": "Remove server",
     "removeName": "Remove {{name}}",
     "removeStopFirst": "Stop {{name}} to remove it",
@@ -139,7 +147,7 @@
     "low": "low",
     "autoRestart": "Restart after a crash",
     "staysDown": "Restart after a crash is off, so {{name}} stays down until you start it.",
-    "staysDownWait": "Restart after a crash is off, so {{name}} stays down until an admin starts it.",
+    "staysDownWait": "Restart after a crash is off, so {{name}} stays down until the owner or an admin starts it.",
     "controls": "Controls",
     "next": {
       "backup": "Next backup",
@@ -296,7 +304,7 @@
     "passwordMissing": "Enter your password",
     "wrong": "Name or password is wrong",
     "failed": "Could not reach Specula. Try again.",
-    "forgot": "Forgot it? An admin can reset it on the server with",
+    "forgot": "Forgot it? It can be reset on the server with",
     "copied": "Command copied",
     "show": "Show password",
     "caps": "Caps Lock is on",
@@ -318,7 +326,7 @@
     "success": "Specula is set up",
     "failed": "Could not save the setup. Try again.",
     "account": "Your account",
-    "accountHint": "This is the first admin. You can add more people later.",
+    "accountHint": "This is the owner, whose account no admin can change. You can add more people later.",
     "nameError": "Use at least 3 characters",
     "passwordHint": "At least 10 characters",
     "passwordError": "Use at least 10 characters",
@@ -524,6 +532,7 @@
     "close": "Close dev tools",
     "lookAs": "Look as",
     "look": {
+      "owner": "Owner",
       "admin": "Admin",
       "moderator": "Moderator",
       "helper": "Helper",
@@ -594,6 +603,7 @@
     "noPlayer": "Unknown player",
     "addSession": "New sign in on another device",
     "endSession": "End this session from elsewhere",
+    "moveOwner": "An admin becomes the owner",
     "addActivity": "Activity by someone else",
     "bot": {
       "online": "Bot online",
@@ -1114,6 +1124,7 @@
       "accountAdded": "Added the account {{account}}",
       "accountChanged": "Changed the account {{account}}",
       "accountRemoved": "Removed the account {{account}}",
+      "handedOver": "Handed ownership to {{account}}",
       "serverAdded": "Added the server",
       "serverRemoved": "Removed the server",
       "started": "Started the server",

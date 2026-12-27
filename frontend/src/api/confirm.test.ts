@@ -9,7 +9,7 @@ const access = { admin: false, servers: {} };
 beforeEach(() => {
   vi.useFakeTimers();
   // Signed in long ago.
-  localStorage.setItem("specula-sample-session", "admin");
+  localStorage.setItem("specula-sample-session", "owner");
 });
 afterEach(() => vi.useRealTimers());
 
@@ -28,6 +28,7 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
     ["a moderator becomes an admin", () => api.changeAccount("a2", { ...access, admin: true })],
     ["an admin's password", () => api.changeAccount("a2", { ...access, admin: true, password: "long enough" })],
+    ["a new owner", () => api.handOver("a4")],
     ["a backup's address", () => api.backupLink("survival", backup.id)],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
@@ -64,7 +65,7 @@ test("harmless actions never ask", async () => {
 
 test("signing in counts, a reload keeps it, and after 10 minutes it is over", async () => {
   const { api, settle, backup } = setup();
-  expect(await settle(api.signIn("admin", "long enough"))).toMatchObject({ confirmedFor: 10 * MINUTE });
+  expect(await settle(api.signIn("owner", "long enough"))).toMatchObject({ confirmedFor: 10 * MINUTE });
   await vi.advanceTimersByTimeAsync(9 * MINUTE);
   expect(await settle(createSample().api.backupLink("survival", backup.id))).toContain("data:");
   await vi.advanceTimersByTimeAsync(MINUTE);
@@ -93,7 +94,7 @@ test("who may not do it hears that, not a question for the password", async () =
 
 test("the password is saved nowhere", async () => {
   const { api, settle } = setup();
-  await settle(api.signIn("admin", "very secret one"));
+  await settle(api.signIn("owner", "very secret one"));
   await settle(api.confirmPassword("very secret one"));
   expect(JSON.stringify({ ...localStorage })).not.toContain("secret");
 });

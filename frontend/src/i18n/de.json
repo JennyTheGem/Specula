@@ -38,6 +38,7 @@
     "count_other": "{{count}} Konten",
     "loading": "Konten werden geladen",
     "you": "Du",
+    "owner": "Owner",
     "admin": "Admin",
     "adminHint": "Darf alles auf jedem Server und verwaltet die Konten",
     "role": {
@@ -66,7 +67,14 @@
     "removed": "Konto von {{name}} entfernt",
     "makeAdmin": "{{name}} zum Admin machen?",
     "makeAdminHint": "Admins dürfen alles auf jedem Server und verwalten die Konten.",
-    "adminPassword": "Passwort von {{name}} ändern?"
+    "adminPassword": "Passwort von {{name}} ändern?",
+    "handOver": "Owner-Rolle übergeben",
+    "handOverConfirm": "Übergeben",
+    "makeOwner": "{{name}} zum Owner machen",
+    "makeOwnerTitle": "{{name}} zum Owner machen?",
+    "makeOwnerHint": "{{name}} kann dann alle anderen Konten ändern oder entfernen, auch deins, aber niemand das von {{name}}. Du wirst Admin. Nur {{name}} kann dich wieder zum Owner machen.",
+    "handedOver": "{{name}} ist jetzt Owner",
+    "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal."
   },
   "state": {
     "online": "Online",
@@ -111,7 +119,7 @@
     "nameTaken": "So heißt schon ein anderer Server",
     "none": "Noch keine Server",
     "noneHint": "Füge deinen ersten hinzu.",
-    "noneGiven": "Du hast noch keinen Server bekommen. Frag einen Admin.",
+    "noneGiven": "Du hast noch keinen Server bekommen. Frag den Owner oder einen Admin.",
     "remove": "Server entfernen",
     "removeName": "{{name}} entfernen",
     "removeStopFirst": "Zum Entfernen {{name}} erst stoppen",
@@ -139,7 +147,7 @@
     "low": "niedrig",
     "autoRestart": "Nach Absturz neu starten",
     "staysDown": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis du ihn startest.",
-    "staysDownWait": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis ein Admin ihn startet.",
+    "staysDownWait": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis der Owner oder ein Admin ihn startet.",
     "controls": "Steuerung",
     "next": {
       "backup": "Nächstes Backup",
@@ -318,7 +326,7 @@
     "success": "Specula ist eingerichtet",
     "failed": "Die Einrichtung wurde nicht gespeichert. Versuch es noch einmal.",
     "account": "Dein Konto",
-    "accountHint": "Das ist der erste Admin. Weitere Leute kannst du später hinzufügen.",
+    "accountHint": "Das ist der Owner, sein Konto kann kein Admin ändern. Weitere Leute kannst du später hinzufügen.",
     "nameError": "Mindestens 3 Zeichen",
     "passwordHint": "Mindestens 10 Zeichen",
     "passwordError": "Mindestens 10 Zeichen",
@@ -524,6 +532,7 @@
     "close": "Dev-Tools schließen",
     "lookAs": "Ansehen als",
     "look": {
+      "owner": "Owner",
       "admin": "Admin",
       "moderator": "Moderator",
       "helper": "Helfer",
@@ -594,6 +603,7 @@
     "noPlayer": "Unbekannter Spieler",
     "addSession": "Neue Anmeldung auf einem anderen Gerät",
     "endSession": "Diese Sitzung von außen beenden",
+    "moveOwner": "Ein Admin wird Owner",
     "addActivity": "Aktivität von jemand anderem",
     "bot": {
       "online": "Bot online",
@@ -1114,6 +1124,7 @@
       "accountAdded": "Konto {{account}} hinzugefügt",
       "accountChanged": "Konto {{account}} geändert",
       "accountRemoved": "Konto {{account}} entfernt",
+      "handedOver": "Owner-Rolle an {{account}} übergeben",
       "serverAdded": "Server hinzugefügt",
       "serverRemoved": "Server entfernt",
       "started": "Server gestartet",

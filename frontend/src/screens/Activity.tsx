@@ -41,6 +41,7 @@ function useWords() {
       }
       case "accountAdded":
       case "accountRemoved":
+      case "handedOver":
         return { text: t(`activity.did.${entry.kind}`, { account: entry.account }) };
       case "accountChanged":
         return { text: t("activity.did.accountChanged", { account: entry.account }), more: list(entry.parts.map((part) => t(`activity.part.${part}`))) };

@@ -129,7 +129,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters. A server with an accent has its tile filled with it, wherever it is listed (`ServerTile`).
 
-**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each.
+**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The owner's account stands first, for everyone else without actions.
 
 **Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address. New entries come in on top and leave the rows in sight where they are.
 

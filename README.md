@@ -40,12 +40,13 @@ An admin can give a server a status page that needs no sign-in: whether it is on
 
 ## Who may do what
 
-An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
+Whoever sets up Specula is its owner. There is always exactly one, and the owner can hand that over to an admin. An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
 
 Everyone can see where their own account is signed in and sign out any of those devices. Changing the password signs out all the others.
 
 | Role | Can do |
 | --- | --- |
+| Owner | Everything an admin can, and nobody else can change or remove this account |
 | Admin | Everything on every server: power, console, backups, servers and accounts |
 | Moderator | Answer join requests, kick, ban, and edit the whitelist |
 | Helper | Answer join requests |
@@ -92,7 +93,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5700. The first visit asks for a setup code, which the page shows you as long as it runs on sample data, and walks you through the setup. After that, any name and password sign you in as an admin. `mira` is a moderator and `jonas` a helper, so you can see what they see. The password `wrong` shows what a failed sign-in looks like.
+Open http://localhost:5700. The first visit asks for a setup code, which the page shows you as long as it runs on sample data, and walks you through the setup. After that, any name and password sign you in as an admin. `owner` is the owner, `mira` is a moderator and `jonas` a helper, so you can see what they see. The password `wrong` shows what a failed sign-in looks like.
 
 To see the page a player gets from Discord, open http://localhost:5700/join/demo. The sample's status page is at http://localhost:5700/status/survival.
 
