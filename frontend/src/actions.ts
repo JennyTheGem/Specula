@@ -119,12 +119,15 @@ export async function run(key: string, act: string, work: () => Promise<unknown>
   }
 }
 
-/** For a row that may leave. Call what it returns once it did: lost focus goes to the title of its pane or list, to the pane beside it when that is gone too, or to the page's title. */
+/** For a row that may leave. Call what it returns once it did: lost focus goes to the title of its pane or list, to the pane beside it when that is gone too, or to the page's title. From the nav it goes to the first link there. */
 export function holdFocus(from: Element) {
   const title = from.closest(".pane, .sessions")?.querySelector<HTMLElement>("h2");
   const column = from.closest(".column");
+  const nav = from.closest(".beySidebar");
   return () => {
-    if (document.activeElement === document.body) (title?.isConnected ? title : (column ?? document).querySelector<HTMLElement>(column ? "h2" : "h1"))?.focus();
+    if (document.activeElement !== document.body) return;
+    if (nav?.isConnected) nav.querySelector("a")?.focus();
+    else (title?.isConnected ? title : (column ?? document).querySelector<HTMLElement>(column ? "h2" : "h1"))?.focus();
   };
 }
 

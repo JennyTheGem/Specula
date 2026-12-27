@@ -1,14 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { copy, isStopped, powerKey, removeKey, removeServer, restart, start, stop } from "../actions";
+import { removeServer } from "../actions";
 import type { Server } from "../api";
 import AddServer from "../components/AddServer";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { copy as copyIcon, grid, play, restart as restartIcon, server as serverIcon, sliders, stop as stopIcon, terminal, trash, users } from "../components/beyond/icons/plain";
+import { server as serverIcon, trash } from "../components/beyond/icons/plain";
 import Button from "../components/beyond/primitives/button";
-import ContextMenu from "../components/beyond/primitives/contextMenu";
-import type { MenuEntry } from "../components/beyond/primitives/dropdownMenu";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
@@ -16,53 +14,24 @@ import { CountdownText } from "../components/CountdownNote";
 import Failed from "../components/Failed";
 import Loading, { LoadingRows } from "../components/Loading";
 import PowerSwitch from "../components/PowerSwitch";
+import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import StateText from "../components/StateText";
-import { reconnect, useCan, useRunning, useStore } from "../store";
+import { reconnect, useCan, useStore } from "../store";
+import { useRemoval } from "../useRemoval";
 import { useTitle } from "../useTitle";
 
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, online, maxPlayers, requests, address, backingUp } = server;
+  const { id, name, state, online, maxPlayers, requests, backingUp } = server;
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
   const running = state === "online";
-  const stopped = isStopped(server);
-  const now = useRunning();
-  const powering = now(powerKey(server));
-  const removing = now(removeKey(server)) !== undefined;
-  const busy = powering !== undefined || removing;
-  const removable = stopped && !backingUp && !powering?.late;
-  const noStart = backingUp || busy;
-  const noStop = !running || busy;
-
-  const power: MenuEntry[] = [
-    stopped
-      ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={noStart} />, disabled: noStart, onSelect: () => void start(server) }
-      : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={noStop} />, disabled: noStop, onSelect: () => stop(server) },
-    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={noStop} />, disabled: noStop, onSelect: () => restart(server) },
-  ];
-  const consoleEntry: MenuEntry = { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) };
-  const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };
-  const removal = (row: Element): MenuEntry[] => [
-    { type: "divider", id: "end" },
-    { id: "remove", label: t("servers.remove"), icon: <DrawnIcon icon={trash} dashed={!removable || busy} />, tone: "danger", disabled: !removable || busy, onSelect: () => void removeServer(row, server) },
-  ];
-
-  const menu = (row: Element): MenuEntry[] => [
-    { id: "open", label: t("nav.overview"), icon: <DrawnIcon icon={grid} />, onSelect: () => void navigate(page) },
-    ...(manage ? [consoleEntry] : []),
-    { id: "players", label: t("nav.players"), icon: <DrawnIcon icon={users} />, onSelect: () => void navigate(`${page}/players`) },
-    ...(manage ? [settingsEntry] : []),
-    { type: "divider", id: "power" },
-    ...(manage ? power : []),
-    { id: "copy", label: t("menu.copyAddress"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(address) },
-    ...(manage ? removal(row) : []),
-  ];
+  const { stopped, removing, removable } = useRemoval(server);
 
   return (
-    <ContextMenu items={menu} label={name}>
+    <ServerMenu server={server}>
       <ListRow
         title={name}
         leading={<ServerTile server={server} />}
@@ -108,7 +77,7 @@ function ServerRow({ server }: { server: Server }) {
           )
         }
       />
-    </ContextMenu>
+    </ServerMenu>
   );
 }
 

@@ -15,6 +15,7 @@ import Failed from "../components/Failed";
 import LanguagePicker from "../components/LanguagePicker";
 import BanDialog from "../components/BanDialog";
 import PasswordDialog from "../components/PasswordDialog";
+import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
@@ -25,7 +26,11 @@ const NAV_SERVERS = 5;
 export default function Shell() {
   const { t } = useTranslation();
   const { id } = useParams();
-  const { pathname, state } = useLocation();
+  const { pathname, state, key } = useLocation();
+  // On a phone the nav closes with every page change, also one from a server's menu.
+  const [navOpenAt, setNavOpenAt] = useState<string | null>(null);
+  // Else going back to that page opens it again.
+  if (navOpenAt !== null && navOpenAt !== key) setNavOpenAt(null);
   const toTitle = Boolean(state?.toTitle);
   // A phone held sideways has no height for the rail.
   const flat = useMedia("(max-height: 31rem)");
@@ -46,6 +51,14 @@ export default function Shell() {
   const folds = servers.length > NAV_SERVERS;
   const head = servers.slice(0, NAV_SERVERS);
   const listed = !folds || unfolded ? servers : server && !head.includes(server) ? [...head.slice(0, -1), server] : head;
+
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
+  const onRemoved = (gone: string) => {
+    if (openId.current === gone) void navigate("/servers", { state: { toTitle: true } });
+  };
 
   // A new page starts at its top. Back and forward keep the browser's place.
   const shown = useRef(pathname);
@@ -71,6 +84,8 @@ export default function Shell() {
     <Sidebar
       value={inSettings ? `${base}/settings` : inPlayers ? `${base}/players` : inAccount ? "/account" : pathname}
       drawerBelow={flat ? 1025 : 641}
+      open={navOpenAt === key}
+      onOpenChange={(open) => setNavOpenAt(open ? key : null)}
       label={t("nav.label")}
       storageKey="specula-nav"
       defaultCollapsed
@@ -107,17 +122,18 @@ export default function Shell() {
         <Sidebar.Item value="/servers" icon={<DrawnIcon icon={serverIcon} filled={pathname === "/servers"} />} asChild>
           <Link to="/servers">{t("nav.servers")}</Link>
         </Sidebar.Item>
-        {listed.map(({ id: other, name, state, accent }) => (
-          <Sidebar.Item
-            key={other}
-            className="navServer"
-            value={`server:${other}`}
-            data-open={other === server?.id || undefined}
-            icon={<ServerTile server={{ name, accent }} size="sm" status={state === "online" ? "online" : undefined} />}
-            asChild
-          >
-            <Link to={`/servers/${other}`}>{name}</Link>
-          </Sidebar.Item>
+        {listed.map((one) => (
+          <ServerMenu key={one.id} server={one} onRemoved={() => onRemoved(one.id)}>
+            <Sidebar.Item
+              className="navServer"
+              value={`server:${one.id}`}
+              data-open={one.id === server?.id || undefined}
+              icon={<ServerTile server={one} size="sm" status={one.state === "online" ? "online" : undefined} />}
+              asChild
+            >
+              <Link to={`/servers/${one.id}`}>{one.name}</Link>
+            </Sidebar.Item>
+          </ServerMenu>
         ))}
         {folds && (
           <Sidebar.Item icon={<DrawnIcon icon={unfolded ? chevronUp : chevronDown} />} onSelect={() => setUnfolded(!unfolded)}>

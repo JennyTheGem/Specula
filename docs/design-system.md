@@ -141,7 +141,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit and Add open the fields in a popover at their button (`JobPopover.tsx`), a sheet on a phone. An edit shows in the row at once, as long as it makes a whole job, a new job joins the list with Add. Why a run was skipped is a quiet line with a warning sign.
 
-**Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.
+**Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. A server has `ServerMenu`, in the list and in the nav. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.
 
 **Gate** (`Gate.tsx`). Sign in, setup and the whitelist link: a glass panel docked to the side, the light has the rest. On a phone it is the whole page. The setup starts with a small page of its own for its code (`SetupCode.tsx`), the wide wizard follows.
 
