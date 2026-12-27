@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { openDb } from "../db.ts";
 import { newToken } from "../http/cookies.ts";
 import { CONFIRMED, createSessions, MAX_KNOWN, MAX_SESSIONS, UNUSED } from "./sessions.ts";
@@ -94,6 +94,25 @@ test("the last use is written at most once a minute", () => {
     return sessions.byId(id)!.usedAt - 1000 * DAY;
   };
   expect([MINUTE - 1, MINUTE, MINUTE + 1, 2 * MINUTE - 1, 5 * MINUTE].map(usedAt)).toEqual([0, MINUTE, MINUTE, MINUTE, 5 * MINUTE]);
+});
+
+test("when the last use cannot be written the session still counts, and it is tried again a minute later", () => {
+  const { db, time, sessions, open } = filled();
+  const warned = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+  onTestFinished(() => warned.mockRestore());
+  const { id, token } = open();
+  const use = (after: number) => {
+    time.now += after;
+    sessions.use(id);
+    return sessions.read(token)!.usedAt - 1000 * DAY;
+  };
+  db.pragma("query_only = ON");
+  expect([use(MINUTE), use(MINUTE - 1)]).toEqual([0, 0]);
+  expect(warned).toHaveBeenCalledTimes(1);
+  expect(use(1)).toBe(0);
+  expect(warned).toHaveBeenCalledTimes(2);
+  db.pragma("query_only = OFF");
+  expect([use(MINUTE - 1), use(1)]).toEqual([0, 3 * MINUTE]);
 });
 
 test("the oldest session of the account ends over the limit", () => {

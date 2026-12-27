@@ -74,6 +74,8 @@ export function createSessions(db: Db, clock: Clock): Sessions {
   const touch = db.prepare("UPDATE sessions SET usedAt = ? WHERE id = ?");
   const known = db.prepare<[Buffer, string], { row: number; signedInAt: number }>("SELECT rowid AS row, signedInAt FROM knownBrowsers WHERE tokenHash = ? AND account = ?");
   const listeners = new Set<(ids: string[]) => void>();
+  /** When the last use could not be written. */
+  let failedAt = -Infinity;
 
   /** The latest time there was, also before a restart. */
   let latest = db.prepare<[], number>("SELECT max(coalesce((SELECT max(max(usedAt, confirmedAt)) FROM sessions), 0), coalesce((SELECT max(signedInAt) FROM knownBrowsers), 0))").pluck().get()!;
@@ -132,7 +134,14 @@ export function createSessions(db: Db, clock: Clock): Sessions {
     use(id) {
       const time = now();
       const row = lasts(byId.get(id), time);
-      if (row && time - row.usedAt >= MINUTE) touch.run(time, id);
+      if (!row || time - row.usedAt < MINUTE || Math.abs(time - failedAt) < MINUTE) return;
+      try {
+        touch.run(time, id);
+      } catch (error) {
+        // Such as a full disk: whoever is signed in can still look and free some. The session only ends sooner.
+        failedAt = time;
+        process.emitWarning(error instanceof Error ? error : String(error));
+      }
     },
     confirmedFor: ({ confirmedAt }) => Math.min(CONFIRMED, Math.max(0, confirmedAt + CONFIRMED - now())),
     knownBrowser(token, account) {
