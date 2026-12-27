@@ -38,11 +38,12 @@ const pane = async () => within((await screen.findByRole("heading", { name: "Whe
 
 test("the chart says the answer in words, and off is not nobody", async () => {
   // On Saturdays 3 at 20:00, else 1 from 10:00 on. Off on Sunday morning.
-  vi.spyOn(api, "playHours").mockResolvedValue(answer((hour, day) => (day === 0 && hour < 5 ? null : day === 6 && hour === 20 ? 3 : hour >= 10 ? 1 : 0)));
+  // As late as UTC, but never the zone of the computer that runs this.
+  vi.spyOn(api, "playHours").mockResolvedValue({ ...answer((hour, day) => (day === 0 && hour < 5 ? null : day === 6 && hour === 20 ? 3 : hour >= 10 ? 1 : 0)), timeZone: "Africa/Abidjan" });
   open("mira", "players");
   const chart = await pane();
   await chart.findByText("Busiest on Saturday at 20:00, with 3 players online. From 00:00 to 10:00 nobody was online on any day.");
-  chart.getByText(/times are UTC$/);
+  chart.getByText(/times are Africa\/Abidjan$/);
   const cells = chart.getAllByRole("gridcell").map((cell) => cell.textContent);
   expect(cells).toContain("Saturday, 20:00 to 21:00: 3 players");
   expect(cells).toContain("Sunday, 04:00 to 05:00: Server off");
