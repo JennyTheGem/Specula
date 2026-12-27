@@ -2,6 +2,12 @@ import { expect, test } from "vitest";
 
 import { isGameValue } from "./game";
 
+test("world rules: a percent, the rest is on or off, and no field of another section", () => {
+  for (const [key, value] of [["sleepPercent", 0], ["sleepPercent", 100], ["keepInventory", true]] as const) expect([key, value, isGameValue("rules", key, value)]).toEqual([key, value, true]);
+  for (const [key, value] of [["sleepPercent", -1], ["sleepPercent", 101], ["sleepPercent", 0.5], ["keepInventory", "true"], ["pvp", true], ["constructor", true]] as const) expect([key, value, isGameValue("rules", key, value)]).toEqual([key, value, false]);
+  expect(isGameValue("game", "keepInventory", true)).toBe(false);
+});
+
 test("Minecraft settings: each field has its limits", () => {
   const right: [string, unknown][] = [
     ["maxPlayers", 1], ["maxPlayers", 1000], ["idleKick", 0], ["idleKick", 1440], ["spawnProtection", 0], ["spawnProtection", 1000],

@@ -13,6 +13,7 @@ import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import { gameErrors } from "../components/settings/gameErrors";
 import GameSection from "../components/settings/GameSection";
+import RulesSection from "../components/settings/RulesSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
 import { differing, isAddress, nameProblem } from "../serverRules";
 import { useStore } from "../store";
@@ -21,7 +22,7 @@ import { useTitle } from "../useTitle";
 /** Each has its own address. A new one needs its line here and its content in Form. */
 const TABS = [
   { path: "", label: "general", sections: ["general"] },
-  { path: "minecraft", label: "minecraft", sections: ["game"] },
+  { path: "minecraft", label: "minecraft", sections: ["game", "rules"] },
 ] as const satisfies { path: string; label: string; sections: (keyof Settings)[] }[];
 type Tab = (typeof TABS)[number];
 
@@ -74,6 +75,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       address: address === undefined || isAddress(address) ? undefined : t("settings.server.addressError"),
     },
     game: gameErrors(t, "game", changes.game),
+    rules: gameErrors(t, "rules", changes.rules),
   };
   const isWrong = ({ sections }: Tab) => sections.some((section) => Object.values(errors[section]).some(Boolean));
 
@@ -130,6 +132,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       </div>
       <div {...at("minecraft")}>
         <GameSection {...part("game")} />
+        <RulesSection {...part("rules")} />
       </div>
       <SaveBar
         changed={changed}

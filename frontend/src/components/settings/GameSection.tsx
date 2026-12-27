@@ -57,7 +57,7 @@ function MessagePreview({ server, values: { messageTop, messageBottom, maxPlayer
 
 export default function GameSection({ server, values, errors = {}, onChange }: Props) {
   const { t } = useTranslation();
-  const number = (key: keyof typeof LIMITS) => (
+  const number = (key: Exclude<keyof typeof LIMITS, "sleepPercent">) => (
     <NumberField label={t(`game.${key}`)} hint={t(`game.${key}Hint`)} limits={LIMITS[key]} value={values[key]} error={gameError(t, "game", key, values[key])} onChange={(value) => onChange({ [key]: value })} />
   );
   const toggle = (key: Exclude<KeysOf<boolean>, "hardcore">, hint?: string, disabled?: boolean) => (

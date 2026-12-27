@@ -574,6 +574,20 @@
     "viewDistance": "Sichtweite",
     "viewDistanceHint": "So weit sehen Spieler, in Chunks. Mehr braucht deutlich mehr Arbeitsspeicher und CPU.",
     "simulationDistance": "Aktive Umgebung",
-    "simulationDistanceHint": "In so vielen Chunks um jeden Spieler leben Tiere, wachsen Pflanzen und laufen Maschinen. Mehr braucht deutlich mehr CPU."
+    "simulationDistanceHint": "In so vielen Chunks um jeden Spieler leben Tiere, wachsen Pflanzen und laufen Maschinen. Mehr braucht deutlich mehr CPU.",
+    "rules": "Weltregeln",
+    "rulesHint": "Sie wirken sofort, ohne Neustart.",
+    "keepInventory": "Items nach dem Tod behalten",
+    "mobGriefing": "Mobs verändern Blöcke",
+    "mobGriefingHint": "Creeper hinterlassen Löcher, aber auch Dorfbewohner brauchen es für ihre Felder.",
+    "fireSpread": "Feuer breitet sich aus",
+    "dayNight": "Tag und Nacht",
+    "dayNightHint": "Wenn aus, bleibt die Tageszeit stehen.",
+    "weather": "Wechselndes Wetter",
+    "weatherHint": "Wenn aus, bleibt es, wie es gerade ist.",
+    "phantoms": "Phantome",
+    "phantomsHint": "Sie greifen Spieler an, die drei Nächte nicht geschlafen haben.",
+    "sleepPercent": "Prozent, die schlafen müssen",
+    "sleepPercentHint": "Schläft dieser Anteil der Spieler, ist die Nacht vorbei. Bei 0 reicht einer."
   }
 }

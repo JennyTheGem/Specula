@@ -107,6 +107,7 @@ test("one draft and one save for all tabs, and moving between them never asks", 
   const players = screen.getByLabelText<HTMLInputElement>("Most players at once");
   fireEvent.change(players, { target: { value: "33" } });
   fireEvent.click(pvp());
+  fireEvent.click(screen.getByRole("switch", { name: "Changing weather" }));
   back();
   await vi.waitFor(() => expect(path()).toBe("/servers/creative/settings"));
   expect(name.value).toBe("Creative 5");
@@ -121,7 +122,7 @@ test("one draft and one save for all tabs, and moving between them never asks", 
   await vi.waitFor(() => expect(question()).toBeNull());
   press("Save");
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
-  expect(save.mock.calls).toEqual([["creative", { general: { name: "Creative 5" }, game: { maxPlayers: 33, pvp: true } }]]);
+  expect(save.mock.calls).toEqual([["creative", { general: { name: "Creative 5" }, game: { maxPlayers: 33, pvp: true }, rules: { weather: true } }]]);
   expect(tab(/^General/).textContent).toBe("General");
 });
 

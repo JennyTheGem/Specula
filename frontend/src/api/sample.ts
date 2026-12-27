@@ -2,7 +2,7 @@ import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import type { PlannedAction } from "../countdown";
 import { differing, isAddress, nameProblem } from "../serverRules";
-import { isGameValue, type Game, type GameSettings } from "./game";
+import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { createCountdowns } from "./sampleCountdown";
 import type { Access, Account, Api, Backup, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo } from "./types";
 
@@ -164,8 +164,8 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
 const isRight = (section: string, key: string, value: unknown) =>
   section === "general" ? Object.hasOwn(CHECKS, key) && CHECKS[key as keyof typeof CHECKS](value) : isGameValue(section as keyof Game, key, value);
 
-type StoredGame = { game: Omit<GameSettings, "maxPlayers"> };
-const newGame = (game: Partial<GameSettings> = {}): StoredGame => ({
+type StoredGame = { game: Omit<GameSettings, "maxPlayers">; rules: WorldRules };
+const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
   game: {
     whitelist: true,
     messageTop: "A Minecraft Server",
@@ -187,11 +187,12 @@ const newGame = (game: Partial<GameSettings> = {}): StoredGame => ({
     hardcore: false,
     ...game,
   },
+  rules: { keepInventory: false, mobGriefing: true, fireSpread: true, dayNight: true, weather: true, phantoms: true, sleepPercent: 100, ...rules },
 });
 const firstGames = () =>
   new Map([
-    ["survival", newGame({ messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 })],
-    ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, spawnProtection: 0, seed: "2151901553968352745" })],
+    ["survival", newGame({ messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 }, { mobGriefing: false, sleepPercent: 50 })],
+    ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, spawnProtection: 0, seed: "2151901553968352745" }, { fireSpread: false, dayNight: false, weather: false, phantoms: false })],
     ["modded", newGame({ messageTop: "Modded hardcore", difficulty: "hard", hardcore: true, viewDistance: 8, simulationDistance: 6, seed: "8678942899319966093" })],
   ]);
 
@@ -342,13 +343,13 @@ export function createSample(changed = () => {}) {
     const { name, accent, address, restartAfterCrash } = get(id);
     const runs = running(id);
     const later = waiting.get(id);
-    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game } };
+    return { general: { name, accent, address, restartAfterCrash, ...runs.general, ...later?.general }, game: { ...runs.game, ...later?.game }, rules: gameOf(id).rules };
   };
   const takeWaiting = (id: string): Partial<Server> => {
     const { general: { cpu, memory: limit, ...rest } = {}, game: { maxPlayers = get(id).maxPlayers, ...game } = {} } = waiting.get(id) ?? {};
     waiting.delete(id);
     if (cpu !== undefined) cores.set(id, cpu);
-    games.set(id, { game: { ...gameOf(id).game, ...game } });
+    games.set(id, { ...gameOf(id), game: { ...gameOf(id).game, ...game } });
     return { ...rest, maxPlayers, ...(limit !== undefined && { memory: { ...get(id).memory, limit } }), restartNeeded: false };
   };
   const log = (id: string, ...lines: LogLine[]) => {
@@ -668,11 +669,11 @@ export function createSample(changed = () => {}) {
       need("manage", id);
       return settingsOf(id);
     },
-    async saveSettings(id, { general = {}, game = {} }) {
+    async saveSettings(id, { general = {}, game = {}, rules = {} }) {
       await wait(400);
       need("manage", id);
       const stopped = ["offline", "crashed"].includes(get(id).state);
-      const wrong = Object.entries({ general, game }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
+      const wrong = Object.entries({ general, game, rules }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
@@ -682,6 +683,7 @@ export function createSample(changed = () => {}) {
       const held = waiting.get(id);
       const later = { general: differing({ ...held?.general, ...rest }, runs.general), game: differing({ ...held?.game, ...game }, runs.game) };
       waiting.set(id, later);
+      games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
       change(id, { ...now, ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       send({ type: "settings", serverId: id });
       return settingsOf(id);

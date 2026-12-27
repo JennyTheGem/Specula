@@ -455,6 +455,27 @@ test("Minecraft settings: admins only, checked again, and only what is sent chan
   }
 });
 
+test("world rules work at once, also on a running server, and are checked", async () => {
+  const { api, get } = setup();
+  const save = saver(api);
+  const { rules } = await api.settings("survival");
+  // All of them or none, and a rule is no setting.
+  for (const wrong of [{ sleepPercent: 101 }, { pvp: true }]) expect(await save("survival", { rules: { keepInventory: true, ...wrong } })).toContain("is not valid");
+  expect(await save("survival", { game: { keepInventory: true } })).toContain("is not valid");
+  expect((await api.settings("survival")).rules).toEqual(rules);
+  expect(await save("survival", { rules: { keepInventory: true } })).toBe("saved");
+  expect(get("survival").restartNeeded).toBe(false);
+
+  // A restart that takes waiting settings leaves them alone.
+  await save("survival", { game: { pvp: false } });
+  const restarted = api.restart("survival");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await restarted;
+  expect((await api.settings("survival")).rules).toEqual({ ...rules, keepInventory: true });
+  as("mira");
+  expect(await save("survival", { rules: { keepInventory: false } })).toBe("Not allowed");
+});
+
 test("Minecraft settings of a running server wait for a restart, and taking them back does not", async () => {
   const { api, get } = setup();
   const save = saver(api);

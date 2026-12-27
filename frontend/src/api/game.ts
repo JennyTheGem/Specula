@@ -29,7 +29,19 @@ export type GameSettings = {
   readonly hardcore: boolean;
 };
 
-export type Game = { game: GameSettings };
+/** Work at once. */
+export type WorldRules = {
+  keepInventory: boolean;
+  mobGriefing: boolean;
+  fireSpread: boolean;
+  dayNight: boolean;
+  weather: boolean;
+  phantoms: boolean;
+  /** Of the players online. At 0 one is enough. */
+  sleepPercent: number;
+};
+
+export type Game = { game: GameSettings; rules: WorldRules };
 
 export const LIMITS = {
   maxPlayers: { min: 1, max: 1000 },
@@ -38,6 +50,7 @@ export const LIMITS = {
   worldBorder: { min: 16, max: 29_999_984 },
   viewDistance: { min: 3, max: 32 },
   simulationDistance: { min: 3, max: 32 },
+  sleepPercent: { min: 0, max: 100 },
 };
 export const DIFFICULTIES = ["peaceful", "easy", "normal", "hard"] as const;
 export const GAME_MODES = ["survival", "creative", "adventure", "spectator"] as const;
@@ -53,7 +66,7 @@ const isLine: Check = (value) => typeof value === "string" && value.length <= ME
 const isPack: Check = (value) => value === "" || (typeof value === "string" && value.length <= PACK_LENGTH && /^https:\/\/[^\s\p{Cc}]+$/iu.test(value) && URL.canParse(value));
 
 /** Every field that can be saved. */
-const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, Check> } = {
+const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, Check>; rules: Record<keyof WorldRules, Check> } = {
   game: {
     maxPlayers: within(LIMITS.maxPlayers),
     whitelist: isOn,
@@ -72,6 +85,15 @@ const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, C
     worldBorder: within(LIMITS.worldBorder),
     viewDistance: within(LIMITS.viewDistance),
     simulationDistance: within(LIMITS.simulationDistance),
+  },
+  rules: {
+    keepInventory: isOn,
+    mobGriefing: isOn,
+    fireSpread: isOn,
+    dayNight: isOn,
+    weather: isOn,
+    phantoms: isOn,
+    sleepPercent: within(LIMITS.sleepPercent),
   },
 };
 

@@ -574,6 +574,20 @@
     "viewDistance": "View distance",
     "viewDistanceHint": "How far players can see, in chunks. More uses a lot more memory and CPU.",
     "simulationDistance": "Active distance",
-    "simulationDistanceHint": "Animals, plants and machines keep going within this many chunks of a player. More uses a lot more CPU."
+    "simulationDistanceHint": "Animals, plants and machines keep going within this many chunks of a player. More uses a lot more CPU.",
+    "rules": "World rules",
+    "rulesHint": "They work at once, without a restart.",
+    "keepInventory": "Keep items after dying",
+    "mobGriefing": "Mobs change blocks",
+    "mobGriefingHint": "Creepers leave holes, but villagers also need it to farm.",
+    "fireSpread": "Fire spreads",
+    "dayNight": "Day and night",
+    "dayNightHint": "When off, the time of day stands still.",
+    "weather": "Changing weather",
+    "weatherHint": "When off, it stays as it is now.",
+    "phantoms": "Phantoms",
+    "phantomsHint": "They attack players who have not slept for three nights.",
+    "sleepPercent": "Percent who must sleep",
+    "sleepPercentHint": "This share of the players has to sleep to skip the night. At 0 one is enough."
   }
 }
