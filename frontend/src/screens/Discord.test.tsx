@@ -271,7 +271,10 @@ test("nothing else can be pressed while a new token from another page is still b
   open();
   await screen.findByText(/^Set on/);
   act(() => useStore.setState({ running: { "discord/token": { act: "save", late: false } } }));
-  for (const name of ["Replace token", "Remove token"]) expect(button(name).hasAttribute("disabled"), name).toBe(true);
+  // The text is there a moment before the page listens to the store.
+  await vi.waitFor(() => {
+    for (const name of ["Replace token", "Remove token"]) expect(button(name).hasAttribute("disabled"), name).toBe(true);
+  });
   act(() => useStore.setState({ running: {} }));
   expect(button("Remove token").hasAttribute("disabled")).toBe(false);
 });
