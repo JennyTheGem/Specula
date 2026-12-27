@@ -99,7 +99,7 @@ export type Server = {
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
-  /** After a new backup only the newest this many stay. */
+  /** After a new backup only the newest this many stay. backupsAfter has the rule, one by hand spares the old ones, so one more can stay. */
   backups: { keep: number };
   /** Jobs run in the time zone of the host. The countdown starts early enough for the job to be on time. Skipped has the jobs whose last run did not happen, only the backend writes it. */
   schedule: { jobs: Job[]; skipped: Skipped[] };
@@ -228,7 +228,7 @@ export type Api = {
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   command(id: string, text: string): Promise<void>;
   /** With an id it changes that one, else it is new. commandProblem has the limits. */

@@ -102,7 +102,8 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     setChecked([...TABS]);
     if (wrong) setOpenPages((now) => [...now, ...wrong.sections.filter(hasError)]);
     if (wrong) return void (wrong !== tab && navigate(to(wrong.path)));
-    if (await send({ title: t("settings.server.keepFewer"), description: t("settings.server.keepHint"), confirmLabel: t("accounts.save") })) setChecked([]);
+    const fewer = changes.backups !== undefined && changes.backups.keep! < saved.backups.keep;
+    if (await send({ title: t(fewer ? "settings.server.keepFewer" : "settings.server.planBackups"), description: t(fewer ? "settings.server.keepFewerHint" : "settings.server.planBackupsHint"), confirmLabel: t("accounts.save") })) setChecked([]);
   };
 
   const isChecked = (section: keyof Settings) => checked.some(({ sections }) => (sections as readonly string[]).includes(section));

@@ -1,10 +1,11 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
+import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
 import { isPlayerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
-import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
+import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import type { By, Deed } from "./activity";
@@ -288,6 +289,8 @@ export function createSample(changed = () => {}) {
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
   const keeps = new Map<string, number>();
+  // Someone chose to keep fewer: the next backup makes it so.
+  const fewer = new Set<string>();
   // Saved while the server ran: used once it stopped or starts again.
   const waiting = new Map<string, Pick<SettingsChanges, "general" | "game">>();
   // Without the player limit, that one is Server.maxPlayers.
@@ -551,7 +554,7 @@ export function createSample(changed = () => {}) {
     await wait(STEP * 3);
     const { backups } = get(id);
     // Old ones go only now that the new one is there.
-    change(id, { backups: [backup(Date.now(), backups[0]?.size ?? 0.6, automatic), ...backups].slice(0, keeps.get(id) ?? KEEP) });
+    change(id, { backups: backupsAfter(backup(Date.now(), backups[0]?.size ?? 0.6, automatic), backups, keeps.get(id) ?? KEEP, fewer.delete(id)) });
     if (by) activity.add(by, { kind: "backupMade" }, get(id));
     if (running) void boot(id);
   };
@@ -825,6 +828,7 @@ export function createSample(changed = () => {}) {
       waiting.clear();
       games.clear();
       keeps.clear();
+      fewer.clear();
       activity.clear();
       discord.clear();
       const first = addServer(values.server);
@@ -1025,7 +1029,8 @@ export function createSample(changed = () => {}) {
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
       if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
-      if (backups.keep !== undefined && backups.keep < settingsOf(id).backups.keep) needPassword();
+      const { keep } = settingsOf(id).backups;
+      if ((backups.keep !== undefined && backups.keep < keep) || (schedule.jobs && plansBackups(schedule.jobs, schedules.of(id).jobs))) needPassword();
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
       // Back at what runs is nothing to wait for.
       const runs = running(id);
@@ -1033,6 +1038,9 @@ export function createSample(changed = () => {}) {
       const later = { general: differing({ ...held?.general, ...rest }, runs.general), game: differing({ ...held?.game, ...game }, runs.game) };
       waiting.set(id, later);
       games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
+      if (backups.keep !== undefined && backups.keep < keep) fewer.add(id);
+      // Chosen back before any backup ran.
+      if (backups.keep !== undefined && backups.keep > keep && get(id).backups.length <= backups.keep + 1) fewer.delete(id);
       if (backups.keep !== undefined) keeps.set(id, backups.keep);
       countdowns.saveAnnounce(id, texts);
       pages.save(id, checked, before);

@@ -509,7 +509,7 @@
       "minecraft": "Minecraft",
       "tabs": "Bereiche der Einstellungen",
       "keep": "Neueste Backups behalten",
-      "keepHint": "Nach jedem neuen Backup werden ältere gelöscht.",
+      "keepHint": "Nach jedem neuen Backup werden ältere gelöscht. Ist die Liste voll, ersetzt eins von Hand zuerst ein anderes von Hand aus den letzten 24 Stunden.",
       "keepGone_one": "Beim nächsten erfolgreichen Backup wird dein ältestes Backup gelöscht.",
       "keepGone_other": "Beim nächsten erfolgreichen Backup werden deine {{count}} ältesten Backups gelöscht.",
       "backups": "Backups",
@@ -519,6 +519,9 @@
       "toSchedule": "Zeitplan",
       "discord": "Discord",
       "schedule": "Zeitplan",
+      "keepFewerHint": "Das nächste Backup löscht die ältesten, die zu viel sind.",
+      "planBackups": "Backup-Zeiten ändern?",
+      "planBackupsHint": "Jedes geplante Backup kann das älteste löschen.",
       "keepFewer": "Weniger Backups behalten?"
     },
     "theme": "Farbschema",

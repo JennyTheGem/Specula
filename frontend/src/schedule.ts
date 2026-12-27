@@ -12,6 +12,11 @@ export type SkipReason = "countdown" | "backup" | "stopped" | "missed";
 export type Skipped = { job: string; at: number; why: SkipReason };
 export type NextJob = { action: JobAction; at: number; timeZone: string };
 
+export const sameTimes = (a: Job, b: Job | undefined) => a.on === b?.on && a.time === b.time && a.days.join() === b.days.join();
+/** Whether backups run at other times than before. Each can push out the oldest one, so that needs the password. */
+export const plansBackups = (jobs: Job[], before: Job[]) =>
+  jobs.some((job) => job.action === "backup" && job.on && !before.some((old) => old.id === job.id && old.action === "backup" && sameTimes(job, old)));
+
 export const MAX_JOBS = 20;
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 export const DAILY_BACKUP: Omit<Job, "id"> = { action: "backup", days: EVERY_DAY, time: "04:00", on: true, wait: 15 * 60 };

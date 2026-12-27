@@ -1,4 +1,4 @@
-import { comingRuns, nextRun, type Job, type NextJob, type Run, type Skipped, type SkipReason } from "../schedule";
+import { comingRuns, nextRun, sameTimes, type Job, type NextJob, type Run, type Skipped, type SkipReason } from "../schedule";
 import type { Server } from "./types";
 
 type Hands = {
@@ -26,8 +26,6 @@ type Plan = {
   counting: Run | null;
   timer?: ReturnType<typeof setTimeout>;
 };
-
-const sameTimes = (a: Job, b: Job | undefined) => a.on === b?.on && a.time === b.time && a.days.join() === b.days.join();
 
 /** Runs the planned jobs of every server. */
 export function createSchedules(timeZone: string, { get, isWriting, count, act, setNext, skippedChanged }: Hands) {

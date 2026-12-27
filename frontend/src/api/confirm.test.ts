@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { DAILY_BACKUP, type Job } from "../schedule";
 import { ConfirmError } from "./confirm";
 import { createSample } from "./sample";
 
 const MINUTE = 60_000;
 const access = { admin: false, servers: {} };
+const DAILY = { id: "j1", ...DAILY_BACKUP };
+const RESTART: Job = { ...DAILY, id: "r", action: "restart" };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -33,11 +36,17 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["a backup's address", () => api.backupLink("survival", backup.id)],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
+    ["another backup time", () => api.saveSettings("survival", { schedule: { jobs: [{ ...DAILY, time: "05:10" }] } })],
+    ["a new planned backup", () => api.saveSettings("survival", { schedule: { jobs: [{ ...DAILY, time: "05:10" }, { ...DAILY, id: "j9" }] } })],
+    ["a restart that becomes a backup", () => api.saveSettings("modded", { schedule: { jobs: [{ ...RESTART, action: "backup" }] } })],
+    ["a planned backup switched on again", () => api.saveSettings("survival", { schedule: { jobs: [{ ...DAILY, id: "j9" }, { ...DAILY, id: "j10" }] } })],
     ["a removed server", () => api.removeServer("creative")],
     ["another bot token", () => api.setDiscordToken("one.two.three")],
     ["no bot token", () => api.removeDiscordToken()],
   ];
-  const all = async () => JSON.stringify([hands.servers(), await api.accounts(), await api.settings("survival"), await api.discord()]);
+  hands.expirePassword();
+  await settle(api.saveSettings("modded", { schedule: { jobs: [RESTART] } }));
+  const all = async () => JSON.stringify([hands.servers(), await api.accounts(), await api.settings("survival"), await api.settings("modded"), await api.discord()]);
   for (const [name, run] of dangerous) {
     hands.expirePassword();
     const before = await all();
@@ -53,6 +62,13 @@ test("every dangerous action fails without the password, changes nothing, and wo
 
 test("harmless actions never ask", async () => {
   const { api, settle } = setup();
+  const plan = (id: string, ...jobs: Job[]) => settle(api.saveSettings(id, { schedule: { jobs } }));
+  expect(await plan("modded", RESTART)).not.toBeInstanceOf(Error);
+  expect(await plan("survival", { ...DAILY, wait: 0 })).not.toBeInstanceOf(Error);
+  expect(await plan("survival", { ...DAILY, on: false })).not.toBeInstanceOf(Error);
+  // On again is a new one.
+  expect(await plan("survival", DAILY)).toBeInstanceOf(ConfirmError);
+  expect(await plan("survival")).not.toBeInstanceOf(Error);
   const harmless: Promise<unknown>[] = [
     api.saveSettings("survival", { general: { name: "Renamed" }, backups: { keep: 11 } }),
     api.saveSettings("creative", { backups: { keep: 10 } }),

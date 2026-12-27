@@ -521,6 +521,33 @@ test("a new backup pushes out the oldest ones over the limit, saving alone and a
   expect(get("survival").backups.slice(1).map((b) => b.id)).toEqual(before.slice(0, 2));
 });
 
+test("fewer backups, then more again: the next one costs one old backup at most", async () => {
+  const { api, get } = setup();
+  const old = get("survival").backups.map((b) => b.id);
+  for (const keep of [old.length - 2, old.length - 1]) {
+    const saved = api.saveSettings("survival", { backups: { keep } });
+    await vi.advanceTimersByTimeAsync(1000);
+    await saved;
+  }
+  const done = api.createBackup("survival");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await done;
+  expect(get("survival").backups.map((b) => b.id).slice(1)).toEqual(old.slice(0, -1));
+});
+
+test("without the password nobody gets rid of the old backups by making new ones", async () => {
+  const { api, get } = setup();
+  const old = get("survival").backups.map((b) => b.id);
+  for (let i = 0; i < 12; i++) {
+    const done = api.createBackup("survival");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+  }
+  const ids = get("survival").backups.map((b) => b.id);
+  expect(ids).toHaveLength(10);
+  expect(ids.slice(3)).toEqual(old);
+});
+
 test("the number of kept backups is checked, all or nothing, and needs an admin", async () => {
   const { api } = setup();
   for (const keep of [0, 101, 2.5, NaN, "5"]) {

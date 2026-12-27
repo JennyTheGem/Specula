@@ -30,8 +30,9 @@ afterEach(() => {
 });
 
 const save = async (api: ReturnType<typeof createSampleApi>, id: string, jobs: Job[]) => {
-  const work = api.saveSettings(id, { schedule: { jobs } }).then(() => "saved", (error: Error) => error.message);
-  await pass(400);
+  // New times for a backup need it.
+  const work = api.confirmPassword("long enough").then(() => api.saveSettings(id, { schedule: { jobs } })).then(() => "saved", (error: Error) => error.message);
+  await pass(800);
   return work;
 };
 
@@ -49,7 +50,7 @@ async function setup(jobs: Job[], id = "survival") {
   const get = () => seen.at(-1)!;
   const skipped = async () => (await api.settings(id)).schedule.skipped;
   // Back on the full second.
-  await pass(600);
+  await pass(200);
   return { api, get, chat, skipped, told, stopped: () => seen.filter((s, i) => s.state === "stopping" && seen[i - 1]?.state !== "stopping").length };
 }
 
@@ -217,6 +218,7 @@ test("a job that was removed during its countdown does not come back when the se
 
 test("a countdown that starts with the save uses the texts of that save", async () => {
   const { api, chat } = await setup([]);
+  await Promise.all([api.confirmPassword("long enough"), pass(400)]);
   await Promise.all([api.saveSettings("survival", { announce: { start: "Soon!" }, schedule: { jobs: [backup({ time: "03:10" })] } }), pass(400)]);
   expect(chat).toEqual(["Soon!"]);
 });

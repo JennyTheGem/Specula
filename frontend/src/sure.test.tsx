@@ -111,6 +111,21 @@ test("a download asks, then loads the file", async () => {
   expect((click.mock.contexts[0] as HTMLAnchorElement).download).toMatch(/^survival-/);
 });
 
+test("another time for a planned backup asks in its own words", async () => {
+  open("/servers/survival/settings/schedule");
+  const [on] = await screen.findAllByRole("switch");
+  fireEvent.click(on);
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), 10_000);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  fireEvent.click(screen.getAllByRole("switch")[0]);
+  press("Save");
+  const ask = await question("Change when backups run?");
+  ask.type("long enough");
+  press("Save", ask);
+  await vi.waitFor(async () => expect((await api.settings("survival")).schedule.jobs[0].on).toBe(true), 10_000);
+});
+
 test("keeping fewer backups asks, a cancel keeps the draft, and raising it does not ask", async () => {
   open("/servers/survival/settings/backups");
   const keep = await screen.findByLabelText<HTMLInputElement>("Keep the newest backups");
