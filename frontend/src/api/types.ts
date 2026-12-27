@@ -181,8 +181,9 @@ export type Api = {
   command(id: string, text: string): Promise<void>;
   /** Names compare without case. Null when nobody by that name was there or asked to join. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
+  /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. */
   kick(id: string, player: string, reason: string): Promise<void>;
-  ban(id: string, player: string): Promise<void>;
+  ban(id: string, player: string, reason: string): Promise<void>;
   unban(id: string, player: string): Promise<void>;
   allow(id: string, player: string): Promise<void>;
   disallow(id: string, player: string): Promise<void>;

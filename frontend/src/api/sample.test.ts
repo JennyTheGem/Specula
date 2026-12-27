@@ -52,7 +52,7 @@ test("a stop during a start waits for it, then stops", async () => {
 
 test("a ban removes the player everywhere, an accepted request lands on the whitelist", async () => {
   const { api, get } = setup();
-  await api.ban("survival", "Mossfox");
+  await api.ban("survival", "Mossfox", "");
   expect(get("survival").online.map((p) => p.name)).not.toContain("Mossfox");
   expect(get("survival").whitelist).not.toContain("Mossfox");
   expect(get("survival").banned[0]).toBe("Mossfox");

@@ -3,12 +3,13 @@ import { useNavigate } from "react-router";
 
 import { attempt, attemptInRow, copy } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
-import { playerPath, samePlayer } from "../playerName";
+import { MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { useCan } from "../store";
+import { askBan } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "./beyond/icons/plain";
-import { confirm, prompt } from "./beyond/primitives/dialog";
+import { prompt } from "./beyond/primitives/dialog";
 import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
 import { toast } from "./beyond/primitives/toast";
 
@@ -44,20 +45,14 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames }
       submitLabel: t("players.kick"),
       cancelLabel: t("power.cancel"),
       required: false,
-      inputProps: { maxLength: 200 },
+      inputProps: { maxLength: MAX_REASON },
     });
     if (reason !== null) await attemptInRow(from, () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }) });
   };
 
   const ban = async (from: Element, name: string) => {
-    const sure = await confirm({
-      title: t("players.banTitle", { name }),
-      description: t("players.banHint", { name }),
-      confirmLabel: t("players.ban"),
-      cancelLabel: t("power.cancel"),
-      destructive: true,
-    });
-    if (sure) await attemptInRow(from, () => api.ban(id, name), { done: t("players.bannedDone", { name }) });
+    const reason = await askBan({ name });
+    if (reason !== null) await attemptInRow(from, () => api.ban(id, name, reason.trim()), { done: t("players.bannedDone", { name }) });
   };
 
   const unban = (from: Element, name: string) => attemptInRow(from, () => api.unban(id, name), { done: t("players.unbanned", { name }) });

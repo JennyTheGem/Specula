@@ -7,7 +7,7 @@ import { api, ConfirmError, dev } from "./api";
 import App from "./App";
 import i18n from "./i18n";
 import { passwordNeeded, setSession, startSession, useStore } from "./store";
-import { askPassword, useSure } from "./sure";
+import { askBan, askPassword, useBan, useSure } from "./sure";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -223,4 +223,15 @@ test("the back button also answers a plain question with no", async () => {
   await act(() => router.navigate(-1));
   await closed();
   expect(server("creative")).toBeDefined();
+});
+
+test("an answer closes the question before the caller goes on, so the focus is back before a row leaves", async () => {
+  const order: string[] = [];
+  const answered = askBan({ name: "Mossfox" }).then(() => order.push("goes on"));
+  // As React does: it renders in a microtask queued when the store changes.
+  const stop = useBan.subscribe(() => queueMicrotask(() => order.push("renders")));
+  useBan.getState().asked!.answer("");
+  await answered;
+  stop();
+  expect(order).toEqual(["renders", "goes on"]);
 });

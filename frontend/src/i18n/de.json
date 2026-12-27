@@ -183,7 +183,7 @@
     "kick": "Kicken",
     "kickTitle": "{{name}} kicken?",
     "kickHint": "Danach ist ein neuer Beitritt sofort möglich.",
-    "reason": "Grund, wird im Spiel angezeigt",
+    "reason": "Grund, wird im Spiel angezeigt (optional)",
     "kicked": "{{name}} wurde gekickt",
     "ban": "Bannen",
     "banTitle": "{{name}} bannen?",

@@ -25,7 +25,8 @@ export const LAST = 3;
 export const plain = (text: string, max: number) =>
   Array.from(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim())
     .slice(0, max)
-    .join("");
+    .join("")
+    .trimEnd();
 
 export const isWait = (seconds: number) => Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_WAIT;
 

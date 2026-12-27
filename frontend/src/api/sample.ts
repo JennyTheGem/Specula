@@ -1,6 +1,7 @@
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
-import { checkAnnounce, type PlannedAction } from "../countdown";
+import { checkAnnounce, plain, type PlannedAction } from "../countdown";
+import { MAX_REASON } from "../playerName";
 import { areJobs, DAILY_BACKUP, nextRun, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { ConfirmError } from "./confirm";
@@ -811,13 +812,16 @@ export function createSample(changed = () => {}) {
       const { name } = need("players", id);
       const { state, online } = get(id);
       if (state !== "online" || !online.some((p) => same(player)(p.name))) throw new Error(`${player} is not online`);
-      players.mark(id, player, "kick", name, reason);
-      leave(id, player, `Kicked ${player}: ${reason || "Kicked by an operator"}`);
+      // No line breaks or control characters fit in a command.
+      const why = plain(reason, MAX_REASON);
+      players.mark(id, player, "kick", name, why);
+      leave(id, player, `Kicked ${player}: ${why || "Kicked by an operator"}`);
     },
-    async ban(id, player) {
+    async ban(id, player, reason) {
       const { name } = need("players", id);
-      if (!get(id).banned.some(same(player))) players.mark(id, player, "ban", name);
-      leave(id, player, `Banned ${player}: Banned by an operator`);
+      const why = plain(reason, MAX_REASON);
+      if (!get(id).banned.some(same(player))) players.mark(id, player, "ban", name, why);
+      leave(id, player, `Banned ${player}: ${why || "Banned by an operator"}`);
       const { banned, whitelist } = get(id);
       change(id, { banned: [player, ...without(banned, player)], whitelist: without(whitelist, player) });
     },

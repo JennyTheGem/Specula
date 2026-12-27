@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { dev } from "../api";
+import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
@@ -63,4 +63,39 @@ test("requests: a helper searches them too, and an accepted last match leaves th
   await asks.findByText(`Nobody matches "${first.discord}"`);
   expect(asks.field.value).toBe(first.discord);
   expect(screen.queryByRole("heading", { name: "Whitelist" })).toBeNull();
+});
+
+test("a ban from a list asks for a reason: Escape bans nobody, Enter bans, the focus goes to the pane's title", async () => {
+  open("admin");
+  const online = await pane("Playing now");
+  const banned = () => useStore.getState().servers[0].banned.includes("Kupferkessel");
+  const ask = async () => {
+    const button = online.getByRole("button", { name: "Ban Kupferkessel" });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Ban Kupferkessel?" }));
+    const field = dialog.getByLabelText<HTMLInputElement>("Reason, shown to the player (optional)");
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    return { ...dialog, field, button };
+  };
+
+  const first = await ask();
+  first.getByText("Kupferkessel is disconnected and cannot join until you unban them.");
+  expect(first.getByRole("button", { name: "Ban" }).className).toContain("beyBtn--danger");
+  expect(first.field.maxLength).toBe(200);
+  fireEvent.change(first.field, { target: { value: "Never mind" } });
+  await act(async () => void fireEvent.keyDown(first.field, { key: "Escape" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(banned()).toBe(false);
+  expect(document.activeElement).toBe(first.button);
+
+  const second = await ask();
+  expect(second.field.value).toBe("");
+  // A held Enter does not send the form.
+  expect(fireEvent.keyDown(second.field, { key: "Enter", repeat: true })).toBe(false);
+  fireEvent.change(second.field, { target: { value: "  Took my boat " } });
+  await act(async () => void fireEvent.submit(second.field.closest("form")!));
+  await waitFor(() => expect(banned()).toBe(true));
+  expect((await api.player("survival", "Kupferkessel"))!.marks![0]).toMatchObject({ action: "ban", reason: "Took my boat" });
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Playing now"));
 });

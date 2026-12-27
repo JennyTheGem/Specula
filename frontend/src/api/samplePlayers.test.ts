@@ -71,7 +71,7 @@ test("kick, ban, unban and the whitelist leave their mark, in any letter case", 
   vi.setSystemTime(Date.now() + HOUR);
   expect(now.played).toEqual((await look()).played);
 
-  await api.ban("survival", "mossfox");
+  await api.ban("survival", "mossfox", "");
   now = await look();
   expect(now.listed).toBeNull();
   expect(now.marks).toHaveLength(2);
@@ -82,6 +82,29 @@ test("kick, ban, unban and the whitelist leave their mark, in any letter case", 
   now = await look();
   expect(now.marks![0].lifted).toEqual({ at: Date.now(), by: "admin" });
   expect(now.listed).toEqual({ at: Date.now(), by: "admin" });
+});
+
+test("the reason of a kick or a ban is one line of at most 200 characters, in the history and for the one thrown out", async () => {
+  const { api } = createSample();
+  const log: string[] = [];
+  api.connect((e) => void (e.type === "log" && log.push(...e.lines.map((l) => l.message))));
+  const reasonOf = async (name: string) => (await api.player("survival", name))!.marks![0].reason;
+  const long = "x".repeat(200);
+
+  await api.kick("survival", "Mossfox", "  Back\r\nto\u0000work\u2028now\t ");
+  await api.ban("survival", "Kupferkessel", `  ${long}yz  `);
+  await api.ban("survival", "lena_baut", "Griefing\n/op lena_baut");
+  await api.ban("survival", "TinkerTom", " \n ");
+  await api.kick("survival", "Nachtfalter", `${long.slice(1)} yz`);
+
+  expect(await Promise.all(["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map(reasonOf))).toEqual(["Back to work now", long, "Griefing /op lena_baut", "", long.slice(1)]);
+  expect(log.filter((l) => /^(Kicked|Banned) /.test(l))).toEqual([
+    "Kicked Mossfox: Back to work now",
+    `Banned Kupferkessel: ${long}`,
+    "Banned lena_baut: Griefing /op lena_baut",
+    "Banned TinkerTom: Banned by an operator",
+    `Kicked Nachtfalter: ${long.slice(1)}`,
+  ]);
 });
 
 test("someone who asked and never joined has a page, a stranger has none", async () => {

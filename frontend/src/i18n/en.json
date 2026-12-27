@@ -183,7 +183,7 @@
     "kick": "Kick",
     "kickTitle": "Kick {{name}}?",
     "kickHint": "They can join again right away.",
-    "reason": "Reason, shown to the player",
+    "reason": "Reason, shown to the player (optional)",
     "kicked": "{{name}} was kicked",
     "ban": "Ban",
     "banTitle": "Ban {{name}}?",

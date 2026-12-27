@@ -64,6 +64,21 @@ test("back goes to where the person came from, and to the players from a bare ad
   expect(bare.state.location.pathname).toBe("/servers/survival/players");
 });
 
+test("the browser's back with the ban question open bans nobody, and the focus goes to the page", async () => {
+  const router = open("admin", "/players");
+  const list = within((await screen.findByRole("heading", { name: "Playing now" })).closest("section")!);
+  fireEvent.click(list.getByRole("link", { name: "Kupferkessel" }));
+  await title("Kupferkessel");
+  button("Ban").focus();
+  fireEvent.click(button("Ban"));
+  const field = within(await screen.findByRole("alertdialog")).getByLabelText("Reason, shown to the player (optional)");
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  await act(() => router.navigate(-1));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement?.tagName).toBe("MAIN"));
+  expect(useStore.getState().servers[0].banned).not.toContain("Kupferkessel");
+});
+
 test("each list and its menu lead there, a note still opens on its own", async () => {
   const router = open("admin", "/players");
   for (const [pane, name] of [["Playing now", "Mossfox"], ["Wants to join", "redstone_rike"], ["Banned", "xX_griefer_Xx"]]) {
@@ -91,9 +106,14 @@ test("the page follows what happens: kicked, banned, unbanned", async () => {
   await screen.findByText(/Last seen/);
   expect(button("Kick").getAttribute("aria-disabled")).toBe("true");
 
+  button("Ban").focus();
   fireEvent.click(button("Ban"));
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Ban" }));
+  const ask = within(await screen.findByRole("alertdialog"));
+  fireEvent.change(ask.getByLabelText("Reason, shown to the player (optional)"), { target: { value: "Took the boat" } });
+  fireEvent.click(ask.getByRole("button", { name: "Ban" }));
   await screen.findByRole("heading", { level: 3, name: "Banned" });
+  screen.getByText("Took the boat");
+  await waitFor(() => expect(document.activeElement).toBe(button("Unban")));
   expect(fact("Whitelist")).toBe("Not on it");
   expect(button("Add to whitelist").getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button("Unban"));

@@ -5,29 +5,37 @@ import i18n from "./i18n";
 import { passwordNeeded } from "./store";
 
 export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive">;
-type Asked = Question & { id: number; answer: (sure: boolean) => void };
-
-/** The question of PasswordDialog. asked stays while it closes. */
-export const useSure = create<{ asked: Asked | null; open: boolean }>(() => ({ asked: null, open: false }));
 
 let nextId = 0;
 
-/** True once the password was right. A newer question cancels an open one. */
-export function askPassword(question: Question) {
-  const { open, asked: old } = useSure.getState();
-  if (open) old?.answer(false);
-  return new Promise<boolean>((resolve) => {
-    const asked: Asked = {
-      ...question,
-      id: ++nextId,
-      answer(sure) {
-        resolve(sure);
-        useSure.setState((s) => (s.asked === asked ? { open: false } : s));
-      },
-    };
-    useSure.setState({ asked, open: true });
-  });
+/** A dialog's question and the way to ask it. asked stays while it closes, a newer question gives an open one `no`. */
+function asker<Q extends object, A>(no: A) {
+  type Asked = Q & { id: number; answer: (answer: A) => void };
+  const use = create<{ asked: Asked | null; open: boolean }>(() => ({ asked: null, open: false }));
+  const ask = (question: Q) => {
+    const { open, asked: old } = use.getState();
+    if (open) old?.answer(no);
+    return new Promise<A>((resolve) => {
+      const asked: Asked = {
+        ...question,
+        id: ++nextId,
+        answer(answer) {
+          // Closed first: the focus is back where it was before the caller takes a row away.
+          use.setState((s) => (s.asked === asked ? { open: false } : s));
+          resolve(answer);
+        },
+      };
+      use.setState({ asked, open: true });
+    });
+  };
+  return [use, ask] as const;
 }
+
+/** PasswordDialog's: true once the password was right. */
+export const [useSure, askPassword] = asker<Question, boolean>(false);
+
+/** BanDialog's: the reason, it can be empty, or null for no ban. */
+export const [useBan, askBan] = asker<{ name: string }, string | null>(null);
 
 /** Asks before something dangerous, in the same dialog also for the password when it is needed again. */
 export const askSure = (question: Question) => (passwordNeeded() ? askPassword(question) : confirm({ ...question, cancelLabel: i18n.t("power.cancel") }));

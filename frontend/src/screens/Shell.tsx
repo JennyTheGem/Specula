@@ -11,6 +11,7 @@ import Badge from "../components/beyond/primitives/badge";
 import Select from "../components/beyond/primitives/select";
 import Sidebar from "../components/beyond/primitives/sidebar";
 import LanguagePicker from "../components/LanguagePicker";
+import BanDialog from "../components/BanDialog";
 import PasswordDialog from "../components/PasswordDialog";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
@@ -47,8 +48,13 @@ export default function Shell() {
     shown.current = pathname;
     const lost = document.activeElement === document.body;
     if (navigation === "POP") {
-      if (lost && !first) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
-      return;
+      if (first) return;
+      const toMain = () => document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+      if (lost) return toMain();
+      // An open question closes with its page, and what opened it is gone.
+      if (!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      const frame = requestAnimationFrame(toMain);
+      return () => cancelAnimationFrame(frame);
     }
     window.scrollTo(0, 0);
     if (toTitle) document.querySelector<HTMLElement>("h1")?.focus();
@@ -166,6 +172,7 @@ export default function Shell() {
     >
       <Outlet />
       <WhenDialog />
+      <BanDialog />
       <PasswordDialog />
     </AppShell>
   );
