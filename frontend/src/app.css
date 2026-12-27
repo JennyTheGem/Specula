@@ -1167,6 +1167,12 @@ html:has(.saveBar) {
   justify-self: end;
 }
 
+.job__quiet {
+  display: grid;
+  justify-items: start;
+  gap: var(--gap-xs);
+}
+
 /* Seven days in one line. */
 .ui-content-container.beyAnchoredPanel.beyPopover:has(.job__fields) {
   inline-size: 26rem;

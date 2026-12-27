@@ -13,6 +13,7 @@ import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { changedParts, createActivity } from "./sampleActivity";
 import { createCountdowns } from "./sampleCountdown";
+import { createHours } from "./sampleHours";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
@@ -274,6 +275,7 @@ export function createSample(changed = () => {}) {
   const pages = createSamplePages();
   const joinPage = (id: string) => pages.of(id).join;
   const players = createPlayers(servers, TIME_ZONE);
+  const hours = createHours(servers, TIME_ZONE);
   const activity = createActivity(servers, Date.now(), {
     knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true) !== null),
     changed: () => send({ type: "activity" }),
@@ -406,6 +408,7 @@ export function createSample(changed = () => {}) {
     const cameOnline = server.state === "online" && get(id).state !== "online";
     const crashed = server.state === "crashed" && get(id).state !== "crashed";
     players.follow(id, get(id).online, server.online);
+    hours.follow(server);
     servers = servers.map((s) => (s.id === id ? server : s));
     send({ type: "server", server });
     if (crashed) activity.add("server", { kind: "crashed" }, server);
@@ -621,6 +624,7 @@ export function createSample(changed = () => {}) {
       nextJob: null,
     };
     servers = [...servers, server];
+    hours.follow(server);
     send({ type: "server", server });
     return id;
   };
@@ -634,6 +638,7 @@ export function createSample(changed = () => {}) {
       schedules.forget(id);
       pages.forget(id);
       players.forget(id);
+      hours.forget(id);
       send({ type: "removed", serverId: id });
     }
   };
@@ -827,6 +832,7 @@ export function createSample(changed = () => {}) {
       schedules.forget(id);
       pages.forget(id);
       players.forget(id);
+      hours.forget(id);
       send({ type: "removed", serverId: id });
       activity.add(by, { kind: "serverRemoved" }, server);
     },
@@ -907,6 +913,10 @@ export function createSample(changed = () => {}) {
     async player(id, name) {
       const account = need("answer", id);
       return players.info(get(id), name, can(account, id, "players"));
+    },
+    async playHours(id) {
+      need("players", id);
+      return { timeZone: TIME_ZONE, hours: hours.of(id, players.sessions(get(id))) };
     },
     async kick(id, player, reason) {
       const by = need("players", id);

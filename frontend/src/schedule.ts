@@ -38,7 +38,7 @@ const DAY = 24 * 60 * MINUTE;
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 /** What a clock on the wall shows there, as if it hung in UTC. */
-function wallTime(at: number, timeZone: string) {
+export function wallTime(at: number, timeZone: string) {
   let clock = clocks.get(timeZone);
   if (!clock) {
     clock = new Intl.DateTimeFormat("en", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
@@ -57,7 +57,7 @@ function momentOf(wall: number, timeZone: string): number {
 /** Days since 1970, as the clock there counts them. */
 export const dayOf = (at: number, timeZone: string) => Math.floor(wallTime(at, timeZone) / DAY);
 // Day 0, the 1st of January 1970, was a Thursday.
-const weekdayOf = (day: number) => ((day + 3) % 7) + 1;
+export const weekdayOf = (day: number) => ((day + 3) % 7) + 1;
 
 /** When a job runs next, after that moment. */
 export function nextRun({ days, time }: Pick<Job, "days" | "time">, after: number, timeZone: string) {

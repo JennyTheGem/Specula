@@ -50,7 +50,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   const backups = () => hands.servers()[0].backups;
   const actions: { [Key in keyof Api]: (() => unknown) | null } = {
     // They change nothing.
-    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, status: null, map: null,
+    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, status: null, map: null,
     // At the end, a new install starts over.
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.

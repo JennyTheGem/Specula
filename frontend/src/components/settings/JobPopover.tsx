@@ -2,8 +2,10 @@ import { useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
 import { timeText, WAITS } from "../../countdown";
+import { quietTime, type Week } from "../../playHours";
 import { EVERY_DAY, isTime, JOB_ACTIONS, longDay, shortDay, type Job, type JobAction } from "../../schedule";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
+import { clock } from "../beyond/icons/plain";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
 import Popover from "../beyond/primitives/popover";
@@ -16,13 +18,15 @@ export type JobFields = Pick<Job, "action" | "days" | "time" | "wait">;
 type FormProps = {
   start: JobFields;
   timeZone: string;
+  /** When people play, once it is known. */
+  week?: Week | null;
   submitLabel: string;
   /** Every change that makes a whole job. A half typed one stays here. */
   onChange?: (fields: JobFields) => void;
   onSubmit: (fields: JobFields) => void;
 };
 
-function JobForm({ start, timeZone, submitLabel, onChange, onSubmit }: FormProps) {
+function JobForm({ start, timeZone, week, submitLabel, onChange, onSubmit }: FormProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   const [fields, setFields] = useState(start);
@@ -30,6 +34,8 @@ function JobForm({ start, timeZone, submitLabel, onChange, onSubmit }: FormProps
   const { action, days, time, wait } = fields;
   const daysError = days.length ? undefined : t("schedule.daysError");
   const timeError = isTime(time) ? undefined : t("schedule.timeError");
+
+  const quiet = week ? quietTime(week, days.length ? days : EVERY_DAY) : null;
 
   const change = (patch: Partial<JobFields>) => {
     const next = { ...fields, ...patch };
@@ -80,6 +86,14 @@ function JobForm({ start, timeZone, submitLabel, onChange, onSubmit }: FormProps
           />
         </Field>
       </div>
+      {quiet && (
+        <div className="job__quiet">
+          <Button size="sm" tone="secondary" icon={<DrawnIcon icon={clock} dashed={time === quiet.time} />} disabled={time === quiet.time} focusableWhenDisabled onClick={() => change({ time: quiet.time })}>
+            {t("schedule.quietTime", { time: quiet.time })}
+          </Button>
+          <p className="meta">{quiet.players ? t("schedule.quietSome", { count: quiet.players }) : t("schedule.quietNobody")}</p>
+        </div>
+      )}
       <Button className="job__submit" onClick={submit}>
         {submitLabel}
       </Button>

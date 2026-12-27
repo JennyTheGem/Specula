@@ -1,5 +1,6 @@
 import { plain } from "../countdown";
 import { ACCOUNT_PARTS, ACTIVITY_PAGE, GROUP_OF, KEEP_DAYS, type AccountPart, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
+import { nightOff } from "./sampleHours";
 import type { Access, Server } from "./types";
 
 const MINUTE = 60_000;
@@ -40,10 +41,11 @@ const event: Place = { id: "winter-event", name: "Winter event" };
 
 const placed = (server?: Place) => (server ? { id: server.id, name: server.name } : null);
 
-/** The last weeks. Fits the players' marks, the backups and the sessions of the sample. */
+/** The last weeks. Fits the players' marks, the hours, the backups and the sessions of the sample. */
 function firstEntries([survival, creative, modded]: Place[], now: number): Fresh[] {
   const nightly = new Date(now).setHours(4, 0, 0, 0);
   const lastNight = nightly > now ? nightly - DAY : nightly;
+  const [stop, start] = nightOff(now);
   const list: [ago: number, by: By, deed: Deed, server?: Place][] = [
     [12 * MINUTE, "server", { kind: "crashed" }, modded],
     [47 * MINUTE, admin, { kind: "command", text: "say The bridge at spawn is open" }, survival],
@@ -64,6 +66,8 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [3 * DAY + 4 * HOUR, admin, { kind: "restarted" }, survival],
     [3 * DAY + 4 * HOUR + 5 * MINUTE, admin, { kind: "countdownPlanned", action: "restart", seconds: 300 }, survival],
     [3 * DAY + 4 * HOUR + 20 * MINUTE, admin, { kind: "settingsSaved", tabs: ["minecraft", "countdown"] }, survival],
+    [now - start, admin, { kind: "started" }, survival],
+    [now - stop, admin, { kind: "stopped" }, survival],
     [4 * DAY, mira, { kind: "signIn" }],
     [4 * DAY - 9 * MINUTE, mira, { kind: "passwordChanged" }],
     [5 * DAY, admin, { kind: "banned", player: "xX_griefer_Xx", reason: "Took apart three houses at spawn" }, survival],

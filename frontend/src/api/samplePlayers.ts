@@ -7,7 +7,7 @@ const DAY = 24 * HOUR;
 /** The page's chart covers this many days, today included. */
 export const DAYS = 14;
 
-type Session = { from: number; to: number };
+export type Session = { from: number; to: number };
 type Kept = {
   name: string;
   /** Null for someone who never joined. */
@@ -136,6 +136,8 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const known = keep(id, name);
       known.marks = known.marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted: { at: Date.now(), by } } : mark));
     },
+    /** Every visit there was, with those that still run. */
+    sessions: ({ id, online }: Pick<Server, "id" | "online">): Session[] => [...[...of(id).values()].flatMap((known) => known.sessions), ...online.map(({ joinedAt }) => ({ from: joinedAt, to: Date.now() }))],
     /** Without `all` it leaves out what a helper does not get, and only knows who is online or has asked to join. */
     info({ id, online, whitelist, banned, requests, discordNames }: Server, name: string, all: boolean): PlayerInfo | null {
       const is = same(name);

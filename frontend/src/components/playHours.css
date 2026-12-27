@@ -1,0 +1,105 @@
+/* When people play: one box per hour. The more players, the further it is from the ground. */
+:root {
+  --hours-few: oklch(from var(--color-accent-solid) 0.62 min(c, 0.14) h);
+  --hours-many: oklch(from var(--color-accent-solid) 0.93 min(c, 0.09) h);
+}
+
+:root.light {
+  --hours-few: oklch(from var(--color-accent-solid) 0.57 min(c, 0.13) h);
+  --hours-many: oklch(from var(--color-accent-solid) 0.28 min(c, 0.08) h);
+}
+
+.playHoursPane {
+  flex: none;
+  border-block-start: 1px solid var(--surface-border);
+}
+
+.playHoursPane__words {
+  padding: 0 var(--padding-lg) var(--padding-sm);
+  color: var(--color-foreground);
+}
+
+.playHours {
+  display: grid;
+  gap: var(--gap-sm);
+  padding: 0 calc(var(--padding-lg) - var(--gap-xs)) var(--padding-md) var(--padding-lg);
+}
+
+:root .playHours .beyHeatmap {
+  --bey-heatmap-cell: 1.25rem;
+  --bey-heatmap-track: minmax(0, 1fr);
+}
+
+:root .playHours__legend i {
+  display: block;
+  inline-size: 1.25rem;
+  block-size: 0.875rem;
+  border-radius: var(--radius-2xs);
+}
+
+/* Off is hatched, nobody is a dot, players fill the box. */
+:root .playHours :is(.beyHeatmap__cell, i) {
+  background: color-mix(in oklch, var(--hours-many) calc((var(--bey-heatmap-t) * var(--hours-top) - 2) / var(--hours-span) * 100%), var(--hours-few));
+}
+
+:root .playHours :is(.beyHeatmap__cell, i)[data-level="0"] {
+  background: none;
+}
+
+:root .playHours :is(.beyHeatmap__cell, i)[data-level="1"] {
+  background: repeating-linear-gradient(135deg, var(--color-border-subtle) 0 1px, transparent 1px 5px);
+}
+
+:root .playHours :is(.beyHeatmap__cell, i)[data-level="2"] {
+  background: radial-gradient(circle, var(--color-fg-secondary) 1.5px, transparent 2px) var(--fill-subtle);
+}
+
+.playHours__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-lg);
+  margin: 0;
+  padding: 0;
+  color: var(--color-fg-secondary);
+  list-style: none;
+}
+
+.playHours__legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2xs);
+}
+
+.playHours__legend i:last-of-type {
+  margin-inline-end: var(--gap-2xs);
+}
+
+/* A low window: the lists keep some room and the page scrolls. */
+@media (min-width: 75.01rem) and (max-height: 38rem) {
+  .beyAppShell:has(.playHoursPane) .beyAppShell__column {
+    block-size: auto;
+  }
+
+  .beyAppShell:has(.playHoursPane) .board {
+    flex: none;
+    block-size: 18rem;
+  }
+}
+
+/* The chart gives each step a grey of its own there, the legend shows the same ones. Off differs from nobody by its edge. */
+@media (forced-colors: active) {
+  :root .playHours__legend i {
+    border: 1px solid CanvasText;
+    background: color-mix(in srgb, CanvasText calc((0.2 + 0.8 * var(--bey-heatmap-t)) * 100%), Canvas) !important;
+    forced-color-adjust: none;
+  }
+
+  :root .playHours__legend i[data-level="0"] {
+    border-color: GrayText;
+    background: Canvas !important;
+  }
+
+  :root .playHours :is(.beyHeatmap__cell, i)[data-level="1"] {
+    border-style: dashed;
+  }
+}

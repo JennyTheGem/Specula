@@ -121,6 +121,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Player page** (`Player.tsx`). Two columns with hairlines, on a phone one: who it is with the actions as buttons, then the numbers as rows of name and value. The page scrolls, not its panes. Playtime per day is BeyondUI's bar chart with one line of scale, a day without play has no bar and its date is crossed out, a sentence under it says the same.
 
+**Hours of a week** (`PlayHoursPane.tsx`). BeyondUI's heatmap, a day per row, on a phone an hour per row so that it never scrolls sideways. A sentence above it says the answer. One hue in steps from 3:1 up (`--hours-few` to `--hours-many`), any accent gets the same lightness. What was not measured is hatched and never looks like zero, which is a dot.
+
 **Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters. A server with an accent has its tile filled with it, wherever it is listed (`ServerTile`).
 
 **List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each.

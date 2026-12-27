@@ -11,8 +11,8 @@ const inTime = <T>(answer: Promise<T>) => {
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 };
 
-/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. */
-export function useLive<T>(ask: () => Promise<T>, changed?: string): Live<T> {
+/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. `every` is for what changes slowly, a failure still asks again after 15 seconds. */
+export function useLive<T>(ask: () => Promise<T>, changed?: string, every = EVERY): Live<T> {
   const [live, setLive] = useState<Live<T>>({ failed: false, at: 0 });
 
   useEffect(() => {
@@ -23,14 +23,16 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string): Live<T> {
       clearTimeout(timer);
       if (asking) return;
       asking = true;
+      let next = every;
       try {
         const data = await inTime(ask());
         if (!over) setLive({ data, failed: false, at: Date.now() });
       } catch {
+        next = EVERY;
         if (!over) setLive((last) => ({ ...last, failed: true }));
       }
       asking = false;
-      if (!over) timer = setTimeout(again, EVERY);
+      if (!over) timer = setTimeout(again, next);
     };
     const again = () => {
       if (!document.hidden) void run();
@@ -42,7 +44,7 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string): Live<T> {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", again);
     };
-  }, [ask, changed]);
+  }, [ask, changed, every]);
 
   return live;
 }
