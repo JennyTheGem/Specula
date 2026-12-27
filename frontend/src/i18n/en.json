@@ -465,6 +465,7 @@
     "hint": "They only apply to this browser.",
     "reset": "Reset all",
     "resetDone": "Settings are back to normal",
+    "source": "Source code",
     "look": "Look",
     "accent": "Accent colour",
     "accentHint": "A colour that would be hard to read is adjusted a little.",

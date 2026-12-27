@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import { version } from "../../../package.json";
+import { homepage as SOURCE, version } from "../../../package.json";
 import { GREEN, type Theme } from "../accent";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { moon, sun } from "../components/beyond/icons/plain";
@@ -89,7 +89,13 @@ export default function Settings() {
           <span>{t("language.label")}</span>
           <LanguagePicker />
         </div>
-        <p className="settings__version">Specula {version}</p>
+        <p className="settings__version">
+          Specula {version}
+          {/* The license asks for this link. A changed version links to its own code. */}
+          <Button tone="link" size="sm" className="roomyLink" href={SOURCE} external newTabLabel={t("statusPage.newTab")}>
+            {t("settings.source")}
+          </Button>
+        </p>
       </section>
     </div>
   );

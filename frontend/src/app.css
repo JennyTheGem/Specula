@@ -1110,6 +1110,10 @@ html:has(.saveBar) {
 }
 
 .settings__version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--gap-lg);
   padding-block-start: var(--padding-xl);
   color: var(--color-fg-secondary);
   font-size: var(--type-meta);
