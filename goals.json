@@ -71,6 +71,11 @@
       "body": "docker-compose bundles dashboard, bot and a docker-socket-proxy sidecar on a VPS. No Minecraft server in it: the setup wizard creates the first one through the same path as Add server, with itzg/docker-minecraft-server as the image and data on host bind mounts under data/servers/<id>/. Reverse proxy/HTTPS is an optional Compose profile (bundled Caddy) chosen at install in .env, never toggled by the wizard.",
       "phase": "next",
       "status": "planned",
+      "pointers": {
+        "check": [
+          "Caddy and the proxy examples replace X-Forwarded-For instead of adding to it, have a fixed address for TRUSTED_PROXY, and only the backend gets SECRET_KEY."
+        ]
+      },
       "created": "2026-12-26",
       "updated": "2026-12-27"
     },
@@ -429,7 +434,8 @@
       "working": "2026-12-27T20:50:45.071Z",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Backend part done 2026-12-27: it refuses to start open without https unless ALLOW_PLAIN_HTTP=yes. Left: the warning in the app, comes with the real pages."
     },
     {
       "id": "protection-against-password-guessing",
@@ -437,8 +443,7 @@
       "title": "Protection against password guessing",
       "body": "Sign in gets slower after wrong tries, per account and per address, without locking a real person out for good. Unknown name and wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula, nothing is sent out. The delay per account has a small upper limit, or strangers who know the owner's name could keep the owner out. Wrong passwords in the question inside a session count apart from the sign in.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T20:50:42.109Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -446,7 +451,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Built and attacked 2026-12-27: waits per account, address, /64 and /48, own counters for known browsers and open sessions, list of common passwords (backend/src/auth/limits.ts, passwords.ts). The question inside a session uses it too."
     },
     {
       "id": "see-your-open-sessions-and-end-them",
@@ -490,12 +496,11 @@
       "title": "Browser protection for every page",
       "body": "Strict Content-Security-Policy, no framing except the own map, no-sniff, CSRF check on every change, WebSocket and live streams only from the own address. Uploaded pictures and the map are served so that they can never run code as Specula. A test checks the headers.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T20:50:43.096Z",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "note": "Decided 2026-12-27: the backend serves the pages with @fastify/static, the official package."
+      "note": "Built and attacked 2026-12-27: strict CSP, Host, Origin and x-specula checks, headers on every answer (backend/src/http/shield.ts). Seen in Edge: an injected script does not run, no other page can frame it."
     },
     {
       "id": "locked-down-containers",
@@ -947,8 +952,7 @@
       "title": "Specula trusts only its own proxy",
       "body": "Without a rule a visitor can fake their address and get around every limit per address, or everyone shares the proxy's address and one stranger slows down all.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T20:50:44.089Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -959,7 +963,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Built and attacked 2026-12-27 in backend/src/config.ts and http/shield.ts. The proxy examples in the docs come with the Docker setup and replace X-Forwarded-For."
     },
     {
       "id": "the-map-runs-shut-off-from-specula",
@@ -1109,8 +1114,7 @@
       "title": "Maintenance: choose which admins can always join",
       "body": "Decided 2026-12-27: two settings per server, both on at first: operators of the Minecraft server, and admins of Specula. An admin is found by the Minecraft name in their own account, a new field there. The dialog says who gets in through them.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-27T21:30:35.014Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "files": [
@@ -1121,7 +1125,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Two settings per server, both on at first: operators, and admins of Specula by the Minecraft name in their account (Account.minecraftName). One rule, mayJoin in src/maintenance.ts, a ban always wins. Reviewed, clicked through at three sizes."
     },
     {
       "id": "console-asks-before-a-dangerous-command",
@@ -1139,6 +1144,39 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "note": "Asks before stop, op, whitelist off, save-off and what hits everyone: typed, from the history and saved. Rule in dangerousCommand.ts, clicked through at three sizes."
+    },
+    {
+      "id": "the-right-click-menu-of-a-server-also-works-in",
+      "section": 1,
+      "title": "The right-click menu of a server also works in the nav",
+      "body": "Decided 2026-12-28: a right click on a server in the nav opens the same menu as on the servers page, with the same rights and the same questions. One menu for both places, also by keyboard and long press on a phone.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T22:51:36.004Z",
+      "size": "S",
+      "pointers": {
+        "check": [
+          "Right click a server in the wide, the narrow and the phone nav, as owner, moderator and helper. Every entry does the same as on the servers page."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "a-ko-fi-link-on-the-settings-page",
+      "section": 1,
+      "title": "A Ko-fi link on the settings page",
+      "body": "Decided 2026-12-27: people who like Specula can support it. A plain link to https://ko-fi.com/jennythegem next to the version on the settings page. Only a link: nothing is loaded from Ko-fi, and it opens in a new tab without telling Ko-fi the address of the dashboard.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "check": [
+          "The link opens Ko-fi in a new tab, and the page makes no call to another host."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
     },
     {
       "id": "server-properties-editor",
