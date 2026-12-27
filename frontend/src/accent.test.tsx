@@ -7,7 +7,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { barColor, GREEN, pageTokens, solidOf } from "./accent";
+import { barColor, CHARTS, drawnAccent, GREEN, pageTokens, solidOf, type Theme } from "./accent";
 import { api, type ServerEvent } from "./api";
 import { createSampleApi } from "./api/sample";
 import { createSampleDev } from "./api/sampleDev";
@@ -42,13 +42,35 @@ const css = readFileSync(join(import.meta.dirname, "app.css"), "utf8");
 /** The block of the first rule that starts with this selector. */
 const rule = (selector: string) => css.slice(css.indexOf(`\n${selector} {`)).split("}")[0];
 
-test("every accent is readable: white on its fill, and its solid on the ground", () => {
-  const share = Number(rule(":root .serverTile.beyAvatar .beyAvatar__face").match(/var\(--bey-avatar-tone\) (\d+)%, var\(--color-pure-black\)/)?.[1]) / 100;
-  for (const accent of [GREEN, "#ffffff", "#000000", "#ffee00", "#0000ff", "#ff0000", "#00ff00", "#0a0010"]) {
-    const drawn = channels(solidOf(accent));
+/** The value of a token in one of the two :root rules of app.css. */
+const token = (theme: Theme, name: string) => rule(theme === "light" ? ":root.light" : ":root").match(new RegExp(`\\n  ${name}: ([^;]+);`))![1];
+
+test.each<Theme>(["dark", "light"])("every accent is readable in %s mode: white on its fill, and its solid on the ground", (theme) => {
+  expect(rule(":root .serverTile.beyAvatar .beyAvatar__face")).toContain("var(--bey-avatar-tone) var(--accent-depth), var(--color-pure-black)");
+  const share = parseFloat(token(theme, "--accent-depth")) / 100;
+  for (const accent of [GREEN, "#ffffff", "#000000", "#ffee00", "#0000ff", "#ff0000", "#00ff00", "#0a0010", "#88aaff"]) {
+    const drawn = channels(solidOf(accent, theme));
     expect(contrast(drawn.map((c) => c * share), [255, 255, 255]), accent).toBeGreaterThan(4.5);
-    expect(contrast(drawn, channels("#110f13")), accent).toBeGreaterThan(4.5);
+    expect(contrast(drawn, channels(token(theme, "--color-background"))), accent).toBeGreaterThan(theme === "light" ? 5.4 : 4.5);
     expect(contrast(drawn, [255, 255, 255]), accent).toBeGreaterThan(3);
+  }
+  // A readable colour stays as it was picked, on the light ground too.
+  expect(solidOf("#0000ff", "light")).toBe("#0000ff");
+  // Black gets a little lighter, or a pressed button could not get darker.
+  expect(solidOf("#000000", "light")).not.toBe("#000000");
+});
+
+test("app.css and accent.ts start with the same colours", () => {
+  for (const theme of ["dark", "light"] as const) expect(token(theme, "--color-accent-solid")).toBe(solidOf(null, theme));
+  expect([2, 3, 4, 5, 6].map((n) => token("light", `--color-chart-${n}`))).toEqual([...CHARTS.values()].slice(1));
+});
+
+test("an accent brings a value for each mode, and none of BeyondUI's light ones", () => {
+  const lights = (tokens: Partial<Record<string, string>>) => Object.values(tokens).map((value) => value!.match(/^light-dark\((#\w+), #\w+\)$/)?.[1]);
+  for (const accent of ["#cc1aec", "#ffee00", "#0000ff", "#00a888", "#0aac23"]) {
+    const drawn = lights(pageTokens(accent, null));
+    expect(drawn).not.toContain(undefined);
+    for (const theirs of ["#a315bd", "#00806a", "#1f66b8", "#946200", "#c2346f", "#0a7d1c"]) expect(drawn).not.toContain(theirs);
   }
 });
 
@@ -57,7 +79,7 @@ test("a server's accent wins, Specula's green too, and the tiles without a colou
   const open = pageTokens("#cc1aec", "#0000ff");
   expect(open["--color-accent-solid"]).not.toBe(own["--color-accent-solid"]);
   expect(open["--color-chart-3"]).toBe(own["--color-chart-3"]);
-  expect(open["--color-chart-1"]).toBe(solidOf("#cc1aec"));
+  expect(open["--color-chart-1"]).toBe(drawnAccent("#cc1aec"));
   expect(pageTokens("#cc1aec", GREEN)["--color-accent-solid"]).toBeUndefined();
 });
 
@@ -80,15 +102,15 @@ test("the open server colours the app, another page gets the personal accent bac
   setLook({ accent: "#cc1aec" });
   render(<MemoryRouter initialEntries={["/servers/creative/players"]}><App /></MemoryRouter>);
   const link = await screen.findByRole("link", { name: "All servers" });
-  expect(solid()).toContain(solidOf("#8b5ef4"));
+  expect(solid()).toBe(drawnAccent("#8b5ef4"));
   await act(() => api.saveSettings("creative", { general: { accent: "#0000ff" } }));
-  expect(solid()).toContain(solidOf("#0000ff"));
+  expect(solid()).toBe(drawnAccent("#0000ff"));
   fireEvent.click(link);
   await screen.findByRole("heading", { name: "Servers" });
-  expect(solid()).toContain(solidOf("#cc1aec"));
+  expect(solid()).toBe(drawnAccent("#cc1aec"));
   // Its tiles keep the colour: the nav's and the row's.
   const tiles = [...document.querySelectorAll<HTMLElement>(".serverTile")];
-  expect(tiles.map((tile) => tile.style.getPropertyValue("--bey-avatar-tone"))).toEqual([solidOf("#0000ff"), solidOf("#0000ff")]);
+  expect(tiles.map((tile) => tile.style.getPropertyValue("--bey-avatar-tone"))).toEqual([drawnAccent("#0000ff"), drawnAccent("#0000ff")]);
   await act(() => api.saveSettings("creative", { general: { accent: "#8b5ef4" } }));
 });
 
@@ -98,8 +120,9 @@ test("the colour is there at once, and native controls take it", () => {
 });
 
 test("the browser's bar gets a plain colour, and starts with the default one", () => {
-  for (const accent of [null, "#ffffff", "#000000", "#0000ff"]) expect(barColor(accent)).toMatch(/^#[0-9a-f]{6}$/);
-  expect(readFileSync(join(import.meta.dirname, "../index.html"), "utf8")).toContain(`name="theme-color" content="${barColor(null)}"`);
+  for (const theme of ["dark", "light"] as const) for (const accent of [null, "#ffffff", "#000000", "#0000ff"]) expect(barColor(accent, theme)).toMatch(/^#[0-9a-f]{6}$/);
+  expect(readFileSync(join(import.meta.dirname, "../index.html"), "utf8")).toContain(`name="theme-color" content="${barColor(null, "dark")}"`);
+  expect(readFileSync(join(import.meta.dirname, "../public/theme.js"), "utf8")).toContain(`content = "${barColor(null, "light")}"`);
 });
 
 test("the browser's bar, the server switcher and a server without a colour", async () => {
@@ -107,11 +130,13 @@ test("the browser's bar, the server switcher and a server without a colour", asy
   setLook({ accent: "#cc1aec" });
   render(<MemoryRouter initialEntries={["/servers/creative"]}><App /></MemoryRouter>);
   const picker = await screen.findByRole("combobox", { name: "Server" });
-  expect(meta.content).toBe(barColor("#8b5ef4"));
-  expect(picker.querySelector<HTMLElement>(".serverTile")?.style.getPropertyValue("--bey-avatar-tone")).toBe(solidOf("#8b5ef4"));
+  expect(meta.content).toBe(barColor("#8b5ef4", "dark"));
+  expect(picker.querySelector<HTMLElement>(".serverTile")?.style.getPropertyValue("--bey-avatar-tone")).toBe(drawnAccent("#8b5ef4"));
   fireEvent.click(screen.getByRole("link", { name: /^Survival/ }));
-  expect(meta.content).toBe(barColor("#cc1aec"));
-  expect(solid()).toContain(solidOf("#cc1aec"));
+  expect(meta.content).toBe(barColor("#cc1aec", "dark"));
+  expect(solid()).toBe(drawnAccent("#cc1aec"));
+  act(() => setLook({ theme: "light" }));
+  expect(meta.content).toBe(barColor("#cc1aec", "light"));
   meta.remove();
 });
 

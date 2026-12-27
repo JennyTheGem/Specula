@@ -19,7 +19,7 @@ export default function AccentField({ value, onChange }: { value: string | null;
         <Button tone="secondary" disabled={value === null} focusableWhenDisabled onClick={() => onChange(null)}>
           {t("serverAccent.none")}
         </Button>
-        <AccentPicker value={value ?? beside(own)} onChange={onChange} />
+        <AccentPicker value={value ?? beside(own)} shown={value ?? own} onChange={onChange} />
       </div>
     </Field>
   );

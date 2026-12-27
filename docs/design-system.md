@@ -1,12 +1,13 @@
 # Design system
 
-Specula is one screen per server, split into columns that run edge to edge. Hairlines part them. The columns are dark glass over a slow light. Nothing floats: no outer frame, no gaps between panels, no cards. Before you style anything, find the pattern below and copy it.
+Specula is one screen per server, split into columns that run edge to edge. Hairlines part them. The columns are glass over a slow light, dark by default or light. Nothing floats: no outer frame, no gaps between panels, no cards. Before you style anything, find the pattern below and copy it.
 
 Where it lives:
 - `frontend/src/components/beyond/`: BeyondUI, copied in. Its `index.css` holds the spacing, radius, motion and z-index tokens.
 - `frontend/src/app.css`: Specula's colours, the type scale and the layout.
 - `frontend/src/components/Pane.tsx`: the building block of every board.
 - `frontend/src/components/Backdrop.tsx`: the light. `frontend/src/look.ts`: what a person changed in the settings.
+- `frontend/src/theme.ts`: puts dark or light on `<html>`. `frontend/public/theme.js` does it before the first paint.
 - `frontend/src/designSystem.test.ts`: fails on a raw font size, weight, tracking or line height.
 
 ## Rules
@@ -21,7 +22,8 @@ Where it lives:
 
 | Token | Used for |
 | --- | --- |
-| `--color-background` | the ground, near-black and neutral |
+| `--color-background` | the ground: near-black and neutral, or a soft sage |
+| `--pane` | what the glass is made of: the ground in the dark, a step lighter in light mode |
 | `--color-foreground` | names, titles, controls |
 | `--color-fg-secondary` | notes, counts, times. Never opacity for text |
 | `--surface-border` | every hairline |
@@ -35,12 +37,36 @@ Green is the logo's and the default. People can pick another accent, so never wr
 
 A server can have an accent of its own (`Server.accent`, `#rrggbb` or null). On its pages it replaces the personal one, the light and the browser's bar included, mixed in `accent.ts`. The chart colours stay personal, they tint the tiles without a colour, so draw charts on a server's page with `--color-accent-solid`. There is no colour fade on a switch, the old colour would flash.
 
+## Dark and light
+
+Dark is the default. Light is a choice in the settings, per browser, and the system's preference is never read. Light mode is the class `light` on `<html>`: `:root` in `app.css` has the dark values, `:root.light` Specula's own light ones. BeyondUI's `.light` is there too, but every token it sets is set again, a test checks it.
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| `--color-background` | `#110f13` | `#dae9e0` |
+| `--pane` | the ground | `#eff7f2` |
+| `--color-foreground` | `#ecebef` | `#0f2419` |
+| `--color-accent-solid` | `#1f9d65` | `#08633d` |
+| `--accent-depth` | 78%, the rest is black | 100%, it is deep enough |
+| `--chrome` (nav and top bar) | nothing | a deeper tint of the accent |
+| `--clear`, `--clear-deep` | 26%, 14% | 44%, 26% |
+| `--color-danger`, `--color-warning`, `--color-caution` | BeyondUI's | brick, ochre, olive ochre |
+
+So that a colour works in both:
+
+- Write a token. A new colour gets a value in `:root` and one in `:root.light`, never a rule per mode in a component.
+- Mix toward `--color-foreground` or `--pane`, they turn with the mode. `--color-pure-black` and `--color-pure-white` do not: only under or on a fill of the accent.
+- Lay a tint over `--pane`. Over the green ground red and pink turn grey.
+- A colour from `accent.ts` has a value for each mode: `drawnAccent` for CSS, `solidOf` with the mode for a plain hex.
+- `--light-1` to `--light-4` are for the canvas, which tones them down. A picture of the light uses `--light-near` and `--light-far`.
+- In light mode a field is lighter than its pane and its edge has 3:1 (`--color-border-subtle`). A line that only parts things is `--surface-border`.
+
 ## Glass and light
 
 - One light for the whole app, `Backdrop.tsx`, coming from below. Its colours `--light-1` to `--light-4` follow the accent at a fixed lightness. Never add a second canvas.
 - `--glass` is the sheet everything lies on, once per page: on the shell or the gate, not again on a pane. `--glass-deep` goes on top for small, dense text such as the log.
 - No blur on the glass: the light is soft already, and a blur over a moving canvas costs a lot. Menus, dialogs and popovers do blur, they have text behind them.
-- Text over the glass keeps 4.5:1 even where the light is at its hottest. Measured with `--light-4` over the whole window: raise the glass before you raise the light.
+- Text over the glass keeps 4.5:1 even where the light is at its hottest. In the dark that is the brightest it gets, measured with `--light-4` over the whole window, in light mode the darkest. Raise the glass before you change the light.
 - The settings can turn the light off or make the glass solid, and reduced transparency does it too. Every page has to work without the light.
 
 ## Type
@@ -150,4 +176,5 @@ A player's name is a link to their page and reaches over the whole row, only a n
 - As a phone with touch: 320px and 390px wide, and held sideways, in German: nothing overflows, controls are 44px, typed text is 16px or more (else the phone zooms in), and nothing sits under the notch or the home bar (`--safe-*`).
 - With the largest text size: nothing overflows.
 - With a yellow and a blue accent: still readable.
+- All of it in dark and in light mode.
 - With the keyboard only: focus is visible and never lost.

@@ -1,8 +1,11 @@
 import { useTranslation } from "react-i18next";
 
 import { version } from "../../../package.json";
-import { GREEN } from "../accent";
+import { GREEN, type Theme } from "../accent";
+import DrawnIcon from "../components/beyond/icons/DrawnIcon";
+import { moon, sun } from "../components/beyond/icons/plain";
 import Button, { Switch } from "../components/beyond/primitives/button";
+import { SWITCHER_LOOK } from "../components/beyond/primitives/button/groupContext";
 import Field from "../components/beyond/primitives/field";
 import Select from "../components/beyond/primitives/select";
 import Slider from "../components/beyond/primitives/slider";
@@ -21,7 +24,7 @@ const nameOf = <T extends Record<string, number>>(of: T, value: number) => keysO
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
-  const { accent, light, glass } = useLook();
+  const { theme, accent, light, glass } = useLook();
   const settings = useBeyondSettings();
   const change = useSetBeyondSettings();
   useTitle(t("settings.title"));
@@ -47,6 +50,16 @@ export default function Settings() {
 
       <section className="settings" aria-labelledby="settings-look">
         <h2 id="settings-look">{t("settings.look")}</h2>
+        <Field label={t("settings.theme")} layout="inline">
+          <Button.Group type="switcher" value={theme} onValueChange={(next) => setLook({ theme: next as Theme })} {...SWITCHER_LOOK}>
+            <Button value="dark" icon={<DrawnIcon icon={moon} />}>
+              {t("settings.dark")}
+            </Button>
+            <Button value="light" icon={<DrawnIcon icon={sun} />}>
+              {t("settings.bright")}
+            </Button>
+          </Button.Group>
+        </Field>
         <Field label={t("settings.accent")} hint={t("settings.accentHint")} layout="inline">
           <AccentPicker value={accent ?? GREEN} onChange={pick} />
         </Field>

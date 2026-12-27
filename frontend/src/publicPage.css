@@ -34,9 +34,9 @@
   border-inline: 1px solid var(--surface-border);
 }
 
-/* A picture can be white, the light never is. */
+/* A picture can be any colour, so more of the pane covers it. */
 .publicPage[data-media] > .gate {
-  background: color-mix(in srgb, var(--color-background) 65%, var(--glass));
+  background: color-mix(in srgb, var(--pane) 65%, var(--glass));
 }
 
 .publicPage .gateMain {

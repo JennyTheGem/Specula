@@ -39,7 +39,9 @@
   --color-accent-solid: #1f9d65;
   --color-accent-secondary: #69b673;
   --color-accent: color-mix(in srgb, var(--color-accent-solid) 26%, transparent);
-  --color-accent-strong: color-mix(in srgb, var(--color-accent-solid) 78%, var(--color-pure-black));
+  /* How much of the accent a fill under white text has, the rest is black. */
+  --accent-depth: 78%;
+  --color-accent-strong: color-mix(in srgb, var(--color-accent-solid) var(--accent-depth), var(--color-pure-black));
   --color-switch-on: var(--color-accent-solid);
   --color-success: #4fb87a;
 
@@ -49,11 +51,20 @@
   --light-3: oklch(from var(--color-accent-solid) 0.64 c h);
   --light-4: oklch(from var(--color-accent-solid) 0.76 c calc(h - 12));
 
+  /* The same light where it is only a picture of itself. */
+  --light-near: var(--light-2);
+  --light-far: var(--light-1);
+
   /* Glass over that light. 1 is as clear as small text allows. */
   --see-through: 1;
-  --glass: color-mix(in srgb, var(--color-background) calc(100% - 26% * var(--see-through)), transparent);
-  --glass-deep: color-mix(in srgb, var(--color-background) calc(100% - 14% * var(--see-through)), transparent);
+  --pane: var(--color-background);
+  --clear: 26%;
+  --clear-deep: 14%;
+  --glass: color-mix(in srgb, var(--pane) calc(100% - var(--clear) * var(--see-through)), transparent);
+  --glass-deep: color-mix(in srgb, var(--pane) calc(100% - var(--clear-deep) * var(--see-through)), transparent);
   --glass-edge: inset 0 1px 0 color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  /* The nav and the bar on top, over the glass. */
+  --chrome: transparent;
 
   --surface-bg: transparent;
   --surface-border: color-mix(in srgb, var(--color-foreground) 12%, transparent);
@@ -86,16 +97,133 @@
   accent-color: var(--color-accent-solid);
 }
 
+/* Light mode: the same product by day, in Specula's own colours. Every colour BeyondUI's .light sets is set here again
+   (look.test.tsx checks it), so none of its values shows. */
+:root.light {
+  --color-background: #dae9e0;
+  --pane: #eff7f2;
+  --clear: 44%;
+  --clear-deep: 26%;
+  --chrome: oklch(from var(--color-accent-solid) 0.78 min(calc(c * 0.6), 0.06) h / 0.62);
+  --color-ui: rgb(243 249 245 / 0.92);
+  --color-ui-solid: #f1f8f3;
+  --color-foreground: #0f2419;
+  --color-fg-secondary: color-mix(in srgb, var(--color-foreground) 78%, transparent);
+  --color-accent-solid: #08633d;
+  --color-accent-secondary: #3b6432;
+  --color-accent: color-mix(in srgb, var(--color-accent-solid) 20%, transparent);
+  --color-accent-hover: color-mix(in srgb, var(--color-accent-solid) 32%, transparent);
+  --accent-depth: 100%;
+  --color-hold-fill: color-mix(in srgb, var(--color-accent-solid) 34%, transparent);
+
+  --color-success: oklch(0.48 0.12 150);
+  --color-danger: oklch(0.47 0.15 30);
+  /* Dark ink goes on it. */
+  --color-danger-solid: oklch(0.8 0.085 34);
+  --color-hold-fill-danger: color-mix(in srgb, var(--color-danger) 32%, transparent);
+  --color-warning: oklch(0.49 0.105 62);
+  --color-caution: oklch(0.51 0.095 88);
+
+  --color-track: color-mix(in srgb, var(--color-foreground) 54%, transparent);
+  --color-muted: oklch(0.6 0.02 160);
+  --color-border: oklch(0.8 0.02 160);
+  /* The edge of a field, 3:1 on a pane. */
+  --color-border-subtle: color-mix(in srgb, var(--color-foreground) 55%, transparent);
+  --color-border-subtle-hover: color-mix(in srgb, var(--color-foreground) 68%, transparent);
+  --surface-border: color-mix(in srgb, var(--color-foreground) 16%, transparent);
+  --field: color-mix(in srgb, var(--color-pure-white) 55%, transparent);
+
+  /* accent.ts has the same ones. */
+  --color-chart-2: #006f6f;
+  --color-chart-3: #2b6496;
+  --color-chart-4: #865812;
+  --color-chart-5: #9e3d55;
+  --color-chart-6: #516f21;
+
+  --code-bg: transparent;
+  --code-mark: color-mix(in srgb, var(--color-accent-solid) 18%, transparent);
+  --code-plain: #1a2f24;
+  --code-comment: oklch(0.47 0.022 160);
+  --code-keyword: oklch(0.45 0.12 325);
+  --code-string: oklch(0.46 0.1 145);
+  --code-number: oklch(0.47 0.11 50);
+  --code-tag: oklch(0.47 0.14 12);
+  --code-attr: oklch(0.47 0.085 88);
+  --code-function: oklch(0.46 0.09 235);
+  --diff-add-bg: color-mix(in srgb, var(--color-success) 9%, transparent);
+  --diff-del-bg: color-mix(in srgb, var(--color-danger) 9%, transparent);
+  --diff-add-word: color-mix(in srgb, var(--color-success) 16%, transparent);
+  --diff-del-word: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  --diff-add-ink: oklch(0.43 0.11 150);
+
+  --icon-brightness: brightness(0);
+
+  /* Pale, and never much colour, or it turns murky under the glass. */
+  --light-1: oklch(from var(--color-accent-solid) 0.9 min(calc(c * 0.9), 0.09) calc(h + 20));
+  --light-2: oklch(from var(--color-accent-solid) 0.87 min(calc(c * 1.2), 0.12) calc(h + 10));
+  --light-3: oklch(from var(--color-accent-solid) 0.83 min(calc(c * 1.2), 0.12) h);
+  --light-4: oklch(from var(--color-accent-solid) 0.9 min(calc(c * 1.2), 0.12) calc(h - 12));
+  --light-near: oklch(from var(--color-accent-solid) 0.85 min(calc(c * 0.7), 0.07) h);
+  --light-far: oklch(from var(--color-accent-solid) 0.9 min(calc(c * 0.4), 0.035) calc(h + 10));
+  --glass-edge: inset 0 1px 0 color-mix(in srgb, var(--color-pure-white) 70%, transparent);
+
+  --panel-filter: blur(80px) saturate(130%);
+  --color-scrim: oklch(0.26 0.03 160 / 0.42);
+  --shadow-xs: 0 1px 2px oklch(0.3 0.04 160 / 0.08);
+  --shadow-sm: 0 1px 3px oklch(0.3 0.04 160 / 0.16), 0 1px 2px oklch(0.3 0.04 160 / 0.1);
+  --shadow-md: 0 4px 8px oklch(0.3 0.04 160 / 0.1), 0 2px 4px oklch(0.3 0.04 160 / 0.07);
+  --shadow-lg: 0 12px 24px oklch(0.3 0.04 160 / 0.15), 0 5px 8px oklch(0.3 0.04 160 / 0.08);
+}
+
+/* White on a pale track would not show. */
+:root.light .beySwitch:not(.beySwitch--on) {
+  background: var(--color-track);
+  border-color: transparent;
+}
+
+/* What someone types on is lighter than the pane. By the token, so hover and pressed still show. */
+:root.light :is(.beyInput, .beyOtp__cell, .beySelect:not(.beyLanguageSwitcher)) {
+  --fill-subtle: var(--field);
+}
+
+/* The next cell has a ring. Darker than the others it would look disabled. */
+:root.light .beyOtp__cell {
+  --fill-subtle-hover: var(--field);
+}
+
+:root.light .beyBtn--field:not(.beyBtn--active) {
+  --bey-btn-bg: var(--field);
+}
+
+/* A tint mixed into the green ground turns grey. On a pane it keeps its colour. */
+:root.light .beyAvatar[class*="beyAvatar--tone"] .beyAvatar__face {
+  --bey-avatar-tint: color-mix(in oklab, var(--bey-avatar-tone) 26%, var(--pane));
+}
+
+:root.light .beyAlert {
+  background: color-mix(in oklab, var(--bey-alert-tone) 11%, var(--pane));
+}
+
+/* The bar keeps its colour once something scrolls under it. */
+:root.light .beyAppShell__bar > .beySticky__surface.ui-content-container {
+  --surface-paint: linear-gradient(var(--chrome), var(--chrome)), var(--surface-chrome);
+}
+
+/* Lines inside a menu are hairlines, not the edge of a field. */
+:root.light .beyMenu {
+  --color-border-subtle: var(--surface-border);
+}
+
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --glass: var(--color-background);
-    --glass-deep: var(--color-background);
+    --glass: var(--pane);
+    --glass-deep: var(--pane);
   }
 }
 
 :root[data-reduce-transparency] {
-  --glass: var(--color-background);
-  --glass-deep: var(--color-background);
+  --glass: var(--pane);
+  --glass-deep: var(--pane);
 }
 
 /* Its hottest line is nearly white, so that stays below the window. */
@@ -112,6 +240,13 @@ html {
 
 :root body {
   background: none;
+}
+
+/* Light and dark change all at once. */
+:root[data-switching] *,
+:root[data-switching] *::before,
+:root[data-switching] *::after {
+  transition: none !important;
 }
 
 /* The interface is not text. What someone may want to copy is. */
@@ -256,7 +391,7 @@ dt {
 
   border-width: 0;
   border-inline-end: 1px solid var(--surface-border);
-  background: none;
+  background: var(--chrome);
   box-shadow: none;
 }
 
@@ -268,6 +403,7 @@ dt {
 :root .beyAppShell__bar {
   min-block-size: 3.25rem;
   border-block-end: 1px solid var(--surface-border);
+  background: var(--chrome);
   box-shadow: var(--glass-edge);
 }
 
@@ -278,7 +414,7 @@ dt {
 
 /* A colour someone picked fills the tile. The tones of the others only tint it. */
 :root .serverTile.beyAvatar .beyAvatar__face {
-  background-color: color-mix(in srgb, var(--bey-avatar-tone) 78%, var(--color-pure-black));
+  background-color: color-mix(in srgb, var(--bey-avatar-tone) var(--accent-depth), var(--color-pure-black));
   color: var(--color-pure-white);
 }
 
@@ -781,6 +917,10 @@ dt {
   display: flex;
   align-items: center;
   gap: var(--gap-sm);
+}
+
+:root .accentSwatch .beyColorPopover__swatch {
+  background: var(--drawn);
 }
 
 .settings .beySlider {

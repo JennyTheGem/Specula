@@ -439,7 +439,10 @@
       "toSchedule": "Zeitplan",
       "schedule": "Zeitplan",
       "keepFewer": "Weniger Backups behalten?"
-    }
+    },
+    "theme": "Farbschema",
+    "dark": "Dunkel",
+    "bright": "Hell"
   },
   "serverAccent": {
     "hint": "Alle sehen sie auf den Seiten dieses Servers.",

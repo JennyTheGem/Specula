@@ -112,7 +112,7 @@
   inline-size: 6rem;
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-sm);
-  background: linear-gradient(to top, var(--light-2), var(--light-1));
+  background: linear-gradient(to top, var(--light-near), var(--light-far));
   fill: var(--color-fg-secondary);
 }
 

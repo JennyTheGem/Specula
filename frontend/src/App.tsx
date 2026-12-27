@@ -26,6 +26,7 @@ import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
 import { checkSession, connect, setSession, useAccount, useCan, useStore } from "./store";
+import { showTheme } from "./theme";
 
 const DevTools = import.meta.env.DEV ? lazy(() => import("./dev/DevTools")) : null;
 const Stage = import.meta.env.DEV ? DevStage : Fragment;
@@ -70,7 +71,7 @@ function Pages() {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const { accent, glass } = useLook();
+  const { theme, accent, glass } = useLook();
   const { pathname } = useLocation();
   const inApp = useMatch("/servers/:id/*")?.params.id;
   const onMap = useMatch("/map/:id")?.params.id;
@@ -78,7 +79,8 @@ export default function App() {
   const publicAccent = usePublicAccent((s) => s.accent);
   const serverAccent = useStore((s) => publicAccent ?? s.servers.find((server) => server.id === opened)?.accent ?? null);
   const tokens = useMemo(() => ({ ...pageTokens(accent, serverAccent), "--see-through": String(glass) }), [accent, serverAccent, glass]);
-  useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent)), [accent, serverAccent]);
+  useLayoutEffect(() => showTheme(theme), [theme]);
+  useLayoutEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColor(serverAccent ?? accent, theme)), [accent, serverAccent, theme]);
   return (
     <BeyondProvider persist="specula-settings" dialogs={false} tokens={tokens} locale={i18n.resolvedLanguage} toast={{ reachLabel: t("toast.reach"), queuedLabel: (total) => t("toast.more", { total }) }}>
       <Backdrop />

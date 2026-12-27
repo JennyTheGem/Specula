@@ -439,7 +439,10 @@
       "toSchedule": "Schedule",
       "schedule": "Schedule",
       "keepFewer": "Keep fewer backups?"
-    }
+    },
+    "theme": "Theme",
+    "dark": "Dark",
+    "bright": "Light"
   },
   "serverAccent": {
     "hint": "Everyone sees it on this server's pages.",

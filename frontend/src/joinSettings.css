@@ -53,7 +53,7 @@
   position: absolute;
   inset: 0 auto auto 0;
   inline-size: 1280px;
-  background: linear-gradient(to top, var(--light-2), color-mix(in srgb, var(--light-1) 55%, var(--color-background)) 45%, var(--color-background) 85%);
+  background: linear-gradient(to top, var(--light-near), color-mix(in srgb, var(--light-far) 55%, var(--color-background)) 45%, var(--color-background) 85%);
   transform-origin: 0 0;
 }
 
