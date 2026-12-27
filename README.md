@@ -10,13 +10,15 @@ Run your Minecraft servers from one page on your own VPS. Start and stop them, a
 
 ## One page per server
 
-The switch, the players, the whitelist, the backups, the console and the map share one screen, so you can see who is online while you type a command.
+The switch, the players, the whitelist, the backups, the console and the map share one screen, so you can see who is online while you type a command. Commands you need often become buttons above the console.
 
 If people are still playing, restart, stop and backup ask first: do it right away, or after a countdown of up to 30 minutes that players read in the game chat, with your own message if you like. A backup stops the server, copies the world and starts it again.
 
 Backups and restarts can also happen on their own, on the days and at the time you pick per server. The countdown starts early enough for them to be on time.
 
-Several servers run side by side. Right-click one for everything you can do with it.
+Maintenance closes a server while you work on it. The players you pick can still join, and so can Minecraft operators and the admins of Specula, unless you turn that off. You can leave everyone else a message.
+
+Several servers run side by side. Right-click one, in the list or in the menu, for everything you can do with it.
 
 ![The list of servers with the right-click menu of one of them](docs/images/servers.webp)
 
@@ -30,19 +32,23 @@ The page can look like your server: your own picture, GIF or video behind it, th
 
 ## A page for every player
 
-Click a name anywhere to see when that person first joined, how long they played on each of the last 14 days, and their deaths, mobs, blocks and distance. Kicks and bans are listed with their reason and who did it. You can kick, ban or whitelist them from the same page.
+Click a name anywhere to see when that person first joined, how long they played on each of the last 14 days, and their deaths, mobs, blocks and distance. Kicks and bans are listed with their reason and who did it. You can kick, ban or whitelist them from the same page. The list of players also shows at which hours of the week people play.
 
 ![The page of a player: actions and Discord name on the left, playtime per day and stats on the right](docs/images/player.webp)
 
 ## Pages for everyone
 
-An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map or how to join. It can have its own background and texts too. In the dashboard the map opens beside the menu, and it can have a public page as well. Both pages stay private until you make them public.
+An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map, how to join or how much of the last 90 days it was online. It can have its own background and texts too. In the dashboard the map opens beside the menu, and it can have a public page as well. Both pages stay private until you make them public.
+
+![The public status page of a server: online with 5 of 20 playing, its address, and a chart of the last 90 days](docs/images/status.webp)
 
 ## Who may do what
 
 Whoever sets up Specula is its owner. There is always exactly one, and the owner can hand that over to an admin. An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
 
 Everyone can see where their own account is signed in and sign out any of those devices. Changing the password signs out all the others.
+
+![The list of accounts with their roles: an owner, two admins, a moderator and a helper](docs/images/accounts.webp)
 
 | Role | Can do |
 | --- | --- |
@@ -55,7 +61,7 @@ Everyone can see where their own account is signed in and sign out any of those 
 
 Every page has a phone layout, down to 320 pixels wide. A long press opens the same menu a right-click does.
 
-![Servers, dashboard, players and console on a phone](docs/images/phone.webp)
+![Dashboard, players, console and the menu of a server on a phone](docs/images/phone.webp)
 
 ## Dark or light
 
