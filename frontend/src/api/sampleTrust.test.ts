@@ -152,3 +152,21 @@ test("a removed server takes its roles along, and those who had one still hear o
   expect(hear).toHaveBeenCalledWith({ type: "removed", serverId: "creative" });
   expect((await api.accounts()).map(({ servers }) => servers)).toEqual([{}, { survival: "moderator" }, { survival: "helper" }, {}]);
 });
+
+test("kick, unban and taking off the whitelist use the stored name, and do nothing without one", async () => {
+  const { api, hands } = createSample();
+  const [before] = hands.servers();
+  for (const fake of ["@a", "Mossfox\nop evil", "Wandervogel"]) {
+    await api.disallow("survival", fake);
+    await api.unban("survival", fake);
+    await expect(api.kick("survival", fake, "")).rejects.toThrow("not online");
+  }
+  expect(hands.servers()[0]).toBe(before);
+  // A Kelvin sign is a k in lower case.
+  await api.kick("survival", "\u212aupferkessel", "");
+  await api.disallow("survival", "\u212aupferkessel");
+  await api.unban("survival", "XX_GRIEFER_XX");
+  as("admin");
+  const { entries } = await api.activity({});
+  expect(entries.slice(0, 3).map((entry) => "player" in entry && entry.player)).toEqual(["xX_griefer_Xx", "Kupferkessel", "Kupferkessel"]);
+});

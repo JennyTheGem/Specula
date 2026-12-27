@@ -1080,10 +1080,11 @@ export function createSample(changed = () => {}) {
       need("players", id);
       return { timeZone: TIME_ZONE, hours: hours.of(id, players.sessions(get(id))) };
     },
-    async kick(id, player, reason) {
+    async kick(id, name, reason) {
       const by = need("players", id);
       const { state, online } = get(id);
-      if (state !== "online" || !online.some((p) => same(player)(p.name))) throw new Error(`${player} is not online`);
+      const player = online.find((p) => same(name)(p.name))?.name;
+      if (state !== "online" || player === undefined) throw new Error(`${name} is not online`);
       // No line breaks or control characters fit in a command.
       const why = plain(reason, MAX_REASON);
       players.mark(id, player, "kick", by.name, why);
@@ -1108,13 +1109,14 @@ export function createSample(changed = () => {}) {
       change(id, { banned: [entry, ...banned.filter((ban) => !is(ban))], ...(until === null && { whitelist: without(whitelist, player) }) });
       if (fresh) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }) }, get(id));
     },
-    async unban(id, player) {
+    async unban(id, name) {
       const by = need("players", id);
       const { banned } = get(id);
-      const rest = banned.filter((ban) => !same(player)(ban.player));
-      if (rest.length === banned.length) return;
+      // Only the stored name goes on from here, never the typed one.
+      const player = banned.find((ban) => same(name)(ban.player))?.player;
+      if (player === undefined) return;
       players.lift(id, player, by.name);
-      change(id, { banned: rest });
+      change(id, { banned: banned.filter((ban) => !same(player)(ban.player)) });
       activity.add(by, { kind: "unbanned", player }, get(id));
     },
     async allow(id, player) {
@@ -1126,11 +1128,13 @@ export function createSample(changed = () => {}) {
       change(id, { whitelist: [player, ...without(whitelist, player)] });
       if (first) activity.add(by, { kind: "listed", player }, get(id));
     },
-    async disallow(id, player) {
+    async disallow(id, name) {
       const by = need("players", id);
       const { whitelist } = get(id);
+      const player = whitelist.find(same(name));
+      if (player === undefined) return;
       change(id, { whitelist: without(whitelist, player) });
-      if (whitelist.some(same(player))) activity.add(by, { kind: "unlisted", player }, get(id));
+      activity.add(by, { kind: "unlisted", player }, get(id));
     },
     async createBackup(id) {
       await backUp(id, need("manage", id));
