@@ -79,11 +79,12 @@
       "section": 1,
       "title": "Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server",
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Passwords hashed. Admin flag on the account, moderator and helper per server, checked on every call. Accounts created by admins only, no public self-registration; password recovery via CLI script, no email flow.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T20:50:41.075Z",
       "pointers": {
         "how": [
-          "crypto.scrypt from Node, never its Sync version, N 2^17, r 8, p 1, a random salt per password, the settings stored beside the hash. Compared with timingSafeEqual, an unknown name runs the same calculation. Passwords have at most 200 characters."
+          "crypto.scrypt from Node, never its Sync version, N 2^15, r 8, p 3 (as strong as 2^17 with p 1 by OWASP, but 32 MB instead of 128, so sign ins cannot push a small VPS out of memory), a random salt per password, the settings stored beside the hash. Compared with timingSafeEqual, an unknown name runs the same calculation. Passwords have at most 200 characters."
         ]
       },
       "created": "2026-12-26",
@@ -396,14 +397,15 @@
       "section": 1,
       "title": "Two-factor sign in, optional or required by an admin",
       "body": "Asked for by the owner on 2026-12-27, for later. Each account can turn it on for itself with an authenticator app (TOTP): scan a QR code, confirm with one code, get one-time recovery codes. Sign in then asks for the code after the password. Off by default. Turning it off needs the password and a code. An admin can reset it for someone who lost their phone, but never for the owner, that takes the script on the server, and the password reset script on the server can reset it for the last admin. Backend: secret encrypted at rest like the RCON passwords, recovery codes stored hashed, each code works once, attempts limited. The QR code is drawn in Specula, nothing is sent to another service. Admins can require it: for single accounts on the accounts page, or for everyone. Whoever has to and has not set it up yet is led through the setup right after the password and gets nowhere else before it is done, checked by the backend on every call, not only by the pages. A required one cannot be turned off by that person. The accounts page shows who has it on. Requiring it for everyone includes the admin who turns it on, so they set up their own first.",
-      "phase": "later",
+      "phase": "now",
       "status": "planned",
       "size": "M",
       "related": [
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Decided 2026-12-27: built now, right after sign in and roles, not later."
     },
     {
       "id": "setup-code-from-the-server-s-log",
@@ -422,8 +424,9 @@
       "section": 1,
       "title": "No passwords over plain HTTP",
       "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T20:50:45.071Z",
       "size": "M",
       "created": "2026-12-27",
       "updated": "2026-12-27"
@@ -433,8 +436,9 @@
       "section": 1,
       "title": "Protection against password guessing",
       "body": "Sign in gets slower after wrong tries, per account and per address, without locking a real person out for good. Unknown name and wrong password get the same answer in the same time. Very common passwords are refused from a list that ships with Specula, nothing is sent out. The delay per account has a small upper limit, or strangers who know the owner's name could keep the owner out. Wrong passwords in the question inside a session count apart from the sign in.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T20:50:42.109Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -485,11 +489,13 @@
       "section": 1,
       "title": "Browser protection for every page",
       "body": "Strict Content-Security-Policy, no framing except the own map, no-sniff, CSRF check on every change, WebSocket and live streams only from the own address. Uploaded pictures and the map are served so that they can never run code as Specula. A test checks the headers.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T20:50:43.096Z",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Decided 2026-12-27: the backend serves the pages with @fastify/static, the official package."
     },
     {
       "id": "locked-down-containers",
@@ -899,6 +905,11 @@
       "phase": "next",
       "status": "planned",
       "size": "S",
+      "pointers": {
+        "how": [
+          "Decided 2026-12-27: a hand over is refused while the password of the target was last set by someone else, with a text that says so. The mark goes away when that person changes it themselves."
+        ]
+      },
       "related": [
         "specula:an-owner-no-admin-can-touch"
       ],
@@ -929,8 +940,9 @@
       "section": 1,
       "title": "Specula trusts only its own proxy",
       "body": "Without a rule a visitor can fake their address and get around every limit per address, or everyone shares the proxy's address and one stranger slows down all.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T20:50:44.089Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -1008,7 +1020,7 @@
       "section": 1,
       "title": "Turn on GitHub's secret scanning when the repo goes public",
       "body": "Secret scanning and push protection in the repo's settings under Advanced Security. It stops tokens and passwords that get pushed by accident, on top of our own check.",
-      "phase": "later",
+      "phase": "now",
       "status": "planned",
       "size": "S",
       "created": "2026-12-27",
@@ -1067,6 +1079,23 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "note": "Decided 2026-12-27: the wide page stays as it is."
+    },
+    {
+      "id": "dev-tools-tidy-with-tabs-and-lists",
+      "section": 1,
+      "title": "Dev tools: tidy, with tabs and lists",
+      "body": "The dev tools are one wall of 63 buttons. Decided 2026-12-27: role, server and the slow and fail switches always on top, then three tabs (Pages, Events, Data) with lists in short groups and icons. Pages the nav already has are left out. From 48rem on the panel does not cover the page with a scrim.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/dev"
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "Role, server and the slow and fail switches on top, tabs Events, Pages and Data with short groups. Every button pressed in a browser."
     },
     {
       "id": "server-properties-editor",
