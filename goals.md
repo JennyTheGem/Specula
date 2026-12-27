@@ -40,11 +40,15 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `locked-down-containers` Locked down containers (next)
 - `security-check-before-the-first-release` Security check before the first release (next)
 - `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
-- `temporary-bans` Temporary bans (now)
-- `maintenance-mode-for-a-server` Maintenance mode for a server (now)
-- `saved-console-commands` Saved console commands (now)
-- `when-people-play-a-chart-for-the-last-7-days` When people play: a chart for the last 7 days (now)
-- `discord-page-set-change-and-check-the-bot-and` Discord page: set, change and check the bot, and tie each server to a Discord server (now)
+- `fewer-entries-at-the-bottom-of-the-nav-one-for` Fewer entries at the bottom of the nav: one for account, accounts and activity (now, working on)
+- `an-owner-no-admin-can-touch` An owner no admin can touch (now, working on)
+- `specula-runs-on-linux-and-windows` Specula runs on Linux and Windows (now, working on)
+- `the-map-keeps-the-nav` The map keeps the nav (now, working on)
+- `every-action-answers-at-once-everywhere` Every action answers at once, everywhere (now, working on)
+- `backend-checks-every-player-name-before-a` Backend checks every player name before a command, file or log (next)
+- `status-page-uses-the-whole-page-and-shows-uptime` Status page uses the whole page and shows uptime (now, working on)
+- `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend (next)
+- `security-review-of-everything-built-so-far` Security review of everything built so far (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 

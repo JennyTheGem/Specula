@@ -681,10 +681,11 @@
       "title": "Temporary bans",
       "body": "Pick 1 hour, 1 day, 7 days or forever when banning, with the reason. The list of banned players shows how long is left and lets you unban. Minecraft has no bans that end by themselves: the backend lifts it when the time is up.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "A ban can end after an hour, a day or a week, the player stays on the whitelist (0.14.10)."
     },
     {
       "id": "maintenance-mode-for-a-server",
@@ -692,10 +693,11 @@
       "title": "Maintenance mode for a server",
       "body": "One switch: only admins and chosen players can join, everyone else reads an own text. The status page says it too.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Switch that lets only operators and picked players in, own text, shown on the status page (0.16.0)."
     },
     {
       "id": "saved-console-commands",
@@ -703,10 +705,11 @@
       "title": "Saved console commands",
       "body": "Own buttons above the command line for commands used often, such as time set day. Per server, only for roles with the console.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Up to 12 own commands as buttons above the command line, admins manage them (0.14.11)."
     },
     {
       "id": "when-people-play-a-chart-for-the-last-7-days",
@@ -714,10 +717,11 @@
       "title": "When people play: a chart for the last 7 days",
       "body": "Players online by weekday and hour on the server's dashboard, so it is easy to see when a restart or backup bothers nobody. The schedule can suggest that time.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2026-12-27",
+      "note": "Chart per hour and weekday over the last 7 days on the Players tab, the schedule offers the quietest time (0.14.9)."
     },
     {
       "id": "discord-page-set-change-and-check-the-bot-and",
@@ -725,7 +729,127 @@
       "title": "Discord page: set, change and check the bot, and tie each server to a Discord server",
       "body": "Decided 2026-12-27: whoever skips the token in the setup has no place to set it later. One bot for the whole install. Main settings (admins only): token set or not, never shown again, change and remove ask for the password, state of the bot (online, wrong token, offline), its invite link with the permissions it needs, the Discord servers it is in. Server settings get a Discord tab: which Discord server this one belongs to, /whitelist on or off, which events are posted, the status voice channel on or off.",
       "phase": "now",
+      "status": "done",
+      "size": "L",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "note": "One bot for all servers: token, state and invite on the Discord page, each server picks its Discord server (0.15.0)."
+    },
+    {
+      "id": "fewer-entries-at-the-bottom-of-the-nav-one-for",
+      "section": 1,
+      "title": "Fewer entries at the bottom of the nav: one for account, accounts and activity",
+      "body": "Decided 2026-12-27: the bottom of the nav has too many entries. Your account, accounts and activity become one entry with tabs, real addresses stay. Discord keeps an entry, but among the links of the open server: its page has what this server does in Discord and, for all servers, the one bot. Who is no admin has no tabs in the account area.",
+      "phase": "now",
       "status": "planned",
+      "working": "2026-12-27T16:54:51.609Z",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "an-owner-no-admin-can-touch",
+      "section": 1,
+      "title": "An owner no admin can touch",
+      "body": "Decided 2026-12-27: the account from the setup is the owner. Exactly one, everything an admin can do. Admins cannot change its role, set its password or remove it. Only the owner hands ownership to another admin, with the password.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T16:57:48.512Z",
+      "size": "M",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "specula-runs-on-linux-and-windows",
+      "section": 1,
+      "title": "Specula runs on Linux and Windows",
+      "body": "Decided 2026-12-27: everything has to work on both, installing, running, building and developing. Rules: paths only with node:path, file names with exact upper and lower case, no shell commands of one system in scripts, line endings LF or CRLF both read, Docker reached over the socket on Linux and Docker Desktop on Windows, world folders as Docker volumes and not host paths.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T17:01:25.367Z",
+      "size": "M",
+      "pointers": {
+        "check": [
+          "Build, lint, tests and a start on both systems, later the Docker setup on both too. An automatic check on GitHub for both would keep it that way."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "the-map-keeps-the-nav",
+      "section": 1,
+      "title": "The map keeps the nav",
+      "body": "Decided 2026-12-27: opening the world map hides the nav. Signed in, the map becomes a page of the server like the others, with nav and top bar. The public map page stays as it is.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T17:02:06.478Z",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "every-action-answers-at-once-everywhere",
+      "section": 1,
+      "title": "Every action answers at once, everywhere",
+      "body": "Decided 2026-12-27: with slow answers, accepting a player shows nothing until it is done. Small things show their result at once and go back when they fail, big or dangerous ones show that they run, everything that loads has a loading, empty and failed look. Rule: CLAUDE.md, Every action answers at once.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T17:14:26.988Z",
+      "size": "L",
+      "pointers": {
+        "check": [
+          "Dev tools: slow answers and fail on, then every button, switch and form of every page, as each role."
+        ]
+      },
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "backend-checks-every-player-name-before-a",
+      "section": 1,
+      "title": "Backend checks every player name before a command, file or log",
+      "body": "From the security review on 2026-12-27: isPlayerName before each command, whitelist file and log entry, or a ban of @a hits everyone. Reasons and texts can hold @a and @e too, try on a real server whether kick and ban messages expand them. The sample already refuses such names (sampleTrust.test.ts).",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "status-page-uses-the-whole-page-and-shows-uptime",
+      "section": 1,
+      "title": "Status page uses the whole page and shows uptime",
+      "body": "Decided 2026-12-27: the public status page is a narrow panel at the side, everything overflows and has to be scrolled, with a lot of empty space on top. It gets the whole width, looks better, fits on one screen where it can, and gets an uptime chart that can be turned off per server like every other part.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T17:26:15.575Z",
+      "size": "L",
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "the-bot-proves-who-it-is-to-the-backend",
+      "section": 1,
+      "title": "The bot proves who it is to the backend",
+      "body": "Decided 2026-12-27 after a security review: the internal API between backend and bot hands out the bot token and takes join links, so it needs a login of its own. Its own listener only on the Compose network, never on the public port or behind the proxy. A shared secret made at install, compared in constant time. The token never in logs or errors.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "related": [
+        "specula:discord-page-set-change-and-check-the-bot-and"
+      ],
+      "created": "2026-12-27",
+      "updated": "2026-12-27"
+    },
+    {
+      "id": "security-review-of-everything-built-so-far",
+      "section": 1,
+      "title": "Security review of everything built so far",
+      "body": "Decided 2026-12-27: not only new parts, all of it. Sign in and roles, everything typed or uploaded, public pages and privacy, packages, scripts, git history and the rules for the backend. Real findings are fixed with a test, open decisions become goals.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-27T17:28:40.149Z",
       "size": "L",
       "created": "2026-12-27",
       "updated": "2026-12-27"
