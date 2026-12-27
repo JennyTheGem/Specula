@@ -1,8 +1,8 @@
 import { plain } from "../countdown";
-import { ACCOUNT_PARTS, ACTIVITY_PAGE, GROUP_OF, KEEP_DAYS, type AccountPart, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
+import { ACTIVITY_PAGE, GROUP_OF, KEEP_DAYS, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
 import { nightOff } from "./sampleHours";
 import { TOKEN_AGE } from "./sampleDiscord";
-import type { Access, Server } from "./types";
+import type { Server } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -154,13 +154,4 @@ export function createActivity(servers: Server[], now: number, { knows, changed 
       kept = [];
     },
   };
-}
-
-/** What a change of an account was about. An admin has every server, so then only the role counts. */
-export function changedParts(before: Access, after: Access, password: boolean): AccountPart[] {
-  const both = !before.admin && !after.admin;
-  const ids = (from: Access, without: Access) => Object.keys(from.servers).filter((id) => !Object.hasOwn(without.servers, id));
-  const role = before.admin !== after.admin || (both && Object.entries(after.servers).some(([id, now]) => Object.hasOwn(before.servers, id) && before.servers[id] !== now));
-  const servers = both && ids(before, after).length + ids(after, before).length > 0;
-  return ACCOUNT_PARTS.filter((part) => ({ role, servers, password })[part]);
 }
