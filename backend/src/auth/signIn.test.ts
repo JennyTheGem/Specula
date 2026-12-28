@@ -48,7 +48,7 @@ test("a sign in opens a session, says who it is and sets both cookies", async ()
   const page = open();
   expect(await page.call("GET", "/api/session")).toEqual([200, { status: "signedOut" }]);
   const answer = await page.signIn("OLIVIA");
-  const expected = { status: "signedIn", account: { id: ids.olivia, name: "olivia", admin: true, owner: true, ownPassword: false, servers: {} }, confirmedFor: 10 * MINUTE };
+  const expected = { status: "signedIn", account: { id: ids.olivia, name: "olivia", admin: true, owner: true, ownPassword: true, servers: {} }, confirmedFor: 10 * MINUTE };
   expect([answer.statusCode, answer.json()]).toEqual([200, expected]);
   expect([answer.headers["set-cookie"]].flat().map((line) => line?.replace(/=[\w-]{43};/, "=token;"))).toEqual(["specula=token; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict", "specula-known=token; Max-Age=7776000; Path=/; HttpOnly; SameSite=Strict"]);
   expect(await page.call("GET", "/api/session")).toEqual([200, expected]);
@@ -241,6 +241,7 @@ test("a new password ends the other sessions, forgets the other browsers and is 
   await other.signIn("mira");
   await stranger.signIn("jonas");
   await page.signIn("mira");
+  parts.db.exec("UPDATE accounts SET ownPassword = 0");
   const heard: string[][] = [];
   parts.sessions.onEnd((gone) => heard.push(gone));
   time.now += 11 * MINUTE;
@@ -274,9 +275,10 @@ test("a copy of the cookies is worth nothing after a new password", async () => 
 });
 
 test("a password that may not be the new one changes nothing", async () => {
-  const { open, hashOf, one, tries } = await filled();
+  const { open, parts, hashOf, one, tries } = await filled();
   const page = open();
   await page.signIn("mira");
+  parts.db.exec("UPDATE accounts SET ownPassword = 0");
   const before = hashOf("mira");
   for (const [next, code] of [["Minecraft123", "tooCommon"], ["Password123!", "tooCommon"], ["1234567890", "tooCommon"], ["mira1234", "invalid"], ["mira123456789", "tooCommon"], ["123456789", "invalid"], ["x".repeat(201), "invalid"], [PASSWORD, "same"]]) {
     expect([next, ...(await change(page, next))]).toEqual([next, 400, { error: code }]);

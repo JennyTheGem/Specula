@@ -30,6 +30,8 @@ export type Me = { session: SessionRow; account: Account };
 declare module "fastify" {
   interface FastifyContextConfig {
     access: RouteAccess;
+    /** Lets in who has a password that someone else set, too. Only for changing it, every other route that is not public refuses them. */
+    givenPassword?: true;
   }
   interface FastifyRequest {
     /** Who asks, null for nobody. Only for reading: a change calls askAgain. */
@@ -63,8 +65,15 @@ const signedIn = (me: Me | null) => {
   return me;
 };
 
-/** Throws the Refusal when this access does not let them in. */
-function check(parts: Parts, request: FastifyRequest, access: RouteAccess, me: Me | null): void {
+/** Throws the Refusal when this route does not let them in. */
+function check(parts: Parts, request: FastifyRequest, me: Me | null) {
+  const { access, givenPassword } = request.routeOptions.config;
+  // First, so that it tells nothing about rights, servers or the setup.
+  if (me && !me.account.ownPassword && access !== "public" && !givenPassword) throw new Refusal("mustChangePassword");
+  checkAccess(parts, request, access, me);
+}
+
+function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess, me: Me | null): void {
   if (typeof access === "object") {
     const { account } = signedIn(me);
     const { server } = request.params as { server: string };
@@ -83,7 +92,7 @@ function check(parts: Parts, request: FastifyRequest, access: RouteAccess, me: M
       if (isSetUp(parts) || (access === "setup" && !codeAccepted(parts, request))) throw new Refusal("forbidden");
       return;
     case "setupOrAdmin":
-      return check(parts, request, isSetUp(parts) ? "admin" : "setup", me);
+      return checkAccess(parts, request, isSetUp(parts) ? "admin" : "setup", me);
     case "account":
       signedIn(me);
       return;
@@ -101,17 +110,19 @@ function check(parts: Parts, request: FastifyRequest, access: RouteAccess, me: M
 
 const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrAdmin", "account", "stream", "admin", "owner"]);
 const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
-/** Access that is only for one address. */
+/** What is only for one address. */
 const ONLY = new Map<unknown, string>([
   ["stream", "/api/events"],
   ["setupOrAdmin", "/api/setup/info"],
+  ["givenPassword", "/api/session/password"],
 ]);
 
-/** What is wrong with the access of a route, or null. */
-function accessProblem(url: string, access: unknown) {
+/** What is wrong with who may call a route, or null. */
+function accessProblem(url: string, { access, givenPassword }: { access?: unknown; givenPassword?: unknown } = {}) {
   const byRight = typeof access === "object" && access !== null && "right" in access && RIGHTS.has(access.right);
   if (!byRight && !NAMED.has(access)) return "has no access";
   if (byRight !== url.split("/").includes(":server")) return "needs both :server and a right, or none of them";
+  if (givenPassword !== undefined && (givenPassword !== true || ONLY.get("givenPassword") !== url)) return "has a givenPassword that is not for it";
   return ONLY.has(access) && ONLY.get(access) !== url ? "has an access that is not for it" : null;
 }
 
@@ -119,7 +130,7 @@ function accessProblem(url: string, access: unknown) {
 export function gate(app: FastifyInstance, parts: Parts) {
   if (app.printRoutes() !== "(empty tree)") throw new Error("A route was added before the gate");
   app.addHook("onRoute", ({ method, url, config }) => {
-    const problem = accessProblem(url, config?.access);
+    const problem = accessProblem(url, config);
     if (problem) throw new Error(`The route ${String(method)} ${url} ${problem}`);
   });
 
@@ -128,7 +139,7 @@ export function gate(app: FastifyInstance, parts: Parts) {
     // Nothing is there, the not found handler answers.
     if (request.is404) return;
     request.me = whoAsks(parts, request);
-    check(parts, request, request.routeOptions.config.access, request.me);
+    check(parts, request, request.me);
     if (request.me) parts.sessions.use(request.me.session.id);
   });
 }
@@ -137,7 +148,7 @@ export function gate(app: FastifyInstance, parts: Parts) {
 export function askAgain(parts: Parts, request: FastifyRequest, { confirmed = false }: { confirmed?: boolean } = {}): Me {
   if (!parts.db.inTransaction) throw new Error("askAgain belongs into sessions.change");
   const me = signedIn(whoAsks(parts, request));
-  check(parts, request, request.routeOptions.config.access, me);
+  check(parts, request, me);
   if (confirmed && parts.sessions.confirmedFor(me.session) === 0) throw new Refusal("confirm");
   return me;
 }

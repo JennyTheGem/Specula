@@ -127,10 +127,10 @@ test("an admin sees every account with its rights, without a hash", async () => 
   const { as, ids } = await filled();
   const answer = await (await as("adam")).send("GET", "/api/accounts");
   expect(answer.json()).toEqual([
-    { id: ids.olivia, name: "olivia", admin: true, owner: true, ownPassword: false, servers: {} },
-    { id: ids.adam, name: "adam", admin: true, ownPassword: false, servers: {} },
-    { id: ids.mira, name: "mira", admin: false, ownPassword: false, servers: { survival: "moderator" } },
-    { id: ids.jonas, name: "jonas", admin: false, ownPassword: false, servers: { survival: "helper" } },
+    { id: ids.olivia, name: "olivia", admin: true, owner: true, ownPassword: true, servers: {} },
+    { id: ids.adam, name: "adam", admin: true, ownPassword: true, servers: {} },
+    { id: ids.mira, name: "mira", admin: false, ownPassword: true, servers: { survival: "moderator" } },
+    { id: ids.jonas, name: "jonas", admin: false, ownPassword: true, servers: { survival: "helper" } },
   ]);
 });
 
@@ -144,6 +144,34 @@ test("a new account can sign in and has the roles on servers that are there", as
   expect((await open().signIn("nils", NEXT)).json().account).toMatchObject({ name: "nils", servers: { creative: "helper" } });
   expect(await add(page, { name: "Second.admin", admin: true })).toEqual([204, ""]);
   expect(await one(page, "Second.admin")).toMatchObject({ admin: true });
+});
+
+test("a new person gets in once they chose an own password, and again after an admin set one", async () => {
+  const { as, open, app, ids, lines } = await filled();
+  const admin = await as("adam");
+  await add(admin, { admin: true });
+  const page = open();
+  expect((await page.signIn("nils", NEXT)).json().account).toMatchObject({ name: "nils", ownPassword: false });
+  lines.length = 0;
+  const closed = [403, { error: "mustChangePassword" }];
+  const change = (current: string, next: string) => page.call("POST", "/api/session/password", { current, next });
+  const refused = async () => expect([await page.call("GET", "/api/accounts"), await remove(page, ids.mira), await page.call("DELETE", "/api/sessions"), await page.call("POST", "/api/session/confirm", { password: NEXT })]).toEqual(Array(4).fill(closed));
+  await refused();
+  // A reload finds the same.
+  expect((await page.send("GET", "/api/session")).json()).toMatchObject({ status: "signedIn", account: { ownPassword: false } });
+  expect([await change("wrong", "a-third-fine-horse"), await change(NEXT, NEXT), await change(NEXT, "short")]).toEqual([[200, null], [400, { error: "same" }], [400, { error: "invalid" }]]);
+  await refused();
+  expect([lines, (await people(admin)).length]).toEqual([[], 5]);
+  expect(await change(NEXT, "a-third-fine-horse")).toEqual([200, 10 * MINUTE]);
+  // No new sign in is needed.
+  expect([(await people(page)).length, await remove(page, ids.mira)]).toEqual([5, [204, ""]]);
+  const { id } = (await one(admin, "nils"))!;
+  expect(await patch(admin, id, { password: NEXT })).toEqual([204, ""]);
+  expect(await page.call("GET", "/api/accounts")).toEqual([401, { error: "signedOut" }]);
+  await page.signIn("nils", NEXT);
+  await refused();
+  const copy = browser(app, new Map(page.cookies));
+  expect([await page.call("DELETE", "/api/session"), await status(copy)]).toEqual([[204, ""], "signedOut"]);
 });
 
 test("a new account that may not be is refused before any work, the reasons in their order", async () => {
@@ -202,7 +230,7 @@ test("what happens to the admin while scrypt runs counts for a new account", asy
   ];
   for (const when of ["hash", "act"] as const) {
     for (const [happens, values, status, error] of during) {
-      if (!parts.db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(ids.adam)) parts.db.prepare("INSERT INTO accounts VALUES (?, 'adam', ?, 1, 0, 0)").run(ids.adam, await parts.passwords.hash(PASSWORD, "known"));
+      if (!parts.db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(ids.adam)) parts.db.prepare("INSERT INTO accounts VALUES (?, 'adam', ?, 1, 1, 0)").run(ids.adam, await parts.passwords.hash(PASSWORD, "known"));
       sql("UPDATE accounts SET admin = 1 WHERE id = ?")();
       const page = await as("adam");
       late[when] = happens;
@@ -233,7 +261,7 @@ test("a change does only what was sent, ends the sessions and says what it was a
     const stop = parts.sessions.onEnd((gone) => heard.push(gone));
     expect(await patch(page, ids.mira, values)).toEqual([204, ""]);
     stop();
-    expect([values, await one(page, "mira")]).toEqual([values, { id: ids.mira, name: "mira", ownPassword: false, ...expected }]);
+    expect([values, await one(page, "mira")]).toEqual([values, { id: ids.mira, name: "mira", ownPassword: true, ...expected }]);
     expect([heard.flat().length, await status(device), await status(stranger), await status(page)]).toEqual([1, "signedOut", "signedIn", "signedIn"]);
     expect(lines).toEqual([[expect.objectContaining({ id: ids.adam }), { kind: "accountChanged", account: "mira", parts: changed }]]);
   };
@@ -248,7 +276,6 @@ test("a new password from an admin is not the person's own, and the old one and 
   const { as, open, app, ids, parts, lines } = await filled();
   const page = await as("adam");
   const device = await as("mira");
-  parts.db.exec("UPDATE accounts SET ownPassword = 1");
   const known = (each: Page, id: string) => parts.sessions.knownBrowser(each.cookies.get("specula-known")!, id) !== null;
   // A change of anything else leaves both.
   await patch(page, ids.mira, { servers: {} });
@@ -439,11 +466,10 @@ test("nobody removes the owner or themselves, and an admin only right after the 
 });
 
 const handOver = (page: Page, id: string, password = PASSWORD) => page.call("POST", "/api/owner", { id, password });
-/** The filled app where adam has a password only he knows. */
+/** The filled app and who the owners are. */
 async function handing() {
   const all = await filled();
   const sql = (text: string, ...values: unknown[]) => all.parts.db.prepare(text).run(...values);
-  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", all.ids.adam);
   const owners = () => all.parts.db.prepare("SELECT account FROM owner").pluck().all();
   return { ...all, sql, owners };
 }
@@ -460,7 +486,7 @@ test("the owner makes an admin the owner and stays an admin, both go on without 
   expect([owners(), marks()]).toEqual([[ids.adam], [["adam", 1], ["olivia", 1]]]);
   expect([await one(adam, "adam"), await one(olivia, "olivia")]).toEqual([
     { id: ids.adam, name: "adam", admin: true, owner: true, ownPassword: true, servers: {} },
-    { id: ids.olivia, name: "olivia", admin: true, ownPassword: false, servers: {} },
+    { id: ids.olivia, name: "olivia", admin: true, ownPassword: true, servers: {} },
   ]);
   expect(lines).toEqual([[expect.objectContaining({ id: ids.olivia }), { kind: "handedOver", account: "adam" }]]);
   expect(tries).toEqual([{ who: { session: expect.any(String), account: ids.olivia }, outcome: "finished" }]);
@@ -473,9 +499,8 @@ test("the owner makes an admin the owner and stays an admin, both go on without 
 });
 
 test("only the owner hands over, to an admin with an own password, and with the right one", async () => {
-  const { as, ids, fill, sql, lines, tries, owners } = await handing();
-  const second = await fill.account("second", { admin: true });
-  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", ids.mira);
+  const { as, ids, fill, lines, tries, owners } = await handing();
+  const second = await fill.account("second", { admin: true, ownPassword: false });
   const page = await as("olivia");
   tries.length = 0;
   for (const [id, password, status, answer] of [
@@ -498,7 +523,7 @@ test("only the owner hands over, to an admin with an own password, and with the 
 
 test("a password that was not really changed is still not an own one", async () => {
   const { as, ids, fill, owners } = await handing();
-  const second = await fill.account("second", { admin: true });
+  const second = await fill.account("second", { admin: true, ownPassword: false });
   const [page, other] = [await as("olivia"), await as("second")];
   const change = (next: string) => other.call("POST", "/api/session/password", { current: PASSWORD, next });
   expect(await change(PASSWORD)).toEqual([400, { error: "same" }]);
@@ -534,9 +559,8 @@ test("what happens while scrypt runs counts for a hand over, and the password is
 });
 
 test("two hand overs at once leave one owner", async () => {
-  const { as, ids, fill, sql, lines, owners } = await handing();
+  const { as, ids, fill, lines, owners } = await handing();
   const second = await fill.account("second", { admin: true });
-  sql("UPDATE accounts SET ownPassword = 1 WHERE id = ?", second);
   const [page, other] = [await as("olivia"), await as("olivia")];
   const answers = await Promise.all([handOver(page, ids.adam), handOver(other, second), handOver(page, ids.adam)]);
   expect(answers.map(([code]) => code)).toEqual([200, 403, 403]);

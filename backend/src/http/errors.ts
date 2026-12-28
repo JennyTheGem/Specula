@@ -7,6 +7,7 @@ const STATUS = {
   signedOut: 401,
   forbidden: 403,
   confirm: 403,
+  mustChangePassword: 403,
   unknown: 404,
   taken: 409,
   notOwnPassword: 409,

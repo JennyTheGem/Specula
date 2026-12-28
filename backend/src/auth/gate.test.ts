@@ -28,7 +28,9 @@ const LINES: Record<string, string> = {
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
   "GET /api/*": "unknown unknown unknown unknown unknown - unknown",
 };
-const REFUSED = ["signedOut", "forbidden", "unknown"];
+const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
+// What stays open while the password is one that someone else set. No new route belongs here unless it is public.
+const OPEN = ["GET /api/health", "GET /api/session", "POST /api/session", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
 
 test("every route lets in exactly who its line says", async () => {
   const { app, open } = await filledApp();
@@ -85,6 +87,7 @@ async function withRoutes() {
   const all = await filledApp();
   for (const access of ["account", "admin", "owner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
   all.app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
+  all.app.get("/api/events", { config: { access: "stream" } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
 }
@@ -105,6 +108,43 @@ test("each access lets in who it names", async () => {
     if (who) await page.signIn(who);
     expect([who, (await answers(page, urls)).join(" ")]).toEqual([who, line]);
   }
+});
+
+test("with a password that someone else set only the public routes and the change of it are open", async () => {
+  const { app, parts, open } = await withRoutes();
+  parts.db.exec("UPDATE accounts SET ownPassword = 0");
+  const routes = routesOf(app).map(([method, url]) => [method, url, `${method} ${url}`]);
+  expect(routes.map(([, , route]) => route)).toEqual(expect.arrayContaining(OPEN));
+  for (const [method, url, route] of routes) {
+    const answers: string[] = [];
+    for (const who of ["jonas", "mira", "adam", "olivia"]) {
+      const page = open();
+      await page.signIn(who);
+      answers.push(await answerOf(page, method, url));
+    }
+    const expected = OPEN.includes(route) ? LINES[route].split(" ").slice(1, 5) : Array(4).fill("mustChangePassword");
+    expect([route, ...answers]).toEqual([route, ...expected]);
+  }
+});
+
+test("that answer tells nothing about rights, servers or the setup, and only a session gets it", async () => {
+  const { parts, open } = await withRoutes();
+  const page = open();
+  await page.signIn("jonas");
+  parts.db.exec("UPDATE accounts SET ownPassword = 0");
+  const urls = ["account", "admin", "owner", "setup", "setupOpen", ...["survival", "creative", "old", "invented", "__proto__", "%00"].flatMap((server) => [`${server}/answer`, `${server}/manage`])].map((url) => `/api/try/${url}`).concat("/api/setup/info", "/api/events");
+  const told = async () => new Set(await Promise.all(urls.map(async (url) => {
+    const { statusCode, body, headers } = await page.send("GET", url);
+    return JSON.stringify([statusCode, body, { ...headers, date: "" }]);
+  })));
+  const first = await told();
+  expect([...first]).toEqual([expect.stringContaining('[403,"{\\"error\\":\\"mustChangePassword\\"}"')]);
+  parts.db.exec("DELETE FROM owner");
+  expect(await told()).toEqual(first);
+  // Not even whether a body would do.
+  expect(await page.call("POST", "/api/session/confirm", { wrong: 1 })).toEqual([403, { error: "mustChangePassword" }]);
+  parts.db.exec("DELETE FROM sessions");
+  expect(await answers(page, ["/api/try/account", "/api/try/admin", "/api/try/survival/answer", "/api/events"])).toEqual(["signedOut", "signedOut", "signedOut", "in"]);
 });
 
 test("before the setup is done only its open step is there, the others need the code", async () => {
@@ -135,7 +175,7 @@ test("a role that is left of a removed server counts for nothing", async () => {
   await page.signIn("jonas");
   parts.db.exec("UPDATE servers SET removedAt = 1 WHERE id = 'survival'");
   expect(await answers(page, ["/api/try/survival/answer"])).toEqual(["unknown"]);
-  expect((await page.send("GET", "/api/session")).json().account).toEqual({ id: ids.jonas, name: "jonas", admin: false, ownPassword: false, servers: {} });
+  expect((await page.send("GET", "/api/session")).json().account).toEqual({ id: ids.jonas, name: "jonas", admin: false, ownPassword: true, servers: {} });
 });
 
 test("a route without a right access stops the start, wherever it was added", async () => {
@@ -150,6 +190,9 @@ test("a route without a right access stops the start, wherever it was added", as
     ["/:other/a", { access: { right: "manage" } }],
     ["/other", { access: "stream" }],
     ["/other", { access: "setupOrAdmin" }],
+    ["/other", { access: "account", givenPassword: true }],
+    ["/other", { access: "public", givenPassword: false }],
+    ["/api/session/password", { access: "account", givenPassword: "yes" }],
   ];
   for (const [url, config] of wrong) {
     const options = { config: config as { access: RouteAccess } };
@@ -190,6 +233,9 @@ test("what a change asks again is true now, not when the request came", async ()
   expect(await attempt(sql("DELETE FROM sessions WHERE account = ?"))).toEqual([401, '{"error":"signedOut"}']);
   expect(await attempt(sql("UPDATE accounts SET admin = 0 WHERE id = ?"))).toEqual([403, '{"error":"forbidden"}']);
   parts.db.prepare("UPDATE accounts SET admin = 1").run();
+  // Before the right, as in the gate.
+  expect(await attempt(sql("UPDATE accounts SET ownPassword = 0, admin = 0 WHERE id = ?"))).toEqual([403, '{"error":"mustChangePassword"}']);
+  parts.db.prepare("UPDATE accounts SET ownPassword = 1, admin = 1").run();
   expect(await attempt(sql("DELETE FROM accounts WHERE id = ?"))).toEqual([401, '{"error":"signedOut"}']);
   // Outside a change it would be old when something is written.
   expect((await open().send("GET", "/api/wrong")).statusCode).toBe(500);

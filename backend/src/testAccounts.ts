@@ -20,7 +20,7 @@ export type Access = { owner?: boolean; admin?: boolean; roles?: Record<string, 
 /** Writes accounts and servers into the database, past the routes. */
 export function filler({ db, clock, passwords }: Parts) {
   return {
-    async account(name: string, { owner = false, admin = false, roles = {}, password = PASSWORD, ownPassword = false }: Access = {}) {
+    async account(name: string, { owner = false, admin = false, roles = {}, password = PASSWORD, ownPassword = true }: Access = {}) {
       const id = randomUUID();
       db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name, await passwords.hash(password, "known"), Number(admin), Number(ownPassword), clock());
       if (owner) db.prepare("INSERT INTO owner VALUES (1, ?)").run(id);
