@@ -1,5 +1,5 @@
 import { plain } from "../countdown";
-import { ACTIVITY_PAGE, COUNT_FOR, GROUP_OF, KEEP_DAYS, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
+import { ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, KEEP_DAYS, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
 import { nightOff } from "./sampleHours";
 import { TOKEN_AGE } from "./sampleDiscord";
 import type { Server } from "./types";
@@ -60,6 +60,7 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [8 * HOUR + 10 * MINUTE, "unknown", { kind: "signInFailed", count: 23 }],
     [19 * HOUR, admin, { kind: "stopped" }, creative],
     [19 * HOUR + 26 * MINUTE, admin, { kind: "settingsSaved", tabs: ["general", "minecraft"] }, creative],
+    [27 * HOUR + 18 * MINUTE, jonas, { kind: "passwordWrong", count: 3 }],
     [27 * HOUR + 32 * MINUTE, jonas, { kind: "accepted", player: "Nachtfalter" }, survival],
     [27 * HOUR + 40 * MINUTE, jonas, { kind: "signIn" }],
     [2 * DAY + 3 * HOUR + 14 * MINUTE, admin, { kind: "crashRestart", on: false }, modded],
@@ -127,7 +128,7 @@ export function createActivity(servers: Server[], now: number, { knows, changed 
       const who = typeof by === "string" ? by : { name: by.name };
       const what = deed.kind === "command" ? { ...deed, text: commandText(deed.text) } : "name" in deed ? { ...deed, name: unlinked(deed.name) } : deed.kind === "kicked" || deed.kind === "banned" ? { ...deed, reason: unlinked(deed.reason) } : deed;
       const at = Date.now();
-      const counts = what.kind === "signInFailed";
+      const counts = COUNTED.has(what.kind);
       const same = (entry: Kept) => (typeof who === "string" ? entry.by === who : typeof entry.by === "object" && entry.by.name === who.name);
       const first = counts && kept.findLast((entry) => entry.kind === what.kind && entry.at > at - COUNT_FOR && same(entry));
       if (first && "count" in first) kept = kept.map((entry) => (entry === first ? { ...first, count: (first.count ?? 1) + 1 } : entry));

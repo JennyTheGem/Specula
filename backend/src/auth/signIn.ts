@@ -17,11 +17,14 @@ const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELE
 
 const answerFor = (parts: Parts, { session, account }: Me): SignedIn => ({ status: "signedIn", account, confirmedFor: parts.sessions.confirmedFor(session) });
 
-/** Counts one try and tells the limits in any case how it ended. work calls ended with it. The last wrong one ends the session. */
-export async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {
+/** Counts one try and tells the limits in any case how it ended. work calls ended with it. A wrong one in a session is written down, and the last one ends the session. */
+export async function tryOnce<T>({ db, limits, sessions, log }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {
+  // Read now, both can be gone when it was wrong.
+  const session = "session" in who ? sessions.byId(who.session) : null;
+  const account = session && accountOf(db, session.account);
   const attempt = limits.begin(who);
   if (!attempt.done) throw new Refusal("wait", attempt.waitFor);
-  let outcome: Outcome = "none";
+  let outcome = "none" as Outcome;
   let result: T;
   try {
     result = await work((how) => (outcome = how));
@@ -29,9 +32,15 @@ export async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (e
     attempt.done(outcome);
     throw error;
   }
-  if (attempt.done(outcome).over && "session" in who) {
-    sessions.change(({ end }) => end({ id: who.session }));
-    throw new Refusal("signedOut");
+  const { over } = attempt.done(outcome);
+  if (account && outcome === "wrong") {
+    sessions.change(({ end }) => {
+      log.add(account, { kind: "passwordWrong" });
+      if (!over) return;
+      end({ id: session.id });
+      log.add(account, { kind: "triedTooOften" });
+    });
+    if (over) throw new Refusal("signedOut");
   }
   return result;
 }

@@ -23,11 +23,11 @@ export function changedParts(before: Access, after: Access, password: boolean): 
   return ACCOUNT_PARTS.filter((part) => ({ role, servers, password })[part]);
 }
 
-/** What happened and what its sentence needs, never a password, token, code or link. */
+/** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
-  | { kind: "signInFailed"; count?: number }
+  | { kind: "signInFailed" | "passwordWrong"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountAdded" | "accountRemoved" | "handedOver"; account: string }
   | { kind: "accountChanged"; account: string; parts: AccountPart[] }
@@ -49,6 +49,8 @@ export type Deed =
   /** `of` is when the backup was made. */
   | { kind: "backupDeleted" | "backupDownloaded"; of: number };
 export type ActivityKind = Deed["kind"];
+/** These are counted. Their entry stays where the first try was: a page asks by id for what is older, so one that moved would be missing or there twice. Whoever goes on gets the next entry on top. */
+export const COUNTED = new Set<ActivityKind>(["signInFailed", "passwordWrong"]);
 
 export const ACTIVITY_GROUPS = ["accounts", "server", "players", "backups", "settings"] as const;
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
@@ -57,6 +59,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   signIn: "accounts",
   signOut: "accounts",
   signInFailed: "accounts",
+  passwordWrong: "accounts",
+  triedTooOften: "accounts",
   sessionEnded: "accounts",
   otherSessionsEnded: "accounts",
   passwordChanged: "accounts",

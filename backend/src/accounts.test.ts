@@ -161,7 +161,8 @@ test("a new person gets in once they chose an own password, and again after an a
   expect((await page.send("GET", "/api/session")).json()).toMatchObject({ status: "signedIn", account: { ownPassword: false } });
   expect([await change("wrong", "a-third-fine-horse"), await change(NEXT, NEXT), await change(NEXT, "short")]).toEqual([[200, null], [400, { error: "same" }], [400, { error: "invalid" }]]);
   await refused();
-  expect([lines, (await people(admin)).length]).toEqual([[], 5]);
+  // Only the wrong one is written down.
+  expect([lines.map(([, deed]) => deed), (await people(admin)).length]).toEqual([[{ kind: "passwordWrong" }], 5]);
   expect(await change(NEXT, "a-third-fine-horse")).toEqual([200, 10 * MINUTE]);
   // No new sign in is needed.
   expect([(await people(page)).length, await remove(page, ids.mira)]).toEqual([5, [204, ""]]);

@@ -55,7 +55,10 @@ test("no action leaves a password, token, code or link in the log", async () => 
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.
     invite: () => api.invite(S), requestJoin: () => api.requestJoin("demo", "Wanda", `${S} ${link}`),
-    confirmPassword: () => api.confirmPassword(S),
+    confirmPassword: async () => {
+      await api.confirmPassword("wrong");
+      return api.confirmPassword(S);
+    },
     endSession: async () => api.endSession((await api.sessions())[1].id),
     endOtherSessions: () => api.endOtherSessions(),
     setMinecraftName: async () => {
@@ -125,7 +128,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "passwordWrong", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
   expect(text).not.toMatch(/:\/\/|data:/);
@@ -198,7 +201,6 @@ test("what changes nothing or fails is not logged", async () => {
     await settle(api.removeServer("creative"));
     await settle(api.deleteBackup("survival", hands.servers()[0].backups[0].id));
     await settle(api.backupLink("survival", hands.servers()[0].backups[0].id));
-    await settle(api.changePassword("wrong", "long enough"));
     as("jonas");
     await settle(api.endOtherSessions());
     await settle(api.stop("survival"));
@@ -234,6 +236,31 @@ test("wrong sign ins of ten minutes are one entry with a count that stays in its
   await vi.advanceTimersByTimeAsync(10 * 60_000);
   await fail("mira", 1);
   expect(await newest(4)).toEqual([["signInFailed", "mira", 1], ...now]);
+});
+
+test("a wrong password in a session is counted apart, and the twentieth in a row ends it", async () => {
+  const { api, hands, settle, all } = setup();
+  as(JSON.stringify({ name: "owner", admin: true, typedAt: Date.now() }));
+  const heard: string[] = [];
+  api.connect(({ type }) => heard.push(type));
+  const newest = async (count: number) => (await all()).slice(0, count).map((e) => [e.kind, typeof e.by === "object" && e.by.name, "count" in e && e.count]);
+  const questions = [() => api.confirmPassword("wrong"), () => api.changePassword("wrong", "long enough"), () => api.handOver("a4", "wrong")];
+  for (const ask of questions) expect(await settle(ask(), 500)).toBeNull();
+  expect(await newest(1)).toEqual([["passwordWrong", "owner", 3]]);
+  // A right one starts over.
+  await settle(api.confirmPassword("long enough"), 500);
+  const wrong = async (times: number) => {
+    for (let i = 0; i < times; i++) expect(await settle(api.confirmPassword("wrong"), 500)).toBeNull();
+  };
+  await wrong(19);
+  expect([hands.session().status, await newest(1)]).toEqual(["signedIn", [["passwordWrong", "owner", 22]]]);
+  expect(heard).not.toContain("ended");
+  expect(await settle(api.confirmPassword("wrong"), 500)).toBeInstanceOf(Error);
+  expect([hands.session().status, heard.at(-1)]).toEqual(["signedOut", "ended"]);
+  justSignedIn();
+  expect(await newest(2)).toEqual([["triedTooOften", "owner", false], ["passwordWrong", "owner", 23]]);
+  // The next session starts at none.
+  await wrong(1);
 });
 
 test("a changed account says which part, saved settings say which tabs", async () => {

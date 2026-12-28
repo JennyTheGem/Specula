@@ -160,7 +160,7 @@ export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */
   signIn(name: string, password: string): Promise<SignedIn | null>;
-  /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn. */
+  /** The signed-in account's own password. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn, and 20 in a row end it. */
   confirmPassword(password: string): Promise<number | null>;
   signOut(): Promise<void>;
   /** These four work for everyone, and only on the own account. This session comes first, then the last used one. */

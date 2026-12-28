@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, GROUP_OF, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
+import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
 import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 
@@ -7,13 +7,11 @@ import type { Clock, Parts } from "./parts.ts";
 export type Doer = { id: string; name: string } | Extract<By, string>;
 
 export type ActivityLog = {
-  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Failed sign ins of ten minutes are one entry per account that counts them, and one for all unknown names. */
+  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Wrong passwords of ten minutes are one entry per account that counts them, apart for the sign in and for open sessions, and failed sign ins with unknown names are one for all. */
   add(by: Doer, deed: Deed, server?: string): void;
 };
 
 const KEPT = KEEP_DAYS * 86_400_000;
-/** They are counted. The entry stays where the first try was: a page asks by id for what is older, so one that moved would be missing or there twice. Whoever goes on gets the next entry on top. */
-const COUNTED = new Set<ActivityKind>(["signInFailed"]);
 
 /** What a kind keeps beside itself. Nothing else gets into the log. */
 const FIELDS = new Map<ActivityKind, string[]>([

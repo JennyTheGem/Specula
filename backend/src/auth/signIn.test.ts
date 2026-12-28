@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { ActivityPage } from "../../../shared/activity.ts";
 import type { ActivityLog } from "../activity.ts";
 import { buildApp } from "../app.ts";
 import { newToken } from "../http/cookies.ts";
@@ -225,14 +226,75 @@ test("the password confirms for ten minutes, a wrong one is null and changes not
   expect(tries.slice(1)).toEqual([{ who, outcome: "wrong" }, { who, outcome: "finished" }]);
 });
 
-test("the last wrong try ends the session", async () => {
-  const { open, endNext } = await filled();
+test("the last wrong try ends the session, and the log says both", async () => {
+  const { open, endNext, ids, lines } = await filled();
   const [page, other] = [open(), open()];
   await page.signIn("mira");
   await other.signIn("mira");
+  lines.length = 0;
   endNext();
   expect(await confirm(page, "wrong")).toEqual([401, { error: "signedOut" }]);
   expect([await status(page), await status(other)]).toEqual(["signedOut", "signedIn"]);
+  const by = expect.objectContaining({ id: ids.mira, name: "mira" });
+  expect(lines).toEqual([[by, { kind: "passwordWrong" }], [by, { kind: "triedTooOften" }]]);
+});
+
+test("a wrong password in a session is in the log for each question, a right one or a refused call is not", async () => {
+  const { open, app, ids, lines, slow, parts } = await filled();
+  const page = open();
+  await page.signIn("olivia");
+  parts.db.prepare("UPDATE accounts SET ownPassword = 1").run();
+  lines.length = 0;
+  const handOver = (password: string) => page.call("POST", "/api/owner", { id: ids.adam, password });
+  for (const answer of [await confirm(page, "S3CRET one"), await change(page, NEXT, "S3CRET two"), await handOver("S3CRET three")]) expect(answer).toEqual([200, null]);
+  const wrong = [expect.objectContaining({ id: ids.olivia, name: "olivia" }), { kind: "passwordWrong" }];
+  expect(lines).toEqual([wrong, wrong, wrong]);
+  await confirm(page);
+  await change(page, "short", "wrong");
+  await browser(app).call("POST", "/api/session/confirm", { password: "wrong" });
+  expect(lines).toHaveLength(3);
+  // The session is over once scrypt is through: it still was a wrong try.
+  slow.during = () => parts.sessions.change(({ end }) => end({ account: ids.olivia }));
+  expect(await confirm(page, "wrong")).toEqual([200, null]);
+  expect(lines).toEqual([wrong, wrong, wrong, wrong]);
+});
+
+test("the real log counts five wrong ones in a session as one entry, and the twentieth ends it with an entry of its own", async () => {
+  const steady = { now: 0 };
+  const { open } = await filledApp({ limits: createLimits(() => steady.now) });
+  const [admin, page] = [open(), open()];
+  await admin.signIn("adam");
+  await page.signIn("mira");
+  const log = async () => ((await admin.send("GET", "/api/activity?groups=accounts")).json() as ActivityPage).entries.filter(({ by }) => typeof by === "object" && by.name === "mira").map((entry) => [entry.kind, "count" in entry && entry.count]);
+  const wrong = async (times: number) => {
+    for (let i = 0; i < times; i++) {
+      steady.now += 5 * MINUTE;
+      await confirm(page, "wrong");
+    }
+  };
+  await wrong(5);
+  expect(await log()).toEqual([["passwordWrong", 5], ["signIn", false]]);
+  await wrong(14);
+  expect([await status(page), await log()]).toEqual(["signedIn", [["passwordWrong", 19], ["signIn", false]]]);
+  await wrong(1);
+  expect([await status(page), await log()]).toEqual(["signedOut", [["triedTooOften", false], ["passwordWrong", 20], ["signIn", false]]]);
+});
+
+test("when the entry of the end cannot be written, the last try leaves nothing behind, and the next wrong one ends the session", async () => {
+  const steady = { now: 0 };
+  const { open, parts } = await filledApp({ limits: createLimits(() => steady.now) });
+  const page = open();
+  await page.signIn("mira");
+  const wrong = async () => {
+    steady.now += 5 * MINUTE;
+    return (await confirm(page, "wrong"))[0];
+  };
+  const log = () => parts.db.prepare("SELECT kind, count FROM activity WHERE kind <> 'signIn' ORDER BY id").raw().all();
+  for (let i = 0; i < 19; i++) await wrong();
+  parts.db.exec("CREATE TRIGGER full BEFORE INSERT ON activity WHEN new.kind = 'triedTooOften' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+  expect([await wrong(), await status(page), log()]).toEqual([500, "signedIn", [["passwordWrong", 19]]]);
+  parts.db.exec("DROP TRIGGER full");
+  expect([await wrong(), await status(page), log()]).toEqual([401, "signedOut", [["passwordWrong", 20], ["triedTooOften", null]]]);
 });
 
 test("a new password ends the other sessions, forgets the other browsers and is the own one", async () => {

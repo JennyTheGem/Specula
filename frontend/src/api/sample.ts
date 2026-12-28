@@ -43,6 +43,8 @@ const SESSION_KEY = "specula-sample-session";
 const STEP = 700;
 const KEEP = 10;
 const CONFIRMED = 10 * MINUTE;
+/** So many wrong passwords in a row end a session. */
+const LAST_WRONG = 20;
 
 const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB");
 export const line = (message: string, level: LogLine["level"] = "info", source = "Server thread", at = Date.now()): LogLine => ({ level, message, source, time: clock(at) });
@@ -347,8 +349,13 @@ export function createSample(changed = () => {}) {
     store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, ownPassword: account.ownPassword, minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
   };
   const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
+  /** In a row in this session. */
+  let wrongOnes = 0;
   /** The password was typed again in the same session. */
-  const typedAgain = (typedAt?: number) => saveSession(savedName(), typedAt, signedInAt());
+  const typedAgain = (typedAt?: number) => {
+    if (typedAt === undefined) wrongOnes = 0;
+    saveSession(savedName(), typedAt, signedInAt());
+  };
 
   const named = (name: string) => accounts.find((a) => same(name)(a.name));
   // Any name works on sample data. An unknown one is a new admin.
@@ -444,6 +451,17 @@ export function createSample(changed = () => {}) {
   };
   const me = () => someone(withOwnPassword());
   const own = () => me().id;
+  /** What a question says to a wrong password. The last one ends the session. */
+  const wrongPassword = (account: Kept) => {
+    activity.add(account, { kind: "passwordWrong" });
+    if (++wrongOnes < LAST_WRONG) return null;
+    wrongOnes = 0;
+    activity.add(account, { kind: "triedTooOften" });
+    saveSession("");
+    tellAccount(account.id, { type: "ended" });
+    closeStreams(account.id);
+    throw new Error("Not signed in");
+  };
   /** Names end up in commands, files and the log. As a name, @a would be everyone. */
   const realName = (name: unknown) => {
     if (!isPlayerName(name)) throw new Error("Not a player name");
@@ -787,6 +805,7 @@ export function createSample(changed = () => {}) {
       const replaced = signedIn()?.id;
       if (replaced) tellAccount(replaced, { type: "ended" });
       closeStreams(replaced);
+      wrongOnes = 0;
       saveSession(account.name);
       activity.add(account, { kind: "signIn" });
       return enter(account);
@@ -796,7 +815,7 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const account = withOwnPassword();
       if (!account || account.id !== before?.id) throw new Error("Another session started");
-      if (!isRightPassword(password)) return null;
+      if (!isRightPassword(password)) return wrongPassword(account);
       typedAgain();
       return confirmedFor();
     },
@@ -827,7 +846,7 @@ export function createSample(changed = () => {}) {
       const account = someone(signedIn());
       if (account.id !== before) throw new Error("Another session started");
       if (!isPassword(next, account.name)) throw new Error("The password is too short");
-      if (!isRightPassword(current)) return null;
+      if (!isRightPassword(current)) return wrongPassword(account);
       if (next === current) throw new SamePasswordError();
       sessions.endOthers(account.id);
       if (!account.ownPassword) passwordIsOwn(account.id, true);
@@ -959,7 +978,7 @@ export function createSample(changed = () => {}) {
       if (!other.admin) throw new Error("Only an admin can become the owner");
       // Before the password: the owner sees it in the list anyway, and nobody else gets here.
       if (!other.ownPassword) throw new NotOwnPasswordError();
-      if (!isRightPassword(password)) return null;
+      if (!isRightPassword(password)) return wrongPassword(by);
       typedAgain();
       giveTo(other, by);
       return confirmedFor();

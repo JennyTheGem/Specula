@@ -219,6 +219,23 @@ test("failed sign ins say how often, one reads as it always did, and the number 
   expect(failed().slice(0, 2)).toEqual(["miraAnmeldung 3-mal fehlgeschlagen", "adminAnmeldung fehlgeschlagen"]);
 });
 
+test("a wrong password in a session and what the last one does have their own words", async () => {
+  const { texts } = await open("?kind=accounts");
+  expect(texts().join()).toContain("jonasTyped a wrong password 3 times while signed in");
+  await act(() => api.confirmPassword("wrong"));
+  await vi.waitFor(() => expect(texts()[0]).toContain("adminTyped a wrong password while signed in"));
+  const real = api.activity;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => {
+    const page = await real(...args);
+    return { ...page, entries: [{ kind: "triedTooOften", id: "999", at: Date.now(), by: { name: "admin" }, server: null }, ...page.entries] };
+  });
+  await act(async () => dev!.addActivity());
+  await vi.waitFor(() => expect(texts()[0]).toContain("adminWas signed out after too many wrong passwords"));
+  await act(() => i18n.changeLanguage("de"));
+  expect(texts().slice(0, 2).join()).toMatch(/Nach zu vielen falschen Passwörtern abgemeldet.*Passwort in offener Sitzung falsch eingegeben/);
+  expect(texts().join()).toContain("jonasPasswort in offener Sitzung 3-mal falsch eingegeben");
+});
+
 test("a command on the machine has its own words", async () => {
   const { texts } = await open("?kind=accounts");
   expect(texts().join()).toContain("By command lineChanged the account jonas: password");
