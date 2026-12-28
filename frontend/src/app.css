@@ -1508,24 +1508,22 @@ html:has(.saveBar) {
   padding-inline-start: var(--padding-xl);
 }
 
-/* Wide: the board fills the window. */
-@media (min-width: 75.01rem) {
-  .beyAppShell:has(.board) .beyAppShell__column {
-    block-size: 100dvh;
-  }
+/* Room enough beside the nav (Shell.tsx measures it): the board fills the window. */
+.beyAppShell:where([data-roomy]):has(.board) .beyAppShell__column {
+  block-size: 100dvh;
+}
 
-  .beyAppShell:has(.board) .beyAppShell__main {
-    min-block-size: 0;
-  }
+.beyAppShell:where([data-roomy]):has(.board) .beyAppShell__main {
+  min-block-size: 0;
+}
 
-  .column--map > .pane,
-  .column--map .map {
-    flex: 1;
-  }
+:where([data-roomy]) .column--map > .pane,
+:where([data-roomy]) .column--map .map {
+  flex: 1;
+}
 
-  .column--map .map {
-    aspect-ratio: auto;
-  }
+:where([data-roomy]) .column--map .map {
+  aspect-ratio: auto;
 }
 
 /* The console or the map alone fills the window at every size. */
@@ -1538,50 +1536,48 @@ html:has(.saveBar) {
 }
 
 /* Two columns, and the page scrolls. The console moves up beside the controls. */
-@media (max-width: 75rem) {
-  .board:not(.board--one) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-auto-flow: row;
-    flex: none;
-  }
+:where(.beyAppShell:not([data-roomy])) .board:not(.board--one) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-flow: row;
+  flex: none;
+}
 
-  /* Under both columns, and low enough to scroll past it. */
-  .column--map {
-    grid-column: 1 / -1;
-  }
+/* Under both columns, and low enough to scroll past it. */
+:where(.beyAppShell:not([data-roomy])) .column--map {
+  grid-column: 1 / -1;
+}
 
-  .column--map .map {
-    max-block-size: 60vh;
-  }
+:where(.beyAppShell:not([data-roomy])) .column--map .map {
+  max-block-size: 60vh;
+}
 
-  .column--console {
-    grid-area: 1 / 2;
-  }
+:where(.beyAppShell:not([data-roomy])) .column--console {
+  grid-area: 1 / 2;
+}
 
-  .board:not(.board--one) > .column:nth-child(n + 2):not(.column--console) {
-    border-block-start: 1px solid var(--surface-border);
-  }
+:where(.beyAppShell:not([data-roomy])) .board:not(.board--one) > .column:nth-child(n + 2):not(.column--console) {
+  border-block-start: 1px solid var(--surface-border);
+}
 
-  .board--even:not(.board--one) > .column:nth-child(2):not(.column--console) {
-    border-block-start: 0;
-  }
+:where(.beyAppShell:not([data-roomy])) .board--even:not(.board--one) > .column:nth-child(2):not(.column--console) {
+  border-block-start: 0;
+}
 
-  .board:not(.board--one) > .column--lead,
-  .board:not(.board--even) > .column:nth-child(2) {
-    border-inline-start: 0;
-  }
+:where(.beyAppShell:not([data-roomy])) .board:not(.board--one) > .column--lead,
+:where(.beyAppShell:not([data-roomy])) .board:not(.board--even) > .column:nth-child(2) {
+  border-inline-start: 0;
+}
 
-  .board--even > .column:nth-child(odd) {
-    border-inline-start: 0;
-  }
+:where(.beyAppShell:not([data-roomy])) .board--even > .column:nth-child(odd) {
+  border-inline-start: 0;
+}
 
-  .column--console .pane--console {
-    min-block-size: 22rem;
-  }
+:where(.beyAppShell:not([data-roomy])) .column--console .pane--console {
+  min-block-size: 22rem;
+}
 
-  .column > .pane--requests:not(:only-child) {
-    max-block-size: none;
-  }
+:where(.beyAppShell:not([data-roomy])) .column > .pane--requests:not(:only-child) {
+  max-block-size: none;
 }
 
 @media (max-width: 45rem) {

@@ -109,7 +109,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 ## Patterns
 
-**Shell.** The nav is docked and starts as an icon rail, a drawer on a phone. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
+**Shell.** The nav is docked and starts open, below 1024px as an icon rail, on a phone it is a drawer. Whoever folds it finds it folded next time. How many columns a dashboard gets depends on the room beside the nav (`data-roomy`, set in `Shell.tsx`), never on the window. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
 
 **Where a new page belongs.** Something of one server goes to that server's links in the nav, such as Discord. Accounts and people go to Account, as a tab. How this browser looks goes to Settings. The bottom of the nav gets a new entry only for what is none of these: it stays Account, Settings and Sign out.
 

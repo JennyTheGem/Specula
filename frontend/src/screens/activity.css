@@ -126,10 +126,8 @@
 }
 
 /* Server names are short: the sentence gets the room. */
-@media (max-width: 75rem) {
-  .activityRow .beyListRow__main {
-    grid-template-columns: 4.5rem 9rem minmax(0, 1fr) 8rem;
-  }
+:where(.beyAppShell:not([data-roomy])) .activityRow .beyListRow__main {
+  grid-template-columns: 4.5rem 9rem minmax(0, 1fr) 8rem;
 }
 
 @media (max-width: 45rem) {

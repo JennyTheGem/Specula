@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 
@@ -22,6 +22,10 @@ import { DevNavItem } from "../dev/DevParts";
 import { reconnect, signOut, useCan, useServer, useStore } from "../store";
 
 const NAV_SERVERS = 5;
+/** From this window width in px on the nav starts open. */
+const NAV_OPEN = 1024;
+/** The page is this wide in px: the dashboard fits beside itself without scrolling. */
+const ROOMY = 1144;
 
 export default function Shell() {
   const { t } = useTranslation();
@@ -51,6 +55,18 @@ export default function Shell() {
   const folds = servers.length > NAV_SERVERS;
   const head = servers.slice(0, NAV_SERVERS);
   const listed = !folds || unfolded ? servers : server && !head.includes(server) ? [...head.slice(0, -1), server] : head;
+
+  // The nav takes its share, so the window's width does not say how much is left.
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const main = frame.current?.querySelector("main");
+    if (!main) return;
+    const measure = () => frame.current?.toggleAttribute("data-roomy", main.offsetWidth >= ROOMY);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(main);
+    return () => watch.disconnect();
+  }, []);
 
   const openId = useRef(id);
   useEffect(() => {
@@ -88,7 +104,7 @@ export default function Shell() {
       onOpenChange={(open) => setNavOpenAt(open ? key : null)}
       label={t("nav.label")}
       storageKey="specula-nav"
-      defaultCollapsed
+      defaultCollapsed={window.innerWidth < NAV_OPEN}
       labels={{
         collapse: t("shell.collapse"),
         expand: t("shell.expand"),
@@ -174,6 +190,7 @@ export default function Shell() {
 
   return (
     <AppShell
+      ref={frame}
       sidebar={sidebar}
       labels={{ skip: t("shell.skip"), menu: t("shell.menu") }}
       header={
