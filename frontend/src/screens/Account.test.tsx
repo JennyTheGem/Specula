@@ -331,12 +331,13 @@ test("a second Enter does not send the password change twice", async () => {
   fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
   fireEvent.submit(dialog.querySelector("form")!);
   fireEvent.submit(dialog.querySelector("form")!);
-  expect(change.spy).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(change.spy).toHaveBeenCalled());
   expect(form.getByRole("button", { name: "Change password" }).getAttribute("aria-busy")).toBe("true");
   expect(form.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
   await change.fail();
   await screen.findByText("Your password was not changed. Try again.", { selector: ".beyToast__message" });
   expect(form.getByRole("button", { name: "Change password" }).getAttribute("aria-busy")).not.toBe("true");
+  expect(change.spy).toHaveBeenCalledOnce();
 });
 
 const nameField = () => screen.getByRole("textbox", { name: "Minecraft name" });

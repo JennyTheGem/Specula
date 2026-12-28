@@ -38,8 +38,12 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
     const found = { current: current ? undefined : t("login.passwordMissing"), next: isPassword(next, name ?? "") ? undefined : t("setup.passwordError") };
     if (found.current || found.next) return show(found);
     const from = accountId();
+    const same = () => accountId() === from && accountNow()?.ownPassword === account?.ownPassword;
     onBusy(true);
     try {
+      // Someone else can be signed in by now, in another window: it would change their password.
+      await readAgain();
+      if (!same()) return;
       const left = await api.changePassword(current, next);
       if (left === null) {
         await meanwhile();
@@ -58,9 +62,10 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
     } catch (error) {
       await meanwhile();
       if (error instanceof SamePasswordError) show({ next: t("account.same") });
-      else if (accountId() === from && accountNow()?.ownPassword === account?.ownPassword) toast.error(t("account.changeFailed"));
+      else if (same()) toast.error(t("account.changeFailed"));
+    } finally {
+      onBusy(false);
     }
-    onBusy(false);
   };
 
   return (

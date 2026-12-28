@@ -187,6 +187,20 @@ test("someone else who signed in in another tab does not find what was typed", a
   expect([current().value, next().value]).toEqual(["", ""]);
 });
 
+test("a change sent after someone else signed in in another window never reaches their account", async () => {
+  open("/settings");
+  await page();
+  const change = vi.spyOn(api, "changePassword");
+  // Without a word: this page has no live data that would tell it.
+  save({ name: "nils" });
+  send("old password", "long enough");
+  await screen.findByText("Signed in as nils");
+  expect(change).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ name: "nils", ownPassword: false });
+  expect([current().value, next().value, button().getAttribute("aria-busy")]).toEqual(["", "", null]);
+  expect(getToasts()).toEqual([]);
+});
+
 test("a wrong password in the dialog, while another tab signed someone else in, shows them nothing of the last person", async () => {
   save({ ownPassword: true });
   open("/account");
