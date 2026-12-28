@@ -267,9 +267,12 @@ test("a changed account says which part, saved settings say which tabs", async (
   const { api, settle, since } = setup();
   const change = (servers: Record<string, "moderator" | "helper">, admin = false, password?: string) => () => settle(api.changeAccount("a2", { admin, servers, password }));
   const parts = async (work: () => Promise<unknown>) => (await since(work))[0];
-  expect(await parts(change({ survival: "helper", creative: "moderator" }))).toMatchObject({ account: "mira", parts: ["role"] });
-  expect(await parts(change({ survival: "helper" }, false, "long enough"))).toMatchObject({ parts: ["servers", "password"] });
-  expect(await parts(change({}, true))).toMatchObject({ parts: ["role"] });
+  expect(await parts(change({ survival: "helper", creative: "moderator" }))).toMatchObject({ account: "mira", parts: ["role"], role: { moderator: 1, helper: 1 } });
+  expect(await parts(change({ survival: "helper" }, false, "long enough"))).toMatchObject({ parts: ["servers", "password"], role: { moderator: 0, helper: 1 } });
+  expect(await parts(change({}, true))).toMatchObject({ parts: ["role"], role: "admin" });
+  // A password alone names none.
+  expect(await parts(change({}, true, "long enough"))).not.toHaveProperty("role");
+  expect(await parts(() => settle(api.addAccount({ name: "nils", password: "long enough", admin: false, servers: { creative: "moderator", gone: "helper" } })))).toMatchObject({ kind: "accountAdded", account: "nils", role: { moderator: 1, helper: 0 } });
   expect(await parts(() => settle(api.saveSettings("survival", { rules: { weather: false }, map: { public: true }, general: {} })))).toMatchObject({ kind: "settingsSaved", tabs: ["minecraft", "pages"], server: { name: "Survival" } });
   expect(await parts(() => settle(api.saveSettings("survival", { discord: { status: false } })))).toMatchObject({ kind: "settingsSaved", tabs: ["discord"] });
 });

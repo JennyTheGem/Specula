@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { isUserName, roleOn } from "../../shared/access.ts";
-import { changedParts } from "../../shared/activity.ts";
+import { accountAdded, accountChanged, changedParts } from "../../shared/activity.ts";
 import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
 import { bodyOf, tryOnce, TYPED, withPassword } from "./auth/signIn.ts";
@@ -87,8 +87,9 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const me = allowed();
       const id = randomUUID();
       db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, 0, ?)").run(id, name, hash, Number(admin), clock());
-      for (const [server, role] of realRoles(servers)) setRole.run(id, server, role);
-      log.add(me, { kind: "accountAdded", account: name });
+      const roles = realRoles(servers);
+      for (const [server, role] of roles) setRole.run(id, server, role);
+      log.add(me, accountAdded(name, { admin, servers: Object.fromEntries(roles) }));
     });
     return reply.code(204).send();
   });
@@ -134,7 +135,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
         forget(id);
       }
       end({ account: id });
-      log.add(me, { kind: "accountChanged", account: name, parts: changed });
+      log.add(me, accountChanged(name, changed, after));
     });
     return reply.code(204).send();
   });

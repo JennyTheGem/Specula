@@ -140,9 +140,12 @@ test("a new account can sign in and has the roles on servers that are there", as
   expect(await add(page, { servers: { creative: "helper", old: "moderator", invented: "helper", constructor: "helper" } })).toEqual([204, ""]);
   expect(await one(page, "nils")).toEqual({ id: expect.stringMatching(/^[\da-f-]{36}$/), name: "nils", admin: false, ownPassword: false, servers: { creative: "helper" } });
   expect(parts.db.prepare("SELECT server FROM roles WHERE account NOT IN (?, ?)").pluck().all(ids.mira, ids.jonas)).toEqual(["creative"]);
-  expect(lines).toEqual([[expect.objectContaining({ id: ids.adam, name: "adam" }), { kind: "accountAdded", account: "nils" }]]);
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.adam, name: "adam" }), { kind: "accountAdded", account: "nils", role: { moderator: 0, helper: 1 } }]]);
   expect((await open().signIn("nils", NEXT)).json().account).toMatchObject({ name: "nils", servers: { creative: "helper" } });
-  expect(await add(page, { name: "Second.admin", admin: true })).toEqual([204, ""]);
+  expect(await add(page, { name: "Second.admin", admin: true, servers: { survival: "helper" } })).toEqual([204, ""]);
+  expect(lines.at(-1)![1]).toEqual({ kind: "accountAdded", account: "Second.admin", role: "admin" });
+  expect(await add(page, { name: "nobody" })).toEqual([204, ""]);
+  expect(lines.at(-1)![1]).toEqual({ kind: "accountAdded", account: "nobody", role: { moderator: 0, helper: 0 } });
   expect(await one(page, "Second.admin")).toMatchObject({ admin: true });
 });
 
@@ -260,7 +263,7 @@ test("a change does only what was sent, ends the sessions and says what it was a
   const all = await filled();
   const { as, ids, lines, parts } = all;
   const page = await as("adam");
-  const is = async (values: object, expected: object, changed: string[]) => {
+  const is = async (values: object, expected: object, changed: string[], role: unknown) => {
     const [device, stranger] = [await as("mira"), await as("jonas")];
     const heard: string[][] = [];
     const stop = parts.sessions.onEnd((gone) => heard.push(gone));
@@ -268,15 +271,15 @@ test("a change does only what was sent, ends the sessions and says what it was a
     stop();
     expect([values, await one(page, "mira")]).toEqual([values, { id: ids.mira, name: "mira", ownPassword: true, ...expected }]);
     expect([heard.flat().length, await status(device), await status(stranger), await status(page)]).toEqual([1, "signedOut", "signedIn", "signedIn"]);
-    expect(lines).toEqual([[expect.objectContaining({ id: ids.adam }), { kind: "accountChanged", account: "mira", parts: changed }]]);
+    expect(lines).toEqual([[expect.objectContaining({ id: ids.adam }), { kind: "accountChanged", account: "mira", parts: changed, role }]]);
   };
-  await is({ servers: { survival: "helper", creative: "moderator", old: "helper", invented: "helper" } }, { admin: false, servers: { survival: "helper", creative: "moderator" } }, ["role", "servers"]);
+  await is({ servers: { survival: "helper", creative: "moderator", old: "helper", invented: "helper" } }, { admin: false, servers: { survival: "helper", creative: "moderator" } }, ["role", "servers"], { moderator: 1, helper: 1 });
   expect(stored(all, ids.mira).roles).toHaveLength(2);
-  await is({ admin: true }, { admin: true, servers: { survival: "helper", creative: "moderator" } }, ["role"]);
-  await is({ admin: false, servers: { survival: null } }, { admin: false, servers: { creative: "moderator" } }, ["role"]);
-  await is({ admin: false, servers: { survival: "helper", creative: null, old: null } }, { admin: false, servers: { survival: "helper" } }, ["servers"]);
-  await is({ servers: { survival: "moderator" } }, { admin: false, servers: { survival: "moderator" } }, ["role"]);
-  await is({ servers: { survival: null, creative: null } }, { admin: false, servers: {} }, ["servers"]);
+  await is({ admin: true }, { admin: true, servers: { survival: "helper", creative: "moderator" } }, ["role"], "admin");
+  await is({ admin: false, servers: { survival: null } }, { admin: false, servers: { creative: "moderator" } }, ["role"], { moderator: 1, helper: 0 });
+  await is({ admin: false, servers: { survival: "helper", creative: null, old: null } }, { admin: false, servers: { survival: "helper" } }, ["servers"], { moderator: 0, helper: 1 });
+  await is({ servers: { survival: "moderator" } }, { admin: false, servers: { survival: "moderator" } }, ["role"], { moderator: 1, helper: 0 });
+  await is({ servers: { survival: null, creative: null } }, { admin: false, servers: {} }, ["servers"], { moderator: 0, helper: 0 });
 });
 
 test("an old form brings back nothing that someone took meanwhile, and only rows that change are written", async () => {
@@ -406,7 +409,7 @@ test("a role taken from someone who was just made an admin does not come back wi
   lines.length = 0;
   expect(await patch(page, ids.mira, { servers: { survival: null } })).toEqual([204, ""]);
   expect(await patch(page, ids.mira, { servers: { creative: "helper" }, password: NEXT })).toEqual([204, ""]);
-  expect(lines.map(([, deed]) => deed)).toEqual([["servers"], ["servers", "password"]].map((parts) => ({ kind: "accountChanged", account: "mira", parts })));
+  expect(lines.map(([, deed]) => deed)).toEqual([["servers"], ["servers", "password"]].map((parts) => ({ kind: "accountChanged", account: "mira", parts, role: "admin" })));
   // It changes an admin.
   time.now += 11 * MINUTE;
   expect(await patch(page, ids.mira, { servers: { creative: null } })).toEqual([403, { error: "confirm" }]);

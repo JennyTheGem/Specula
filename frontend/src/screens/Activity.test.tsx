@@ -286,6 +286,40 @@ test("a wrong password in a session and what the last one does have their own wo
   expect(texts().join()).toContain("jonasPasswort in offener Sitzung 3-mal falsch eingegeben");
 });
 
+test("a new and a changed account say what they may do now, a password alone and an old entry do not", async () => {
+  const none = { password: "long enough", admin: false, servers: {} };
+  await api.confirmPassword("long enough");
+  await api.addAccount({ ...none, name: "nils", servers: { survival: "moderator", creative: "helper", modded: "helper" } });
+  await api.addAccount({ ...none, name: "nobody" });
+  await api.addAccount({ ...none, name: "second", admin: true });
+  await api.changeAccount("a2", { ...none, servers: { survival: "moderator" } });
+  await api.changeAccount("a2", { ...none, servers: { survival: "moderator" } });
+  const real = api.activity;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => {
+    const page = await real(...args);
+    const old = { at: Date.now(), by: { id: "a4", name: "admin" }, server: null, account: "lotte" };
+    return { ...page, entries: [{ ...old, id: "999", kind: "accountChanged", parts: ["role"] }, { ...old, id: "998", kind: "accountAdded" }, ...page.entries] };
+  });
+  const { texts } = await open("?kind=accounts");
+  const said = () => texts().slice(0, 7).map((text) => text.slice(text.indexOf("admin") + 5));
+  expect(said()).toEqual([
+    "Changed the account lotte: role",
+    "Added the account lotte",
+    "Changed the account mira: password",
+    "Changed the account mira: servers and password, now moderator on 1 server",
+    "Added the account second: admin",
+    "Added the account nobody: without access",
+    "Added the account nils: moderator on 1 server and helper on 2 servers",
+  ]);
+  await act(() => i18n.changeLanguage("de"));
+  expect(said().slice(3)).toEqual([
+    "Konto mira geändert: Server und Passwort, jetzt Moderator auf 1 Server",
+    "Konto second hinzugefügt: Admin",
+    "Konto nobody hinzugefügt: ohne Zugriff",
+    "Konto nils hinzugefügt: Moderator auf 1 Server und Helfer auf 2 Servern",
+  ]);
+});
+
 test("a command on the machine has its own words", async () => {
   const { texts } = await open("?kind=accounts");
   expect(texts().join()).toContain("By command lineChanged the account jonas: password");

@@ -1221,6 +1221,15 @@
       "servers": "Server",
       "password": "Passwort"
     },
+    "partsNow": "{{parts}}, jetzt {{role}}",
+    "role": {
+      "admin": "Admin",
+      "moderator_one": "Moderator auf {{count}} Server",
+      "moderator_other": "Moderator auf {{count}} Servern",
+      "helper_one": "Helfer auf {{count}} Server",
+      "helper_other": "Helfer auf {{count}} Servern",
+      "none": "ohne Zugriff"
+    },
     "kickedPlayers_one": "{{count}} Person gekickt",
     "kickedPlayers_other": "{{count}} Leute gekickt",
     "did": {

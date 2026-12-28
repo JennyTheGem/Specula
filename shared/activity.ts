@@ -23,14 +23,26 @@ export function changedParts(before: Access, after: Access, password: boolean): 
   return ACCOUNT_PARTS.filter((part) => ({ role, servers, password })[part]);
 }
 
+/** What an account may do now: admin, or on how many servers it is what. No names of servers: there can be many, and they change. */
+export type RoleNow = "admin" | { moderator: number; helper: number };
+const roleNow = ({ admin, servers }: Access): RoleNow => {
+  const on = (role: string) => Object.values(servers).filter((one) => one === role).length;
+  return admin ? "admin" : { moderator: on("moderator"), helper: on("helper") };
+};
+export const accountAdded = (account: string, access: Access): Deed => ({ kind: "accountAdded", account, role: roleNow(access) });
+/** A password alone says nothing about the role. */
+export const accountChanged = (account: string, parts: AccountPart[], now: Access): Deed => ({ kind: "accountChanged", account, parts, ...(parts.some((part) => part !== "password") && { role: roleNow(now) }) });
+
 /** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
   | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
-  | { kind: "accountAdded" | "accountRemoved" | "handedOver"; account: string }
-  | { kind: "accountChanged"; account: string; parts: AccountPart[] }
+  | { kind: "accountRemoved" | "handedOver"; account: string }
+  /** An older entry has no role. */
+  | { kind: "accountAdded"; account: string; role?: RoleNow }
+  | { kind: "accountChanged"; account: string; parts: AccountPart[]; role?: RoleNow }
   | { kind: "countdownPlanned"; action: PlannedAction; seconds: number }
   | { kind: "countdownCancelled"; action: PlannedAction }
   | { kind: "crashRestart"; on: boolean }

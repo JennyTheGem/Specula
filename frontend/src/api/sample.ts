@@ -8,7 +8,7 @@ import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
-import { changedParts, type By, type Deed } from "./activity";
+import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { isBotToken, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
@@ -940,9 +940,10 @@ export function createSample(changed = () => {}) {
       realAccount(name, password);
       if (named(name)) throw new Error(`${name} exists already`);
       if (admin) needPassword();
-      accounts = [...accounts, { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles), ownPassword: false }];
+      const added = { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles), ownPassword: false };
+      accounts = [...accounts, added];
       send({ type: "accounts" });
-      activity.add(by, { kind: "accountAdded", account: name });
+      activity.add(by, accountAdded(name, added));
     },
     async changeAccount(id, { password, admin, servers: roles }) {
       await wait(400);
@@ -957,7 +958,7 @@ export function createSample(changed = () => {}) {
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       send({ type: "accounts" });
       if (other.minecraftName && !admin) namesChanged();
-      activity.add(own, { kind: "accountChanged", account: other.name, parts });
+      activity.add(own, accountChanged(other.name, parts, changed));
     },
     async removeAccount(id) {
       await wait(400);
