@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { isUserName } from "../../shared/access.ts";
 import { changedParts } from "../../shared/activity.ts";
 import type { Access, Account, OpenSession } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
-import { bodyOf, TYPED, withPassword } from "./auth/signIn.ts";
+import { bodyOf, tryOnce, TYPED, withPassword } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 
@@ -56,6 +56,8 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   const addRole = db.prepare("INSERT INTO roles (account, server, role) VALUES (?, ?, ?)");
   /** Without the roles on servers that are not there. */
   const realRoles = (roles: Access["servers"]) => Object.entries(roles).filter(([server]) => isServer.get(server));
+  /** One at a time for the admin who asks. */
+  const hashFor = (request: FastifyRequest, password: string) => tryOnce(parts, { account: request.me!.account.id }, () => passwords.hash(password, "known"));
   /** Nobody changes their own account or the owner's here. */
   const someoneElse = (me: Account, id: string) => {
     const other = accountOf(db, id);
@@ -77,7 +79,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       return account;
     };
     sessions.change(allowed);
-    const hash = await passwords.hash(password, "known");
+    const hash = await hashFor(request, password);
     // All of it again: the hash was slow.
     sessions.change(() => {
       const me = allowed();
@@ -104,7 +106,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       return { me, before, after, changed };
     };
     if (password !== undefined) sessions.change(allowed);
-    const hash = password === undefined ? null : await passwords.hash(password, "known");
+    const hash = password === undefined ? null : await hashFor(request, password);
     sessions.change(({ end, forget }) => {
       const todo = allowed();
       if (!todo) return;

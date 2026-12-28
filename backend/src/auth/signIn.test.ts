@@ -4,13 +4,14 @@ import { buildApp } from "../app.ts";
 import { newToken } from "../http/cookies.ts";
 import { browser, filledApp, openLimits, PASSWORD } from "../testAccounts.ts";
 import { testParts } from "../testParts.ts";
+import { createLimits } from "./limits.ts";
 import { createPasswords, type Passwords } from "./passwords.ts";
 
 const NEXT = "another-fine-horse";
 const MINUTE = 60_000;
 
-/** The filled app, a clock to move, what the log got, and what happens while scrypt runs. */
-async function filled({ settings = { N: 16, r: 1, p: 1 }, fails = false } = {}) {
+/** The filled app, a clock to move, what the log got, and what happens while scrypt runs. limited: with the real limits. */
+async function filled({ settings = { N: 16, r: 1, p: 1 }, fails = false, limited = false } = {}) {
   const real = createPasswords(settings);
   const slow: { during: (work: "check" | "hash") => void | Promise<void>; ran: string[] } = { during: () => {}, ran: [] };
   const after = async <T>(work: "check" | "hash", result: Promise<T>) => {
@@ -33,7 +34,7 @@ async function filled({ settings = { N: 16, r: 1, p: 1 }, fails = false } = {}) 
     },
   };
   const time = { now: Date.UTC(2026, 11, 27) };
-  const all = await filledApp({ passwords, log, clock: () => time.now });
+  const all = await filledApp({ passwords, log, clock: () => time.now, ...(limited && { limits: createLimits(() => performance.now()) }) });
   slow.ran.length = 0;
   const one = (sql: string, ...values: unknown[]) => all.parts.db.prepare(sql).pluck().get(...values);
   return { ...all, slow, lines, time, one, hashOf: (name: string) => one("SELECT hash FROM accounts WHERE name = ?", name) as string };
@@ -52,7 +53,7 @@ test("a sign in opens a session, says who it is and sets both cookies", async ()
   expect([answer.headers["set-cookie"]].flat().map((line) => line?.replace(/=[\w-]{43};/, "=token;"))).toEqual(["specula=token; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict", "specula-known=token; Max-Age=7776000; Path=/; HttpOnly; SameSite=Strict"]);
   expect(await page.call("GET", "/api/session")).toEqual([200, expected]);
   expect(lines).toEqual([[{ id: ids.olivia, name: "olivia" }, { kind: "signIn" }]]);
-  expect(tries).toEqual([{ who: { address: "127.0.0.1", name: "OLIVIA", knownBrowser: null }, outcome: "finished" }]);
+  expect(tries).toEqual([{ who: { address: "127.0.0.1", name: "OLIVIA" }, outcome: "finished" }]);
 });
 
 test("a wrong password and an unknown name look the same, and the typed name is not in the log", async () => {
@@ -106,13 +107,13 @@ test("a cookie from before the sign in is worth nothing after it", async () => {
 });
 
 test("a known browser counts for itself, only for its own accounts", async () => {
-  const { open, tries } = await filled();
+  const { open, tries, ids } = await filled();
   const page = open();
   await page.signIn("mira");
   await page.signIn("mira");
   await page.signIn("olivia");
   await page.signIn("nobody");
-  expect(tries.map(({ who }) => "knownBrowser" in who && typeof who.knownBrowser)).toEqual(["object", "string", "object", "object"]);
+  expect(tries.map(({ who }) => ("knownBrowser" in who ? who.account : "address" in who && who.name))).toEqual(["mira", ids.mira, "olivia", "nobody"]);
 });
 
 test("a limit that waits answers how long, without any work", async () => {
@@ -139,6 +140,25 @@ test("a full queue is busy and no wrong try", async () => {
   expect(answers).toEqual([...Array(11).fill("[200,null]"), ...Array(19).fill('[503,{"error":"busy"}]')]);
   expect(["wrong", "none", "finished"].map((how) => tries.filter(({ outcome }) => outcome === how).length)).toEqual([11, 19, 2]);
   expect(lines).toHaveLength(12);
+});
+
+test("one account with many sessions checks one password at a time, so nobody else has to wait for it", async () => {
+  const { open, slow } = await filled({ settings: { N: 2 ** 12, r: 8, p: 1 }, limited: true });
+  const helper = Array.from({ length: 14 }, open);
+  const [owner, moderator] = [open(), open()];
+  for (const page of helper) await page.signIn("jonas");
+  await owner.signIn("olivia");
+  await moderator.signIn("mira");
+  slow.ran.length = 0;
+  // From open sessions, from a known browser and with a new password.
+  const [device, other] = helper.splice(0, 2);
+  const many = Promise.all([...helper.map((page) => confirm(page)), device.call("POST", "/api/session", { name: "jonas", password: PASSWORD }), change(other)]);
+  const [confirmed, again] = await Promise.all([confirm(owner), moderator.signIn("mira")]);
+  expect([confirmed, again.statusCode]).toEqual([[200, 10 * MINUTE], 200]);
+  expect(await many).toEqual([[200, 10 * MINUTE], ...Array(13).fill([429, { error: "wait", waitFor: 1000 }])]);
+  expect(slow.ran).toHaveLength(3);
+  // It is over with the answer, and waiting was no wrong try.
+  for (const page of helper) expect(await confirm(page)).toEqual([200, 10 * MINUTE]);
 });
 
 test("an error on the way opens nothing and is no wrong try", async () => {
@@ -193,16 +213,16 @@ test("signing out ends the session at once, and twice is fine", async () => {
 });
 
 test("the password confirms for ten minutes, a wrong one is null and changes nothing", async () => {
-  const { open, time, tries, parts } = await filled();
+  const { open, time, tries, parts, ids } = await filled();
   const page = open();
   await page.signIn("adam");
-  const id = parts.db.prepare("SELECT id FROM sessions").pluck().get();
+  const who = { session: parts.db.prepare("SELECT id FROM sessions").pluck().get(), account: ids.adam };
   time.now += 11 * MINUTE;
   const confirmedFor = async () => (await page.send("GET", "/api/session")).json().confirmedFor;
   expect(await confirmedFor()).toBe(0);
   expect([await confirm(page, "wrong"), await confirmedFor()]).toEqual([[200, null], 0]);
   expect([await confirm(page), await confirmedFor()]).toEqual([[200, 10 * MINUTE], 10 * MINUTE]);
-  expect(tries.slice(1)).toEqual([{ who: { session: id }, outcome: "wrong" }, { who: { session: id }, outcome: "finished" }]);
+  expect(tries.slice(1)).toEqual([{ who, outcome: "wrong" }, { who, outcome: "finished" }]);
 });
 
 test("the last wrong try ends the session", async () => {

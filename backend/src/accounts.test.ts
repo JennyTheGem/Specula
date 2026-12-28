@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { Account } from "../../shared/contract.ts";
 import type { ActivityLog } from "./activity.ts";
+import { createLimits, type Limits } from "./auth/limits.ts";
 import { createPasswords, type Passwords } from "./auth/passwords.ts";
 import { browser, filledApp, PASSWORD } from "./testAccounts.ts";
 
@@ -9,7 +10,7 @@ const MINUTE = 60_000;
 type Page = ReturnType<typeof browser>;
 
 /** The filled app with a clock to move, what the log got, and what happens once the gate let a call in and while scrypt runs. */
-async function filled() {
+async function filled(given: { limits?: Limits } = {}) {
   const time = { now: Date.UTC(2026, 11, 27) };
   const lines: Parameters<ActivityLog["add"]>[] = [];
   const late = { act: () => {}, hash: () => {}, check: () => {}, hashed: 0 };
@@ -34,7 +35,7 @@ async function filled() {
       return right;
     },
   };
-  const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) } });
+  const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) }, ...given });
   all.app.addHook("preHandler", async () => late.act());
   /** A page where someone is signed in. Their sign in is not in lines. */
   const as = async (name: string) => {
@@ -260,13 +261,40 @@ test("a new password from an admin is not the person's own, and the old one and 
   expect((await browser(app).signIn("mira", NEXT)).json().status).toBe("signedIn");
 });
 
-test("hashing for an admin does not wait behind strangers and is no try", async () => {
+test("hashing for an admin does not wait behind strangers and is no wrong try", async () => {
   const { as, ids, parts, tries } = await filled();
   const page = await as("adam");
   const hash = vi.spyOn(parts.passwords, "hash");
   tries.length = 0;
   expect([await add(page), await patch(page, ids.mira, { password: NEXT })]).toEqual([[204, ""], [204, ""]]);
-  expect([hash.mock.calls, tries]).toEqual([[[NEXT, "known"], [NEXT, "known"]], []]);
+  expect([hash.mock.calls, tries]).toEqual([[[NEXT, "known"], [NEXT, "known"]], Array(2).fill({ who: { account: ids.adam }, outcome: "none" })]);
+});
+
+test("an admin sets one password at a time, over all sessions, so nobody else has to wait for it", async () => {
+  const { as, ids, late } = await filled({ limits: createLimits(() => performance.now()) });
+  const pages = [await as("adam"), await as("adam")];
+  const owner = await as("olivia");
+  late.hashed = 0;
+  const many = Promise.all(Array.from({ length: 14 }, (_, i) => (i % 2 ? add(pages[0], { name: `nils${i}` }) : patch(pages[1], ids.mira, { password: NEXT }))));
+  const [added, confirmed] = [await add(owner, { name: "nora" }), await owner.call("POST", "/api/session/confirm", { password: PASSWORD })];
+  expect([added, confirmed]).toEqual([[204, ""], [200, 10 * MINUTE]]);
+  expect(await many).toEqual([[204, ""], ...Array(13).fill([429, { error: "wait", waitFor: 1000 }])]);
+  expect(late.hashed).toBe(2);
+  // What needs no hash goes on meanwhile, and the next one gets its turn.
+  const both = await Promise.all([add(pages[0], { name: "nils" }), patch(pages[1], ids.jonas, { servers: {} })]);
+  expect([...both, await add(pages[1], { name: "nico" })]).toEqual(Array(3).fill([204, ""]));
+});
+
+test("setting passwords holds up neither the own password question nor the own sign in, or a copy of a session keeps the owner out", async () => {
+  const { as, ids } = await filled({ limits: createLimits(() => performance.now()) });
+  const [stolen, desk, phone] = [await as("olivia"), await as("olivia"), await as("olivia")];
+  const confirm = () => desk.call("POST", "/api/session/confirm", { password: PASSWORD });
+  const signIn = async () => [(await phone.signIn("olivia")).statusCode];
+  // The second one shows that the first still runs.
+  for (const [check, answer] of [[confirm, [200, 10 * MINUTE]], [signIn, [200]]] as const) {
+    const set = () => patch(stolen, ids.jonas, { password: NEXT });
+    expect(await Promise.all([set(), set(), check()])).toEqual([[204, ""], [429, { error: "wait", waitFor: 1000 }], answer]);
+  }
 });
 
 test("a change of nothing does nothing and ends nothing", async () => {
@@ -435,7 +463,7 @@ test("the owner makes an admin the owner and stays an admin, both go on without 
     { id: ids.olivia, name: "olivia", admin: true, ownPassword: false, servers: {} },
   ]);
   expect(lines).toEqual([[expect.objectContaining({ id: ids.olivia }), { kind: "handedOver", account: "adam" }]]);
-  expect(tries).toEqual([{ who: { session: expect.any(String) }, outcome: "finished" }]);
+  expect(tries).toEqual([{ who: { session: expect.any(String), account: ids.olivia }, outcome: "finished" }]);
   // The last owner is an admin like any other now.
   expect(await handOver(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
   expect(await remove(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);

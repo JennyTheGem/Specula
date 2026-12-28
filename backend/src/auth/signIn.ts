@@ -18,7 +18,7 @@ const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELE
 const answerFor = (parts: Parts, { session, account }: Me): SignedIn => ({ status: "signedIn", account, confirmedFor: parts.sessions.confirmedFor(session) });
 
 /** Counts one try and tells the limits in any case how it ended. work calls ended with it. The last wrong one ends the session. */
-async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {
+export async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {
   const attempt = limits.begin(who);
   if (!attempt.done) throw new Refusal("wait", attempt.waitFor);
   let outcome: Outcome = "none";
@@ -39,11 +39,11 @@ async function tryOnce<T>({ limits, sessions }: Parts, who: Who, work: (ended: (
 /** Runs change once the own password was typed right, and the session counts as confirmed. Everything is read again after the slow hash. before: what is slow too and only happens with the right password. Returns the new confirmedFor, or null when the password is wrong. */
 export async function withPassword(parts: Parts, request: FastifyRequest, password: string, change: (changing: Changing, me: Me) => void, before?: () => Promise<void>): Promise<number | null> {
   const { passwords, sessions } = parts;
-  const { session, hash } = sessions.change(() => {
+  const { session, account, hash } = sessions.change(() => {
     const me = askAgain(parts, request);
-    return { session: me.session, hash: hashOf(parts, me.account.id)! };
+    return { session: me.session.id, account: me.account.id, hash: hashOf(parts, me.account.id)! };
   });
-  return tryOnce(parts, { session: session.id }, async (ended) => {
+  return tryOnce(parts, { session, account }, async (ended) => {
     if (!(await passwords.check(password, hash, "known"))) {
       ended("wrong");
       return null;
@@ -81,7 +81,7 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     const knownBrowser = stored ? sessions.knownBrowser(knownToken, stored.id) : null;
     const place = knownBrowser ? "known" : "stranger";
 
-    return tryOnce(parts, { address: request.address, name, knownBrowser }, async (ended) => {
+    return tryOnce(parts, stored && knownBrowser ? { knownBrowser, account: stored.id } : { address: request.address, name }, async (ended) => {
       const right = await (stored ? passwords.check(password, stored.hash, place) : passwords.checkNothing(password, place));
       if (!stored || !right) {
         ended("wrong");
