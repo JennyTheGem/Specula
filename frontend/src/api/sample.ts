@@ -421,6 +421,7 @@ export function createSample(changed = () => {}) {
     accounts = accounts.map((a) => (a.id === id ? { ...a, ownPassword: own } : a));
     if (mine) typedAgain(saved().typedAt);
     tellAccount(id, { type: "password", own });
+    if (!own) closeStreams(id);
     send({ type: "accounts" });
   };
   /** The session of this browser is over, and its live data with it. */

@@ -254,6 +254,19 @@ test("with a password from someone else every call is refused, except session, t
   expect(await api.session()).toEqual({ status: "signedOut" });
 });
 
+test("a live stream that is open when someone else sets the password says so and ends", async () => {
+  const { api, hands } = setup();
+  as("lotte", { ownPassword: true });
+  const events: ServerEvent[] = [];
+  api.connect((event) => events.push(event));
+  expect(events.at(-1)).toEqual({ type: "ready" });
+  events.length = 0;
+  hands.swapPassword();
+  hands.start("modded");
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(events).toEqual([{ type: "password", own: false }]);
+});
+
 test("another tab with its own sample follows a change of the password", async () => {
   const { api, settle } = setup();
   const other = createSample().api;
