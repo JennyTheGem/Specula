@@ -9,10 +9,12 @@ const STATUS = {
   confirm: 403,
   mustChangePassword: 403,
   unknown: 404,
+  noSuchPlayer: 404,
   taken: 409,
   notOwnPassword: 409,
   wait: 429,
   busy: 503,
+  mojangDown: 503,
 } as const;
 export type RefusalCode = keyof typeof STATUS;
 
