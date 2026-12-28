@@ -1341,7 +1341,6 @@
       "body": "Decided 2026-12-27: everything has to work on both, installing, running, building and developing. Rules: paths only with node:path, file names with exact upper and lower case, no shell commands of one system in scripts, line endings LF or CRLF both read, Docker reached over the socket on Linux and Docker Desktop on Windows, world folders as Docker volumes and not host paths.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-27T17:01:25.367Z",
       "size": "M",
       "pointers": {
         "check": [
@@ -1840,6 +1839,7 @@
       "body": "Decided 2026-12-28: no one-time link. An admin makes the account with a first password, and whoever signs in with a password somebody else set is asked to choose their own before anything else. The same after an admin sets a new password for someone.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-28T21:53:30.191Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -2310,6 +2310,7 @@
       "body": "The page exists on sample data, the backend writes nothing yet, although every change by a person has to land in the log. Strangers could bury what counts under failed sign ins. Someone who guesses the password inside an open session leaves no trace at all.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-28T22:00:47.533Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -2382,6 +2383,23 @@
       },
       "created": "2026-12-28",
       "updated": "2026-12-28"
+    },
+    {
+      "id": "the-sidebar-is-open-by-default",
+      "section": 1,
+      "title": "The sidebar is open by default",
+      "body": "Decided 2026-12-28: on a wide screen the nav starts open with its words. Whoever folds it finds it folded again next time.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "pointers": {
+        "check": [
+          "Fresh browser at 1440: open. Fold it, reload: still folded. Phone: unchanged."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "note": "Starts open from 1024px, folding is remembered, the dashboard's columns go by the room beside it"
     },
     {
       "id": "server-properties-editor",
