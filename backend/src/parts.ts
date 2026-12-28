@@ -6,6 +6,7 @@ import { createSessions, type Sessions } from "./auth/sessions.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
+import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
 
 /** Now, in ms. */
@@ -25,6 +26,8 @@ export type Parts = {
   sessions: Sessions;
   secrets: SecretBox;
   log: ActivityLog;
+  /** Every call to another host goes through it. */
+  outside: Outside;
 };
 
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings or a whole part. Production gives only config and db. */
@@ -41,5 +44,6 @@ export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> &
     sessions: given.sessions ?? createSessions(db, clock),
     secrets: given.secrets ?? openSecretBox(db, config.secretKey),
     log: given.log ?? createActivityLog(db, clock),
+    outside: given.outside ?? createOutside(),
   };
 }
