@@ -1,3 +1,4 @@
+import { MustChangePasswordError } from "./confirm";
 import { createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -6,7 +7,22 @@ import type { Api } from "./types";
 const sample = import.meta.env.DEV ? createSampleDev() : null;
 
 // The one place that picks where data comes from.
-export const api: Api = sample?.api ?? createSampleApi();
+const source: Api = sample?.api ?? createSampleApi();
+
+let mustChange = async () => {};
+/** then: runs when any call failed with a MustChangePasswordError, before its caller hears of it. */
+export const onMustChangePassword = (then: () => Promise<void>) => void (mustChange = then);
+
+const watched = (key: keyof Api) =>
+  (...args: never[]) => {
+    const answer = (source[key] as (...args: never[]) => unknown)(...args);
+    if (!(answer instanceof Promise)) return answer;
+    return answer.catch(async (error: unknown) => {
+      if (error instanceof MustChangePasswordError) await mustChange().catch(() => {});
+      throw error;
+    });
+  };
+export const api = Object.fromEntries((Object.keys(source) as (keyof Api)[]).map((key) => [key, watched(key)])) as Api;
 /** For src/dev only. Null in a production build. */
 export const dev = sample?.dev ?? null;
 

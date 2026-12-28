@@ -30,6 +30,7 @@ afterEach(() => {
 });
 
 const open = (as: string, path: string) => {
+  useStore.setState({ session: null });
   localStorage.setItem("specula-sample-session", as);
   const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [`/servers/survival${path}`] });
   render(<RouterProvider router={router} useTransitions={false} />);

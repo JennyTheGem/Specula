@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { can, type Right } from "./access";
-import { api, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+import { api, MustChangePasswordError, onMustChangePassword, type LogLine, type Server, type ServerEvent, type Session } from "./api";
 import { lay, type Change } from "./waiting";
 
 /** late: it takes long enough to show it where nothing was pressed. */
@@ -65,7 +65,7 @@ export function useRunning() {
 const logOf = (logs: State["logs"], id: string) => (Object.hasOwn(logs, id) ? logs[id] : NONE);
 export const useLog = (id: string) => useStore((s) => logOf(s.logs, id));
 
-const accountOf = ({ session }: State) => (session?.status === "signedIn" ? session.account : null);
+const accountOf = ({ session }: Pick<State, "session">) => (session?.status === "signedIn" ? session.account : null);
 export const useAccount = () => useStore(accountOf);
 export const accountNow = () => accountOf(useStore.getState());
 export const accountId = () => accountNow()?.id;
@@ -159,15 +159,28 @@ function sessionEnded() {
   useStore.setState({ ended: true });
 }
 
-/** What the backend says when the pages open. One that was signed in a moment ago was ended meanwhile. */
-export const checkSession = (session: Session) => (session.status === "signedOut" && accountId() !== undefined ? sessionEnded() : setSession(session));
+/** One that was signed in a moment ago was ended meanwhile, or someone else signed in in another tab. */
+function checkSession(session: Session) {
+  const before = accountId();
+  if (before === undefined || accountOf({ session })?.id === before) setSession(session);
+  else if (session.status === "signedOut") sessionEnded();
+  else startSession(session);
+}
 
-/** For a page without live data: what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count. */
+/** Asks who is signed in: when the pages open, and for what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count. */
 export async function readAgain() {
   const { session } = useStore.getState();
   const now = await api.session();
   if (useStore.getState().session === session) checkSession(now);
 }
+onMustChangePassword(async () => {
+  await readAgain();
+  // That answer did not count when something else about the account came meanwhile.
+  if (accountNow()?.ownPassword) await readAgain();
+});
+
+/** The page for an own password is up instead of what was asked for: no message about that. */
+export const isHeldBack = (error: unknown) => error instanceof MustChangePasswordError && accountNow()?.ownPassword === false;
 
 export async function signOut() {
   await api.signOut();

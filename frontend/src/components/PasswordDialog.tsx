@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { api } from "../api";
-import { accountId, passwordConfirmed, useAccount } from "../store";
+import { accountId, isHeldBack, passwordConfirmed, useAccount } from "../store";
 import { useSure } from "../sure";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { alertCircle } from "./beyond/icons/plain";
@@ -50,7 +50,7 @@ function Form({ busy, onBusy, onDone }: Props) {
       }
     } catch (error) {
       const text = failed(error);
-      fail(text ?? t("login.failed"), text);
+      if (!isHeldBack(error)) fail(text ?? t("login.failed"), text);
     }
     onDone();
   };

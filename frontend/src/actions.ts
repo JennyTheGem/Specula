@@ -3,7 +3,7 @@ import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
-import { accountId, layOver, takeOff, useStore } from "./store";
+import { accountId, isHeldBack, layOver, takeOff, useStore } from "./store";
 import { askPassword, askSure, type Question } from "./sure";
 import type { Apply } from "./waiting";
 import { askWhen } from "./when";
@@ -26,7 +26,7 @@ export async function attempt(work: () => Promise<unknown>, messages: Messages =
     if (text && same()) toast.success(text, button(i18n.t("players.undo"), undo));
     return true;
   } catch (error) {
-    if (!same()) return false;
+    if (!same() || isHeldBack(error)) return false;
     if (error instanceof ConfirmError) return (await askPassword(question)) && attempt(work, messages);
     toast.error(failed, button(i18n.t("load.again"), again));
     return false;

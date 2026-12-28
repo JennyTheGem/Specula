@@ -2,12 +2,15 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { instant, run } from "../actions";
 import App from "../App";
 import { api, dev } from "../api";
 import { toast } from "../components/beyond/primitives/toast";
+import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import { showDev } from "../dev/open";
 import i18n from "../i18n";
-import { reconnect, useStore } from "../store";
+import { applyEvent, reconnect, useStore } from "../store";
+import { askPassword } from "../sure";
 
 const KEY = "specula-sample-session";
 const save = (more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name: "lotte", admin: true, ownPassword: false, typedAt: Date.now(), ...more }));
@@ -173,6 +176,99 @@ test("a password changed in another tab leads on with the next try, without a wo
   expect(screen.queryByText("This password is wrong")).toBeNull();
 });
 
+test("someone else who signed in in another tab does not find what was typed", async () => {
+  open("/settings");
+  await page();
+  fireEvent.change(current(), { target: { value: "old password" } });
+  fireEvent.change(next(), { target: { value: "long enough" } });
+  save({ name: "nils" });
+  await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  await screen.findByText("Signed in as nils");
+  expect([current().value, next().value]).toEqual(["", ""]);
+});
+
+test("a wrong password in the dialog, while another tab signed someone else in, shows them nothing of the last person", async () => {
+  save({ ownPassword: true });
+  open("/account");
+  fireEvent.click(await screen.findByRole("button", { name: "Change password" }));
+  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "wrong" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  localStorage.setItem(KEY, JSON.stringify({ name: "jonas", servers: { survival: "helper" }, ownPassword: true }));
+  const seen: number[] = [];
+  const stop = useStore.subscribe(({ session, servers }) => session?.status === "signedIn" && session.account.name === "jonas" && seen.push(servers.length));
+  fireEvent.click(form.getByRole("button", { name: "Change password" }));
+  await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
+  stop();
+  expect(seen[0]).toBe(0);
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText("This password is wrong")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Change password" }));
+  expect((await screen.findByLabelText<HTMLInputElement>("New password")).value).toBe("");
+});
+
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+test.each<[string, string, () => Promise<unknown>, () => unknown]>([
+  ["an action", "/servers/survival", () => screen.findByRole("button", { name: "Restart" }), () => void run("survival/power", "start", () => api.start("survival"))],
+  ["a small change", "/servers/survival", () => screen.findByRole("button", { name: "Restart" }), () => void instant("survival", { key: "x", apply: () => ({}), send: () => api.setRestartAfterCrash("survival", false), failed: "It failed" })],
+  ["a form", "/accounts", () => screen.findByRole("button", { name: "Edit mira" }), () => {
+    press("Add account");
+    fireEvent.change(screen.getByLabelText("User name"), { target: { value: "nils" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add account" }));
+  }],
+  ["the password question", "/settings", () => screen.findByRole("heading", { level: 1 }), async () => {
+    act(() => void askPassword({ title: "Sure?", failed: "It failed" }));
+    fireEvent.change(await screen.findByLabelText("Your password"), { target: { value: "long enough" } });
+    press("Confirm");
+  }],
+  ["a page that loads", "/settings", () => screen.findByRole("heading", { level: 1 }), () => fireEvent.click(screen.getByRole("link", { name: "Account" }))],
+])("%s that is refused for the password leads to the page, without a word that it failed", async (_, address, ready, act_) => {
+  save({ ownPassword: true });
+  open(address);
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  await ready();
+  // Changed without an event, as when the live data is gone.
+  save();
+  const asked = vi.spyOn(api, "session");
+  await act_();
+  await page();
+  expect(asked).toHaveBeenCalled();
+  expect(document.activeElement).toBe(current());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(getToasts().map(({ message }) => message)).toEqual([]);
+});
+
+test("news about the account while a refused call asks for the session do not hold the page up", async () => {
+  save({ ownPassword: true });
+  open("/settings");
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  save();
+  const real = api.session;
+  vi.spyOn(api, "session").mockImplementationOnce(async () => {
+    applyEvent({ type: "owner", id: "a1" });
+    return real();
+  });
+  await act(() => run("survival/power", "start", () => api.start("survival"), { failed: "It failed" }));
+  await page();
+  expect(getToasts()).toEqual([]);
+});
+
+test("a refused call whose session cannot be asked says that it failed, and the next one leads to the page", async () => {
+  save({ ownPassword: true });
+  open("/settings");
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  save();
+  vi.spyOn(api, "session").mockRejectedValueOnce(new Error("no"));
+  await act(() => run("survival/power", "start", () => api.start("survival"), { failed: "It failed" }));
+  await screen.findByText("It failed", { selector: ".beyToast__message" });
+  await act(() => run("survival/power", "start", () => api.start("survival"), { failed: "It failed" }));
+  await page();
+});
+
 test("coming back to the tab leads on too, or to the sign in when the session is over", async () => {
   const back = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
   open("/settings");
@@ -213,6 +309,23 @@ test("an answer from before the change does not bring the page back", async () =
   await act(async () => late());
   stop();
   expect(seen).not.toContain(false);
+});
+
+test("an answer from before the sign in does not end it", async () => {
+  localStorage.setItem(KEY, "");
+  const { router } = open("/login");
+  await screen.findByLabelText("User name");
+  await act(() => router.navigate("/status/survival"));
+  let late = () => {};
+  vi.spyOn(api, "session").mockImplementationOnce(() => new Promise((resolve) => (late = () => resolve({ status: "signedOut" }))));
+  await act(() => router.navigate("/login"));
+  fireEvent.change(await screen.findByLabelText("User name"), { target: { value: "mira" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("link", { name: "Survival" });
+  await act(async () => late());
+  expect(router.state.location.pathname).toBe("/servers");
+  expect(useStore.getState().session?.status).toBe("signedIn");
 });
 
 test("an open app that connects again after an admin set the password gives way to the page", async () => {

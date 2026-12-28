@@ -1077,7 +1077,7 @@
   "ownPassword": {
     "title": "Choose your own password",
     "why": "Someone else set your current password and knows it. Choose one that only you know.",
-    "currentHint": "The one you just signed in with",
+    "currentHint": "The one you signed in with",
     "signedInAs": "Signed in as {{name}}"
   },
   "account": {

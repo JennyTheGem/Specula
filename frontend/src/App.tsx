@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation, useMatch } from "react-router";
 
 import { barColor, pageTokens } from "./accent";
-import { api } from "./api";
 import AccountArea from "./components/AccountArea";
 import Backdrop from "./components/Backdrop";
 import { DialogHost } from "./components/beyond/primitives/dialog";
@@ -31,7 +30,7 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
-import { checkSession, connect, reconnect, useAccount, useCan, useStore } from "./store";
+import { connect, readAgain, reconnect, useAccount, useCan, useStore } from "./store";
 import { showTheme } from "./theme";
 import { useLive } from "./useLive";
 
@@ -40,8 +39,6 @@ const Stage = import.meta.env.DEV ? DevStage : Fragment;
 
 /** How long it waits before it connects again by itself. */
 const AGAIN = 15_000;
-
-const readSession = () => api.session().then(checkSession);
 
 const NEW_PASSWORD = "/new-password";
 
@@ -64,7 +61,7 @@ function Pages() {
   const live = account?.ownPassword ? account.id : undefined;
   const manage = useCan()("manage");
   const connects = useStore((s) => s.connects);
-  const { failed, again, trying } = useLive(readSession, undefined, null);
+  const { failed, again, trying } = useLive(readAgain, undefined, null);
 
   const down = useStore((s) => s.lost && !s.connecting);
 
@@ -88,7 +85,7 @@ function Pages() {
   if (!live) {
     return (
       <Routes>
-        <Route path={NEW_PASSWORD} element={<OwnPassword />} />
+        <Route path={NEW_PASSWORD} element={<OwnPassword key={account?.id} />} />
         <Route path="*" element={<ToNewPassword />} />
       </Routes>
     );
@@ -96,7 +93,8 @@ function Pages() {
   return (
     <Routes>
       <Route path={NEW_PASSWORD} element={<Onward />} />
-      <Route element={<Shell />}>
+      {/* Nothing that was typed or open goes to the next person. */}
+      <Route element={<Shell key={live} />}>
         <Route path="/servers" element={<Servers />} />
         <Route path="/servers/:id" element={<Overview />} />
         <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
