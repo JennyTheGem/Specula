@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
@@ -12,7 +12,7 @@ const DAY = 24 * 60 * MINUTE;
 const mira = { id: "m", name: "mira" };
 const adam = { id: "a", name: "adam" };
 
-type Row = { id: number; at: number; kind: string; account: string | null; name: string; server: string | null; serverName: string | null; details: string };
+type Row = { id: number; at: number; kind: string; account: string | null; name: string; server: string | null; serverName: string | null; details: string; count: number | null };
 
 /** A log with a clock to move. */
 function filled(db = openDb(":memory:")) {
@@ -91,46 +91,70 @@ test("an entry of a change that was undone is not there", async () => {
   expect(count()).toBe(2);
 });
 
-test("failed sign ins leave one entry per account in ten minutes, and one for all unknown names", () => {
+test("failed sign ins are one entry per account in ten minutes with a count, and one for all unknown names", () => {
   const { time, log, rows } = filled();
   const start = time.now;
-  const failed = () => rows().filter(({ kind }) => kind === "signInFailed").map(({ at, name }) => [(at - start) / MINUTE, name]);
+  const failed = () => rows().filter(({ kind }) => kind === "signInFailed").map(({ at, name, count }) => [(at - start) / MINUTE, name, count]);
   // A name can be one of the words.
   const all = [mira, adam, "unknown", { id: "u", name: "unknown" }] as const;
-  for (let i = 0; i < 50; i++) for (const who of all) log.add(who, { kind: "signInFailed" });
+  for (let i = 0; i < 200; i++) for (const who of all) log.add(who, { kind: "signInFailed" });
   log.add(mira, { kind: "signIn" });
-  expect(failed()).toEqual([[0, "mira"], [0, "adam"], [0, "unknown"], [0, "unknown"]]);
+  expect(failed()).toEqual([[0, "mira", 200], [0, "adam", 200], [0, "unknown", 200], [0, "unknown", 200]]);
+  const before = rows();
   time.now += 10 * MINUTE - 1;
   log.add(mira, { kind: "signInFailed" });
-  expect(failed()).toHaveLength(4);
+  // Only the number is another one: an entry that moved would be missing on a page or there twice.
+  expect(rows().map((row) => ({ ...row, touched: 0 }))).toEqual(before.map((row, i) => ({ ...row, touched: 0, count: i === 0 ? 201 : row.count })));
   time.now += 1;
   for (const who of [mira, mira, "unknown"] as const) log.add(who, { kind: "signInFailed" });
-  expect(failed().slice(4)).toEqual([[10, "mira"], [10, "unknown"]]);
+  expect(failed().slice(4)).toEqual([[10, "mira", 2], [10, "unknown", 1]]);
   // A clock that was set back does not hide them until it has caught up.
   time.now = start - DAY;
   log.add(mira, { kind: "signInFailed" });
-  expect(failed()).toHaveLength(7);
+  expect(failed().slice(6)).toEqual([[-24 * 60, "mira", 1]]);
+  expect(rows().filter(({ kind, count }) => (kind === "signInFailed") !== (count !== null))).toEqual([]);
 });
 
-test("a failed sign in writes just as much for a known name, an unknown one and one that leaves no entry", () => {
+test("a wrong try writes just as much for a known name, an unknown one, the first and the next, however full the file is", () => {
   const folder = mkdtempSync(join(tmpdir(), "specula-activity-"));
-  const db = openDb(join(folder, "specula.db"));
+  const file = join(folder, "specula.db");
+  const db = openDb(file);
   onTestFinished(() => {
     db.close();
     rmSync(folder, { recursive: true, force: true });
   });
-  const { log, rows } = filled(db);
+  const { log } = filled(db);
+  const long = (by: { name: string }, letter: string) => ({ id: letter.repeat(36), name: by.name });
+  const [first, again] = [long(adam, "a"), long(mira, "m")];
+  /** The bytes that one try adds to a copy of the file. */
   const written = (by: Doer) => {
-    const size = () => statSync(join(folder, "specula.db-wal")).size;
-    const before = size();
-    log.add(by, { kind: "signInFailed" });
-    return size() - before;
+    const copy = join(folder, "copy.db");
+    copyFileSync(file, copy);
+    const other = openDb(copy);
+    const { add } = createActivityLog(other, () => Date.UTC(2026, 11, 27));
+    other.pragma("wal_checkpoint(TRUNCATE)");
+    add(by, { kind: "signInFailed" });
+    const { size } = statSync(`${copy}-wal`);
+    other.close();
+    return size;
   };
-  log.add(adam, { kind: "signIn" });
-  const first = written("unknown");
-  expect(first).toBeGreaterThan(4096);
-  expect([written("unknown"), written(mira), written(mira), written(adam), written("unknown")]).toEqual(Array(5).fill(first));
-  expect(rows()).toHaveLength(4);
+  for (let i = 0; i < 40; i++) log.add(first, { kind: "signOut" });
+  for (const by of [again, "unknown"] as const) log.add(by, { kind: "signInFailed" });
+  for (let between = 0; between < 40; between += 4) {
+    db.pragma("wal_checkpoint(TRUNCATE)");
+    const sizes = [first, again, "unknown" as const].map(written);
+    expect(sizes[0]).toBeGreaterThan(4096);
+    expect([between, ...sizes]).toEqual([between, sizes[0], sizes[0], sizes[0]]);
+    for (let i = 0; i < 4; i++) log.add(first, { kind: "signOut" });
+  }
+});
+
+test("an entry from before there was a count shows without one, and goes on counting", async () => {
+  const { parts, write, read, time } = await reading();
+  parts.db.prepare("INSERT INTO activity (at, kind, account, name, server, serverName, details) VALUES (?, 'signInFailed', 'm', 'mira', NULL, NULL, '{}')").run(time.now);
+  expect((await read()).entries).toEqual([{ id: expect.any(String), at: time.now, by: { name: "mira" }, server: null, kind: "signInFailed" }]);
+  write([mira, { kind: "signInFailed" }]);
+  expect((await read()).entries).toMatchObject([{ at: time.now - MINUTE, count: 2 }]);
 });
 
 test("entries go after 90 days, with the next entry or the next start", () => {
@@ -182,7 +206,7 @@ test("an admin reads what happened, newest first, with the names of then", async
     entries: [
       { id: id(0), at: time.now, by: { name: "adam" }, server: null, kind: "accountChanged", account: "mira", parts: ["role"] },
       { id: id(1), at: time.now - MINUTE, by: { name: "Zoe" }, server: { id: "survival", name: "Other" }, kind: "started" },
-      { id: id(2), at: time.now - 2 * MINUTE, by: "unknown", server: null, kind: "signInFailed" },
+      { id: id(2), at: time.now - 2 * MINUTE, by: "unknown", server: null, kind: "signInFailed", count: 1 },
       { id: id(3), at: time.now - 3 * MINUTE, by: { name: "mira" }, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox" },
     ],
     more: false,

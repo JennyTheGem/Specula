@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { ACTIVITY_GROUPS, ACTIVITY_PAGE, GROUP_OF, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
+import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, GROUP_OF, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
 import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 
@@ -7,12 +7,13 @@ import type { Clock, Parts } from "./parts.ts";
 export type Doer = { id: string; name: string } | Extract<By, string>;
 
 export type ActivityLog = {
-  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Of failed sign ins only one stays per account in 10 minutes, and one for all unknown names. */
+  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Failed sign ins of ten minutes are one entry per account that counts them, and one for all unknown names. */
   add(by: Doer, deed: Deed, server?: string): void;
 };
 
 const KEPT = KEEP_DAYS * 86_400_000;
-const FAILED_AGAIN = 10 * 60_000;
+/** They are counted. The entry stays where the first try was: a page asks by id for what is older, so one that moved would be missing or there twice. Whoever goes on gets the next entry on top. */
+const COUNTED = new Set<ActivityKind>(["signInFailed"]);
 
 /** What a kind keeps beside itself. Nothing else gets into the log. */
 const FIELDS = new Map<ActivityKind, string[]>([
@@ -37,18 +38,28 @@ const TYPED = new Set<ActivityKind>(["command", "commandSaved", "commandChanged"
 export function createActivityLog(db: Db, clock: Clock): ActivityLog {
   const forget = db.prepare("DELETE FROM activity WHERE at < ?");
   const serverName = db.prepare<[string], string>("SELECT name FROM servers WHERE id = ?").pluck();
-  const insert = db.prepare("INSERT INTO activity (at, kind, account, name, server, serverName, details) VALUES (?, ?, ?, ?, ?, ?, ?)");
-  const takeBack = db.prepare("DELETE FROM activity WHERE id = @id AND EXISTS (SELECT 1 FROM activity WHERE at > @since AND at <= @now AND kind = 'signInFailed' AND account IS @account AND id <> @id)");
+  const insert = db.prepare("INSERT INTO activity (at, kind, account, name, server, serverName, details, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const SAME_TIME = "at > @since AND at <= @now AND kind = @kind";
+  const earlier = db.prepare<[object], number | null>(`SELECT max(id) FROM activity WHERE ${SAME_TIME} AND account IS @account AND id <> @id`).pluck();
+  const countUp = db.prepare(`UPDATE activity SET touched = 1 - touched, count = iif(id = @entry, coalesce(count, 1) + 1, count) WHERE ${SAME_TIME}`);
+  const takeBack = db.prepare("DELETE FROM activity WHERE id = ?");
 
   const add = db.transaction((by: Doer, deed: Deed, server?: string) => {
     if (TYPED.has(deed.kind)) throw new Error(`${deed.kind} has no rule yet for what may be in the log`);
     const now = clock();
+    const counted = COUNTED.has(deed.kind);
     const { id: account, name } = typeof by === "string" ? { id: null, name: by } : by;
     const details = Object.fromEntries((FIELDS.get(deed.kind) ?? []).map((field) => [field, (deed as Record<string, unknown>)[field]]));
     forget.run(now - KEPT);
-    const id = insert.run(now, deed.kind, account, name, server ?? null, server === undefined ? null : (serverName.get(server) ?? server), JSON.stringify(details)).lastInsertRowid;
-    // Written first in any case: a sign in that answers sooner, without a write, would tell whether the name exists.
-    if (deed.kind === "signInFailed") takeBack.run({ id, account, now, since: now - FAILED_AGAIN });
+    const write = (length = 0) => insert.run(now, deed.kind, account, name, server ?? null, server === undefined ? null : (serverName.get(server) ?? server), JSON.stringify(details).padEnd(length), counted ? 1 : null).lastInsertRowid;
+    if (!counted) return void write();
+    // The time of a sign in would tell whether the name exists, so every try writes the same pages of the file: a new entry of the same size that goes again, and each one that counts now, also those of others.
+    const id = write(100 - name.length - (account?.length ?? 0));
+    const when = { id, account, kind: deed.kind, now, since: now - COUNT_FOR };
+    const entry = earlier.get(when)!;
+    countUp.run({ ...when, entry });
+    takeBack.run(id);
+    if (entry === null) write();
   });
 
   forget.run(clock() - KEPT);
@@ -70,11 +81,11 @@ const ASKED = {
   },
 };
 type Asked = { server?: string; person?: string; groups?: string; before?: string };
-type Row = { id: number; at: number; kind: ActivityKind; account: string | null; name: string; server: string | null; serverName: string | null; details: string };
+type Row = { id: number; at: number; kind: ActivityKind; account: string | null; name: string; server: string | null; serverName: string | null; details: string; count: number | null };
 
 /** Nobody knows yet which players have a page, so playerThere is left out. */
-const shown = ({ id, at, kind, account, name, server, serverName, details }: Row) =>
-  ({ ...JSON.parse(details), kind, id: String(id), at, by: account === null ? name : { name }, server: server === null ? null : { id: server, name: serverName } }) as Activity;
+const shown = ({ id, at, kind, account, name, server, serverName, details, count }: Row) =>
+  ({ ...JSON.parse(details), ...(count !== null && { count }), kind, id: String(id), at, by: account === null ? name : { name }, server: server === null ? null : { id: server, name: serverName } }) as Activity;
 
 function pageOf(db: Db, since: number, { server, person, groups, before }: Asked): ActivityPage {
   const kinds = groups !== undefined && Object.entries(GROUP_OF).flatMap(([kind, group]) => (groups.split(",").includes(group) ? [`'${kind}'`] : []));

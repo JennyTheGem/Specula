@@ -83,12 +83,13 @@ export function signIn(app: FastifyInstance, parts: Parts) {
 
     return tryOnce(parts, stored && knownBrowser ? { knownBrowser, account: stored.id } : { address: request.address, name }, async (ended) => {
       const right = await (stored ? passwords.check(password, stored.hash, place) : passwords.checkNothing(password, place));
-      if (!stored || !right) {
+      const failed = () => {
         ended("wrong");
         // Never the typed name: people type their password there by mistake.
         log.add(stored ? { id: stored.id, name: stored.name } : "unknown", { kind: "signInFailed" });
         return null;
-      }
+      };
+      if (!stored || !right) return failed();
       ended("right");
       // A full queue is no reason to refuse the sign in, the next one tries again.
       const newHash = passwords.needsRehash(stored.hash) ? await passwords.hash(password, place).catch(() => null) : null;
@@ -102,8 +103,8 @@ export function signIn(app: FastifyInstance, parts: Parts) {
         log.add({ id: stored.id, name: stored.name }, { kind: "signIn" });
         return { token, known, answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, stored.id)! }) };
       });
-      ended(opened ? "finished" : "wrong");
-      if (!opened) return null;
+      if (!opened) return failed();
+      ended("finished");
       cookies.set(reply, "session", opened.token);
       cookies.set(reply, "known", opened.known);
       return opened.answer;

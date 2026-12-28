@@ -290,7 +290,7 @@ test("a password that may not be the new one changes nothing", async () => {
 });
 
 test("what happens while scrypt runs counts: a new password, a session that ended, an account that is gone", async () => {
-  const { open, parts, slow, ids, one, hashOf } = await filled();
+  const { open, parts, slow, ids, one, hashOf, lines } = await filled();
   const first = hashOf("mira");
   const other = await parts.passwords.hash(NEXT, "known");
   const db = parts.db;
@@ -309,6 +309,9 @@ test("what happens while scrypt runs counts: a new password, a session that ende
     return [answer, one("SELECT max(confirmedAt) FROM sessions") ?? 0, hashOf("mira") === first || hashOf("mira") === other];
   };
   expect(await during(newPassword, async () => (await open().signIn("mira")).json())).toEqual([null, 0, true]);
+  // Answered as wrong, so the log has it too.
+  const failed = [{ id: ids.mira, name: "mira" }, { kind: "signInFailed" }];
+  expect(lines.at(-1)).toEqual(failed);
   expect(await during(newPassword, (page) => confirm(page))).toEqual([[200, null], 0, true]);
   expect(await during(newPassword, (page) => change(page, "a-third-fine-horse"))).toEqual([[200, null], 0, true]);
   expect(await during(ended, (page) => confirm(page))).toEqual([[401, { error: "signedOut" }], 0, true]);
@@ -318,6 +321,7 @@ test("what happens while scrypt runs counts: a new password, a session that ende
   await page.signIn("mira");
   slow.during = () => void db.prepare("DELETE FROM accounts WHERE id = ?").run(ids.mira);
   expect((await open().signIn("mira")).json()).toBeNull();
+  expect(lines.at(-1)).toEqual(failed);
   expect(one("SELECT count(*) FROM sessions WHERE account = ?", ids.mira)).toBe(0);
 });
 

@@ -95,6 +95,11 @@ const migrations = [
   CREATE UNIQUE INDEX accountsByMinecraftName ON accounts (minecraftName);
   CREATE UNIQUE INDEX accountsByMinecraftUuid ON accounts (minecraftUuid);
   `,
+  // How many wrong passwords an entry stands for, null for every other kind and for older entries. touched means nothing, see add in activity.ts.
+  `
+  ALTER TABLE activity ADD COLUMN count INTEGER;
+  ALTER TABLE activity ADD COLUMN touched INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

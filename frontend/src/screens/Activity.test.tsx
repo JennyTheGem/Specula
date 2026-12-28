@@ -198,6 +198,27 @@ test("going back from a player keeps the older entries, another account starts o
   expect(rows()).toHaveLength(0);
 });
 
+test("failed sign ins say how often, one reads as it always did, and the number goes up in its place", async () => {
+  const { rows, texts } = await open("?kind=accounts");
+  const failed = () => texts().filter((text) => /Could not sign in|fehlgeschlagen/.test(text)).map((text) => text.replace(/^.*?(?=admin|Un|mira)/, ""));
+  expect(failed()).toEqual(["adminCould not sign in", "Unknown nameCould not sign in 9 times", "Unknown nameCould not sign in 23 times"]);
+  const real = api.activity;
+  // As an old entry of the backend, without a count.
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => {
+    const page = await real(...args);
+    return { ...page, entries: page.entries.map((entry) => (entry.kind === "signInFailed" && entry.count === 9 ? { ...entry, count: undefined } : entry)) };
+  });
+  for (let i = 0; i < 2; i++) await act(() => api.signIn("mira", "wrong"));
+  await vi.waitFor(() => expect(failed()[0]).toBe("miraCould not sign in 2 times"));
+  expect(failed()[2]).toBe("Unknown nameCould not sign in");
+  const [row] = rows();
+  await act(() => api.signIn("mira", "wrong"));
+  await vi.waitFor(() => expect(failed()[0]).toBe("miraCould not sign in 3 times"));
+  expect(rows()[0]).toBe(row);
+  await act(() => i18n.changeLanguage("de"));
+  expect(failed().slice(0, 2)).toEqual(["miraAnmeldung 3-mal fehlgeschlagen", "adminAnmeldung fehlgeschlagen"]);
+});
+
 test("a command on the machine has its own words", async () => {
   const { texts } = await open("?kind=accounts");
   expect(texts().join()).toContain("By command lineChanged the account jonas: password");

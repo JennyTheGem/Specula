@@ -7,6 +7,8 @@ export type PlannedAction = (typeof ACTIONS)[number];
 export type SettingsTab = "general" | "minecraft" | "backups" | "schedule" | "countdown" | "pages" | "discord";
 
 export const KEEP_DAYS = 90;
+/** Wrong passwords of one account go into one entry this long, then into the next. */
+export const COUNT_FOR = 10 * 60_000;
 export const ACTIVITY_PAGE = 50;
 
 export const ACCOUNT_PARTS = ["role", "servers", "password"] as const;
@@ -23,7 +25,9 @@ export function changedParts(before: Access, after: Access, password: boolean): 
 
 /** What happened and what its sentence needs, never a password, token, code or link. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "signInFailed" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
+  | { kind: "signInFailed"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountAdded" | "accountRemoved" | "handedOver"; account: string }
   | { kind: "accountChanged"; account: string; parts: AccountPart[] }

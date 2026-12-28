@@ -35,6 +35,8 @@ function useWords() {
   const when = (at: number) => new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
   return (entry: Entry): { text: string; more?: ReactNode } => {
     switch (entry.kind) {
+      case "signInFailed":
+        return { text: t("activity.did.signInFailed", { count: entry.count ?? 1 }) };
       case "sessionEnded": {
         const { browser, system } = entry;
         return { text: t("activity.did.sessionEnded"), more: browser && system ? t("account.on", { browser, system }) : (browser ?? system ?? t("account.unknown")) };

@@ -218,6 +218,24 @@ test("a failed sign in names the account only when there is one", async () => {
   expect((await since(tried)).map((e) => e.by)).toEqual([{ name: "mira" }, "unknown"]);
 });
 
+test("wrong sign ins of ten minutes are one entry with a count that stays in its place", async () => {
+  const { api, hands, settle, all } = setup();
+  const fail = async (name: string, times: number) => {
+    for (let i = 0; i < times; i++) await settle(api.signIn(name, "wrong"), 500);
+  };
+  await fail("mira", 3);
+  hands.act("jonas", { kind: "signIn" });
+  await fail("nobody", 2);
+  await fail("somebody", 2);
+  await fail("MIRA", 2);
+  const newest = async (count: number) => (await all()).slice(0, count).map((e) => [e.kind, typeof e.by === "string" ? e.by : e.by.name, "count" in e && e.count]);
+  const now = [["signInFailed", "unknown", 4], ["signIn", "jonas", false], ["signInFailed", "mira", 5]];
+  expect(await newest(3)).toEqual(now);
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  await fail("mira", 1);
+  expect(await newest(4)).toEqual([["signInFailed", "mira", 1], ...now]);
+});
+
 test("a changed account says which part, saved settings say which tabs", async () => {
   const { api, settle, since } = setup();
   const change = (servers: Record<string, "moderator" | "helper">, admin = false, password?: string) => () => settle(api.changeAccount("a2", { admin, servers, password }));
