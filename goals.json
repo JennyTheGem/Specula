@@ -1839,8 +1839,7 @@
       "title": "A new person changes the password an admin gave them when they first sign in",
       "body": "Decided 2026-12-28: no one-time link. An admin makes the account with a first password, and whoever signs in with a password somebody else set is asked to choose their own before anything else. The same after an admin sets a new password for someone.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-28T21:53:30.191Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
@@ -1854,8 +1853,8 @@
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-28",
-      "updated": "2026-12-28",
-      "note": "Backend on main (0.16.61): 403 mustChangePassword on every route that is not public, before rights and servers, and again inside each change. Left: the page, and the live stream once it exists has to read the mark again every 5 seconds."
+      "updated": "2026-12-29",
+      "note": "/new-password stands in place of the app until the person has a password of their own, on sample data; the backend answers 403 mustChangePassword since 0.16.61"
     },
     {
       "id": "a-full-disk-takes-nobody-down",
