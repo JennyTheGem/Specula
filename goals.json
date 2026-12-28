@@ -2405,6 +2405,85 @@
       "note": "Starts open from 1024px, folding is remembered, the dashboard's columns go by the room beside it"
     },
     {
+      "id": "invite-links",
+      "section": 1,
+      "title": "Invite links made by the team, beside Discord or without it",
+      "body": "Today only someone in Discord can ask to join, so a server without a Discord server has no sign-up at all. An admin or moderator makes a link and sends it anywhere. Every way to join has its own switch per server and any mix can be on at once.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "how": [
+          "A link has an end, a number of uses and a choice: it sends a request, or it puts the player on the whitelist directly. One use is the default.",
+          "Only who has the right for players makes, sees and ends links. Helpers answer the requests that come from them.",
+          "A request says where it came from: a Discord name, or the link. Nobody has proven who they are without Discord, and the row says so.",
+          "Without Discord nobody can write to the player: their page stays a private link that shows waiting, accepted with the address of the server, or declined.",
+          "Tokens are random (at least 128 bits) and stored only as a hash, so a link shows once, when it is made. Never in the activity log.",
+          "A use counts only when a request or a whitelist entry was really made. Two sends for the last use at the same moment make one.",
+          "A ban always wins, also for a direct link. The name is looked up at Mojang with the limits of the whitelist flow.",
+          "Without a bot token Discord is a line that can be set up, no entry in the nav."
+        ],
+        "check": [
+          "Discord and a link both on: a request from each is in the same list, and each says where it came from.",
+          "A direct link with one use: the first player is on the whitelist, the second is told that it is used up.",
+          "A banned name with a direct link: refused, not on the whitelist, and the use is still there.",
+          "A helper gets no links from the backend and cannot make one.",
+          "Ended, expired, used up, switched off and unknown links tell a stranger nothing about the server."
+        ]
+      },
+      "related": [
+        "specula:whitelist-flow",
+        "specula:per-server-feature-toggles-e-g-disable"
+      ],
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "note": "Found while planning on 2026-12-28, frontend on sample data first. Discord is assumed in: JoinRequest.discord, Server.discordNames and Invite.discord (api/types.ts); readInvite, requestJoin and answerRequest in api/sample.ts, where the newest request per Discord name replaces the older one, so requests from links must not replace each other; saveSettings, which deletes all links of a server when its Discord server changes, so only the Discord ones may go; the search and the @name in PlayerPanes.tsx; copy Discord name in playerActions.tsx; Asked in screens/Player.tsx; the texts join.hint, join.sentHint, join.again and joinPage.unused; the 5 minute countdown in JoinForm.tsx; takesRequests, which the status page and the whitelist page settings ask; the Discord entry in Shell.tsx. The rules under Whitelist flow and Discord bot in CLAUDE.md and the patterns in docs/design-system.md change with it."
+    },
+    {
+      "id": "open-sign-up-page",
+      "section": 1,
+      "title": "Open sign-up page: one fixed address where anyone can ask to join",
+      "body": "For servers that want strangers. Off by default and linked from the status page. It needs the most protection against spam, so it comes after the invite links and uses their form, list and answer page.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "invite-links",
+          "public-pages-have-a-limit-for-strangers"
+        ],
+        "how": [
+          "It only ever sends a request, never a whitelist entry."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
+      "id": "squaremap-as-a-second-map",
+      "section": 1,
+      "title": "squaremap as a second map, picked per server",
+      "body": "BlueMap is 3D and heavier, squaremap is flat and made to be light. Each server picks one or none, so the map setting is a choice from the start and not a switch.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "live-minimap-via-bluemap-replaces-dynmap",
+          "the-map-runs-shut-off-from-specula"
+        ],
+        "how": [
+          "Its source says it writes tiles and players.json as files when its own web server is off (settings.internal-webserver.enabled). Read on 2026-12-28, not run yet.",
+          "It runs on Paper, Fabric and NeoForge, not on Forge. MIT."
+        ],
+        "check": [
+          "A real Fabric and a real Paper server with its web server off: the map draws and follows a walking player, and nothing answers on its port."
+        ]
+      },
+      "created": "2026-12-28",
+      "updated": "2026-12-28"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
