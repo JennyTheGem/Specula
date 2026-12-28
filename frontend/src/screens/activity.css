@@ -11,6 +11,21 @@
   inline-size: 12rem;
 }
 
+.activityFilters__picked {
+  display: flex;
+  gap: var(--gap-xs);
+}
+
+.activityFilters__picked > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activityFilters__hint {
+  flex: none;
+  color: var(--color-fg-secondary);
+}
+
 /* The page keeps the rows in place itself, the browser would do it twice. */
 .activityList {
   overflow-anchor: none;
@@ -139,6 +154,11 @@
     flex: 1 1 8rem;
     inline-size: auto;
     min-inline-size: 0;
+  }
+
+  /* A row of its own, for the name and the word beside it. */
+  .activityFilters > .beySelect:has(.activityFilters__picked) {
+    flex-basis: 100%;
   }
 
   .activityDay > h2 {

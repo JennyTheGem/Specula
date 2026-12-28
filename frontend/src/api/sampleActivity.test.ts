@@ -163,7 +163,7 @@ test.each([
 
 test("each action is there once, with who did it, also when two press at once", async () => {
   const { api, hands, settle, since } = setup();
-  const by = { name: "admin" };
+  const by = { id: "a4", name: "admin" };
   const kinds = async (work: () => Promise<unknown>) => (await since(work)).map((e) => [e.kind, e.by]);
   expect(await kinds(() => settle(Promise.all([api.start("creative"), api.start("creative")]), 5000))).toEqual([["started", by]]);
   expect(await kinds(() => settle(api.start("creative")))).toEqual([]);
@@ -217,7 +217,7 @@ test("a failed sign in names the account only when there is one", async () => {
     await settle(api.signIn("hunter2 hunter2", "wrong"));
   };
   as("admin");
-  expect((await since(tried)).map((e) => e.by)).toEqual([{ name: "mira" }, "unknown"]);
+  expect((await since(tried)).map((e) => e.by)).toEqual([{ id: "a2", name: "mira" }, "unknown"]);
 });
 
 test("wrong sign ins of ten minutes are one entry with a count that stays in its place", async () => {
@@ -298,7 +298,8 @@ test("every filter narrows the whole log, also together, and pages meet without 
   expect(new Set(everything.map((e) => e.id)).size).toBe(everything.length);
   const first = await api.activity({});
   expect([first.entries.length, first.more]).toEqual([50, true]);
-  expect(first.people).toEqual(["admin", "jonas", "mira", "tobi"]);
+  expect(first.people.map(({ id, name, removed }) => [id, name, removed])).toEqual([["a4", "admin", false], ["a3", "jonas", false], ["a2", "mira", false], ["a0", "tobi", true]]);
+  expect(first.people[0].last).toBe(everything.find((e) => typeof e.by === "object" && e.by.name === "admin")!.at);
   expect(first.servers.map((s) => s.id)).toContain("winter-event");
 
   const some = async (filter: ActivityFilter, is: (entry: Activity) => boolean) => {
@@ -308,13 +309,13 @@ test("every filter narrows the whole log, also together, and pages meet without 
   };
   const mira = (e: Activity) => typeof e.by === "object" && e.by.name === "mira";
   await some({ server: "creative" }, (e) => e.server?.id === "creative");
-  await some({ person: "mira" }, mira);
+  await some({ person: "a2" }, mira);
   await some({ groups: ["backups"] }, (e) => e.kind.startsWith("backup"));
   await some({ groups: ["backups", "settings"] }, (e) => e.kind.startsWith("backup") || ["settingsSaved", "crashRestart", "discordTokenSet"].includes(e.kind));
-  await some({ server: "survival", person: "mira", groups: ["players"] }, (e) => mira(e) && e.server?.id === "survival");
+  await some({ server: "survival", person: "a2", groups: ["players"] }, (e) => mira(e) && e.server?.id === "survival");
   // The first page already reaches past the newest 50 of all.
   expect((await api.activity({ groups: ["players"] })).entries.at(-1)!.at).toBeLessThan(first.entries.at(-1)!.at);
-  expect(await all({ server: "constructor" })).toEqual([]);
+  for (const none of [{ server: "constructor" }, { person: "constructor" }, { person: "mira" }, { person: "unknown" }]) expect(await all(none)).toEqual([]);
 });
 
 test("a moderator and a helper get nothing, neither the log nor a live event", async () => {
@@ -343,8 +344,19 @@ test("entries keep their names when the server and the account are gone or renam
   await settle(api.removeAccount("a2"));
   const same = (await all()).find((e) => e.id === entry.id);
   expect(same).toEqual({ ...entry, playerThere: false });
-  expect((await all({ person: "mira", server: "creative" }))[0]).toEqual(same);
+  expect((await all({ person: "a2", server: "creative" }))[0]).toEqual(same);
   expect((await all()).slice(0, 2)).toMatchObject([{ kind: "accountRemoved", account: "mira" }, { kind: "serverRemoved", server: { name: "Other" } }]);
+});
+
+test("a removed account is marked, and who has its name now is someone else", async () => {
+  const { api, hands, settle, all } = setup();
+  await settle(api.removeAccount("a2"));
+  await settle(api.addAccount({ name: "mira", password: "long enough", admin: false, servers: {} }));
+  hands.act("mira", { kind: "signIn" });
+  const people = (await api.activity({})).people.filter(({ name }) => name === "mira");
+  expect(people.map(({ id, removed }) => [id, removed])).toEqual([["a6", false], ["a2", true]]);
+  expect(await all({ person: "a6" })).toMatchObject([{ kind: "signIn", by: { id: "a6", name: "mira" } }]);
+  expect((await all({ person: "a2" })).length).toBeGreaterThan(1);
 });
 
 test("an answer cannot change the log, and entries leave after 90 days", async () => {

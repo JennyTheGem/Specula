@@ -2,8 +2,8 @@ import { copyFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { GROUP_OF, type Activity, type ActivityKind, type ActivityPage, type Deed } from "../../shared/activity.ts";
-import { createActivityLog, type Doer } from "./activity.ts";
+import { GROUP_OF, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
+import { createActivityLog } from "./activity.ts";
 import { openDb } from "./db.ts";
 import { browser, filledApp } from "./testAccounts.ts";
 
@@ -134,7 +134,7 @@ test("a wrong try writes just as much for a known name, an unknown one, the firs
   const long = (by: { name: string }, letter: string) => ({ id: letter.repeat(36), name: by.name });
   const [first, again] = [long(adam, "a"), long(mira, "m")];
   /** The bytes that one try adds to a copy of the file. */
-  const written = (by: Doer) => {
+  const written = (by: By) => {
     const copy = join(folder, "copy.db");
     copyFileSync(file, copy);
     const other = openDb(copy);
@@ -159,7 +159,7 @@ test("a wrong try writes just as much for a known name, an unknown one, the firs
 test("an entry from before there was a count shows without one, and goes on counting", async () => {
   const { parts, write, read, time } = await reading();
   parts.db.prepare("INSERT INTO activity (at, kind, account, name, server, serverName, details) VALUES (?, 'signInFailed', 'm', 'mira', NULL, NULL, '{}')").run(time.now);
-  expect((await read()).entries).toEqual([{ id: expect.any(String), at: time.now, by: { name: "mira" }, server: null, kind: "signInFailed" }]);
+  expect((await read()).entries).toEqual([{ id: expect.any(String), at: time.now, by: mira, server: null, kind: "signInFailed" }]);
   write([mira, { kind: "signInFailed" }]);
   expect((await read()).entries).toMatchObject([{ at: time.now - MINUTE, count: 2 }]);
 });
@@ -183,11 +183,11 @@ test("entries go after 90 days, with the next entry or the next start", () => {
   expect(rows().map(({ id }) => id)).toEqual([5]);
 });
 
-type Entry = [by: Doer, deed: Deed, server?: string];
+type Entry = [by: By, deed: Deed, server?: string];
 /** The page of an admin whose own sign in is not in the log, a clock to move, and a way to write entries a minute apart. */
 async function reading() {
   const time = { now: Date.UTC(2026, 11, 27) };
-  const { parts, open } = await filledApp({ clock: () => time.now });
+  const { parts, open, ids, fill } = await filledApp({ clock: () => time.now });
   const page = open();
   await page.signIn("adam");
   parts.db.exec("DELETE FROM activity");
@@ -198,7 +198,7 @@ async function reading() {
     }
   };
   const read = async (query = "") => (await page.send("GET", `/api/activity${query}`)).json() as ActivityPage;
-  return { parts, page, time, write, read };
+  return { parts, page, time, write, read, ids, fill };
 }
 
 test("an admin reads what happened, newest first, with the names of then", async () => {
@@ -211,13 +211,17 @@ test("an admin reads what happened, newest first, with the names of then", async
   const id = (i: number) => page.entries[i].id;
   expect(page).toEqual({
     entries: [
-      { id: id(0), at: time.now, by: { name: "adam" }, server: null, kind: "accountChanged", account: "mira", parts: ["role"] },
-      { id: id(1), at: time.now - MINUTE, by: { name: "Zoe" }, server: { id: "survival", name: "Other" }, kind: "started" },
+      { id: id(0), at: time.now, by: adam, server: null, kind: "accountChanged", account: "mira", parts: ["role"] },
+      { id: id(1), at: time.now - MINUTE, by: { id: "z", name: "Zoe" }, server: { id: "survival", name: "Other" }, kind: "started" },
       { id: id(2), at: time.now - 2 * MINUTE, by: "unknown", server: null, kind: "signInFailed", count: 1 },
-      { id: id(3), at: time.now - 3 * MINUTE, by: { name: "mira" }, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox" },
+      { id: id(3), at: time.now - 3 * MINUTE, by: mira, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox" },
     ],
     more: false,
-    people: ["adam", "mira", "Zoe"],
+    people: [
+      { ...adam, removed: true, last: time.now },
+      { ...mira, removed: true, last: time.now - 3 * MINUTE },
+      { id: "z", name: "Zoe", removed: true, last: time.now - MINUTE },
+    ],
     servers: [{ id: "survival", name: "Other" }],
   });
 });
@@ -238,25 +242,26 @@ test("every filter narrows the whole log, also together, and pages meet without 
   };
   const everything = await all("");
   expect([everything.length, new Set(everything.map(({ id }) => id)).size]).toEqual([140, 140]);
-  const by = (name: string) => (e: Activity) => typeof e.by === "object" && e.by.name === name;
+  const by = (id: string) => (e: Activity) => typeof e.by === "object" && e.by.id === id;
   const narrowed: [string, (e: Activity) => boolean][] = [
     ["server=survival", (e) => e.server?.id === "survival"],
-    // Also the one who had that name before.
-    ["person=mira", by("mira")],
-    ["person=schedule", by("schedule")],
+    // Not the next one with that name.
+    ["person=m", by("m")],
+    ["person=m2", by("m2")],
+    ["person=s", by("s")],
     ["groups=backups", (e) => e.kind === "backupMade"],
     ["groups=backups,settings", (e) => ["backupMade", "settingsSaved"].includes(e.kind)],
-    ["groups=accounts&person=mira", (e) => by("mira")(e) && e.kind.startsWith("sign")],
-    ["groups=players&person=mira&server=survival", (e) => e.kind === "listed"],
+    ["groups=accounts&person=m", (e) => by("m")(e) && e.kind.startsWith("sign")],
+    ["groups=players&person=m&server=survival", (e) => e.kind === "listed"],
   ];
   for (const [query, is] of narrowed) {
     const found = await all(query);
     expect(found.length, query).toBeGreaterThan(0);
     expect(found, query).toEqual(everything.filter(is));
   }
-  for (const query of ["groups=", "server=constructor", "person=unknown", "person=MIRA", "person=%27%20OR%201%3D1%20--", "server=", "before=1"]) expect(await all(query), query).toEqual([]);
+  for (const query of ["groups=", "server=constructor", "person=unknown", "person=schedule", "person=mira", "person=M", "person=", "person=%27%20OR%201%3D1%20--", "server=", "before=1"]) expect(await all(query), query).toEqual([]);
   // The lists for the filters are of the whole log.
-  expect(await read("?groups=backups&before=1")).toMatchObject({ people: ["adam", "mira", "schedule"], servers: [{ id: "survival" }, { id: "creative" }] });
+  expect(await read("?groups=backups&before=1")).toMatchObject({ people: [adam, { id: "m2" }, mira, { id: "s", name: "schedule" }], servers: [{ id: "survival" }, { id: "creative" }] });
 });
 
 test("exactly 50 are one page", async () => {
@@ -275,7 +280,22 @@ test("what is older than 90 days is not shown, also when nothing was written sin
   await page.signIn("olivia");
   expect((await read()).entries.map(({ kind }) => kind)).toEqual(["signIn", "signIn"]);
   time.now += MINUTE;
-  expect(await read()).toMatchObject({ entries: [{ by: { name: "olivia" } }], people: ["olivia"], servers: [] });
+  expect(await read()).toMatchObject({ entries: [{ by: { name: "olivia" } }], people: [{ name: "olivia" }], servers: [] });
+});
+
+test("a removed account is marked, and who has its name now is someone else", async () => {
+  const { page, write, read, ids, fill, time } = await reading();
+  const was = { id: ids.mira, name: "mira" };
+  write([was, { kind: "started" }, "survival"]);
+  const last = time.now;
+  expect((await read()).people).toEqual([{ ...was, removed: false, last }]);
+  expect((await page.send("DELETE", `/api/accounts/${ids.mira}`)).statusCode).toBe(204);
+  const next = { id: await fill.account("mira"), name: "mira" };
+  write([next, { kind: "signIn" }]);
+  const { people } = await read();
+  expect(people.filter(({ name }) => name === "mira")).toEqual([{ ...next, removed: false, last: time.now }, { ...was, removed: true, last }]);
+  const kinds = async (id: string) => (await read(`?person=${id}`)).entries.map(({ kind, by }) => [kind, by]);
+  expect(await Promise.all([was.id, next.id, "mira"].map(kinds))).toEqual([[["started", was]], [["signIn", next]], []]);
 });
 
 test("a question of a wrong form is refused", async () => {

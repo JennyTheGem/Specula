@@ -307,6 +307,7 @@ export function createSample(changed = () => {}) {
   const hours = createHours(servers, TIME_ZONE);
   const activity = createActivity(servers, Date.now(), {
     knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true) !== null),
+    isThere: (id) => accounts.some((a) => a.id === id),
     changed: () => send({ type: "activity" }),
   });
 
@@ -1370,7 +1371,7 @@ export function createSample(changed = () => {}) {
     start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
     backUp: (id: string) => backUp(id),
     /** As if someone else did it. */
-    act: (name: string, deed: Deed, id?: string) => activity.add({ name }, deed, id === undefined ? undefined : get(id)),
+    act: (name: string, deed: Deed, id?: string) => activity.add(named(name) ?? { id: name, name }, deed, id === undefined ? undefined : get(id)),
     addServer,
     removeServers,
     plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message, () => run(id, action, "schedule")),

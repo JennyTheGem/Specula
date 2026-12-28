@@ -117,7 +117,7 @@ test("the newest day comes first, names lead on, and what is gone is only text",
 });
 
 test("a new entry comes in on top, a filter keeps out what does not match", async () => {
-  const { texts } = await open("?kind=players&server=survival&person=mira");
+  const { texts } = await open("?kind=players&server=survival&person=a2");
   const before = texts();
   expect(before.length).toBeGreaterThan(0);
   await act(() => api.setRestartAfterCrash("survival", false));
@@ -151,11 +151,61 @@ test("filters are in the address, back undoes the last one, and the empty page c
   await vi.waitFor(() => expect(router.state.location.search).toBe("?kind=players%2Csettings"));
   await act(() => router.navigate(-1));
   expect([chip("Settings"), chip("Players")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-  await act(() => router.navigate("/activity?person=jonas&kind=settings,constructor"));
+  await act(() => router.navigate("/activity?person=a3&kind=settings,constructor"));
   fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
   await vi.waitFor(() => expect(rows()).toHaveLength(50));
   expect(router.state.location.search).toBe("");
   expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Server" }));
+});
+
+const field = (name: string) => screen.getByRole("combobox", { name });
+const choices = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+test("people are picked by their id, and a removed one says so, so two with the same name differ", async () => {
+  await api.removeAccount("a2");
+  await api.addAccount({ name: "mira", password: "long enough", admin: false, servers: {} });
+  await api.setRestartAfterCrash("survival", false);
+  localStorage.setItem("specula-sample-session", "mira");
+  expect(await api.changePassword("wrong", "long enough 2")).toBeNull();
+  localStorage.setItem("specula-sample-session", "admin");
+  const { router, texts } = await open();
+  fireEvent.click(field("Person"));
+  expect(choices()).toEqual(["Everyone", "admin", "jonas", "mira", "miraRemoved", "tobiRemoved"]);
+  fireEvent.click(screen.getAllByRole("option", { name: "mira" })[1]);
+  await vi.waitFor(() => expect(router.state.location.search).toBe("?person=a2"));
+  expect(field("Person").textContent).toBe("mira Removed");
+  await vi.waitFor(() => expect(texts().length).toBeGreaterThan(5));
+  expect(texts().every((text) => text.includes("mira"))).toBe(true);
+  await act(() => router.navigate("/activity?person=a6"));
+  await vi.waitFor(() => expect(texts()).toHaveLength(1));
+  expect([field("Person").textContent, texts()[0]]).toEqual(["mira", expect.stringContaining("miraTyped a wrong password")]);
+});
+
+test("two removed ones with the same name say when they did something last", async () => {
+  const real = api.activity;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => {
+    const page = await real(...args);
+    const twin = (id: string, day: number) => ({ id, name: "tobi", removed: true, last: new Date(2026, 9, day, 14, 5).getTime() });
+    return { ...page, people: [...page.people.filter(({ name }) => name !== "tobi"), twin("x1", 20), twin("x2", 3)] };
+  });
+  await open();
+  fireEvent.click(field("Person"));
+  expect(choices().slice(-2)).toEqual([expect.stringMatching(/^tobiRemoved, last entry .*\b20\b.*:05/), expect.stringMatching(/^tobiRemoved, last entry .*\b3\b.*:05/)]);
+  fireEvent.click(screen.getAllByRole("option").at(-1)!);
+  await vi.waitFor(() => expect(field("Person").textContent).toBe("tobi Removed"));
+});
+
+test("an id that is not in the log is picked but finds nothing, and a name is no id", async () => {
+  const log = hold("activity");
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/activity?person=mira"] });
+  render(<RouterProvider router={router} />);
+  await vi.waitFor(() => expect(log.spy).toHaveBeenCalled());
+  // Whose id it is comes with the answer.
+  expect(field("Person").textContent).toBe("Person");
+  await log.pass();
+  await screen.findByRole("button", { name: "Clear filters" });
+  expect(field("Person").textContent).toBe("mira");
+  expect(document.querySelectorAll(".activityRow")).toHaveLength(0);
 });
 
 test("older entries follow, and the first of them gets the focus", async () => {
@@ -227,7 +277,7 @@ test("a wrong password in a session and what the last one does have their own wo
   const real = api.activity;
   vi.spyOn(api, "activity").mockImplementation(async (...args) => {
     const page = await real(...args);
-    return { ...page, entries: [{ kind: "triedTooOften", id: "999", at: Date.now(), by: { name: "admin" }, server: null }, ...page.entries] };
+    return { ...page, entries: [{ kind: "triedTooOften", id: "999", at: Date.now(), by: { id: "a4", name: "admin" }, server: null }, ...page.entries] };
   });
   await act(async () => dev!.addActivity());
   await vi.waitFor(() => expect(texts()[0]).toContain("adminWas signed out after too many wrong passwords"));

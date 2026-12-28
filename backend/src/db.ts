@@ -100,6 +100,8 @@ const migrations = [
   ALTER TABLE activity ADD COLUMN count INTEGER;
   ALTER TABLE activity ADD COLUMN touched INTEGER NOT NULL DEFAULT 0;
   `,
+  // People are found by their id now, without an index: the list of all people reads every row anyway, and with one a failed sign in would write more for a name that exists.
+  "DROP INDEX activityByPerson",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

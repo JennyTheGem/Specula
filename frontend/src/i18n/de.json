@@ -1197,6 +1197,7 @@
     "everyone": "Alle Personen",
     "allServers": "Alle Server",
     "removed": "Entfernt",
+    "removedLast": "Entfernt, letzter Eintrag {{when}}",
     "group": {
       "accounts": "Anmeldung und Konten",
       "server": "Server",

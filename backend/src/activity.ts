@@ -1,14 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
+import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, inOrder, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
 import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 
-/** Who did it. An account with its id, because its name stays as text when it is removed. */
-export type Doer = { id: string; name: string } | Extract<By, string>;
-
 export type ActivityLog = {
   /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Wrong passwords of ten minutes are one entry per account that counts them, apart for the sign in and for open sessions, and failed sign ins with unknown names are one for all. */
-  add(by: Doer, deed: Deed, server?: string): void;
+  add(by: By, deed: Deed, server?: string): void;
 };
 
 const KEPT = KEEP_DAYS * 86_400_000;
@@ -42,7 +39,7 @@ export function createActivityLog(db: Db, clock: Clock): ActivityLog {
   const countUp = db.prepare(`UPDATE activity SET touched = 1 - touched, count = iif(id = @entry, coalesce(count, 1) + 1, count) WHERE ${SAME_TIME}`);
   const takeBack = db.prepare("DELETE FROM activity WHERE id = ?");
 
-  const add = db.transaction((by: Doer, deed: Deed, server?: string) => {
+  const add = db.transaction((by: By, deed: Deed, server?: string) => {
     if (TYPED.has(deed.kind)) throw new Error(`${deed.kind} has no rule yet for what may be in the log`);
     const now = clock();
     const counted = COUNTED.has(deed.kind);
@@ -83,7 +80,7 @@ type Row = { id: number; at: number; kind: ActivityKind; account: string | null;
 
 /** Nobody knows yet which players have a page, so playerThere is left out. */
 const shown = ({ id, at, kind, account, name, server, serverName, details, count }: Row) =>
-  ({ ...JSON.parse(details), ...(count !== null && { count }), kind, id: String(id), at, by: account === null ? name : { name }, server: server === null ? null : { id: server, name: serverName } }) as Activity;
+  ({ ...JSON.parse(details), ...(count !== null && { count }), kind, id: String(id), at, by: account === null ? name : { id: account, name }, server: server === null ? null : { id: server, name: serverName } }) as Activity;
 
 function pageOf(db: Db, since: number, { server, person, groups, before }: Asked): ActivityPage {
   const kinds = groups !== undefined && Object.entries(GROUP_OF).flatMap(([kind, group]) => (groups.split(",").includes(group) ? [`'${kind}'`] : []));
@@ -92,15 +89,20 @@ function pageOf(db: Db, since: number, { server, person, groups, before }: Asked
     "+at >= @since",
     before !== undefined && "id < @before",
     server !== undefined && "server = @server",
-    person !== undefined && "name = @person AND account IS NOT NULL",
+    person !== undefined && "account = @person",
     kinds && `kind IN (${kinds.join()})`,
   ].filter(Boolean);
   const found = db.prepare<[object], Row>(`SELECT * FROM activity WHERE ${rules.join(" AND ")} ORDER BY id DESC LIMIT ${ACTIVITY_PAGE + 1}`).all({ since, before: Number(before), server, person });
   return {
     entries: found.slice(0, ACTIVITY_PAGE).map(shown),
     more: found.length > ACTIVITY_PAGE,
-    people: db.prepare<[number], string>("SELECT DISTINCT name FROM activity WHERE account IS NOT NULL AND at >= ?").pluck().all(since).sort((a, b) => a.localeCompare(b)),
-    // The newest name of each.
+    // The name is that of the newest entry, as for the servers.
+    people: inOrder(
+      db
+        .prepare<[number], { id: string; name: string; removed: number; last: number }>("SELECT account AS id, name, account NOT IN (SELECT id FROM accounts) AS removed, max(at) AS last FROM activity WHERE account IS NOT NULL AND at >= ? GROUP BY account")
+        .all(since)
+        .map((person) => ({ ...person, removed: person.removed === 1 })),
+    ),
     servers: db.prepare<[number], { id: string; name: string }>("SELECT server AS id, (SELECT serverName FROM activity WHERE server = one.server ORDER BY id DESC LIMIT 1) AS name FROM activity AS one WHERE server IS NOT NULL AND at >= ? GROUP BY server ORDER BY min(id)").all(since),
   };
 }

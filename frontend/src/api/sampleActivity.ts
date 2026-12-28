@@ -1,5 +1,5 @@
 import { plain } from "../countdown";
-import { ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, KEEP_DAYS, type Activity, type ActivityFilter, type ActivityPage, type By, type Deed } from "./activity";
+import { ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, inOrder, KEEP_DAYS, type Activity, type ActivityFilter, type ActivityPage, type ActivityPerson, type By, type Deed } from "./activity";
 import { nightOff } from "./sampleHours";
 import { TOKEN_AGE } from "./sampleDiscord";
 import type { Server } from "./types";
@@ -33,11 +33,12 @@ export function commandText(typed: string) {
   return text.length > MAX_COMMAND ? `${plain(text, MAX_COMMAND)}…` : text;
 }
 
-const admin = { name: "admin" };
-const mira = { name: "mira" };
-const jonas = { name: "jonas" };
+// The ids of the sample's accounts.
+const admin = { id: "a4", name: "admin" };
+const mira = { id: "a2", name: "mira" };
+const jonas = { id: "a3", name: "jonas" };
 // These two are gone since.
-const tobi = { name: "tobi" };
+const tobi = { id: "a0", name: "tobi" };
 const event: Place = { id: "winter-event", name: "Winter event" };
 
 const placed = (server?: Place) => (server ? { id: server.id, name: server.name } : null);
@@ -109,11 +110,13 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
 type Hands = {
   /** Whether the player has a page there now. */
   knows: (server: string, player: string) => boolean;
+  /** Whether the account is still there. */
+  isThere: (account: string) => boolean;
   changed: () => void;
 };
 
 /** Who did what. Entries are only ever added, and leave after 90 days. */
-export function createActivity(servers: Server[], now: number, { knows, changed }: Hands) {
+export function createActivity(servers: Server[], now: number, { knows, isThere, changed }: Hands) {
   let count = 0;
   // Oldest first.
   let kept: Kept[] = firstEntries(servers, now).map((entry) => ({ ...entry, id: ++count }));
@@ -123,13 +126,20 @@ export function createActivity(servers: Server[], now: number, { knows, changed 
     return { ...entry, id: String(entry.id), ...there } as Activity;
   };
 
+  const peopleOf = (entries: Kept[]) => {
+    // The newest entry of each counts.
+    const people = new Map<string, ActivityPerson>();
+    for (const { by, at } of entries) if (typeof by === "object") people.set(by.id, { ...by, removed: !isThere(by.id), last: at });
+    return inOrder([...people.values()]);
+  };
+
   return {
     add(by: By, deed: Deed, server?: Place) {
-      const who = typeof by === "string" ? by : { name: by.name };
+      const who = typeof by === "string" ? by : { id: by.id, name: by.name };
       const what = deed.kind === "command" ? { ...deed, text: commandText(deed.text) } : "name" in deed ? { ...deed, name: unlinked(deed.name) } : deed.kind === "kicked" || deed.kind === "banned" ? { ...deed, reason: unlinked(deed.reason) } : deed;
       const at = Date.now();
       const counts = COUNTED.has(what.kind);
-      const same = (entry: Kept) => (typeof who === "string" ? entry.by === who : typeof entry.by === "object" && entry.by.name === who.name);
+      const same = (entry: Kept) => (typeof who === "string" ? entry.by === who : typeof entry.by === "object" && entry.by.id === who.id);
       const first = counts && kept.findLast((entry) => entry.kind === what.kind && entry.at > at - COUNT_FOR && same(entry));
       if (first && "count" in first) kept = kept.map((entry) => (entry === first ? { ...first, count: (first.count ?? 1) + 1 } : entry));
       else kept.push({ ...what, ...(counts && { count: 1 }), id: ++count, at, by: who, server: placed(server) } as Kept);
@@ -143,14 +153,14 @@ export function createActivity(servers: Server[], now: number, { knows, changed 
           (entry) =>
             (before === undefined || entry.id < Number(before)) &&
             (server === undefined || entry.server?.id === server) &&
-            (person === undefined || (typeof entry.by === "object" && entry.by.name === person)) &&
+            (person === undefined || (typeof entry.by === "object" && entry.by.id === person)) &&
             (groups === undefined || groups.includes(GROUP_OF[entry.kind])),
         )
         .reverse();
       return {
         entries: found.slice(0, ACTIVITY_PAGE).map(shown),
         more: found.length > ACTIVITY_PAGE,
-        people: [...new Set(kept.flatMap(({ by }) => (typeof by === "object" ? [by.name] : [])))].sort((a, b) => a.localeCompare(b)),
+        people: peopleOf(kept),
         // The newest name of each.
         servers: [...new Map(kept.flatMap((entry) => (entry.server ? [[entry.server.id, entry.server.name] as const] : [])))].map(([id, name]) => ({ id, name })),
       };

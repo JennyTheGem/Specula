@@ -13,7 +13,7 @@ import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import FilterChips from "../components/beyond/primitives/filterChips";
 import ListRow from "../components/beyond/primitives/listRow";
-import Select from "../components/beyond/primitives/select";
+import Select, { type SelectOption } from "../components/beyond/primitives/select";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import Failed from "../components/Failed";
 import Loading from "../components/Loading";
@@ -22,7 +22,7 @@ import { playerPath } from "../playerName";
 import { reconnect, useStore } from "../store";
 import "./activity.css";
 
-// No server id and no name is a star.
+// No id is a star.
 const ALL = "*";
 // Stands where the player's link goes. No name can hold it.
 const SLOT = "\u0000";
@@ -206,7 +206,7 @@ function joined(old: Shown | null, filter: ActivityFilter, page: ActivityPage): 
 let left: { key: string; account?: string; shown: Shown } | null = null;
 
 export default function Activity() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
   const server = params.get("server") || undefined;
   const person = params.get("person") || undefined;
@@ -315,9 +315,23 @@ export default function Activity() {
 
   const there = Object.entries(names).map(([id, label]) => ({ value: id.slice(1), label }));
   const gone = (shown?.servers ?? []).filter(({ id }) => !there.some(({ value }) => value === id)).map(({ id, name }) => ({ value: id, label: name, hint: t("activity.removed") }));
-  const people = (shown?.people ?? []).map((name) => ({ value: name, label: name }));
+  const people = (shown?.people ?? []).map(({ id, name, removed, last }, _, all) => {
+    // Only the time tells two removed ones with the same name apart.
+    const twin = all.some((other) => other.removed && other.id !== id && other.name === name);
+    const when = () => new Date(last).toLocaleString(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
+    return { value: id, label: name, hint: !removed ? undefined : twin ? t("activity.removedLast", { when: when() }) : t("activity.removed") };
+  });
+  // The closed field says it too, without the time: there is no room. A long name is cut before the word is.
+  const picked = ({ label, hint }: SelectOption) =>
+    hint ? (
+      <span className="activityFilters__picked">
+        <span>{label}</span> <span className="activityFilters__hint">{t("activity.removed")}</span>
+      </span>
+    ) : (
+      label
+    );
   // One from the address that is not in the log still shows as picked.
-  const withPicked = (options: { value: string; label: string; hint?: string }[], picked?: string) => (picked === undefined || options.some(({ value }) => value === picked) ? options : [...options, { value: picked, label: picked }]);
+  const withPicked = (options: SelectOption[], id?: string) => (id === undefined || options.some(({ value }) => value === id) ? options : [...options, { value: id, label: id }]);
   const current = shown?.filter === filter ? shown : null;
   // Without live data the log is never asked for.
   const dead = lost && !ready;
@@ -334,8 +348,8 @@ export default function Activity() {
         <p>{t("activity.kept", { days: KEEP_DAYS })}</p>
       </div>
       <div ref={filters} className="activityFilters">
-        <Select label={t("nav.pickServer")} value={server ?? ALL} options={[{ value: ALL, label: t("activity.allServers") }, ...withPicked([...there, ...gone], server)]} onValueChange={(value) => choose("server", value)} />
-        <Select label={t("activity.person")} value={person ?? ALL} options={[{ value: ALL, label: t("activity.everyone") }, ...withPicked(people, person)]} onValueChange={(value) => choose("person", value)} />
+        <Select label={t("nav.pickServer")} value={server ?? ALL} options={[{ value: ALL, label: t("activity.allServers") }, ...withPicked([...there, ...gone], server)]} renderValue={picked} onValueChange={(value) => choose("server", value)} />
+        <Select label={t("activity.person")} placeholder={t("activity.person")} value={person ?? ALL} options={[{ value: ALL, label: t("activity.everyone") }, ...(shown ? withPicked(people, person) : [])]} renderValue={picked} onValueChange={(value) => choose("person", value)} />
         <FilterChips label={t("activity.filters")} clearable={false} options={ACTIVITY_GROUPS.map((value) => ({ value, label: t(`activity.group.${value}`) }))} value={kinds ? kinds.split(",") : []} onValueChange={(on) => choose("kind", ACTIVITY_GROUPS.filter((group) => on.includes(group)).join())} />
       </div>
       <span role="status" className="sr-only">

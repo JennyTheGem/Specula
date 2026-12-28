@@ -133,7 +133,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The owner's account stands first, for everyone else without actions. An admin who cannot become the owner yet keeps the crown, disabled and dashed, with the reason as a line in the row and in the menu.
 
-**Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address. New entries come in on top and leave the rows in sight where they are.
+**Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address, where a server and a person are their ids. A removed one stays in the list and says so under its name. New entries come in on top and leave the rows in sight where they are.
 
 **Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list.
 

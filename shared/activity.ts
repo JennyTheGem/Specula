@@ -104,13 +104,18 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
 };
 
 /** An account, or what stands in its place: a failed sign in with a name no account has, a planned job, the server by itself, or a command on the machine. */
-export type By = { name: string } | "unknown" | "schedule" | "server" | "script";
+export type By = { id: string; name: string } | "unknown" | "schedule" | "server" | "script";
 
 /** Names stay as they were when it happened. playerThere: whether that player has a page now. */
 export type Activity = Deed & { id: string; at: number; by: By; server: { id: string; name: string } | null; playerThere?: boolean };
 
-/** Left out means all. */
+/** Left out means all. person is the id of an account: when one is removed, the next can have its name. */
 export type ActivityFilter = { server?: string; person?: string; groups?: ActivityGroup[] };
 
+/** Someone who did something, also when the account is removed. last: when their newest entry was. */
+export type ActivityPerson = { id: string; name: string; removed: boolean; last: number };
+/** By name, of those with the same one the latest first: only a removed one leaves its name to another. */
+export const inOrder = (people: ActivityPerson[]) => people.sort((a, b) => a.name.localeCompare(b.name) || b.last - a.last);
+
 /** Newest first. people and servers are everyone and everything in the whole log, for the filters. */
-export type ActivityPage = { entries: Activity[]; more: boolean; people: string[]; servers: { id: string; name: string }[] };
+export type ActivityPage = { entries: Activity[]; more: boolean; people: ActivityPerson[]; servers: { id: string; name: string }[] };
