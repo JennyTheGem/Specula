@@ -136,6 +136,7 @@
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Admin flag on the account, moderator and helper per server, checked on every call. A form that is a minute old must not give back a role that another admin just took: today it does, even the admin role.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-28T22:37:20.130Z",
       "size": "L",
       "pointers": {
         "how": [
@@ -1853,7 +1854,8 @@
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "note": "Backend on main (0.16.61): 403 mustChangePassword on every route that is not public, before rights and servers, and again inside each change. Left: the page, and the live stream once it exists has to read the mark again every 5 seconds."
     },
     {
       "id": "a-full-disk-takes-nobody-down",
@@ -2371,7 +2373,7 @@
       "title": "One account cannot block the password checks of everyone else",
       "body": "Seen on 2026-12-27: a helper with 14 open sessions sends the own right password again and again. That fills the queue for known people, and every password question of the owner answers 503 busy, also the sign in from a known browser.",
       "phase": "now",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -2382,7 +2384,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "note": "On main (0.16.60): each account has one password check at a time over all its sessions and known browsers, a hash for someone else has a turn of its own. Attacked on a real server. Left as it is: from 11 different accounts at the same moment on the queue is full for a few seconds, a private window still gets in."
     },
     {
       "id": "the-sidebar-is-open-by-default",
