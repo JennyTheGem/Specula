@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { isUserName } from "../../shared/access.ts";
+import { isUserName, roleOn } from "../../shared/access.ts";
 import { changedParts } from "../../shared/activity.ts";
-import type { Access, Account, OpenSession } from "../../shared/contract.ts";
+import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
 import { bodyOf, tryOnce, TYPED, withPassword } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
@@ -42,10 +42,10 @@ export function ownSessions(app: FastifyInstance, parts: Parts) {
   });
 }
 
-const ACCESS = { admin: { type: "boolean" }, servers: { type: "object", additionalProperties: { type: "string", enum: ["moderator", "helper"] } } };
-const NEW = { body: { type: "object", additionalProperties: false, required: ["name", "password", "admin", "servers"], properties: { name: TYPED, password: TYPED, ...ACCESS } } };
+const access = (...roles: (Role | null)[]) => ({ admin: { type: "boolean" }, servers: { type: "object", additionalProperties: { enum: roles } } });
+const NEW = { body: { type: "object", additionalProperties: false, required: ["name", "password", "admin", "servers"], properties: { name: TYPED, password: TYPED, ...access("moderator", "helper") } } };
 /** Only what changes, the rest stays: an old form must not give back a right that someone just took. */
-const CHANGES = { body: { type: "object", additionalProperties: false, properties: { password: TYPED, ...ACCESS } } };
+const CHANGES = { body: { type: "object", additionalProperties: false, properties: { password: TYPED, ...access("moderator", "helper", null) } } };
 
 /** The accounts of everyone, for admins. */
 export function accounts(app: FastifyInstance, parts: Parts) {
@@ -53,9 +53,10 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   const ids = db.prepare<[], string>("SELECT id FROM accounts ORDER BY rowid").pluck();
   const isTaken = db.prepare<[string]>("SELECT 1 FROM accounts WHERE name = ?");
   const isServer = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
-  const addRole = db.prepare("INSERT INTO roles (account, server, role) VALUES (?, ?, ?)");
-  /** Without the roles on servers that are not there. */
-  const realRoles = (roles: Access["servers"]) => Object.entries(roles).filter(([server]) => isServer.get(server));
+  const setRole = db.prepare("INSERT INTO roles (account, server, role) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET role = excluded.role");
+  const dropRole = db.prepare("DELETE FROM roles WHERE account = ? AND server = ?");
+  /** Without servers that are not there, one can be gone since the form was opened. */
+  const realRoles = <R extends Role | null>(roles: Record<string, R>) => Object.entries(roles).filter(([server]) => isServer.get(server));
   /** One at a time for the admin who asks. */
   const hashFor = (request: FastifyRequest, password: string) => tryOnce(parts, { account: request.me!.account.id }, () => passwords.hash(password, "known"));
   /** Nobody changes their own account or the owner's here. */
@@ -86,13 +87,13 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const me = allowed();
       const id = randomUUID();
       db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, 0, ?)").run(id, name, hash, Number(admin), clock());
-      for (const [server, role] of realRoles(servers)) addRole.run(id, server, role);
+      for (const [server, role] of realRoles(servers)) setRole.run(id, server, role);
       log.add(me, { kind: "accountAdded", account: name });
     });
     return reply.code(204).send();
   });
 
-  app.patch<{ Params: { id: string }; Body: Partial<Access> & { password?: string } }>("/api/accounts/:id", { config: { access: "admin" }, schema: CHANGES }, async (request, reply) => {
+  app.patch<{ Params: { id: string }; Body: AccessChanges & { password?: string } }>("/api/accounts/:id", { config: { access: "admin" }, schema: CHANGES }, async (request, reply) => {
     const { password, admin, servers } = request.body;
     /** What there is to do, null when it is all like that already. */
     const allowed = () => {
@@ -100,22 +101,32 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const before = someoneElse(me, request.params.id);
       const problem = password === undefined ? null : passwords.problem(password, before.name);
       if (problem) throw new Refusal(problem);
-      const after = { admin: admin ?? before.admin, servers: servers ? Object.fromEntries(realRoles(servers)) : before.servers };
+      const roles = realRoles(servers ?? {}).filter(([server, role]) => roleOn(before.servers, server) !== role);
+      const has = new Map(Object.entries(before.servers));
+      for (const [server, role] of roles) {
+        if (role) has.set(server, role);
+        else has.delete(server);
+      }
+      const after = { admin: admin ?? before.admin, servers: Object.fromEntries(has) };
       const changed = changedParts(before, after, password !== undefined);
+      // An admin's roles count again once that right is gone.
+      if (before.admin && after.admin && roles.length) changed.unshift("servers");
       if (!changed.length) return null;
-      if (password !== undefined || after.admin !== before.admin) askAgain(parts, request, { confirmed: true });
-      return { me, before, after, changed };
+      if (password !== undefined || before.admin || after.admin) askAgain(parts, request, { confirmed: true });
+      return { me, before, after, changed, roles };
     };
     if (password !== undefined) sessions.change(allowed);
     const hash = password === undefined ? null : await hashFor(request, password);
     sessions.change(({ end, forget }) => {
       const todo = allowed();
       if (!todo) return;
-      const { me, before, after, changed } = todo;
+      const { me, before, after, changed, roles } = todo;
       const { id, name } = before;
-      db.prepare("UPDATE accounts SET admin = ? WHERE id = ?").run(Number(after.admin), id);
-      db.prepare("DELETE FROM roles WHERE account = ?").run(id);
-      for (const [server, role] of Object.entries(after.servers)) addRole.run(id, server, role);
+      if (after.admin !== before.admin) db.prepare("UPDATE accounts SET admin = ? WHERE id = ?").run(Number(after.admin), id);
+      for (const [server, role] of roles) {
+        if (role) setRole.run(id, server, role);
+        else dropRole.run(id, server);
+      }
       if (hash !== null) {
         // Whoever set it knows it.
         db.prepare("UPDATE accounts SET hash = ?, ownPassword = 0 WHERE id = ?").run(hash, id);
