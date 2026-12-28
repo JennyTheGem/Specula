@@ -75,7 +75,8 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const problem = isUserName(name) ? passwords.problem(password, name) : "invalid";
       if (problem) throw new Refusal(problem);
       if (isTaken.get(name)) throw new Refusal("taken");
-      if (admin) askAgain(parts, request, { confirmed: true });
+      // Else someone at an open session leaves an account behind that outlives it.
+      askAgain(parts, request, { confirmed: true });
       return account;
     };
     sessions.change(allowed);
@@ -102,7 +103,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const after = { admin: admin ?? before.admin, servers: servers ? Object.fromEntries(realRoles(servers)) : before.servers };
       const changed = changedParts(before, after, password !== undefined);
       if (!changed.length) return null;
-      if (before.admin ? password !== undefined || !after.admin : after.admin) askAgain(parts, request, { confirmed: true });
+      if (password !== undefined || after.admin !== before.admin) askAgain(parts, request, { confirmed: true });
       return { me, before, after, changed };
     };
     if (password !== undefined) sessions.change(allowed);

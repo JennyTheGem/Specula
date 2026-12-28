@@ -175,11 +175,11 @@ test("a new person gets in once they chose an own password, and again after an a
 });
 
 test("a new account that may not be is refused before any work, the reasons in their order", async () => {
-  const { as, time, late, lines } = await filled();
+  const { as, time, late, lines, tries } = await filled();
   const page = await as("adam");
   const before = await people(page);
   time.now += 11 * MINUTE;
-  late.hashed = 0;
+  late.hashed = tries.length = 0;
   const refused: [object, number, string][] = [
     [{ name: "ab", admin: true }, 400, "invalid"],
     [{ name: "mir\u0430" }, 400, "invalid"],
@@ -192,6 +192,8 @@ test("a new account that may not be is refused before any work, the reasons in t
     ...["minecraft123", "Password123!", "1234567890"].map((password): [object, number, string] => [{ password }, 400, "tooCommon"]),
     [{ name: "MIRA", admin: true }, 409, "taken"],
     // Last, so that the page asks for the password only when that would help.
+    [{}, 403, "confirm"],
+    [{ servers: { survival: "helper" } }, 403, "confirm"],
     [{ admin: true }, 403, "confirm"],
     [{ owner: true }, 400, "invalid"],
     [{ id: "x" }, 400, "invalid"],
@@ -205,7 +207,8 @@ test("a new account that may not be is refused before any work, the reasons in t
     [{ servers: { survival: null } }, 400, "invalid"],
   ];
   for (const [values, status, error] of refused) expect([values, ...(await add(page, values))]).toEqual([values, status, { error }]);
-  expect([late.hashed, lines, await people(page)]).toEqual([0, [], before]);
+  expect([late.hashed, tries, lines, await people(page)]).toEqual([0, [], [], before]);
+  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
   expect(await add(page)).toEqual([204, ""]);
 });
 
@@ -225,6 +228,7 @@ test("what happens to the admin while scrypt runs counts for a new account", asy
   const during: [() => void, object, number, string][] = [
     [sql("UPDATE accounts SET admin = 0 WHERE id = ?"), {}, 403, "forbidden"],
     [sql("DELETE FROM sessions WHERE account = ?"), {}, 401, "signedOut"],
+    [() => (time.now += 11 * MINUTE), {}, 403, "confirm"],
     [() => (time.now += 11 * MINUTE), { admin: true }, 403, "confirm"],
     [sql("DELETE FROM accounts WHERE id = ?"), {}, 401, "signedOut"],
   ];
@@ -343,13 +347,13 @@ test("a change of nothing does nothing and ends nothing", async () => {
 
 test("what may not be changed stays, the reasons in their order", async () => {
   const all = await filled();
-  const { as, ids, fill, time, late, lines } = all;
+  const { as, ids, fill, time, late, lines, tries } = all;
   const second = await fill.account("second", { admin: true });
   const page = await as("adam");
   const everyone = [...Object.values(ids), second];
   const before = everyone.map((id) => stored(all, id));
   time.now += 11 * MINUTE;
-  late.hashed = 0;
+  late.hashed = tries.length = 0;
   const refused: [string, object, number, string][] = [
     ["nobody", { password: "short" }, 404, "unknown"],
     ["__proto__", { admin: true }, 404, "unknown"],
@@ -363,7 +367,9 @@ test("what may not be changed stays, the reasons in their order", async () => {
     [second, { password: "short" }, 400, "invalid"],
     [ids.mira, { password: "Minecraft123", admin: true }, 400, "tooCommon"],
     [ids.mira, { password: "mira123456789" }, 400, "tooCommon"],
-    // Last. It makes an admin, takes that away or sets the password of one.
+    // Last. It makes an admin, takes that away or sets a password.
+    [ids.mira, { password: NEXT }, 403, "confirm"],
+    [ids.jonas, { password: NEXT, admin: false, servers: {} }, 403, "confirm"],
     [ids.mira, { admin: true }, 403, "confirm"],
     [second, { admin: false }, 403, "confirm"],
     [second, { password: NEXT }, 403, "confirm"],
@@ -378,18 +384,20 @@ test("what may not be changed stays, the reasons in their order", async () => {
     [ids.mira, { servers: { survival: "owner" } }, 400, "invalid"],
   ];
   for (const [id, values, code, error] of refused) expect([id, values, ...(await patch(page, id, values))]).toEqual([id, values, code, { error }]);
-  expect([everyone.map((id) => stored(all, id)), lines, late.hashed]).toEqual([before.map((each, i) => (everyone[i] === ids.adam ? { ...each, sessions: 1 } : each)), [], 0]);
-  // What makes nobody an admin works without the password.
-  expect([await patch(page, ids.mira, { password: NEXT }), await patch(page, ids.jonas, { servers: {} })]).toEqual([[204, ""], [204, ""]]);
+  expect([everyone.map((id) => stored(all, id)), lines, late.hashed, tries]).toEqual([before.map((each, i) => (everyone[i] === ids.adam ? { ...each, sessions: 1 } : each)), [], 0, []]);
+  // A role on a server works without the password, the rest once it was typed.
+  expect(await patch(page, ids.jonas, { servers: {} })).toEqual([204, ""]);
+  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  expect([await patch(page, ids.mira, { password: NEXT }), await patch(page, second, { admin: false })]).toEqual([[204, ""], [204, ""]]);
 });
 
 test("what happens while scrypt runs counts for a change: other rights, a new owner, a removed account, a removed server", async () => {
   const all = await filled();
-  const { as, ids, parts, late, fill } = all;
+  const { as, ids, parts, late, fill, time } = all;
   const sql = (text: string) => () => void parts.db.exec(text);
-  const during = async (happens: () => void, id: string, values: object) => {
+  const during = async (happens: () => unknown, id: string, values: object) => {
     const page = await as("olivia");
-    late.hash = happens;
+    late.hash = () => void happens();
     const answer = await patch(page, id, values);
     late.hash = () => {};
     return answer;
@@ -408,6 +416,7 @@ test("what happens while scrypt runs counts for a change: other rights, a new ow
   expect(stored(all, ids.adam).account).toMatchObject({ hash });
   parts.db.prepare("UPDATE owner SET account = ?").run(ids.olivia);
   expect(await during(() => parts.sessions.change(({ end }) => end({ account: ids.olivia })), ids.adam, { password: NEXT })).toEqual([401, { error: "signedOut" }]);
+  expect(await during(() => (time.now += 11 * MINUTE), ids.jonas, { password: NEXT })).toEqual([403, { error: "confirm" }]);
   expect(await during(() => parts.db.prepare("DELETE FROM accounts WHERE id = ?").run(ids.jonas), ids.jonas, { password: NEXT })).toEqual([404, { error: "unknown" }]);
   // The next one with that name is someone else.
   await fill.account("jonas");
