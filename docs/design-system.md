@@ -185,11 +185,11 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 ## Widths
 
-| Window | Layout |
+| Width | Layout |
 | --- | --- |
-| above 75rem | the board fills the window, only panes scroll |
-| 45 to 75rem | two columns, the page scrolls |
-| below 45rem | one column: controls, console, then the lists |
+| 71.5rem and more beside the nav (`data-roomy`) | the board fills the window, only panes scroll |
+| less | two columns, the page scrolls |
+| window below 45rem | one column: controls, console, then the lists |
 
 ## Before you finish
 

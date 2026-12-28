@@ -18,7 +18,7 @@
   inset-inline-end: 21rem;
 }
 
-/* The page gets narrower where its wide layout still fits beside the panel. Below that the panel lies over it. */
+/* The page gets narrower where it still has room beside the panel. Below that the panel lies over it. */
 @media (min-width: 96rem) {
   :root:has(.devPanel) #root {
     padding-inline-end: 21rem;

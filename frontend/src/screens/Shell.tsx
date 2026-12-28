@@ -24,8 +24,8 @@ import { reconnect, signOut, useCan, useServer, useStore } from "../store";
 const NAV_SERVERS = 5;
 /** From this window width in px on the nav starts open. */
 const NAV_OPEN = 1024;
-/** The page is this wide in px: the dashboard fits beside itself without scrolling. */
-const ROOMY = 1144;
+/** From this page width in rem on the dashboard fits the window. */
+const ROOMY = 71.5;
 
 export default function Shell() {
   const { t } = useTranslation();
@@ -61,7 +61,7 @@ export default function Shell() {
   useLayoutEffect(() => {
     const main = frame.current?.querySelector("main");
     if (!main) return;
-    const measure = () => frame.current?.toggleAttribute("data-roomy", main.offsetWidth >= ROOMY);
+    const measure = () => frame.current?.toggleAttribute("data-roomy", main.offsetWidth >= ROOMY * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(main);

@@ -33,6 +33,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  document.documentElement.style.fontSize = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -64,4 +65,13 @@ test("the dashboard gets its columns by the room beside the nav", async () => {
   width = 1143;
   resized();
   expect(roomy()).toBe(false);
+
+  // Bigger text needs more room.
+  document.documentElement.style.fontSize = "24px";
+  width = 1715;
+  resized();
+  expect(roomy()).toBe(false);
+  width = 1716;
+  resized();
+  expect(roomy()).toBe(true);
 });

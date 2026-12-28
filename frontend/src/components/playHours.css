@@ -75,12 +75,12 @@
 }
 
 /* A low window: the lists keep some room and the page scrolls. */
-@media (min-width: 75.01rem) and (max-height: 38rem) {
-  .beyAppShell:has(.playHoursPane) .beyAppShell__column {
+@media (max-height: 38rem) {
+  .beyAppShell:where([data-roomy]):has(.playHoursPane) .beyAppShell__column {
     block-size: auto;
   }
 
-  .beyAppShell:has(.playHoursPane) .board {
+  .beyAppShell:where([data-roomy]):has(.playHoursPane) .board {
     flex: none;
     block-size: 18rem;
   }
