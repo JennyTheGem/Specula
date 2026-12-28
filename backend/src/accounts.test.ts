@@ -234,7 +234,7 @@ test("what happens to the admin while scrypt runs counts for a new account", asy
   ];
   for (const when of ["hash", "act"] as const) {
     for (const [happens, values, status, error] of during) {
-      if (!parts.db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(ids.adam)) parts.db.prepare("INSERT INTO accounts VALUES (?, 'adam', ?, 1, 1, 0)").run(ids.adam, await parts.passwords.hash(PASSWORD, "known"));
+      if (!parts.db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(ids.adam)) parts.db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, 'adam', ?, 1, 1, 0)").run(ids.adam, await parts.passwords.hash(PASSWORD, "known"));
       sql("UPDATE accounts SET admin = 1 WHERE id = ?")();
       const page = await as("adam");
       late[when] = happens;

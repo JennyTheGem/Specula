@@ -9,7 +9,7 @@ const FROM = { address: "192.0.2.1", userAgent: "Mozilla/5.0 (X11; Linux x86_64;
 
 function filled() {
   const db = openDb(":memory:");
-  for (const id of ["a", "b"]) db.prepare("INSERT INTO accounts VALUES (?, ?, 'x', 0, 0, 0)").run(id, `name-${id}`);
+  for (const id of ["a", "b"]) db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, 'x', 0, 0, 0)").run(id, `name-${id}`);
   const time = { now: 1000 * DAY };
   const start = () => createSessions(db, () => time.now);
   const sessions = start();

@@ -123,6 +123,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       const { me, before, after, changed, roles } = todo;
       const { id, name } = before;
       if (after.admin !== before.admin) db.prepare("UPDATE accounts SET admin = ? WHERE id = ?").run(Number(after.admin), id);
+      if (!after.admin) db.prepare("UPDATE accounts SET minecraftName = NULL, minecraftUuid = NULL WHERE id = ?").run(id);
       for (const [server, role] of roles) {
         if (role) setRole.run(id, server, role);
         else dropRole.run(id, server);

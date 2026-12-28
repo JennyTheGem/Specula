@@ -6,6 +6,7 @@ import { signIn } from "./auth/signIn.ts";
 import { errors } from "./http/errors.ts";
 import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
+import { minecraftName } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
 
 /** Without them Fastify turns "true" into true and drops unknown fields without a word. */
@@ -26,6 +27,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   });
   signIn(app, parts);
   ownSessions(app, parts);
+  minecraftName(app, parts);
   accounts(app, parts);
   activity(app, parts);
   pages(app, parts);

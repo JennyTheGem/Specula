@@ -35,7 +35,7 @@ export function filler({ db, clock, passwords }: Parts) {
 
 /** A browser on the page of Specula, it keeps its cookies. */
 export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>()) {
-  const send = async (method: "GET" | "HEAD" | "POST" | "PATCH" | "DELETE", url: string, payload?: object | string) => {
+  const send = async (method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object | string) => {
     const answer = await app.inject({
       method,
       url,

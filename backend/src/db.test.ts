@@ -107,7 +107,7 @@ test("a file that is no database stops the start and stays as it is", () => {
 });
 
 type Db = ReturnType<typeof openDb>;
-const addAccount = (db: Db, id: string, name: string, hash = "x") => db.prepare("INSERT INTO accounts VALUES (?, ?, ?, 0, 0, 0)").run(id, name, hash);
+const addAccount = (db: Db, id: string, name: string, hash = "x") => db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, 0, 0, 0)").run(id, name, hash);
 const addSession = (db: Db, id: string, account: string, token = Buffer.alloc(32, id)) => db.prepare("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 0, '192.0.2.1', NULL, NULL)").run(id, token, account);
 const all = (db: Db, table: string) => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get();
 
@@ -133,6 +133,14 @@ test("the database itself refuses what must never be", () => {
   refused("INSERT INTO roles VALUES ('b', 'survival', 'owner')");
   refused("INSERT INTO roles VALUES ('b', 'nowhere', 'helper')");
   refused("INSERT INTO roles VALUES ('nobody', 'survival', 'helper')");
+  const player = (id: string, name: string | null, uuid: string | null) => db.prepare("UPDATE accounts SET minecraftName = ?, minecraftUuid = ? WHERE id = ?").run(name, uuid, id);
+  const [one, two] = ["1".repeat(36), "2".repeat(36)];
+  for (const [name, uuid] of [["Mossfox", null], [null, one], ["ab", one], ["a".repeat(17), one], ["Moss-fox", one], ["Mossfox\0", one], ["Mossfox", "1"]]) expect(() => player("a", name, uuid), `${name} ${uuid}`).toThrow(/constraint/);
+  player("a", "Mossfox", one);
+  expect(() => player("b", "MOSSFOX", two)).toThrow(/constraint/);
+  expect(() => player("b", "Birkenrinde", one)).toThrow(/constraint/);
+  player("a", null, null);
+  player("b", "MOSSFOX", one);
   expect(() => addSession(db, "s", "nobody")).toThrow(/constraint/);
   expect(() => addSession(db, "s", "b", Buffer.alloc(31))).toThrow(/constraint/);
   addSession(db, "s", "b");

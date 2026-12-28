@@ -88,6 +88,13 @@ const migrations = [
   CREATE INDEX activityByPerson ON activity (name);
   CREATE INDEX activityByServer ON activity (server) WHERE server IS NOT NULL;
   `,
+  // An admin's own name in Minecraft as Mojang writes it, and its UUID, always both. Gone with the admin role.
+  `
+  ALTER TABLE accounts ADD COLUMN minecraftName TEXT COLLATE NOCASE CHECK (length(minecraftName) BETWEEN 3 AND 16 AND octet_length(minecraftName) = length(minecraftName) AND minecraftName NOT GLOB '*[^A-Za-z0-9_]*');
+  ALTER TABLE accounts ADD COLUMN minecraftUuid TEXT CHECK ((minecraftUuid IS NULL) = (minecraftName IS NULL) AND length(minecraftUuid) = 36);
+  CREATE UNIQUE INDEX accountsByMinecraftName ON accounts (minecraftName);
+  CREATE UNIQUE INDEX accountsByMinecraftUuid ON accounts (minecraftUuid);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

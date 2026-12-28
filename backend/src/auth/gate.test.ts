@@ -18,6 +18,7 @@ const LINES: Record<string, string> = {
   "GET /api/sessions": "signedOut in in in in - signedOut",
   "DELETE /api/sessions": "signedOut in in in in - signedOut",
   "DELETE /api/sessions/:id": "signedOut unknown unknown unknown unknown - signedOut",
+  "PUT /api/session/minecraftName": "signedOut forbidden forbidden in in - signedOut",
   "GET /api/accounts": "signedOut forbidden forbidden in in - signedOut",
   "POST /api/accounts": "signedOut forbidden forbidden in in - signedOut",
   "PATCH /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",

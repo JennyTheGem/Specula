@@ -35,7 +35,7 @@ async function run(DATA_DIR: string, key: string, typed: string | null) {
 function filled(file: string, key: string) {
   const db = openDb(file);
   const box = openSecretBox(db, key);
-  db.prepare("INSERT INTO accounts VALUES ('a', 'mira', 'x', 0, 0, 0)").run();
+  db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'mira', 'x', 0, 0, 0)").run();
   db.prepare("INSERT INTO secrets VALUES ('botToken', ?)").run(box.seal("a-bot-token", "botToken"));
   db.close();
 }
