@@ -2483,6 +2483,32 @@
       "updated": "2026-12-28"
     },
     {
+      "id": "minecraft-name-follows-a-rename",
+      "section": 1,
+      "title": "An admin's Minecraft name follows a rename by itself",
+      "body": "Specula saves an admin's Minecraft name and UUID. After a rename at Mojang the UUID still fits, but the old name stays until the admin saves again, and another admin who takes the old name cannot save it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Look the name up by the saved UUID, at most once a day for each admin, through parts.mojang and within its limit. A new host gets its line in outside.ts.",
+          "Mojang does not answer or the UUID is gone: the old name stays, nothing is shown as an error.",
+          "Someone wants a name that another account has saved: look that account's UUID up first, it may have a new name by now."
+        ],
+        "check": [
+          "A stand-in for Mojang gives a new name for the UUID: the page shows it without anyone saving, the UUID stays the same.",
+          "Two admins swap names: both are right afterwards, and no unique index breaks.",
+          "Mojang is down: the old name stays."
+        ]
+      },
+      "related": [
+        "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
+      ],
+      "created": "2026-12-29",
+      "updated": "2026-12-29"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
