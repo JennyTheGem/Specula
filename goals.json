@@ -85,7 +85,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-29",
+      "note": "On main since 2026-12-29 (0.16.80): the code from the log, the owner account, the first server saved as a row, who accepted Minecraft's terms, the bot token locked, the terms box and the three answers for the web address. Left: the container of the first server and trying again when it fails, its daily backup (the page already promises one at 04:00), the page on the real backend: a refused password goes back to the account step, an expired code to the code step."
     },
     {
       "id": "dockerized-setup-docker-compose-bundles",
@@ -136,6 +137,7 @@
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Admin flag on the account, moderator and helper per server, checked on every call. A form that is a minute old must not give back a role that another admin just took: today it does, even the admin role.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-29T19:07:40.769Z",
       "size": "L",
       "pointers": {
         "how": [
@@ -2410,6 +2412,7 @@
       "body": "Today only someone in Discord can ask to join, so a server without a Discord server has no sign-up at all. An admin or moderator makes a link and sends it anywhere. Every way to join has its own switch per server and any mix can be on at once.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-29T19:07:21.754Z",
       "size": "L",
       "pointers": {
         "how": [
@@ -2435,7 +2438,7 @@
         "specula:per-server-feature-toggles-e-g-disable"
       ],
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-29",
       "note": "Found while planning on 2026-12-28, frontend on sample data first. Discord is assumed in: JoinRequest.discord, Server.discordNames and Invite.discord (api/types.ts); readInvite, requestJoin and answerRequest in api/sample.ts, where the newest request per Discord name replaces the older one, so requests from links must not replace each other; saveSettings, which deletes all links of a server when its Discord server changes, so only the Discord ones may go; the search and the @name in PlayerPanes.tsx; copy Discord name in playerActions.tsx; Asked in screens/Player.tsx; the texts join.hint, join.sentHint, join.again and joinPage.unused; the 5 minute countdown in JoinForm.tsx; takesRequests, which the status page and the whitelist page settings ask; the Discord entry in Shell.tsx. The rules under Whitelist flow and Discord bot in CLAUDE.md and the patterns in docs/design-system.md change with it."
     },
     {

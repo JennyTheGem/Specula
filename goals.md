@@ -15,7 +15,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, owner account) (next)
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
-- `auth-jwt-cookie-bcrypt-per-server-roles-admin` Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server (now)
+- `auth-jwt-cookie-bcrypt-per-server-roles-admin` Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server (now, working on)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (next)
 - `online-offline-player-count-via-rcon-polling` Online/offline + player count via RCON polling (`list uuids`) (next)
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (next)
@@ -61,7 +61,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `ops-management` See who is an operator in the game, and take it away (next)
 - `admin-action-audit-log` Backend: the activity log (now)
 - `github-settings-that-are-still-open` GitHub settings that are still open (now)
-- `invite-links` Invite links made by the team, beside Discord or without it (now)
+- `invite-links` Invite links made by the team, beside Discord or without it (now, working on)
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (next)
