@@ -4,6 +4,7 @@ import type { Account, Role } from "../../../shared/contract.ts";
 import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
 import type { Parts } from "../parts.ts";
+import { codeAccepted } from "../setupCode.ts";
 import type { SessionRow } from "./sessions.ts";
 
 /** Who may call a route. */
@@ -52,9 +53,6 @@ export function accountOf(db: Db, id: string): Account | null {
 
 /** Whether there is an owner. */
 export const isSetUp = ({ db }: Parts) => db.prepare("SELECT 1 FROM owner").get() !== undefined;
-
-/** Whether this browser typed the setup code. The one place where the setup adds it, until then nobody has. */
-const codeAccepted = (_parts: Parts, _request: FastifyRequest) => false;
 
 function whoAsks({ db, cookies, sessions }: Parts, request: FastifyRequest): Me | null {
   const session = sessions.read(cookies.read(request, "session"));

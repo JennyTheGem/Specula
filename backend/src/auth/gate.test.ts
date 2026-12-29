@@ -24,6 +24,8 @@ const LINES: Record<string, string> = {
   "PATCH /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
   "DELETE /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
   "POST /api/owner": "signedOut forbidden forbidden forbidden in - signedOut",
+  "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden - in",
+  "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden - in",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",

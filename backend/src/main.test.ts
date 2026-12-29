@@ -9,8 +9,8 @@ import { expect, onTestFinished, test } from "vitest";
 import { SECRET_KEY } from "./testParts.ts";
 
 /** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. */
-async function run(env: Record<string, string> = {}) {
-  const folder = mkdtempSync(join(tmpdir(), "specula-main-"));
+async function run(env: Record<string, string> = {}, given?: string) {
+  const folder = given ?? mkdtempSync(join(tmpdir(), "specula-main-"));
   const signal = 'data:text/javascript,process.once("message", (name) => { process.disconnect(); process.emit(name); }); process.channel.unref();';
   const child = spawn(process.execPath, ["--import", signal, fileURLToPath(new URL("main.ts", import.meta.url))], {
     env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, ...env },
@@ -23,7 +23,7 @@ async function run(env: Record<string, string> = {}) {
   onTestFinished(async () => {
     child.kill();
     await ended;
-    rmSync(folder, { recursive: true, force: true });
+    if (!given) rmSync(folder, { recursive: true, force: true });
   });
   const port = () => Number(/listening at http:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1]);
   await Promise.race([expect.poll(port, { timeout: 15_000 }).toBeGreaterThan(0).catch(() => {}), ended]);
@@ -59,6 +59,31 @@ test("the log has a line only for what failed, with the route and never the addr
   expect(output().match(/"level":/g)).toHaveLength(2);
   expect(output()).not.toMatch(/a-mark|aaaa/);
 }, 30_000);
+
+const CODE = /^Setup code: ([A-Z2-9]{4}-[A-Z2-9]{4})\. /gm;
+const codesIn = (output: string) => [...output.matchAll(CODE)].map(([, code]) => code);
+
+test("each start says one new code in a line of its own, a failed one ends no code, and with an owner there is none", async () => {
+  const first = await run();
+  await expect.poll(() => codesIn(first.output())).toHaveLength(1);
+  const db = new Database(join(first.folder, "specula.db"));
+  onTestFinished(() => void db.close());
+  const hash = () => db.prepare("SELECT hash FROM setupCode").pluck().get();
+  const before = hash();
+  const second = await run({ PORT: String(first.port) }, first.folder);
+  expect(await second.ended).not.toBe(0);
+  expect([codesIn(second.output()), hash()]).toEqual([[], before]);
+
+  const third = await run({}, first.folder);
+  await expect.poll(() => codesIn(third.output())).toHaveLength(1);
+  expect(codesIn(third.output())).not.toEqual(codesIn(first.output()));
+  expect(hash()).not.toEqual(before);
+
+  db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a')");
+  const fourth = await run({}, first.folder);
+  await expect.poll(hash).toBeUndefined();
+  expect(fourth.output()).not.toContain("Setup code");
+}, 60_000);
 
 test("a wrong setting stops the start with one plain sentence", async () => {
   const { ended, output } = await run({ PORT: "many" });

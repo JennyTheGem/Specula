@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SETUP_CODE_LENGTH } from "../../../shared/setupCode.ts";
 import { api, sampleSetupCode } from "../api";
 import { clockText } from "../countdown";
 import { setSession } from "../store";
@@ -11,8 +12,6 @@ import Field from "./beyond/primitives/field";
 import OtpInput from "./beyond/primitives/otpInput";
 import { announce } from "./beyond/state/announce";
 import CopyText from "./beyond/text/copyText";
-
-const LENGTH = 8;
 
 type Props = {
   /** How long no code counts, in ms. */
@@ -48,7 +47,7 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
     if (busy || waiting) return;
     setFailed(false);
     setProblem(undefined);
-    if (code.length < LENGTH) {
+    if (code.length < SETUP_CODE_LENGTH) {
       setProblem("codeShort");
       field.current?.focus();
       return;
@@ -93,8 +92,8 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
             ref={field}
             autoFocus
             name="code"
-            length={LENGTH}
-            group={LENGTH / 2}
+            length={SETUP_CODE_LENGTH}
+            group={SETUP_CODE_LENGTH / 2}
             mode="alphanumeric"
             value={code}
             onValueChange={(value) => {

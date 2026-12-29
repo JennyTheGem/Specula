@@ -102,6 +102,18 @@ const migrations = [
   `,
   // People are found by their id now, without an index: the list of all people reads every row anyway, and with one a failed sign in would write more for a name that exists.
   "DROP INDEX activityByPerson",
+  // Only there until the setup is done: the hash of the code in the log, and the browsers that typed it.
+  `
+  CREATE TABLE setupCode (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    hash BLOB NOT NULL CHECK (length(hash) = 32)
+  ) STRICT;
+
+  CREATE TABLE setupBrowsers (
+    tokenHash BLOB NOT NULL PRIMARY KEY CHECK (length(tokenHash) = 32),
+    acceptedAt INTEGER NOT NULL
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

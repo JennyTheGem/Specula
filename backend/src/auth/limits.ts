@@ -134,7 +134,7 @@ export function addressForm(address: string): string {
 }
 
 /** What counts as one place. A home gets a whole /64 of IPv6, some get a /48. */
-function placesOf(address: string): { one: string; net: string | null } {
+export function placesOf(address: string): { one: string; net: string | null } {
   const form = addressForm(address);
   if (!form.includes(":")) return { one: copyOf(form), net: null };
   const [start, end] = form.split("::").map((side) => (side ? side.split(":") : []));

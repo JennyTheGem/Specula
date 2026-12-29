@@ -8,6 +8,7 @@ import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
 import { minecraftName } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
+import { setup } from "./setup.ts";
 
 /** Without them Fastify turns "true" into true and drops unknown fields without a word. */
 export const STRICT = { bodyLimit: 64 * 1024, ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } } satisfies FastifyServerOptions;
@@ -26,6 +27,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
     return { ok: true };
   });
   signIn(app, parts);
+  setup(app, parts);
   ownSessions(app, parts);
   minecraftName(app, parts);
   accounts(app, parts);

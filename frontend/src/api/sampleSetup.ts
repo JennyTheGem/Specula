@@ -1,3 +1,4 @@
+import { readSetupCode } from "../../../shared/setupCode.ts";
 import { stored } from "./sampleStore";
 import type { SetupAccess } from "./types";
 
@@ -5,8 +6,6 @@ import type { SetupAccess } from "./types";
 export const SAMPLE_SETUP_CODE = "K7QM-3XWP";
 const TRIES = 5;
 const WAIT = 60_000;
-
-const clean = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** What stands before the setup: a code that has to be right once, with a wait after five wrong ones. */
 export function createSampleSetup() {
@@ -34,7 +33,7 @@ export function createSampleSetup() {
       // While it waits not even the right one counts.
       if (now.accepted || now.waitFor > 0) return now;
       const wrong = read().wrong + 1;
-      if (clean(code) === clean(SAMPLE_SETUP_CODE)) store.set(JSON.stringify({ accepted: true }));
+      if (readSetupCode(code) === readSetupCode(SAMPLE_SETUP_CODE)) store.set(JSON.stringify({ accepted: true }));
       else store.set(JSON.stringify(wrong < TRIES ? { wrong } : { until: Date.now() + WAIT }));
       return access();
     },
