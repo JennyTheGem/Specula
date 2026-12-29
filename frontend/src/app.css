@@ -339,7 +339,7 @@ dd {
 h1,
 h2,
 .chatPreview__title,
-:is(.announceSteps, .job, .discordPart) h3 {
+:is(.announceSteps, .job, .discordPart, .linkPart) h3 {
   margin: 0;
   font-size: var(--type-body);
   font-weight: var(--weight-heading);

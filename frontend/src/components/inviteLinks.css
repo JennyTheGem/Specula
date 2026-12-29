@@ -1,0 +1,29 @@
+/* Where the search would be, when nobody asks and it is not there. */
+.linksOpen:last-child {
+  margin-inline-end: calc(-1 * var(--padding-md));
+}
+
+section.linkPart {
+  display: grid;
+  gap: var(--gap-xs);
+}
+
+/* Three rows and a bit of the fourth: the form below stays in sight. */
+.linkList {
+  max-block-size: 13rem;
+  overflow-y: auto;
+  margin-inline: calc(-1 * var(--padding-md));
+}
+
+.linkList .beyListRow__title {
+  font-weight: var(--weight-heading);
+}
+
+.linkList .beyListRow__actions {
+  padding-inline-end: var(--padding-md);
+}
+
+.linkList .beyListRow__description {
+  white-space: normal;
+  text-wrap: pretty;
+}

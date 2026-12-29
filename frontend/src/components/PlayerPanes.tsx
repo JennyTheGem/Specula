@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { holdFocus, playerKey } from "../actions";
 import { api, type Server } from "../api";
 import { isPlayerName, playerPath, samePlayer } from "../playerName";
-import { useRealServer, useWaiting } from "../store";
+import { useCan, useRealServer, useWaiting } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, search as searchIcon, userRemove } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -17,6 +17,7 @@ import ListRow from "./beyond/primitives/listRow";
 import Popover from "./beyond/primitives/popover";
 import RelativeTime from "./beyond/primitives/relativeTime";
 import Skeleton from "./beyond/primitives/skeleton";
+import InviteLinks from "./InviteLinks";
 import { LoadingRows } from "./Loading";
 import Pane from "./Pane";
 import { onlyOnce, usePlayer, useRequest } from "./playerActions";
@@ -38,7 +39,7 @@ type Row = {
 const plain = (text: string) => text.trim().replace(/^@/, "").toLowerCase();
 
 /** A pane with players and a search over their Minecraft and Discord names. */
-function PlayersPane({ serverId, rows, empty, ...pane }: { serverId: string; rows: Row[]; empty: string } & Omit<ComponentProps<typeof Pane>, "list" | "action">) {
+function PlayersPane({ serverId, rows, empty, extra, ...pane }: { serverId: string; rows: Row[]; empty: string; /** Stands before the search. */ extra?: ReactNode } & Omit<ComponentProps<typeof Pane>, "list" | "action">) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const wanted = plain(query);
@@ -51,27 +52,30 @@ function PlayersPane({ serverId, rows, empty, ...pane }: { serverId: string; row
     <Pane
       {...pane}
       action={
-        // With text in it the field stays, also when the last player of the list leaves.
-        (rows.length > 0 || query !== "") && (
-          <Input
-            className="paneSearch"
-            data-filled={query !== "" || undefined}
-            label={t("players.search", { list: pane.title })}
-            placeholder={t("players.searchHint")}
-            icon={<DrawnIcon icon={searchIcon} play="off" size="1em" />}
-            clearable
-            clearLabel={t("players.searchClear")}
-            value={query}
-            maxLength={40}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            onChange={(e) => setQuery(e.target.value)}
-            // With text in it, Escape empties it first.
-            onKeyDown={(e) => e.key === "Escape" && query === "" && e.currentTarget.blur()}
-          />
-        )
+        <>
+          {extra}
+          {/* With text in it the field stays, also when the last player of the list leaves. */}
+          {(rows.length > 0 || query !== "") && (
+            <Input
+              className="paneSearch"
+              data-filled={query !== "" || undefined}
+              label={t("players.search", { list: pane.title })}
+              placeholder={t("players.searchHint")}
+              icon={<DrawnIcon icon={searchIcon} play="off" size="1em" />}
+              clearable
+              clearLabel={t("players.searchClear")}
+              value={query}
+              maxLength={40}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              onChange={(e) => setQuery(e.target.value)}
+              // With text in it, Escape empties it first.
+              onKeyDown={(e) => e.key === "Escape" && query === "" && e.currentTarget.blur()}
+            />
+          )}
+        </>
       }
       list={
         <>
@@ -137,14 +141,18 @@ export function LoadingPlayers({ title, lines, foot, className }: { title: strin
   return <Pane className={className} title={title} note={<Skeleton shape="text" className="loadingNote" />} list={<LoadingRows lines={lines} />} foot={foot && <Skeleton className="loadingControl" />} />;
 }
 
-export function RequestsPane({ server: { id, requests } }: { server: Server }) {
+/** links: with the button for the invite links, for those who may make some. */
+export function RequestsPane({ server, links }: { server: Server; links?: boolean }) {
+  const { id, requests } = server;
   const { t } = useTranslation();
+  const players = useCan(id)("players");
   const { answer, menu } = useRequest(id);
 
   return (
     <PlayersPane
       serverId={id}
       className="pane--requests"
+      extra={links && players && <InviteLinks server={server} />}
       title={t("players.requests")}
       note={t("players.waiting", { count: requests.length })}
       empty={t("players.noRequests")}

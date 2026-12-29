@@ -10,10 +10,12 @@ import ServerPage from "../components/ServerPage";
 import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
+const AskingPane = ({ server }: { server: Server }) => <RequestsPane server={server} links />;
+
 function Lists({ server }: { server: Server }) {
   const { t } = useTranslation();
   const players = useCan(server.id)("players");
-  const lists = players ? [RequestsPane, OnlinePane, WhitelistPane, BannedPane] : [RequestsPane, OnlinePane];
+  const lists = players ? [AskingPane, OnlinePane, WhitelistPane, BannedPane] : [AskingPane, OnlinePane];
   useTitle(t("players.title"), server.name);
   return (
     <>

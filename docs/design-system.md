@@ -163,6 +163,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through, or pages that share one entry in the nav: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
 
+**Invite links** (`InviteLinks.tsx`). A ghost icon beside the search of who wants to join opens one dialog: the open links as rows, a sentence and one line each, then the form, already filled in for the usual case. The list scrolls by itself, so the form stays in sight. A new link takes the place of both, with the address, Copy and Done, and only Done closes it. What is shown once never goes into a toast.
+
 **Folds** (`PageFold.tsx`). For long parts of one tab that are rarely needed together, such as the public pages: BeyondUI's accordion from edge to edge, several can be open. The folded row says the name, one quiet line about its state, and carries the tab's marks. Saving with a mistake unfolds its part.
 
 **Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings or a server's part of the Discord page. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
