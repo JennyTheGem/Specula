@@ -1,3 +1,4 @@
+import { MINECRAFT_VERSIONS, SERVER_TYPES } from "../../../shared/newServer.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { backupsAfter } from "../backups";
@@ -37,8 +38,6 @@ const HOST_MEMORY = 16;
 const HOST_CORES = 8;
 const TIME_ZONE = "Europe/Berlin";
 const INVITE = 5 * MINUTE;
-const TYPES: ServerType[] = ["Fabric", "NeoForge", "Forge", "Vanilla"];
-const VERSIONS = ["26.4.1", "1.21.11", "1.20.1"];
 const SESSION_KEY = "specula-sample-session";
 const STEP = 700;
 const KEEP = 10;
@@ -200,8 +199,8 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
   name: (value) => typeof value === "string",
   accent: (value) => value === null || isAccent(value),
   address: (value) => typeof value === "string" && isAddress(value),
-  type: (value) => TYPES.includes(value as ServerType),
-  version: (value) => VERSIONS.includes(value as string),
+  type: (value) => SERVER_TYPES.includes(value as ServerType),
+  version: (value) => MINECRAFT_VERSIONS.includes(value as string),
   memory: (value) => isWhole(value, HOST_MEMORY),
   cpu: (value) => value === null || isWhole(value, HOST_CORES),
   restartAfterCrash: (value) => typeof value === "boolean",
@@ -887,8 +886,8 @@ export function createSample(changed = () => {}) {
         hostMemory: HOST_MEMORY,
         hostCores: HOST_CORES,
         timeZone: TIME_ZONE,
-        types: TYPES,
-        versions: VERSIONS,
+        types: SERVER_TYPES,
+        versions: MINECRAFT_VERSIONS,
       };
     },
     async finishSetup(values) {

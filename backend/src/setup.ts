@@ -1,5 +1,7 @@
+import { availableParallelism, totalmem } from "node:os";
 import type { FastifyInstance } from "fastify";
-import type { SetupAccess } from "../../shared/contract.ts";
+import type { SetupAccess, SetupInfo } from "../../shared/contract.ts";
+import { MINECRAFT_VERSIONS, SERVER_TYPES } from "../../shared/newServer.ts";
 import { isSetUp } from "./auth/gate.ts";
 import { bodyOf } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
@@ -10,6 +12,9 @@ import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, mak
 const SLOW = 1000;
 /** So many wrong ones are held open at once over all addresses, the others are answered right away. */
 export const MOST_SLOW = 50;
+
+/** Whole GB, rounded down: a limit has to fit into what is really there. */
+const hostMemory = () => Math.max(1, Math.floor(totalmem() / 2 ** 30));
 
 /** For every start: the new code, or null when there is an owner. Then nothing of the setup is left. */
 export function startSetup(parts: Parts): string | null {
@@ -52,4 +57,12 @@ export function setup(app: FastifyInstance, parts: Parts) {
     }
     return { accepted: false, waitFor: tries.waitFor(address) };
   });
+
+  app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, async (): Promise<SetupInfo> => ({
+    hostMemory: hostMemory(),
+    hostCores: availableParallelism(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    types: SERVER_TYPES,
+    versions: MINECRAFT_VERSIONS,
+  }));
 }

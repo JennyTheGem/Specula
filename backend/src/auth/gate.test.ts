@@ -26,6 +26,7 @@ const LINES: Record<string, string> = {
   "POST /api/owner": "signedOut forbidden forbidden forbidden in - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden - in",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden - in",
+  "GET /api/setup/info": "signedOut forbidden forbidden in in - forbidden",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
@@ -89,12 +90,17 @@ async function answerOf(page: ReturnType<typeof browser>, method: string, url: s
 async function withRoutes() {
   const all = await filledApp();
   for (const access of ["account", "admin", "owner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
-  all.app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
   all.app.get("/api/events", { config: { access: "stream" } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
 }
-const answers = async (page: ReturnType<typeof browser>, urls: string[]) => Promise.all(urls.map(async (url) => (await page.send("GET", url)).body.replace(/^{"error":"(\w+)"}$/, "$1")));
+const answers = async (page: ReturnType<typeof browser>, urls: string[]) =>
+  Promise.all(
+    urls.map(async (url) => {
+      const { statusCode, body } = await page.send("GET", url);
+      return statusCode === 200 ? "in" : body.replace(/^{"error":"(\w+)"}$/, "$1");
+    }),
+  );
 
 test("each access lets in who it names", async () => {
   const { open } = await withRoutes();
@@ -153,7 +159,6 @@ test("that answer tells nothing about rights, servers or the setup, and only a s
 test("before the setup is done only its open step is there, the others need the code", async () => {
   const app = buildApp(testParts());
   for (const access of ["setup", "setupOpen", "account", "admin"] as const) app.get(`/${access}`, { config: { access } }, () => "in");
-  app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, () => "in");
   expect(await answers(browser(app), ["/setup", "/setupOpen", "/api/setup/info", "/account", "/admin"])).toEqual(["forbidden", "in", "forbidden", "signedOut", "signedOut"]);
 });
 

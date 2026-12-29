@@ -1,3 +1,4 @@
+import { availableParallelism, totalmem } from "node:os";
 import { afterEach, expect, test, vi } from "vitest";
 import { SETUP_LETTERS } from "../../shared/setupCode.ts";
 import { buildApp } from "./app.ts";
@@ -136,6 +137,17 @@ test("many at once are counted before the pause, and only so many are held open"
   expect(answered).toBe(20 + MOST_SLOW);
 });
 
+test("the setup hears about the machine only after the code, in whole GB that are really there", async () => {
+  const { code, send, open } = fresh();
+  const page = open();
+  expect(await page.call("GET", "/api/setup/info")).toEqual(NO);
+  await send(code, undefined, page.cookies);
+  const [status, info] = await page.call("GET", "/api/setup/info");
+  expect([status, info]).toEqual([200, { hostMemory: expect.any(Number), hostCores: availableParallelism(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, types: ["Fabric", "NeoForge", "Forge", "Vanilla"], versions: ["26.4.1", "1.21.11", "1.20.1"] }]);
+  const { hostMemory } = info as { hostMemory: number };
+  expect(Number.isInteger(hostMemory) && hostMemory * 2 ** 30 <= totalmem() && (hostMemory + 1) * 2 ** 30 > totalmem()).toBe(true);
+});
+
 test("with an owner no code is made, what is left of the setup goes, and all of it is refused", async () => {
   const { parts, open } = await filledApp();
   parts.db.exec("INSERT INTO setupCode VALUES (1, zeroblob(32)); INSERT INTO setupBrowsers VALUES (zeroblob(32), 0)");
@@ -144,6 +156,8 @@ test("with an owner no code is made, what is left of the setup goes, and all of 
   const page = open();
   await page.signIn("olivia");
   expect(await page.call("GET", "/api/setup")).toEqual(NO);
+  // An admin's form for a new server needs it too.
+  expect((await page.send("GET", "/api/setup/info")).statusCode).toBe(200);
   expect(await page.call("POST", "/api/setup/code", { code: WRONG })).toEqual(NO);
 });
 
