@@ -504,13 +504,26 @@
     "sentHint": "Das Team von {{server}} schaut sie sich an. Die Antwort bekommst du in Discord, du kannst diese Seite also schließen.",
     "expired": "Dieser Link ist abgelaufen",
     "used": "Dieser Link wurde schon benutzt",
-    "again": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen.",
+    "again": "Frag die Person, von der du ihn hast, nach einem neuen. Kam er aus Discord, schreib dort noch einmal /whitelist.",
     "hintLink": "Wie heißt du in Minecraft?",
-    "sentLinkHint": "Das Team von {{server}} schaut sie sich an. Du kannst diese Seite schließen.",
+    "sentLinkHint": "Das Team von {{server}} schaut sich deine Anfrage an.",
     "joined": "Du bist auf der Whitelist",
-    "joinedHint": "Du kannst diese Seite schließen.",
+    "joinedHint": "Trag diese Adresse in Minecraft unter Mehrspieler ein:",
     "enter": "Beitreten",
-    "later": "Gerade sind zu viele Anfragen offen. Versuch es später noch einmal."
+    "later": "Gerade sind zu viele Anfragen offen. Versuch es später noch einmal.",
+    "againDiscord": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen.",
+    "againLink": "Frag die Person, von der du ihn hast, nach einem neuen.",
+    "refusedDirect": "Mit diesem Namen kannst du diesem Server nicht beitreten",
+    "nextAsks": "Jemand aus dem Team beantwortet deine Anfrage.",
+    "nextDirect": "Danach stehst du sofort auf der Whitelist.",
+    "keep": "Lass diese Seite offen oder speichere ihre Adresse. Die Antwort steht nur hier.",
+    "joinedLater": "Der Server wird gerade gewartet. Danach kommst du über diese Adresse rein:",
+    "declined": "Diesmal leider nicht",
+    "declinedHint": "Das Team von {{server}} hat deine Anfrage nicht angenommen.",
+    "gone": "Hier gibt es keine Antwort",
+    "goneHint": "Die Adresse ist falsch oder zu alt. Wer dir den Link gegeben hat, kann dir einen neuen schicken.",
+    "answer": "Deine Anfrage",
+    "answerLoading": "Deine Antwort wird geladen"
   },
   "settings": {
     "title": "Einstellungen",
@@ -627,6 +640,7 @@
       "setup": "Erste Einrichtung",
       "firstSignIn": "Erste Anmeldung",
       "invite": "Whitelist-Link",
+      "answer": "Antwortseite",
       "status": "Statusseite",
       "map": "Öffentliche Karte",
       "missing": "Nicht gefunden",
@@ -709,6 +723,12 @@
       "asks": "Teamlink, fragt",
       "direct": "Teamlink, direkt",
       "usedUp": "Teamlink, benutzt"
+    },
+    "answer": {
+      "waiting": "Wartet",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "over": "Vorbei"
     }
   },
   "countdown": {
@@ -866,7 +886,7 @@
     "side": "An der Seite",
     "center": "In der Mitte",
     "texts": "Texte",
-    "textsHint": "Bleibt ein Feld leer, gilt der graue Text darin. {server} wird zum Namen des Servers, {name} zum Discord-Namen des Spielers.",
+    "textsHint": "Bleibt ein Feld leer, gilt der graue Text darin. {server} wird zum Namen des Servers, {name} zum Discord-Namen des Spielers. Bei einem Einladungslink kennt den niemand, dort steht statt eines Textes mit {name} der von Specula.",
     "language": "Sprache der Texte",
     "heading": "Überschrift",
     "intro": "Text darunter",

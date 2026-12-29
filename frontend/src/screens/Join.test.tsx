@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import { api, dev } from "../api";
+import { api, dev, type Invite } from "../api";
 import i18n from "../i18n";
 
 beforeEach(async () => {
@@ -82,21 +82,67 @@ test("the request goes once, keeps what was typed when it fails, and says sent o
 test("a link of the team says nothing about Discord or a countdown of days, and makes a request or a whitelist entry", async () => {
   const survival = () => dev!.servers()[0];
   dev!.joinLook("survival", "side");
-  for (const [kind, button, heading] of [["asks", "Send request", "Request sent"], ["direct", "Join", "You are on the whitelist"]] as const) {
+  for (const [kind, button, heading, next] of [["asks", "Ask to join", "Request sent", "Someone from the team answers your request."], ["direct", "Join", "You are on the whitelist", "After this you are on the whitelist right away."]] as const) {
     render(<MemoryRouter initialEntries={[`/join/${dev!.link(kind, "survival")}`]}><App /></MemoryRouter>);
     const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+    // Own texts stay, but none that wants a Discord name.
+    screen.getByRole("heading", { name: "Come build with us" });
     screen.getByText("Who are you in Minecraft?");
+    screen.getByText(next);
     expect([screen.queryByRole("timer"), screen.queryAllByRole("textbox").length]).toEqual([null, kind === "asks" ? 2 : 1]);
     screen.getByRole("button", { name: button });
     fireEvent.change(field, { target: { value: `Vogel_${kind}` } });
     fireEvent.submit(field.form!);
     await screen.findByRole("heading", { name: heading }, { timeout: 3000 });
     expect(document.body.textContent).not.toMatch(/discord|@|null/i);
+    screen.getByText(`Vogel_${kind}`);
     cleanup();
   }
   expect([survival().requests[0].name, survival().whitelist[0]]).toEqual(["Vogel_asks", "Vogel_direct"]);
   render(<MemoryRouter initialEntries={[`/join/${dev!.link("usedUp", "survival")}`]}><App /></MemoryRouter>);
   await screen.findByRole("heading", { name: "This link was already used" });
+  screen.getByText("Ask whoever gave it to you for a new one. If it came from Discord, type /whitelist there again.");
+});
+
+test("a team link refuses a banned or listed name at its field, and says so when too many ask", async () => {
+  for (const [kind, refused] of [["asks", "You cannot ask to join this server with this name"], ["direct", "You cannot join this server with this name"]] as const) {
+    render(<MemoryRouter initialEntries={[`/join/${dev!.link(kind, "survival")}`]}><App /></MemoryRouter>);
+    const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+    const send = (value: string) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.submit(field.form!);
+    };
+    send("XX_Griefer_xx");
+    await screen.findByText(refused, {}, { timeout: 3000 });
+    send("mossfox");
+    await screen.findByText("mossfox is already on the whitelist", {}, { timeout: 3000 });
+    expect(document.activeElement).toBe(field);
+    if (kind === "asks") {
+      const { triggers, servers } = dev!;
+      act(() => {
+        while (servers()[0].requests.length < 100) triggers.requestLink.run(servers()[0]);
+      });
+      send("Wandervogel");
+      await screen.findByText("There are too many open requests right now. Try again later.", {}, { timeout: 3000 });
+      expect(field.value).toBe("Wandervogel");
+    }
+    cleanup();
+  }
+});
+
+test("a team link that runs out while its page is open says so only with the answer, and where to get another", async () => {
+  const real = api.invite;
+  vi.spyOn(api, "invite").mockImplementation(async (token) => ({ ...((await real(token)) as Extract<Invite, { status: "open" }>), expiresIn: 500 }));
+  render(<MemoryRouter initialEntries={[`/join/${dev!.link("asks", "survival")}`]}><App /></MemoryRouter>);
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 1300)));
+  expect(field.isConnected).toBe(true);
+  vi.spyOn(api, "requestJoin").mockResolvedValueOnce("expired");
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  fireEvent.submit(field.form!);
+  await screen.findByRole("heading", { name: "This link has run out" });
+  screen.getByText("Ask whoever gave it to you for a new one.");
+  expect(document.body.textContent).not.toMatch(/discord/i);
 });
 
 test("too many open requests: said above the form, which keeps what was typed", async () => {

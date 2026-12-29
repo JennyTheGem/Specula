@@ -11,5 +11,8 @@ export const MAX_LINKS = 20;
 /** What the form starts with. */
 export const USUAL_LINK: LinkPlan = { lasts: 7 * DAY, uses: 1, direct: false };
 
+/** What the page of someone who used a link says first. */
+export const ANSWER_TITLES = { waiting: "join.sent", accepted: "join.joined", declined: "join.declined", gone: "join.gone" } as const;
+
 export const isLinkPlan = ({ lasts, uses, direct }: LinkPlan) => LINK_TIMES.includes(lasts) && Number.isInteger(uses) && uses >= 1 && uses <= MAX_USES && typeof direct === "boolean";
 export const isOpenLink = ({ until, uses, used }: Pick<JoinLink, "until" | "uses" | "used">) => used < uses && until > Date.now();

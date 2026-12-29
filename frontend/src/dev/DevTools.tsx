@@ -4,7 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Session } from "../api";
-import { hasOwnPassword, lookOf, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
+import { hasOwnPassword, lookOf, type AnswerKind, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { clock, close as closeIcon, eyeOff, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
@@ -27,6 +27,7 @@ const dev = tools!;
 const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
 const LINKS: LinkKind[] = ["asks", "direct", "usedUp"];
+const ANSWERS: AnswerKind[] = ["waiting", "accepted", "declined", "over"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
 const NOWHERE = "/servers/no-such-server";
 
@@ -191,6 +192,13 @@ export default function DevTools() {
             {(["side", "center"] as const).map((form) => (
               <Press key={form} disabled={!server} onClick={() => visitOwnLook(form)}>
                 {t(`dev.joinLook.${form}`)}
+              </Press>
+            ))}
+          </Group>
+          <Group icon={link} title={t("dev.group.answer")}>
+            {ANSWERS.map((kind) => (
+              <Press key={kind} disabled={!server} onClick={() => server && visitJoin(`answer/${dev.answerPage(kind, server.id)}`)}>
+                {t(`dev.answer.${kind}`)}
               </Press>
             ))}
           </Group>

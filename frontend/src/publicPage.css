@@ -61,6 +61,45 @@
   white-space: pre-line;
 }
 
+.gateMain > .starting {
+  min-block-size: 12rem;
+}
+
+.answerServer,
+.answerPlayer {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.answerServer {
+  margin-block-end: var(--padding-sm);
+  color: var(--color-foreground);
+}
+
+.answerServer > .beyAvatar {
+  flex: none;
+  margin: 0;
+}
+
+.answerAddress.answerAddress {
+  /* Its words start where the others do. */
+  margin-inline-start: calc(-1 * var(--padding-xs));
+  color: var(--color-foreground);
+  font-size: var(--type-title);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-snug);
+}
+
+@media (pointer: coarse) {
+  .answerAddress.answerAddress {
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+}
+
 /* Own texts can hold long words. */
 .publicPage :is(.ownText, .beyField__label) {
   overflow-wrap: anywhere;

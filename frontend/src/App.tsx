@@ -17,6 +17,7 @@ import Activity from "./screens/Activity";
 import Console from "./screens/Console";
 import Discord from "./screens/Discord";
 import Join from "./screens/Join";
+import JoinAnswer from "./screens/JoinAnswer";
 import Login from "./screens/Login";
 import MapPage from "./screens/MapPage";
 import OwnPassword from "./screens/OwnPassword";
@@ -133,6 +134,7 @@ export default function App() {
       <Stage>
         <Routes>
           <Route path="/join/:token" element={<Join />} />
+          <Route path="/join/answer/:token" element={<JoinAnswer />} />
           <Route path="/status/:id" element={<StatusPage />} />
           <Route path="/map/:id" element={<MapPage />} />
           <Route path="*" element={<Pages />} />

@@ -4,7 +4,7 @@ import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../acc
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
-import { isLinkPlan, MAX_LINKS } from "../joinLinks";
+import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
@@ -1381,7 +1381,7 @@ export function createSample(changed = () => {}) {
     },
     async joinAnswer(token) {
       await wait(300);
-      return links.answer(token, (id) => servers.find((s) => s.id === id), (id) => joinPage(id).look);
+      return links.answer(token, (id) => servers.find((s) => s.id === id), joinPage);
     },
   };
 
@@ -1433,6 +1433,15 @@ export function createSample(changed = () => {}) {
     invites,
     /** As if the owner made it. Its token. */
     makeLink: (id: string, plan: LinkPlan) => addLink(id, accounts.find((a) => a.id === owner)!, plan).token,
+    /** Someone called name used a link of the owner, then the team answered. The token of their page. */
+    askByLink(id: string, name: string, accept?: boolean) {
+      const { token } = addLink(id, accounts.find((a) => a.id === owner)!, USUAL_LINK);
+      const request = { id: `r${++lastRequest}`, name, discord: null, at: Date.now() };
+      const answer = links.use(token, name, request.id);
+      change(id, { requests: withRequest(get(id).requests, request), links: links.of(id) });
+      if (accept !== undefined) change(id, answered(get(id), request.id, accept)!);
+      return answer;
+    },
     useLink(token: string) {
       const { server } = links.find(token)!;
       links.use(token, "Waldkauz");

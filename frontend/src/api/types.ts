@@ -9,6 +9,7 @@ import type { DiscordBot, ServerDiscord } from "./discord";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
+import type { Language } from "./pageTexts";
 import type { Media, PageLook } from "./pageLook";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
@@ -162,8 +163,8 @@ export type PublicPageName = "join" | "status";
 /** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
 export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
 
-/** What became of someone who used an invite link. The address comes only once they are in. */
-export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string; maintenance: boolean } & ({ status: "waiting" | "declined" } | { status: "accepted"; address: string });
+/** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
+export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });
 
 /** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {

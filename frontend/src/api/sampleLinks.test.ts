@@ -280,15 +280,15 @@ test("the answer page follows the request, and has the address only once they ar
   const { token } = await make({ uses: 50 });
   const idOf = (name: string) => survival().requests.find((r) => r.name === name)!.id;
   const [yes, no, byHand, out] = [await answerOf(token, "Wandervogel"), await answerOf(token, "Zugvogel"), await answerOf(token, "Nachtvogel"), await answerOf(token, "Spottvogel")];
-  const all = { server: "Survival", accent: null, look: { background: null, form: "side" }, maintenance: false };
-  expect(await yes()).toEqual({ ...all, status: "waiting", player: "Wandervogel" });
+  const all = { server: "Survival", accent: null, look: { background: null, form: "side" } };
+  expect(await yes()).toEqual({ ...all, status: "waiting", player: "Wandervogel", sent: { en: "", de: "" } });
   hands.maintain("survival");
   await api.answerRequest("survival", idOf("Wandervogel"), true);
   await api.answerRequest("survival", idOf("Zugvogel"), false);
   await api.allow("survival", "nachtvogel");
   await api.ban("survival", "Spottvogel", "", HOUR);
   expect(await yes()).toEqual({ ...all, status: "accepted", player: "Wandervogel", maintenance: true, address: "survival.example.org" });
-  for (const [look, player] of [[no, "Zugvogel"], [out, "Spottvogel"]] as const) expect(await look()).toEqual({ ...all, status: "declined", player, maintenance: true });
+  for (const [look, player] of [[no, "Zugvogel"], [out, "Spottvogel"]] as const) expect(await look()).toEqual({ ...all, status: "declined", player });
   expect(await byHand()).toMatchObject({ status: "accepted", player: "Nachtvogel" });
 
   // No longer true: the same answer as for one nobody knows.

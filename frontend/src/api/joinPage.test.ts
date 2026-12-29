@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, type JoinPage } from "./joinPage";
+import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, ownText, type JoinPage } from "./joinPage";
 import { MEDIA_MB, mediaKind, type Media } from "./pageLook";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
@@ -150,6 +150,13 @@ test("a removed server takes its page and files with it", async () => {
   await settle(api.saveSettings("creative", { join: { ...withText({ heading: "Hi" }), look: { background: media, form: "side" } } }));
   hands.removeServers();
   expect(revoked).toEqual([media.url]);
+});
+
+test("a text that wants the Discord name gives way when nobody knows it, any other stays", () => {
+  expect(ownText(" Hi {name} on {server} ", "{name}", "{server}")).toBe("Hi {server} on {name}");
+  expect(ownText("Hi {name} on {server}", "Survival", null)).toBeNull();
+  expect(ownText("Welcome to {server}", "{name}", null)).toBe("Welcome to {name}");
+  expect(ownText("  ", "Survival", "wanda.w")).toBeNull();
 });
 
 test("the dev tools' own look is one that can be saved again", async () => {

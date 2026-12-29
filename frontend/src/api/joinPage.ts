@@ -14,6 +14,12 @@ export const DEFAULT_JOIN_PAGE: JoinPage = { look: DEFAULT_PAGE_LOOK, askNote: t
 /** In one go, so a name that holds a placeholder stays as it is. */
 export const fillText = (text: string, values: { server: string; name: string }) => text.replace(/\{(server|name)\}/g, (_, key: "server" | "name") => values[key]);
 
+/** The server's own text, or null for Specula's: when there is none, or when it wants a Discord name that nobody knows. */
+export function ownText(text: string, server: string, discord: string | null) {
+  const own = text.trim();
+  return !own || (discord === null && own.includes("{name}")) ? null : fillText(own, { server, name: discord ?? "" });
+}
+
 export function checkJoinPage({ look, askNote, texts }: JoinPage, uploaded: Media[]): JoinPage {
   if (typeof askNote !== "boolean") throw new Error("The note is on or off");
   return { look: checkPageLook(look, uploaded), askNote, texts: checkTexts(JOIN_TEXTS, texts) };

@@ -504,13 +504,26 @@
     "sentHint": "The team of {{server}} will look at it. The answer comes to you in Discord, so you can close this page.",
     "expired": "This link has run out",
     "used": "This link was already used",
-    "again": "Type /whitelist in Discord again to get a new one.",
+    "again": "Ask whoever gave it to you for a new one. If it came from Discord, type /whitelist there again.",
     "hintLink": "Who are you in Minecraft?",
-    "sentLinkHint": "The team of {{server}} will look at it. You can close this page.",
+    "sentLinkHint": "The team of {{server}} will look at your request.",
     "joined": "You are on the whitelist",
-    "joinedHint": "You can close this page.",
+    "joinedHint": "Add this address in Minecraft under Multiplayer:",
     "enter": "Join",
-    "later": "There are too many open requests right now. Try again later."
+    "later": "There are too many open requests right now. Try again later.",
+    "againDiscord": "Type /whitelist in Discord again to get a new one.",
+    "againLink": "Ask whoever gave it to you for a new one.",
+    "refusedDirect": "You cannot join this server with this name",
+    "nextAsks": "Someone from the team answers your request.",
+    "nextDirect": "After this you are on the whitelist right away.",
+    "keep": "Keep this page open or save its address. The answer only shows up here.",
+    "joinedLater": "The server is under maintenance right now. Once that is over, you can join at this address:",
+    "declined": "Not this time",
+    "declinedHint": "The team of {{server}} did not accept your request.",
+    "gone": "There is no answer here",
+    "goneHint": "The address is wrong or too old. Whoever gave you the link can send you a new one.",
+    "answer": "Your request",
+    "answerLoading": "Looking up your answer"
   },
   "settings": {
     "title": "Settings",
@@ -627,6 +640,7 @@
       "setup": "First setup",
       "firstSignIn": "First sign in",
       "invite": "Whitelist link",
+      "answer": "Answer page",
       "status": "Status page",
       "map": "Public map",
       "missing": "Not found",
@@ -709,6 +723,12 @@
       "asks": "Team link, asks",
       "direct": "Team link, direct",
       "usedUp": "Team link, used up"
+    },
+    "answer": {
+      "waiting": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "over": "Over"
     }
   },
   "countdown": {
@@ -866,7 +886,7 @@
     "side": "At the side",
     "center": "Centred",
     "texts": "Texts",
-    "textsHint": "An empty field uses the grey text shown in it. {server} becomes the server's name, {name} the player's name in Discord.",
+    "textsHint": "An empty field uses the grey text shown in it. {server} becomes the server's name, {name} the player's name in Discord. Nobody knows that name behind an invite link, so Specula's own text replaces one with {name} there.",
     "language": "Language of the texts",
     "heading": "Heading",
     "intro": "Text below it",

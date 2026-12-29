@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "r
 import { useTranslation } from "react-i18next";
 
 import type { Api, Invite } from "../api";
-import { fillText, MAX_NOTE, type JoinText } from "../api/joinPage";
+import { MAX_NOTE, ownText, type JoinText } from "../api/joinPage";
 import { isPlayerName } from "../playerName";
 import Alert from "./beyond/primitives/alert";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -14,17 +14,13 @@ import Textarea from "./beyond/primitives/textarea";
 import ServerTile from "./ServerTile";
 
 export type OpenInvite = Extract<Invite, { status: "open" }>;
-export type JoinEnd = "sent" | "joined" | "expired" | "used";
+export type JoinEnd = "sent" | "expired" | "used";
 
-/** An invite link can last for weeks, the countdown is for the last hour. */
-const COUNTED = 60 * 60_000;
-
-/** The server's own text in the reader's language, or null for Specula's. They speak to people from Discord, so an invite link has Specula's. */
+/** The server's own text in the reader's language, or null for Specula's. */
 function useOwnText(invite?: OpenInvite) {
   const { i18n } = useTranslation();
   const texts = invite?.page.texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
-  const name = invite?.discord ?? null;
-  return (key: JoinText) => (invite && name !== null && texts?.[key].trim() ? fillText(texts[key].trim(), { server: invite.server, name }) : null);
+  return (key: JoinText) => (invite && texts ? ownText(texts[key], invite.server, invite.discord) : null);
 }
 
 export function JoinOutcome({ end, invite }: { end: JoinEnd; invite?: OpenInvite }) {
@@ -32,24 +28,26 @@ export function JoinOutcome({ end, invite }: { end: JoinEnd; invite?: OpenInvite
   const own = useOwnText(invite);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const icon: Record<JoinEnd, ReactNode> = { sent: <DrawnIcon icon={check} play="off" />, joined: <DrawnIcon icon={check} play="off" />, expired: <DrawnIcon icon={hourglass} dashed />, used: <DrawnIcon icon={link} dashed /> };
+  const icon: Record<JoinEnd, ReactNode> = { sent: <DrawnIcon icon={check} play="off" />, expired: <DrawnIcon icon={hourglass} dashed />, used: <DrawnIcon icon={link} dashed /> };
+  // A link that is over does not say which kind it was.
+  const again = t(!invite ? "join.again" : invite.discord === null ? "join.againLink" : "join.againDiscord");
   return (
     <div className="outcome" data-end={end}>
       <span className="outcome__icon">{icon[end]}</span>
       <h1 ref={heading} tabIndex={-1}>
         {t(`join.${end}`)}
       </h1>
-      <p className="ownText">{end === "sent" ? (own("sent") ?? t(invite?.discord === null ? "join.sentLinkHint" : "join.sentHint", { server: invite?.server })) : t(end === "joined" ? "join.joinedHint" : "join.again")}</p>
+      <p className="ownText">{end === "sent" ? (own("sent") ?? t("join.sentHint", { server: invite?.server })) : again}</p>
     </div>
   );
 }
 
 type Props = {
   invite: OpenInvite;
-  /** How long the link still works, in ms. */
+  /** How long the link still works, in ms. It only goes down for one from Discord. */
   left: number;
   onSend: (name: string, note: string) => ReturnType<Api["requestJoin"]>;
-  onEnd: (end: JoinEnd) => void;
+  onEnd: (end: JoinEnd | { answer: string }) => void;
   /** Shown inside the settings, which are a form already: no form of its own, and it takes no focus. */
   preview?: boolean;
 };
@@ -65,6 +63,7 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
   const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
 
+  const counts = discord !== null;
   // While it sends, the answer decides.
   useEffect(() => {
     if (left <= 0 && !busy) onEnd("expired");
@@ -85,9 +84,8 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
     setFull(false);
     try {
       const answer = await onSend(player, note.trim());
-      if (typeof answer === "object") return onEnd(direct ? "joined" : "sent");
       if (answer === "later") setFull(true);
-      else if (answer === "listed" || answer === "refused") refuse(answer === "listed" ? t("players.already", { name: player }) : t("join.refused"));
+      else if (answer === "listed" || answer === "refused") refuse(answer === "listed" ? t("players.already", { name: player }) : t(direct ? "join.refusedDirect" : "join.refused"));
       else return onEnd(answer);
     } catch {
       setFailed(true);
@@ -120,7 +118,7 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
         </Field>
       )}
       <Button type={preview ? "button" : "submit"} tone="solid" size="lg" fullWidth status={busy ? "loading" : "idle"}>
-        {own("button") ?? t(direct ? "join.enter" : "join.send")}
+        {direct ? t("join.enter") : (own("button") ?? t("join.send"))}
       </Button>
     </>
   );
@@ -129,13 +127,15 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
       <div className="joinHead">
         <ServerTile server={{ name: server, accent }} size="lg" />
         <h1>{own("heading") ?? t("join.title", { server })}</h1>
-        <p className="ownText">{own("intro") ?? (discord === null ? t("join.hintLink") : t("join.hint", { discord }))}</p>
+        <p className="ownText">{own("intro") ?? (counts ? t("join.hint", { discord }) : t("join.hintLink"))}</p>
       </div>
       {preview ? <div className="stack">{fields}</div> : <form className="stack" onSubmit={send} noValidate>{fields}</form>}
-      {left <= COUNTED && (
+      {counts ? (
         <p className="meta" role="timer">
           {t("join.left", { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` })}
         </p>
+      ) : (
+        <p className="meta">{t(direct ? "join.nextDirect" : "join.nextAsks")}</p>
       )}
     </>
   );

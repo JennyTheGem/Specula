@@ -11,6 +11,7 @@ export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "s
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
 export type LinkKind = "asks" | "direct" | "usedUp";
+export type AnswerKind = "waiting" | "accepted" | "declined" | "over";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
@@ -205,6 +206,11 @@ export function createSampleDev() {
       const token = sample.hands.makeLink(server, { ...USUAL_LINK, direct: kind === "direct" });
       if (kind === "usedUp") sample.hands.useLink(token);
       return token;
+    },
+    /** The page of someone who used a link, its token. */
+    answerPage(kind: AnswerKind, server: string) {
+      if (kind === "over") return `over-${++count}`;
+      return sample.hands.askByLink(server, `Waldkauz${++count}`, kind === "waiting" ? undefined : kind === "accepted");
     },
     /** Own texts for the whitelist page and where its form stands, a background that was uploaded stays. The centred one asks for no note. */
     joinLook(server: string, form: JoinPage["look"]["form"]) {

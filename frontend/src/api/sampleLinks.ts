@@ -1,7 +1,8 @@
 import { isOpenLink } from "../joinLinks";
 import { isShutOut } from "../joinRequests";
 import { samePlayer } from "../playerName";
-import { publicLook, type PageLook } from "./pageLook";
+import type { JoinPage } from "./joinPage";
+import { publicLook } from "./pageLook";
 import type { JoinAnswer, JoinLink, LinkPlan, Server } from "./types";
 
 /** An answer page works this long after the request. */
@@ -64,12 +65,14 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
       }
     },
     /** Null for one that is unknown, too old or no longer true. */
-    answer(token: string, find: (id: string) => Server | undefined, lookOf: (id: string) => PageLook): JoinAnswer | null {
+    answer(token: string, find: (id: string) => Server | undefined, pageOf: (id: string) => JoinPage): JoinAnswer | null {
       const asked = answers.get(token);
       const server = asked && find(asked.server);
       if (!server || asked.at + ANSWERS <= Date.now() || (asked.accepted && !isIn(server, asked.player))) return null;
-      const all = { server: server.name, accent: server.accent, look: publicLook(lookOf(server.id)), player: asked.player, maintenance: server.maintenance !== null };
-      return asked.accepted ? { status: "accepted", ...all, address: server.address } : { status: asked.accepted === null ? "waiting" : "declined", ...all };
+      const { look, texts } = pageOf(server.id);
+      const all = { server: server.name, accent: server.accent, look: publicLook(look), player: asked.player };
+      if (asked.accepted) return { status: "accepted", ...all, address: server.address, maintenance: server.maintenance !== null };
+      return asked.accepted === null ? { status: "waiting", ...all, sent: { en: texts.en.sent, de: texts.de.sent } } : { status: "declined", ...all };
     },
     forget(server: string) {
       drop((link) => link.server === server);
