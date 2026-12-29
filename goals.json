@@ -145,13 +145,15 @@
           "When the account changes while its form is open, the fields nobody touched show the new state.",
           "A field that is not known, such as owner, is refused with 400, never dropped without a word.",
           "The question before a hand over says one thing more: ask that person first whether they chose their password themselves, whoever else knows it could become the owner too. The rule with the own password stays as decided.",
-          "Adding any account and setting anyone's password ask for the own password again, not only for admins. Else someone at an open session leaves an account behind that outlives it. Contract and sample change with it."
+          "Adding any account and setting anyone's password ask for the own password again, not only for admins. Else someone at an open session leaves an account behind that outlives it. Contract and sample change with it.",
+          "Decided 2026-12-29: giving someone a role on a server, or a higher one, asks for the own password too. Taking or lowering one does not, except for an admin. Else someone at an open session makes an account they know the password of a moderator, and that stays. Backend, sample and dialog together."
         ],
         "check": [
           "One admin has the form of a moderator open, another takes all roles, then the first saves only a new password: the roles stay gone. For sample and backend, red today.",
           "The same with an admin role that was taken meanwhile: it stays gone. Red today.",
           "A change with an owner field: 400, nothing changed.",
-          "With an old sign in, adding a helper and setting a moderator's password are refused until the password was typed. For sample and backend, red today."
+          "With an old sign in, adding a helper and setting a moderator's password are refused until the password was typed. For sample and backend, red today.",
+          "With an old sign in, making a helper a moderator is refused until the password was typed, taking the role works without it. For sample and backend."
         ]
       },
       "created": "2026-12-26",
