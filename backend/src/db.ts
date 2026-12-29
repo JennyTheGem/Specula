@@ -142,7 +142,7 @@ export function openDb(file: string): Db {
 
 /** For commands on the machine: opens a database that is there and at exactly this version. It never creates or migrates one. */
 export function openExisting(file: string): Db {
-  if (!existsSync(file)) throw new StartError(`There is no database at ${file}.`);
+  if (!existsSync(file)) throw new StartError(`There is no database at ${file}. DATA_DIR in .env names its folder, and Specula makes one at its first start.`);
   return ready(new Database(file, { fileMustExist: true }), (db) => {
     if (db.pragma("user_version", { simple: true }) !== migrations.length) throw new StartError("The database was made by another version of Specula. Start this version once, then try again.");
     configure(db);

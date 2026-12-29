@@ -1,35 +1,14 @@
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
 import { openDb } from "../db.ts";
 import { openSecretBox } from "../secretBox.ts";
+import { folder, runCommand } from "./testCommand.ts";
 
 const newKey = () => randomBytes(32).toString("base64");
 
-function folder() {
-  const path = mkdtempSync(join(tmpdir(), "specula-cli-"));
-  onTestFinished(() => rmSync(path, { recursive: true, force: true }));
-  return { path, file: join(path, "specula.db") };
-}
-
-/** The real command. typed: what someone answers, null for nobody there. */
-async function run(DATA_DIR: string, key: string, typed: string | null) {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("forget-secrets.ts", import.meta.url))], {
-    env: { ...process.env, HOST: "", PORT: "", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR, ["SECRET_KEY"]: key },
-  });
-  let output = "";
-  child.stdout.on("data", (text) => (output += text));
-  child.stderr.on("data", (text) => (output += text));
-  child.stdin.on("error", () => {});
-  child.stdin.end(typed === null ? "" : `${typed}\n`);
-  const code = await new Promise((resolve) => child.once("close", resolve));
-  return { code, output };
-}
+const run = (DATA_DIR: string, key: string, typed: string | null) => runCommand("forget-secrets", [], { DATA_DIR, typed, ["SECRET_KEY"]: key });
 
 /** A database with an account and a bot token, locked with key. */
 function filled(file: string, key: string) {

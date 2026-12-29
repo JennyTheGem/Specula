@@ -1,6 +1,6 @@
 {
   "name": "@specula/backend",
-  "version": "0.1.38",
+  "version": "0.1.39",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
@@ -8,6 +8,8 @@
     "dev": "node --watch --env-file-if-exists=../.env src/main.ts",
     "start": "node src/main.ts",
     "forget-secrets": "node --env-file-if-exists=../.env src/cli/forget-secrets.ts",
+    "reset-password": "node --env-file-if-exists=../.env src/cli/reset-password.ts",
+    "set-owner": "node --env-file-if-exists=../.env src/cli/set-owner.ts",
     "build": "tsc"
   },
   "dependencies": {
