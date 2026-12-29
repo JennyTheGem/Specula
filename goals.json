@@ -2510,6 +2510,35 @@
       "updated": "2026-12-29"
     },
     {
+      "id": "backend-invite-links",
+      "section": 1,
+      "title": "Backend: invite links, with hashed tokens and limits for strangers",
+      "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "how": [
+          "CLAUDE.md, Invite links under Discord bot, has every rule. The sample is frontend/src/api/sampleLinks.ts, its tests are the list of cases.",
+          "Links end in the same transaction as the change of an account: right lost, removed, or a password set by an admin or the reset script."
+        ],
+        "check": [
+          "Two sends for the last use at the same moment make one entry.",
+          "An answer page opened again after a restart still shows the answer, for 30 days.",
+          "Names per hour are limited for each link and each address, both pages are no-store and no-referrer."
+        ]
+      },
+      "related": [
+        "specula:invite-links",
+        "specula:whitelist-flow"
+      ],
+      "created": "2026-12-29",
+      "updated": "2026-12-29"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",

@@ -63,6 +63,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (next)
+- `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
 
 ## 2. Phase 2: Hosting panel expansion
 
