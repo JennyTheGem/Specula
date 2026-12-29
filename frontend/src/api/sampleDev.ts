@@ -1,4 +1,5 @@
 import type { JoinPage } from "./joinPage";
+import { withRequest } from "../joinRequests";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -80,9 +81,9 @@ export function createSampleDev() {
     },
   } as Api;
 
-  const request = ({ id, requests }: Server, note?: string) => {
+  const request = ({ id, requests }: Server, { note, link }: { note?: string; link?: boolean } = {}) => {
     const name = `Waldkauz${++count}`;
-    sample.hands.change(id, { requests: [{ id: `dev${count}`, name, discord: name.toLowerCase(), at: Date.now(), note }, ...requests] });
+    sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
   };
 
   const guest = (server: Server) => sample.hands.guests(server).find((name) => !server.online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
@@ -105,7 +106,8 @@ export function createSampleDev() {
       run: ({ id, banned }: Server) => sample.hands.change(id, { banned: banned.map((ban) => (ban.until === null ? ban : { ...ban, until: Date.now() })) }),
     },
     request: { when: () => true, run: (server: Server) => request(server) },
-    requestNote: { when: () => true, run: (server: Server) => request(server, "Mossfox told me about you, I mostly build with redstone") },
+    requestNote: { when: () => true, run: (server: Server) => request(server, { note: "Mossfox told me about you, I mostly build with redstone" }) },
+    requestLink: { when: () => true, run: (server: Server) => request(server, { link: true }) },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },

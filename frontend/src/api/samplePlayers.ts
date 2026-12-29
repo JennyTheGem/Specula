@@ -148,7 +148,8 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const is = same(name);
       const known = of(id).get(key(name));
       const here = online.find((p) => is(p.name));
-      const request = requests.find((r) => is(r.name));
+      const asks = requests.filter((r) => is(r.name));
+      const [request] = asks;
       if (!all && !here && !request) return null;
       const listed = whitelist.find(is);
       const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined);
@@ -158,7 +159,8 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const sessions = [...(known?.sessions ?? []), ...(here ? [{ from: here.joinedAt, to: now }] : [])];
       const starts = midnights(now);
       // Anyone can ask under a name, so the one that was accepted comes first.
-      const discord = all ? (discordNames.find((d) => is(d.player))?.discord ?? request?.discord ?? null) : request?.discord;
+      const asked = asks.find((r) => r.discord !== null)?.discord ?? undefined;
+      const discord = all ? (discordNames.find((d) => is(d.player))?.discord ?? asked ?? null) : asked;
       return {
         name: spelled,
         ...(discord !== undefined && { discord }),

@@ -64,13 +64,61 @@ test("every list searches by Minecraft and Discord name, on its own", async () =
 test("requests: a helper searches them too, and an accepted last match leaves the field", async () => {
   open("jonas");
   const asks = await pane("Wants to join");
-  const [first] = useStore.getState().servers[0].requests;
-  asks.find(first.discord);
+  const [{ name, discord }] = useStore.getState().servers[0].requests;
+  asks.find(discord!);
   expect(asks.names()).toBe(1);
-  await act(async () => void fireEvent.click(asks.getByRole("button", { name: `Accept ${first.name}` })));
-  await asks.findByText(`Nobody matches "${first.discord}"`);
-  expect(asks.field.value).toBe(first.discord);
+  await act(async () => void fireEvent.click(asks.getByRole("button", { name: `Accept ${name}` })));
+  await asks.findByText(`Nobody matches "${discord}"`);
+  expect(asks.field.value).toBe(discord);
   expect(screen.queryByRole("heading", { name: "Whitelist" })).toBeNull();
+});
+
+test("a request from a link says so, for a helper too: the search finds it only by its name, and there is no Discord name to copy", async () => {
+  open("jonas");
+  const asks = await pane("Wants to join");
+  const row = asks.getByRole("link", { name: "Moosbart" }).closest("li")!;
+  expect(row.textContent).toContain("From a link, ");
+  expect(row.textContent).not.toContain("@");
+  for (const [query, found] of [["moos", 1], ["link", 0], ["null", 0], ["@", 3], ["haselm", 1]] as const) {
+    asks.find(query);
+    expect([query, asks.names()]).toEqual([query, found]);
+  }
+  asks.find("");
+  const entryOf = async (name: string) => {
+    fireEvent.contextMenu(asks.getByRole("link", { name }));
+    const entry = await screen.findByRole("menuitem", { name: "Copy Discord name" });
+    const off = entry.getAttribute("aria-disabled") === "true" || entry.hasAttribute("disabled");
+    fireEvent.keyDown(entry, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+    return off;
+  };
+  expect([await entryOf("Moosbart"), await entryOf("Haselmaus")]).toEqual([true, false]);
+});
+
+test("two of one name: accepting one closes both at once and a failure brings both back, declining closes one", async () => {
+  open("admin");
+  const asks = await pane("Wants to join");
+  const [first] = survival().requests;
+  act(() => dev!.triggers.requestLink.run({ ...survival(), requests: [{ ...first, id: "twin", name: "moosbart", discord: "moos.b" }, ...survival().requests] }));
+  const before = names(asks);
+  expect(before).toHaveLength(5);
+  const call = hold("answerRequest");
+  fireEvent.click(asks.getByRole("button", { name: "Accept Moosbart" }));
+  expect(names(asks)).toEqual(before.filter((name) => !/^moosbart$/i.test(name!)));
+  await call.fail();
+  expect(names(asks)).toEqual(before);
+  fireEvent.click(asks.getByRole("button", { name: "Decline moosbart" }));
+  await call.pass();
+  expect(names(asks)).toEqual(before.filter((name) => name !== "moosbart"));
+  // By hand it closes at once too, and comes back with a failure.
+  const byHand = hold("allow");
+  const white = await pane("Whitelist");
+  const field = white.getByLabelText<HTMLInputElement>("Minecraft name");
+  fireEvent.change(field, { target: { value: "MOOSBART" } });
+  fireEvent.submit(field.closest("form")!);
+  expect(names(asks)).not.toContain("Moosbart");
+  await byHand.fail();
+  expect(names(asks)).toContain("Moosbart");
 });
 
 test("a ban from a list asks for a reason: Escape bans nobody, Enter bans, the focus goes to the pane's title", async () => {

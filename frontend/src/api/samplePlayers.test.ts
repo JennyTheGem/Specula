@@ -139,6 +139,19 @@ test("whoever asks under the name of a known player does not take over their Dis
   expect((await api.player("survival", "oxid4te"))!.discord).toBe("wanda.w");
 });
 
+test("a request from a link has no Discord name: a helper gets none, and the known one of that player stays", async () => {
+  const { api, hands } = createSample();
+  const [first, ...others] = hands.servers()[0].requests;
+  await api.disallow("survival", "oxid4te");
+  hands.change("survival", { requests: [{ id: "link", name: "OXID4TE", discord: null, at: Date.now() }, first, ...others] });
+  expect((await api.player("survival", "oxid4te"))!.discord).toBe("oxid");
+  as("jonas");
+  expect(await api.player("survival", "oxid4te")).not.toHaveProperty("discord");
+  await api.answerRequest("survival", "link", true);
+  as("admin");
+  expect(hands.servers()[0].discordNames.filter((known) => known.player.toLowerCase() === "oxid4te")).toEqual([{ player: "oxid4te", discord: "oxid" }]);
+});
+
 test("a helper gets nobody who is offline, no whitelist, bans or Discord names, and nobody without a role gets anything", async () => {
   const { api } = createSample();
   as("jonas");

@@ -243,6 +243,24 @@ test("accepted here: the page says at once since when and by whom, also until it
   expect(listed()).toMatch(/by mira$/);
 });
 
+test("two who ask under one name each have their part, a double click answers only one, and the focus stays on the page", async () => {
+  open("jonas", "/players/moosbart");
+  await title("Moosbart");
+  expect(screen.getByText(/^From a link/)).toBeTruthy();
+  expect(screen.queryByText("Discord name", { selector: "dt" })).toBeNull();
+  const server = dev!.servers()[0];
+  await act(async () => dev!.triggers.requestLink.run({ ...server, requests: [{ id: "twin", name: "Moosbart", discord: "moos.b", at: Date.now() }, ...server.requests] }));
+  expect(screen.getAllByRole("heading", { name: "Wants to join" })).toHaveLength(2);
+  await waitFor(() => expect(fact("Discord name")).toContain("@moos.b"));
+  const decline = () => screen.getAllByRole("button", { name: "Decline" });
+  decline()[0].focus();
+  await act(async () => void fireEvent.click(decline()[0], { detail: 1 }));
+  await act(async () => void fireEvent.click(decline()[0], { detail: 2 }));
+  expect(screen.getAllByRole("heading", { name: "Wants to join" })).toHaveLength(1);
+  screen.getByText(/^From a link/);
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Moosbart"));
+});
+
 test("a failed accept brings the request back, the whitelist says no again", async () => {
   open("admin", "/players/redstone_rike");
   await title("redstone_rike");

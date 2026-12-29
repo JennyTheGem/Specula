@@ -75,10 +75,10 @@ function Asked({ server, request }: { server: Server; request: JoinRequest }) {
   const { t } = useTranslation();
   const { answer } = useRequest(server.id);
   return (
-    <Pane fill={false} title={t("player.asks")} note={<>@{request.discord}, <RelativeTime date={request.at} /></>}>
+    <Pane fill={false} title={t("player.asks")} note={<>{request.discord === null ? t("players.fromLink") : `@${request.discord}`}, <RelativeTime date={request.at} /></>}>
       <div className="playerPart">
         {request.note && <p className="ownText selectable">{request.note}</p>}
-        <div className="playerActs">
+        <div className="playerActs" onClickCapture={onlyOnce}>
           <Button size="sm" tone="secondary" icon={<DrawnIcon icon={close} />} onClick={(event) => answer(request, false)(event.currentTarget)}>
             {t("menu.decline")}
           </Button>
@@ -168,7 +168,7 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
   );
 }
 
-function Known({ server, player, request, old, ...retry }: { server: Server; player: PlayerInfo; request?: JoinRequest; old?: number } & Again) {
+function Known({ server, player, requests, old, ...retry }: { server: Server; player: PlayerInfo; requests: JoinRequest[]; old?: number } & Again) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const { name, discord, played, marks } = player;
@@ -183,10 +183,11 @@ function Known({ server, player, request, old, ...retry }: { server: Server; pla
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
   const fresh = old === undefined;
+  const asking = requests.map((r) => r.id).join(" ");
   // The link that led here is gone, or what had the focus: the request, the button to try again.
   useLayoutEffect(() => {
     if (lost()) heading.current?.focus({ preventScroll: true });
-  }, [request?.id, fresh]);
+  }, [asking, fresh]);
 
   return (
     <div className="playerPage">
@@ -263,7 +264,9 @@ function Known({ server, player, request, old, ...retry }: { server: Server; pla
             )}
           </dl>
         </section>
-        {request && <Asked server={server} request={request} />}
+        {requests.map((request) => (
+          <Asked key={request.id} server={server} request={request} />
+        ))}
         {marks && <Marks marks={lifted ? marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted } : mark)) : marks} />}
       </div>
       <div className="column">
@@ -385,17 +388,18 @@ function LoadingPlayer({ server }: { server?: Server }) {
 function View({ server, name }: { server: Server; name: string }) {
   const { id } = server;
   const is = (other: string) => samePlayer(other, name);
-  const request = server.requests.find((r) => is(r.name));
+  // Someone from Discord and someone with a link can ask under the same name.
+  const asks = server.requests.filter((r) => is(r.name));
   // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
   const { state, online, whitelist, banned, requests } = useRealServer(id) ?? server;
   const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), requests.find((r) => is(r.name))?.id, useCan(id)("players")].join(" ");
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), useCan(id)("players")].join(" ");
   const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
   const [shown, setShown] = useState<string>();
   if (player && player.name !== shown) setShown(player.name);
 
   if (player === null) return <Nobody server={server} gone={shown} />;
-  if (player) return <Known server={server} player={player} request={request} old={failed ? at : undefined} again={again} trying={trying} />;
+  if (player) return <Known server={server} player={player} requests={asks} old={failed ? at : undefined} again={again} trying={trying} />;
   if (failed) return <Unreachable server={server} name={name} again={again} trying={trying} />;
   return <LoadingPlayer server={server} />;
 }

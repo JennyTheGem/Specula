@@ -25,7 +25,7 @@ export type PlayerMark = { action: "kick" | "ban"; at: number; by: string; reaso
 export type PlayerInfo = {
   /** Spelled as in the game. */
   name: string;
-  /** Null when it is not known. Missing without the right for players, unless their join request is open. */
+  /** Null when it is not known. Missing without the right for players, unless their join request came from Discord and is open. */
   discord?: string | null;
   /** Null for someone who never joined. */
   played: {
@@ -51,7 +51,8 @@ export type PlayerInfo = {
 export type Backup = { id: string; at: number; size: number; automatic: boolean };
 /** until is when it ends by itself, null for forever. */
 export type Ban = { player: string; until: number | null; reason: string };
-export type JoinRequest = { id: string; name: string; discord: string; at: number; note?: string };
+/** discord is null when it came from a link the team made: nobody has proven who they are. Several can carry the same name. */
+export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };
 
@@ -236,6 +237,7 @@ export type Api = {
   /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. */
   ban(id: string, player: string, reason: string, lasts?: number | null): Promise<void>;
   unban(id: string, player: string): Promise<void>;
+  /** Closes the open requests of that name. */
   allow(id: string, player: string): Promise<void>;
   disallow(id: string, player: string): Promise<void>;
   /** A running server stops for it and starts again. Settles once the backup is written. */
@@ -244,6 +246,7 @@ export type Api = {
   deleteBackup(id: string, backupId: string): Promise<void>;
   /** An address that downloads the backup, once and soon. Asks. */
   backupLink(id: string, backupId: string): Promise<string>;
+  /** Accepting closes every open request of that name, declining only this one. */
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
   /** Fails on anything but a picture, GIF or video, and on a big one. It counts once the page is saved with it. */
   uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;

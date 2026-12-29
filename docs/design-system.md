@@ -117,7 +117,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **World map** (`ServerMap.tsx`). The map from the nav and the top bar to the edges, without a head of its own: the nav says where you are, the heading is there for screen readers. Without a map one plain line stands in the middle.
 
-**Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. A list of players has a search beside its title, by Minecraft and Discord name: only the icon at rest, focus grows it into the field, text in it keeps it open. An empty list says so in one plain line. A note from a player stays on one line in its row, a click opens all of it in a popover.
+**Pane.** Title, a quiet note (a count or a state), at most one action, a list that scrolls, a foot for a form. A list of players has a search beside its title, by Minecraft and Discord name: only the icon at rest, focus grows it into the field, text in it keeps it open. An empty list says so in one plain line. A note from a player stays on one line in its row, a click opens all of it in a popover. A request says first where it came from: the @name, or "From a link", then nobody has proven who it is.
 
 **Row** (`ListRow`, `.playerRow`). Avatar, name, a Meta line, its actions at the end. The actions always show.
 

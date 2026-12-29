@@ -58,7 +58,7 @@ test("a ban removes the player everywhere, an accepted request lands on the whit
   expect(get("survival").banned[0]).toEqual({ player: "Mossfox", until: null, reason: "" });
   await api.answerRequest("survival", "r1", true);
   expect(get("survival").whitelist[0]).toBe("Haselmaus");
-  expect(get("survival").requests.map((r) => r.id)).toEqual(["r2"]);
+  expect(get("survival").requests.map((r) => r.id)).toEqual(["r2", "r3"]);
   expect(get("survival").discordNames[0]).toEqual({ player: "Haselmaus", discord: "haselmaus" });
   await expect(api.answerRequest("survival", "r1", false)).rejects.toThrow("already");
   await expect(api.kick("survival", "Mossfox", "")).rejects.toThrow("not online");
@@ -66,9 +66,9 @@ test("a ban removes the player everywhere, an accepted request lands on the whit
 
 test("a name in other letter case is the same player", async () => {
   const { api, get } = setup();
-  await api.allow("survival", "haselmaus");
   await api.answerRequest("survival", "r1", true);
-  expect(get("survival").whitelist.filter((name) => name.toLowerCase() === "haselmaus")).toEqual(["Haselmaus"]);
+  await api.allow("survival", "haselmaus");
+  expect(get("survival").whitelist.filter((name) => name.toLowerCase() === "haselmaus")).toEqual(["haselmaus"]);
 });
 
 test("a limit changed during a start is kept", async () => {
@@ -207,7 +207,7 @@ test("the dev tools trigger past the rights, the api keeps them, and a reset lea
   dev.triggers.crash.run(server("survival"));
   expect(seen.get("survival")).toMatchObject({ state: "crashed", online: [], map: null });
   dev.triggers.requestNote.run(server("survival"));
-  expect(seen.get("survival")!.requests).toHaveLength(3);
+  expect(seen.get("survival")!.requests).toHaveLength(4);
   expect(seen.get("survival")!.requests[0].note).toBeTruthy();
   await expect(api.start("survival")).rejects.toThrow("Not allowed");
 
@@ -219,7 +219,7 @@ test("the dev tools trigger past the rights, the api keeps them, and a reset lea
   await vi.advanceTimersByTimeAsync(10_000);
   expect(server("creative").state).toBe("offline");
   expect(seen.get("creative")!.state).toBe("offline");
-  expect(seen.get("survival")).toMatchObject({ state: "online", requests: [{ id: "r1" }, { id: "r2" }] });
+  expect(seen.get("survival")).toMatchObject({ state: "online", requests: [{ id: "r1" }, { id: "r2" }, { id: "r3" }] });
   dev.setAnswers({ slow: true });
   const late = [api.start("creative"), api.signOut()].map((work) => work.catch((error: Error) => error.message));
   dev.reset();
@@ -245,7 +245,9 @@ test("a helper only answers requests, and gets nothing else", async () => {
   expect(get("survival")).toMatchObject({ whitelist: [], banned: [], discordNames: [], backups: [] });
   expect(get("survival")!.online).toHaveLength(5);
   await api.answerRequest("survival", "r1", true);
-  expect(get("survival")!.requests.map((r) => r.id)).toEqual(["r2"]);
+  expect(get("survival")!.requests.map((r) => r.id)).toEqual(["r2", "r3"]);
+  // Where it came from is theirs to know.
+  expect(get("survival")!.requests[1]).toMatchObject({ name: "Moosbart", discord: null });
   const refused = [
     api.allow("survival", "Haselmaus"),
     api.kick("survival", "Mossfox", ""),
@@ -332,7 +334,7 @@ test("while a ban lasts neither the name nor the Discord person behind it can as
   expect(await ask("mossfox")).toBe("refused");
   hands.invites.set("theirs", { server: "survival", discord: "mossfox", until: 0, used: false });
   expect(await settle(api.requestJoin("theirs", "Wandervogel", ""))).toBe("refused");
-  expect(survival().requests.map((r) => r.id)).toEqual(["r1", "r2"]);
+  expect(survival().requests.map((r) => r.id)).toEqual(["r1", "r2", "r3"]);
   await vi.advanceTimersByTimeAsync(3_600_000);
   hands.invites.set("later", { server: "survival", discord: "mossfox", until: 0, used: false });
   expect(await settle(api.requestJoin("later", "Wandervogel", ""))).toBe("sent");
@@ -346,11 +348,36 @@ test("a ban closes the open requests of the name and of the Discord person behin
   const { api, hands } = createSample();
   const ids = () => hands.servers()[0].requests.map((r) => r.id);
   await api.ban("survival", "haselmaus", "", 3_600_000);
-  expect(ids()).toEqual(["r2"]);
+  expect(ids()).toEqual(["r2", "r3"]);
   // Under another name, by the person who joined as Nachtfalter.
   hands.change("survival", { requests: [{ id: "other", name: "Nachteule", discord: "falter_n", at: Date.now() }, ...hands.servers()[0].requests] });
   await api.ban("survival", "Nachtfalter", "");
+  expect(ids()).toEqual(["r2", "r3"]);
+  await api.ban("survival", "moosbart", "");
   expect(ids()).toEqual(["r2"]);
+});
+
+test("requests of the same moment have ids of their own, and one from a link stays beside one from Discord", async () => {
+  const { api, hands } = createSample();
+  for (const [token, discord] of [["one", "wanda.w"], ["two", "ben.b"]]) hands.invites.set(token, { server: "survival", discord, until: 0, used: false });
+  const both = Promise.all([api.requestJoin("one", "Moosbart", ""), api.requestJoin("two", "Moosbart", "")]);
+  await vi.advanceTimersByTimeAsync(600);
+  expect(await both).toEqual(["sent", "sent"]);
+  const asks = hands.servers()[0].requests.filter((r) => r.name === "Moosbart");
+  expect(new Set(asks.map((r) => r.id)).size).toBe(3);
+  await api.answerRequest("survival", asks[0].id, false);
+  expect(hands.servers()[0].requests.filter((r) => r.name === "Moosbart")).toEqual(asks.slice(1));
+  await api.answerRequest("survival", "r3", true);
+  expect(hands.servers()[0].requests.map((r) => r.id)).toEqual(["r1", "r2"]);
+  // From the link: nobody knows a Discord name, so none is kept.
+  expect((await api.player("survival", "Moosbart"))!.discord).toBeNull();
+  await expect(api.answerRequest("survival", asks[1].id, true)).rejects.toThrow("already");
+});
+
+test("a name put on the whitelist by hand has no open request left", async () => {
+  const { api, hands } = createSample();
+  await api.allow("survival", "moosbart");
+  expect(hands.servers()[0].requests.map((r) => r.id)).toEqual(["r1", "r2"]);
 });
 
 test("settings: admins only, and every field is checked again", async () => {

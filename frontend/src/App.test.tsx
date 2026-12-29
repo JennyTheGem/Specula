@@ -63,6 +63,8 @@ test("focus stays on the board when the pressed row, or its whole pane, goes awa
   await press("Accept Haselmaus");
   await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Wants to join"));
   await press("Decline redstone_rike");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Decline redstone_rike" })).toBeNull());
+  await press("Decline Moosbart");
   await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Whitelist"));
 });
 
@@ -91,7 +93,8 @@ test("a helper sees requests, but no power switch, console or whitelist", async 
   render(<MemoryRouter initialEntries={["/servers/survival/console"]}><App /></MemoryRouter>);
   await screen.findByRole("heading", { name: "Survival" });
   screen.getByRole("heading", { name: "Wants to join" });
-  screen.getByRole("link", { name: "Players" });
+  // With the number of requests, or without one after the test before.
+  screen.getByRole("link", { name: /^Players/ });
   expect(screen.queryByRole("switch")).toBeNull();
   for (const name of ["Console", "Accounts", "Creative"]) expect(screen.queryByRole("link", { name })).toBeNull();
   for (const name of ["Console", "Whitelist", "Backups"]) expect(screen.queryByRole("heading", { name })).toBeNull();

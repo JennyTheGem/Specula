@@ -151,10 +151,11 @@ export function RequestsPane({ server: { id, requests } }: { server: Server }) {
       rows={requests.map((request) => ({
         id: request.id,
         name: request.name,
-        discord: request.discord,
+        discord: request.discord ?? undefined,
         showDiscord: true,
         description: (
           <>
+            {request.discord === null && `${t("players.fromLink")}, `}
             <RelativeTime date={request.at} />
             {request.note && <RequestNote title={t("players.noteFrom", { name: request.name })} note={request.note} />}
           </>

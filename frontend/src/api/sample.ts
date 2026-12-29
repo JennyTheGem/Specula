@@ -4,7 +4,7 @@ import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../acc
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
-import { isShutOut } from "../joinRequests";
+import { answered, isShutOut, listed, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
@@ -101,6 +101,7 @@ function samples(now: number): Server[] {
       requests: [
         { id: "r1", name: "Haselmaus", discord: "haselmaus", at: now - 18 * MINUTE },
         { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
+        { id: "r3", name: "Moosbart", discord: null, at: now - 26 * HOUR, note: "lena_baut sent me the link, we build together on another server." },
       ],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
@@ -279,6 +280,7 @@ export function createSample(changed = () => {}) {
   const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   let lastCommand = 3;
+  let lastRequest = 3;
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
@@ -1223,10 +1225,10 @@ export function createSample(changed = () => {}) {
     async allow(id, player) {
       const by = need("players", id);
       realName(player);
-      const { whitelist } = get(id);
-      const first = !whitelist.some(same(player));
+      const server = get(id);
+      const first = !server.whitelist.some(same(player));
       if (first) players.list(id, player, by.name);
-      change(id, { whitelist: [player, ...without(whitelist, player)] });
+      change(id, listed(server, player));
       if (first) activity.add(by, { kind: "listed", player }, get(id));
     },
     async disallow(id, name) {
@@ -1258,17 +1260,12 @@ export function createSample(changed = () => {}) {
     },
     async answerRequest(id, requestId, accept) {
       const by = need("answer", id);
-      const { requests, whitelist, discordNames } = get(id);
-      const request = requests.find((r) => r.id === requestId);
-      if (!request) throw new Error("This request was answered already");
-      if (accept && !whitelist.some(same(request.name))) players.list(id, request.name, by.name);
-      change(id, {
-        requests: requests.filter((r) => r !== request),
-        ...(accept && {
-          whitelist: [request.name, ...without(whitelist, request.name)],
-          discordNames: [{ player: request.name, discord: request.discord }, ...discordNames.filter((d) => !same(request.name)(d.player))],
-        }),
-      });
+      const server = get(id);
+      const request = server.requests.find((r) => r.id === requestId);
+      const changes = answered(server, requestId, accept);
+      if (!request || !changes) throw new Error("This request was answered already");
+      if (accept && !server.whitelist.some(same(request.name))) players.list(id, request.name, by.name);
+      change(id, changes);
       activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));
     },
     async uploadBackground(id, page, file) {
@@ -1304,9 +1301,7 @@ export function createSample(changed = () => {}) {
       if (isShutOut({ banned, discordNames }, name, open.discord)) return "refused";
       if (whitelist.some(same(name))) return "listed";
       open.used = true;
-      // One open request per Discord user, the newest counts.
-      const others = requests.filter((r) => r.discord !== open.discord);
-      change(open.server, { requests: [{ id: `r${Date.now()}`, name, discord: open.discord, at: Date.now(), note: (joinPage(open.server).askNote && plainLines(note, MAX_NOTE)) || undefined }, ...others] });
+      change(open.server, { requests: withRequest(requests, { id: `r${++lastRequest}`, name, discord: open.discord, at: Date.now(), note: (joinPage(open.server).askNote && plainLines(note, MAX_NOTE)) || undefined }) });
       return "sent";
     },
   };

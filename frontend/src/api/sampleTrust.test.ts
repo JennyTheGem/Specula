@@ -86,7 +86,7 @@ test("a server that moves to another Discord server ends its links", async () =>
   expect(await api.requestJoin("demo", "Wandervogel", "")).toBe("expired");
   await api.saveSettings("survival", { discord: { guild } });
   expect(await api.invite("demo")).toEqual({ status: "expired" });
-  expect(hands.servers()[0].requests).toHaveLength(2);
+  expect(hands.servers()[0].requests).toHaveLength(3);
 });
 
 test("a link stops working once /whitelist is off for its server", async () => {
@@ -96,7 +96,7 @@ test("a link stops working once /whitelist is off for its server", async () => {
   await api.saveSettings("survival", { discord: { whitelist: false } });
   expect(await api.invite("demo")).toEqual({ status: "expired" });
   expect(await api.requestJoin("demo", "Wandervogel", "")).toBe("expired");
-  expect(hands.servers()[0].requests).toHaveLength(2);
+  expect(hands.servers()[0].requests).toHaveLength(3);
 });
 
 const SERVER = { name: "New", type: "Fabric" as const, version: "26.4.1", memory: 2 };

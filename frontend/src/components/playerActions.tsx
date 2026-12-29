@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { copy, instant, playerKey, run } from "../actions";
 import { api, type JoinRequest, type Server } from "../api";
 import { spanText } from "../banTime";
+import { answered, listed } from "../joinRequests";
 import { openTo } from "../maintenance";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { useCan, useRunning, useServer } from "../store";
@@ -97,7 +98,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   const allow = (name: string) =>
     void instant(id, {
       key: playerKey(name),
-      apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? null : { whitelist: [name, ...now] }),
+      apply: (now) => (now.whitelist.some((other) => samePlayer(other, name)) && !now.requests.some((request) => samePlayer(request.name, name)) ? null : listed(now, name)),
       send: () => api.allow(id, name),
       done: t("players.added", { name }),
       failed: t("players.addFailed", { name }),
@@ -155,21 +156,12 @@ export function useRequest(serverId: string) {
   const { t } = useTranslation();
   const open = useOpenEntry(serverId);
   const later = useServer(serverId)?.maintenance;
-  const answer = ({ id, name, discord }: JoinRequest, accept: boolean) => (from: Element) =>
+  const answer = ({ id, name }: JoinRequest, accept: boolean) => (from: Element) =>
     void instant(
       serverId,
       {
         key: playerKey(name),
-        apply({ requests, whitelist, discordNames }) {
-          if (!requests.some((one) => one.id === id)) return null;
-          const left = { requests: requests.filter((one) => one.id !== id) };
-          if (!accept) return left;
-          return {
-            ...left,
-            whitelist: [name, ...whitelist.filter((other) => !samePlayer(other, name))],
-            discordNames: [{ player: name, discord }, ...discordNames.filter((known) => !samePlayer(known.player, name))],
-          };
-        },
+        apply: (now) => answered(now, id, accept),
         send: () => api.answerRequest(serverId, id, accept),
         done: t(!accept ? "players.declined" : later ? "maintenance.accepted" : "players.accepted", { name }),
         failed: t(accept ? "players.acceptFailed" : "players.declineFailed", { name }),
@@ -184,7 +176,7 @@ export function useRequest(serverId: string) {
     { id: "decline", label: t("menu.decline"), icon: <DrawnIcon icon={close} />, onSelect: () => answer(request, false)(row) },
     { type: "divider", id: "copies" },
     { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.name) },
-    { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(request.discord) },
+    { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} dashed={!request.discord} />, disabled: !request.discord, onSelect: () => request.discord && copy(request.discord) },
   ];
 
   return { answer, menu };
