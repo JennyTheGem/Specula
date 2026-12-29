@@ -1,4 +1,4 @@
-import { MINECRAFT_VERSIONS, SERVER_TYPES } from "../../../shared/newServer.ts";
+import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../../shared/newServer.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isUserName, type Right } from "../access";
 import { backupsAfter } from "../backups";
@@ -265,16 +265,6 @@ const partOf = (account: Kept, server: Server): Server => ({
   ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
   ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
 });
-
-// "Survival 2" becomes "survival-2".
-const slug = (name: string) =>
-  name
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .toLowerCase()
-    .split(/[\s_-]+/)
-    .filter(Boolean)
-    .join("-") || "server";
 
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
 export function createSample(changed = () => {}) {
@@ -714,9 +704,7 @@ export function createSample(changed = () => {}) {
   };
 
   const addServer = ({ name, type, version, memory }: NewServer) => {
-    const base = slug(name);
-    let id = base;
-    for (let n = 2; folders.has(id); n++) id = `${base}-${n}`;
+    const id = newServerId(name, (id) => folders.has(id));
     folders.add(id);
     const server: Server = {
       id,
