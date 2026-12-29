@@ -60,7 +60,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `ops-management` See who is an operator in the game, and take it away (next)
 - `admin-action-audit-log` Backend: the activity log (now)
 - `github-settings-that-are-still-open` GitHub settings that are still open (now)
-- `invite-links` Invite links made by the team, beside Discord or without it (now, working on)
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (next)
