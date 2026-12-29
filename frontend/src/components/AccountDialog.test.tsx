@@ -39,7 +39,8 @@ async function form(name?: string) {
     admin: () => fireEvent.click(dialog.getByRole("switch", { name: "Admin" })),
     role(server: string, role: string) {
       fireEvent.click(dialog.getByRole("combobox", { name: server }));
-      fireEvent.click(screen.getByRole("option", { name: role }));
+      // The last one's list can still be closing.
+      fireEvent.click(screen.getAllByRole("option", { name: role }).at(-1)!);
     },
     save: () => fireEvent.click(dialog.getByRole("button", { name: button })),
     close: async () => {
@@ -94,6 +95,157 @@ test("the password question says what it is about", async () => {
     await edit.close();
   }
   expect(screen.queryByText("The changes were not saved. Try again.")).toBeNull();
+});
+
+const picked = (edit: Form, server: string) => edit.getByRole("combobox", { name: server }).textContent;
+const isAdmin = (edit: Form) => edit.getByRole("switch", { name: "Admin" }).getAttribute("aria-checked") === "true";
+/** What another admin does meanwhile, and the page hears of it. */
+const other = async (id: string, values: Parameters<typeof api.changeAccount>[1]) => {
+  await act(() => api.changeAccount(id, values));
+};
+const one = async (id: string) => (await api.accounts()).find((a) => a.id === id)!;
+const closed = () => vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+test("only what was touched is sent, and what was put back counts as not touched", async () => {
+  await open();
+  const call = vi.spyOn(api, "changeAccount").mockResolvedValue();
+  const sends = async (name: string, fill: (form: Form) => void, ...expected: unknown[]) => {
+    call.mockClear();
+    const edit = await form(name);
+    fill(edit);
+    edit.save();
+    await closed();
+    expect(call.mock.calls.map(([, values]) => values)).toEqual(expected);
+  };
+  await sends("mira", () => {});
+  await sends("mira", (f) => (f.role("Survival", "No access"), f.role("Survival", "Moderator"), f.admin(), f.admin()));
+  await sends("mira", (f) => f.type("New password", NEXT), { password: NEXT });
+  await sends("mira", (f) => (f.role("Survival", "No access"), f.role("Modded", "Helper")), { servers: { survival: null, modded: "helper" } });
+  await sends("mira", (f) => f.admin(), { admin: true });
+  await sends("admin", (f) => f.admin(), { admin: false });
+});
+
+test("a role on a server that went while the form was open is not sent and not asked about", async () => {
+  await open();
+  const edit = await form("mira");
+  edit.role("Modded", "Helper");
+  edit.type("New password", NEXT);
+  await act(() => api.removeServer("modded"));
+  await vi.waitFor(() => expect(edit.queryByRole("combobox", { name: "Modded" })).toBeNull());
+  dev!.expirePassword();
+  const call = vi.spyOn(api, "changeAccount");
+  edit.save();
+  expect((await question()).says[0]).toBe("Change mira's password?");
+  expect(call.mock.calls).toEqual([["a2", { password: NEXT }]]);
+});
+
+test("fields nobody touched show what the account is now, touched ones stay", async () => {
+  await open();
+  const edit = await form("mira");
+  edit.role("Modded", "Helper");
+  await other("a2", { servers: { survival: "helper", creative: null, modded: "moderator" } });
+  await vi.waitFor(() => expect(["Survival", "Creative", "Modded"].map((name) => picked(edit, name))).toEqual(["Helper", "No access", "Helper"]));
+  await other("a2", { admin: true });
+  await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
+  expect(edit.queryByRole("combobox")).toBeNull();
+  await other("a2", { admin: false });
+  await vi.waitFor(() => expect(isAdmin(edit)).toBe(false));
+  // Put back to what it is now, so the next change shows again.
+  edit.role("Modded", "Moderator");
+  await other("a2", { servers: { modded: null } });
+  await vi.waitFor(() => expect(picked(edit, "Modded")).toBe("No access"));
+  edit.admin();
+  await other("a2", { servers: { survival: null } });
+  expect(isAdmin(edit)).toBe(true);
+  // Gone: the last that was known stays.
+  await act(() => api.removeAccount("a2"));
+  await vi.waitFor(() => expect(screen.queryByText("mira")).toBeNull());
+  edit.admin();
+  expect(["Survival", "Creative", "Modded"].map((name) => picked(edit, name))).toEqual(["No access", "No access", "No access"]);
+});
+
+test("a new password in an old form brings back neither the roles nor the admin role that another admin took", async () => {
+  await open();
+  for (const [name, id, taken] of [["mira", "a2", { servers: { survival: null, creative: null } }], ["lotte", "a5", { admin: false }]] as const) {
+    const edit = await form(name);
+    edit.type("New password", NEXT);
+    // The page has not heard of it when it is saved.
+    const list = await api.accounts();
+    const late = vi.spyOn(api, "accounts").mockResolvedValue(list);
+    await other(id, taken);
+    edit.save();
+    await closed();
+    late.mockRestore();
+    expect(await one(id)).toMatchObject({ admin: false, ownPassword: false });
+    expect((await one(id)).servers).toEqual({});
+  }
+});
+
+test("the saved roles of an admin show once the switch is off, and null goes out for those set to none", async () => {
+  await other("a2", { admin: true });
+  await open();
+  const edit = await form("mira");
+  expect(edit.queryByRole("combobox")).toBeNull();
+  edit.admin();
+  expect(["Survival", "Creative", "Modded"].map((name) => picked(edit, name))).toEqual(["Moderator", "Moderator", "No access"]);
+  edit.role("Creative", "No access");
+  const call = vi.spyOn(api, "changeAccount");
+  edit.save();
+  await closed();
+  expect(call).toHaveBeenCalledExactlyOnceWith("a2", { admin: false, servers: { creative: null } });
+  expect((await one("a2")).servers).toEqual({ survival: "moderator" });
+});
+
+test("with an old sign in giving asks and a cancel changes nothing, taking works at once", async () => {
+  as("owner", 0);
+  await open();
+  const jonas = await form("jonas");
+  jonas.role("Survival", "No access");
+  jonas.save();
+  await closed();
+  expect((await one("a3")).servers).toEqual({});
+
+  const again = await form("jonas");
+  again.role("Survival", "Moderator");
+  again.save();
+  const { says, dialog } = await question();
+  expect(says[0]).toBe("Change jonas's roles?");
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect([(await one("a3")).servers, picked(again, "Survival")]).toEqual([{}, "Moderator"]);
+  await again.close();
+
+  const nils = await form();
+  nils.type("User name", "nils");
+  nils.type("Password", NEXT);
+  nils.role("Creative", "Helper");
+  nils.save();
+  const add = await question();
+  expect([add.says[0], (await api.accounts()).length]).toEqual(["Add an account for nils?", 5]);
+  fireEvent.change(add.dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(add.dialog.getByRole("button", { name: "Add account" }));
+  await closed();
+  expect((await api.accounts())[5]).toMatchObject({ name: "nils", admin: false, servers: { creative: "helper" } });
+});
+
+test("roles picked for someone who is an admin by now are asked about as that", async () => {
+  await open();
+  const edit = await form("mira");
+  edit.role("Creative", "No access");
+  await other("a2", { admin: true });
+  await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
+  dev!.expirePassword();
+  edit.save();
+  expect((await question()).says).toEqual(["Change mira's roles?", "As long as mira is an admin, the roles you picked do not count."]);
+});
+
+test("the focus goes to the switch when the role in use leaves, because another admin made them one", async () => {
+  await open();
+  const edit = await form("mira");
+  edit.getByRole("combobox", { name: "Creative" }).focus();
+  await other("a2", { admin: true });
+  await vi.waitFor(() => expect(edit.queryByRole("combobox")).toBeNull());
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
 });
 
 test("the question is about what the account is when it is asked", async () => {

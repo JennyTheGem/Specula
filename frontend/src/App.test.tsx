@@ -171,6 +171,11 @@ test("an admin adds an account, and cannot change their own", async () => {
   dialog.getByText("Another account has this name");
   fireEvent.change(name, { target: { value: "nils" } });
   save();
+  // Typed long ago.
+  const question = within(await screen.findByRole("alertdialog", { name: "Add an account for nils?" }));
+  expect(screen.queryByRole("button", { name: "Edit nils" })).toBeNull();
+  fireEvent.change(question.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(question.getByRole("button", { name: "Add account" }));
   await screen.findByRole("button", { name: "Edit nils" });
   expect(screen.getByText("6 accounts")).toBeTruthy();
   expect(screen.getByText("No servers yet")).toBeTruthy();

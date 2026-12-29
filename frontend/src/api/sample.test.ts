@@ -284,6 +284,7 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   as("admin");
   const settle = async (work: Promise<unknown>) => (await Promise.all([work.catch((error: Error) => error.message), vi.advanceTimersByTimeAsync(500)]))[0];
   const access = { admin: false, servers: { modded: "helper", constructor: "helper" } } as const;
+  await settle(api.confirmPassword("long enough"));
   expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toContain("exists");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toContain("too short");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "long enough" }))).toBeUndefined();

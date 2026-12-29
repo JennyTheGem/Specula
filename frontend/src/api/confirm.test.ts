@@ -28,10 +28,16 @@ function setup() {
 test("every dangerous action fails without the password, changes nothing, and works right after it", async () => {
   const { api, hands, settle, confirm, backup } = setup();
   const dangerous: [string, () => Promise<unknown>][] = [
+    ["a new account", () => api.addAccount({ ...access, name: "nora", password: "long enough" })],
     ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
-    ["a moderator becomes an admin", () => api.changeAccount("a2", { ...access, admin: true })],
-    ["an admin's password", () => api.changeAccount("a2", { ...access, admin: true, password: "long enough" })],
-    ["an admin loses the role", () => api.changeAccount("a2", access)],
+    ["a role on another server", () => api.changeAccount("a3", { servers: { creative: "helper" } })],
+    ["a helper becomes a moderator", () => api.changeAccount("a3", { servers: { survival: "moderator" } })],
+    ["a role given beside one that is taken", () => api.changeAccount("a3", { admin: false, servers: { survival: null, modded: "helper" } })],
+    ["a moderator's password", () => api.changeAccount("a2", { password: "long enough" })],
+    ["a moderator becomes an admin", () => api.changeAccount("a2", { admin: true })],
+    ["an admin's password", () => api.changeAccount("a2", { password: "long enough" })],
+    ["a role taken from an admin", () => api.changeAccount("a2", { servers: { survival: null } })],
+    ["an admin loses the role", () => api.changeAccount("a2", { admin: false })],
     ["a removed admin", () => api.removeAccount("a4")],
     ["a backup's address", () => api.backupLink("survival", backup.id)],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
@@ -72,9 +78,9 @@ test("harmless actions never ask", async () => {
   const harmless: Promise<unknown>[] = [
     api.saveSettings("survival", { general: { name: "Renamed" }, backups: { keep: 11 } }),
     api.saveSettings("creative", { backups: { keep: 10 } }),
-    api.addAccount({ ...access, name: "nils", password: "long enough" }),
-    api.changeAccount("a2", { ...access, password: "long enough" }),
-    api.changeAccount("a4", { ...access, admin: true }),
+    api.changeAccount("a2", { servers: { survival: "helper" } }),
+    api.changeAccount("a2", { admin: false, servers: { survival: null, gone: "moderator" } }),
+    api.changeAccount("a4", { admin: true, servers: { survival: null } }),
     api.removeAccount("a3"),
     api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 1 }),
   ];
@@ -120,9 +126,9 @@ test("the password is saved nowhere", async () => {
 test("an admin's password asks too when the same change takes the admin right away", async () => {
   const { api, hands, settle } = setup();
   await settle(api.confirmPassword("long enough"));
-  await settle(api.changeAccount("a2", { ...access, admin: true }));
+  await settle(api.changeAccount("a2", { admin: true }));
   hands.expirePassword();
-  expect(await settle(api.changeAccount("a2", { ...access, password: "long enough" }))).toBeInstanceOf(ConfirmError);
+  expect(await settle(api.changeAccount("a2", { admin: false, password: "long enough" }))).toBeInstanceOf(ConfirmError);
   expect((await api.accounts()).find((a) => a.id === "a2")?.admin).toBe(true);
 });
 

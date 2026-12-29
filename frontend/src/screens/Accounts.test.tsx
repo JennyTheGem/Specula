@@ -235,17 +235,6 @@ test("a wrong field gets the focus, the first one first", async () => {
   expect(document.activeElement).toBe(within(dialog).getByLabelText("Password"));
 });
 
-test("the question says what happens, also when someone became an admin after the page loaded", async () => {
-  as("owner");
-  await open();
-  fireEvent.click(screen.getByRole("button", { name: "Edit mira" }));
-  await screen.findByRole("switch", { name: "Admin" });
-  await act(() => api.changeAccount("a2", { admin: true, servers: {} }));
-  dev!.expirePassword();
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await screen.findByRole("alertdialog", { name: "Take the admin role from mira?" });
-});
-
 test("the own account page says Owner, and Admin once it is handed over", async () => {
   as("owner");
   await open("/account");

@@ -138,7 +138,8 @@ test("a changed or removed account loses all its sessions", async () => {
   as("mira");
   const mira = listen();
   as("admin");
-  await settle(api.changeAccount("a2", { password: "set by an admin", admin: false, servers: {} }));
+  await settle(api.confirmPassword("long enough"));
+  await settle(api.changeAccount("a2", { password: "set by an admin" }));
   expect(mira()).toEqual(["ended"]);
   as("mira");
   await settle(api.changePassword("set by an admin", "long enough"));

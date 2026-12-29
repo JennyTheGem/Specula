@@ -1,4 +1,4 @@
-import type { Access, Account, NewServer, OpenSession, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+import type { Access, AccessChanges, Account, NewServer, OpenSession, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 import type { Announce, Countdown, PlannedAction } from "../countdown";
 import type { AlwaysJoin, Maintenance, MaintenancePlan } from "../maintenance";
 import type { PlayHours } from "../playHours";
@@ -12,7 +12,7 @@ import type { MapPage, PublicMap } from "./mapPage";
 import type { Media } from "./pageLook";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
-export type { Access, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 
@@ -181,10 +181,10 @@ export type Api = {
   /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
   accounts(): Promise<Account[]>;
-  /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Asks for a new admin. */
+  /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Always asks. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change asks when it makes an admin, takes that away, or sets the password of one. Removing asks when it is an admin. */
-  changeAccount(id: string, values: Access & { password?: string }): Promise<void>;
+  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change sends only what changes, on servers that are gone it changes nothing. It asks when it sets a password, gives a role on a server or raises it (isRaise), and for everything about someone who is an admin before or after it. Taking or lowering a role does not ask. Removing asks when it is an admin. */
+  changeAccount(id: string, values: AccessChanges & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
   /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Fails with a NotOwnPasswordError when someone else set the admin's password, whatever password came with it. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
   handOver(id: string, password: string): Promise<number | null>;

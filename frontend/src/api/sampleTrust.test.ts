@@ -154,6 +154,7 @@ test("the setup checks everything before it changes anything", async () => {
 test("no account name looks like another one", async () => {
   as("admin");
   const { api } = createSample();
+  await api.confirmPassword("long enough");
   const add = (name: string) => api.addAccount({ name, password: "long enough", admin: false, servers: {} });
   expect(await taken(NOT_NAMES, add)).toEqual([]);
   await add("Nils.b-2_x");

@@ -88,8 +88,11 @@ export default function Accounts() {
         redrawn.current = focused && focused !== document.body ? holdFocus(focused) : null;
         setAccounts(all.toSorted((a, b) => Number(b.owner ?? false) - Number(a.owner ?? false)));
         setFailed(false);
-        // Nobody can save it for the owner.
-        setDialog((now) => (all.some((a) => a.owner && a.id === now.account?.id) ? { ...now, open: false } : now));
+        setDialog((now) => {
+          const account = all.find((a) => a.id === now.account?.id);
+          // Nobody can save it for the owner.
+          return account ? { open: now.open && !account.owner, account } : now;
+        });
         return all;
       },
       () => {

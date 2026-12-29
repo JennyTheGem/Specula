@@ -163,6 +163,7 @@ const choices = () => screen.getAllByRole("option").map((option) => option.textC
 
 test("people are picked by their id, and a removed one says so, so two with the same name differ", async () => {
   await api.removeAccount("a2");
+  await api.confirmPassword("long enough");
   await api.addAccount({ name: "mira", password: "long enough", admin: false, servers: {} });
   await api.setRestartAfterCrash("survival", false);
   localStorage.setItem("specula-sample-session", "mira");
@@ -292,8 +293,8 @@ test("a new and a changed account say what they may do now, a password alone and
   await api.addAccount({ ...none, name: "nils", servers: { survival: "moderator", creative: "helper", modded: "helper" } });
   await api.addAccount({ ...none, name: "nobody" });
   await api.addAccount({ ...none, name: "second", admin: true });
-  await api.changeAccount("a2", { ...none, servers: { survival: "moderator" } });
-  await api.changeAccount("a2", { ...none, servers: { survival: "moderator" } });
+  await api.changeAccount("a2", { password: "long enough", servers: { creative: null } });
+  await api.changeAccount("a2", { password: "long enough" });
   const real = api.activity;
   vi.spyOn(api, "activity").mockImplementation(async (...args) => {
     const page = await real(...args);

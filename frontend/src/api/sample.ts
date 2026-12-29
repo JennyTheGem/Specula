@@ -1,6 +1,6 @@
 import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../../shared/newServer.ts";
 import { isAccent } from "../accent";
-import { can, isPassword, isUserName, type Right } from "../access";
+import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
@@ -29,7 +29,7 @@ import { createSchedules } from "./sampleSchedule";
 import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
-import type { Access, Account, Api, Backup, Ban, Invite, LogLine, NewServer, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
+import type { Access, Account, Api, Backup, Ban, Invite, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -927,25 +927,29 @@ export function createSample(changed = () => {}) {
       const by = need("manage");
       realAccount(name, password);
       if (named(name)) throw new Error(`${name} exists already`);
-      if (admin) needPassword();
+      needPassword();
       const added = { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles), ownPassword: false };
       accounts = [...accounts, added];
       send({ type: "accounts" });
       activity.add(by, accountAdded(name, added));
     },
-    async changeAccount(id, { password, admin, servers: roles }) {
+    async changeAccount(id, { password, admin, servers: roles = {} }) {
       await wait(400);
       const { own, other } = someoneElse(id);
       if (password !== undefined && !isPassword(password, other.name)) throw new Error("The password is too short");
-      const changed = { ...other, admin, servers: realRoles(roles), ownPassword: password === undefined && other.ownPassword, ...(!admin && { minecraftName: undefined }) };
       // Roles on servers that are gone do not count.
-      const parts = changedParts({ ...other, servers: realRoles(other.servers) }, changed, password !== undefined);
+      const given = Object.entries(roles).filter(([server, role]) => servers.some((s) => s.id === server) && roleOn(other.servers, server) !== role);
+      const after = { admin: admin ?? other.admin, servers: Object.fromEntries(Object.entries({ ...other.servers, ...Object.fromEntries(given) }).filter((one): one is [string, Role] => one[1] !== null)) };
+      const parts = changedParts(other, after, password !== undefined);
+      // An admin's roles count again once that right is gone.
+      if (other.admin && after.admin && given.length) parts.unshift("servers");
       if (!parts.length) return;
-      if (other.admin ? password !== undefined || !admin : admin) needPassword();
+      if (password !== undefined || other.admin || after.admin || given.some(([server, role]) => isRaise(roleOn(other.servers, server), role))) needPassword();
+      const changed = { ...other, ...after, ownPassword: password === undefined && other.ownPassword, ...(!after.admin && { minecraftName: undefined }) };
       endSessions(id);
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       send({ type: "accounts" });
-      if (other.minecraftName && !admin) namesChanged();
+      if (other.minecraftName && !after.admin) namesChanged();
       activity.add(own, accountChanged(other.name, parts, changed));
     },
     async removeAccount(id) {
