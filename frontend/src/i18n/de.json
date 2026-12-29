@@ -84,7 +84,7 @@
     "handOverConfirm": "Übergeben",
     "makeOwner": "{{name}} zum Owner machen",
     "makeOwnerTitle": "{{name}} zum Owner machen?",
-    "makeOwnerHint": "{{name}} kann dann alle anderen Konten ändern oder entfernen, auch deins, aber niemand das von {{name}}. Du wirst Admin. Nur {{name}} kann dich wieder zum Owner machen.",
+    "makeOwnerHint": "{{name}} kann dann alle anderen Konten ändern oder entfernen, auch deins, aber niemand das von {{name}}. Du wirst Admin. Nur {{name}} kann dich wieder zum Owner machen. Frag {{name}} vorher, ob das Passwort selbst gewählt ist: Wer es sonst noch kennt, kann sich als Owner anmelden.",
     "handedOver": "{{name}} ist jetzt Owner",
     "removeFailed": "{{name}} wurde nicht entfernt",
     "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal.",

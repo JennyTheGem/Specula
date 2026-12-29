@@ -84,7 +84,7 @@
     "handOverConfirm": "Hand over",
     "makeOwner": "Make {{name}} the owner",
     "makeOwnerTitle": "Make {{name}} the owner?",
-    "makeOwnerHint": "{{name}} can then change or remove every account, yours too, and nobody can do that to theirs. You become an admin. Only {{name}} can make you the owner again.",
+    "makeOwnerHint": "{{name}} can then change or remove every account, yours too, and nobody can do that to theirs. You become an admin. Only {{name}} can make you the owner again. Ask {{name}} first whether they chose their password themselves: anyone else who knows it could sign in as the owner.",
     "handedOver": "{{name}} is the owner now",
     "removeFailed": "{{name}} was not removed",
     "handOverFailed": "{{name}} did not become the owner. Try again.",

@@ -73,6 +73,7 @@ test("the owner can hand over to an admin only, a cancel changes nothing, and th
   ask();
   const dialog = await question();
   expect(dialog.textContent).toContain("Only admin can make you the owner again.");
+  expect(dialog.textContent).toContain("Ask admin first whether they chose their password themselves");
   fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: "long enough" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Hand over" }));
   await screen.findByText("admin is the owner now");
