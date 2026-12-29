@@ -1,9 +1,11 @@
-import { availableParallelism, totalmem } from "node:os";
-import { afterEach, expect, test, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { availableParallelism, tmpdir, totalmem } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { SETUP_LETTERS } from "../../shared/setupCode.ts";
 import { buildApp } from "./app.ts";
 import { MOST_SLOW, startSetup } from "./setup.ts";
-import { browser, filledApp } from "./testAccounts.ts";
+import { browser, filledApp, openLimits, PASSWORD } from "./testAccounts.ts";
 import { testParts } from "./testParts.ts";
 
 afterEach(() => vi.useRealTimers());
@@ -29,9 +31,9 @@ async function skipPause<T>(answer: Promise<T>) {
 }
 
 /** A fresh install that waits for its code. at turns both clocks, from: where the calls come from. */
-function fresh() {
+function fresh({ config, ...given }: Parameters<typeof testParts>[0] = {}) {
   let time = 1_800_000_000_000;
-  const parts = testParts({ clock: () => time, steady: () => time, config: { trustedProxy: "127.0.0.1" } });
+  const parts = testParts({ clock: () => time, steady: () => time, config: { trustedProxy: "127.0.0.1", ...config }, ...given });
   const app = buildApp(parts);
   const code = startSetup(parts)!;
   const send = async (typed: string, from = "192.0.2.1", cookies = new Map<string, string>()) => {
@@ -51,7 +53,13 @@ function fresh() {
     vi.useRealTimers();
     return JSON.parse(body);
   };
-  return { parts, app, code, send, type, pass: (ms: number) => (time += ms), open: () => browser(app) };
+  /** A browser that typed the code. */
+  const accepted = async () => {
+    const page = browser(app);
+    await send(code, undefined, page.cookies);
+    return page;
+  };
+  return { parts, app, code, send, type, accepted, pass: (ms: number) => (time += ms), open: () => browser(app) };
 }
 
 test("the code has eight characters that nobody confuses, and each start makes a new one", () => {
@@ -174,4 +182,124 @@ test("a wrong code whose pause ends after someone finished the setup is refused 
 test("only one short text is taken as a code", async () => {
   const { open } = fresh();
   for (const body of [{}, { code: 1 }, { code: ["A"] }, { code: "A".repeat(1001) }, { code: WRONG, accepted: true }, '{"code":"A","__proto__":{}}']) expect(await open().call("POST", "/api/setup/code", body), JSON.stringify(body)).toEqual([400, { error: "invalid" }]);
+});
+
+const TOKEN = "a-mark.of-the.bot-token";
+const VALUES = { user: "olivia", password: PASSWORD, discordToken: "", eula: true, server: { name: " Survival 2 ", type: "Fabric", version: "26.4.1", memory: 1 } };
+type Parts = ReturnType<typeof testParts>;
+/** What the setup writes, by table. */
+const written = ({ db }: Parts) => Object.fromEntries(["accounts", "owner", "servers", "eula", "sessions", "knownBrowsers", "activity", "setupCode", "setupBrowsers", "secrets"].map((table) => [table, db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
+/** secrets has the text that shows a wrong key. */
+const NOTHING = { accounts: 0, owner: 0, servers: 0, eula: 0, sessions: 0, knownBrowsers: 0, activity: 0, setupCode: 1, setupBrowsers: 1, secrets: 1 };
+
+test("the setup leaves the owner signed in, one server, who accepted the terms and nothing of itself", async () => {
+  const { parts, accepted } = fresh();
+  const page = await accepted();
+  const old = page.cookies.get("specula-setup")!;
+  const answer = await page.send("POST", "/api/setup", { ...VALUES, discordToken: TOKEN });
+  const id = parts.db.prepare("SELECT account FROM owner").pluck().get() as string;
+  expect([answer.statusCode, answer.json()]).toEqual([200, { status: "signedIn", confirmedFor: 600_000, account: { id, name: "olivia", ownPassword: true, admin: true, owner: true, servers: {} } }]);
+  expect([...page.cookies.keys()].sort()).toEqual(["specula", "specula-known"]);
+  expect((await page.call("GET", "/api/session"))[1]).toMatchObject({ status: "signedIn", account: { id } });
+
+  const { db, secrets } = parts;
+  expect(db.prepare("SELECT id, name, type, version, memory, createdAt, removedAt FROM servers").all()).toEqual([{ id: "survival-2", name: "Survival 2", type: "Fabric", version: "26.4.1", memory: 1, createdAt: parts.clock(), removedAt: null }]);
+  expect(db.prepare("SELECT * FROM eula").all()).toEqual([{ id: 1, account: id, name: "olivia", acceptedAt: parts.clock() }]);
+  expect(secrets.open(db.prepare<[], Buffer>("SELECT sealed FROM secrets WHERE purpose = 'botToken'").pluck().get()!, "botToken")).toBe(TOKEN);
+  const { entries } = (await page.call("GET", "/api/activity"))[1] as { entries: { kind: string; by: { name: string }; server: unknown }[] };
+  expect(entries.map(({ kind, by, server }) => [kind, by.name, server])).toEqual([["serverAdded", "olivia", { id: "survival-2", name: "Survival 2" }], ["discordTokenSet", "olivia", null], ["setUp", "olivia", null]]);
+  expect(written(parts)).toEqual({ ...NOTHING, accounts: 1, owner: 1, servers: 1, eula: 1, sessions: 1, knownBrowsers: 1, activity: 3, setupCode: 0, setupBrowsers: 0, secrets: 2 });
+  expect(answer.body + JSON.stringify(entries)).not.toMatch(/a-mark|correct-horse/);
+
+  // Never again, also not with the old cookie, and not when nobody is signed in any more.
+  db.exec("DELETE FROM sessions");
+  for (const cookies of [page.cookies, new Map([["specula-setup", old]])]) {
+    const later = browser(buildApp(parts), cookies);
+    expect(await later.call("POST", "/api/setup", VALUES)).toEqual(NO);
+    expect(await later.call("GET", "/api/setup")).toEqual(NO);
+    expect(await later.call("POST", "/api/setup/code", { code: WRONG })).toEqual(NO);
+    expect((await later.send("GET", "/api/setup/info")).statusCode).toBe(401);
+  }
+  expect((await page.signIn("olivia")).json()).toMatchObject({ status: "signedIn" });
+});
+
+test("two at once leave one owner and one server, from one browser and from two", async () => {
+  for (const [limits, late] of [[undefined, 429], [openLimits().limits, 403]] as const) {
+    for (const same of [true, false]) {
+      const { parts, accepted } = fresh(limits && { limits });
+      const [one, two] = [await accepted(), await accepted()];
+      const answers = await Promise.all([one.send("POST", "/api/setup", VALUES), (same ? one : two).send("POST", "/api/setup", { ...VALUES, user: "other" })]);
+      expect(answers.map(({ statusCode }) => statusCode)).toEqual([200, late]);
+      expect(written(parts)).toMatchObject({ accounts: 1, owner: 1, servers: 1, eula: 1, sessions: 1, setupBrowsers: 0 });
+    }
+  }
+});
+
+test("a cookie that ends while the password is hashed finishes nothing", async () => {
+  const { parts, accepted } = fresh();
+  const page = await accepted();
+  const { hash } = parts.passwords;
+  parts.passwords.hash = async (...what) => {
+    parts.db.exec("DELETE FROM setupBrowsers");
+    return hash(...what);
+  };
+  expect(await page.call("POST", "/api/setup", VALUES)).toEqual(NO);
+  expect(written(parts)).toEqual({ ...NOTHING, setupBrowsers: 0 });
+});
+
+test("an error on the way leaves nothing behind, and the setup can be sent again", async () => {
+  const { parts, accepted } = fresh();
+  const page = await accepted();
+  const { add } = parts.log;
+  parts.log.add = (by, deed, server) => {
+    if (deed.kind === "serverAdded") throw new Error("disk full");
+    add(by, deed, server);
+  };
+  const { statusCode, headers } = await page.send("POST", "/api/setup", { ...VALUES, discordToken: TOKEN });
+  expect([statusCode, headers["set-cookie"]]).toEqual([500, undefined]);
+  expect(written(parts)).toEqual(NOTHING);
+  parts.log.add = add;
+  expect((await page.send("POST", "/api/setup", VALUES)).statusCode).toBe(200);
+});
+
+test("without the code the setup saves nothing, and what is wrong is refused before scrypt", async () => {
+  const { parts, accepted, open } = fresh();
+  expect(await open().call("POST", "/api/setup", VALUES)).toEqual(NO);
+  const page = await accepted();
+  const hash = vi.spyOn(parts.passwords, "hash");
+  const server = (some: object) => ({ server: { ...VALUES.server, ...some } });
+  const bad: object[] = [
+    ...["", "ab", "a".repeat(33), "oli via", "ol\u0456via", "__proto__\0", 1, null].map((user) => ({ user })),
+    ...["", "short", "olivia1234", "a".repeat(201), 1, null].map((password) => ({ password })),
+    ...["nonsense", "a.b", "a.b.c d", `${"a".repeat(200)}.b.c`, null].map((discordToken) => ({ discordToken })),
+    ...[false, "true", 1, null, undefined].map((eula) => ({ eula })),
+    ...["", "  ", "x".repeat(33), "a\nb", 1].map((name) => server({ name })),
+    ...["Paper", "fabric", "__proto__", "constructor", null].map((type) => server({ type })),
+    ...["LATEST", "26.4.1 ", "1.8", "__proto__"].map((version) => server({ version })),
+    ...[0, -1, 1e9, 1.5, "4", null, Math.floor(totalmem() / 2 ** 30) + 1].map((memory) => server({ memory })),
+    ...[{ owner: true }, { id: "a" }, { setup: {} }, { server: null }, { server: [] }, server({ env: {} }), server({ id: "a" })],
+  ];
+  for (const some of bad) expect([some, await page.call("POST", "/api/setup", { ...VALUES, ...some })]).toEqual([some, [400, { error: "invalid" }]]);
+  expect(await page.call("POST", "/api/setup", { ...VALUES, password: "minecraft123" })).toEqual([400, { error: "tooCommon" }]);
+  for (const text of [JSON.stringify(VALUES).replace("{", '{"__proto__":{"admin":true},'), "{", "[]", "null"]) expect(await page.call("POST", "/api/setup", text)).toEqual([400, { error: "invalid" }]);
+  expect(hash).not.toHaveBeenCalled();
+  expect(written(parts)).toEqual(NOTHING);
+});
+
+test("a server's name is only ever text, and its id is new, also beside a folder that is there", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "specula-setup-"));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, "servers", "b-drop-table-servers"), { recursive: true });
+  const { parts, accepted } = fresh({ config: { dataDir: folder } });
+  parts.db.exec("INSERT INTO servers VALUES ('b-drop-table-servers-2', 'Gone', 'Fabric', '1.21.11', 4, 0, 1)");
+  const name = "<b>'); DROP TABLE servers;--";
+  expect((await (await accepted()).send("POST", "/api/setup", { ...VALUES, server: { ...VALUES.server, name } })).statusCode).toBe(200);
+  expect(parts.db.prepare("SELECT id, name FROM servers WHERE removedAt IS NULL").all()).toEqual([{ id: "b-drop-table-servers-3", name }]);
+});
+
+test("sign ins of strangers before the setup run no scrypt", async () => {
+  const { parts, open } = fresh();
+  const work = [vi.spyOn(parts.passwords, "check"), vi.spyOn(parts.passwords, "checkNothing"), vi.spyOn(parts.passwords, "hash")];
+  for (const name of ["olivia", "admin", ""]) expect((await open().signIn(name)).body).toBe("null");
+  for (const each of work) expect(each).not.toHaveBeenCalled();
 });

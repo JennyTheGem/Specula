@@ -25,6 +25,7 @@ const LINES: Record<string, string> = {
   "DELETE /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
   "POST /api/owner": "signedOut forbidden forbidden forbidden in - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden - in",
+  "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden - forbidden",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden - in",
   "GET /api/setup/info": "signedOut forbidden forbidden in in - forbidden",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",

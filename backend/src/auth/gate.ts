@@ -144,6 +144,12 @@ export function gate(app: FastifyInstance, parts: Parts) {
   });
 }
 
+/** The same for the end of the setup, where nobody is signed in yet: there is still no owner, and this browser typed the code. */
+export function askSetupAgain(parts: Parts, request: FastifyRequest) {
+  if (!parts.db.inTransaction) throw new Error("askSetupAgain belongs into sessions.change");
+  checkAccess(parts, request, "setup", null);
+}
+
 /** Session, account and right of this request as they are now, or it throws the Refusal. Call it first inside sessions.change. confirmed: also asks for the password when it was typed too long ago. */
 export function askAgain(parts: Parts, request: FastifyRequest, { confirmed = false }: { confirmed?: boolean } = {}): Me {
   if (!parts.db.inTransaction) throw new Error("askAgain belongs into sessions.change");

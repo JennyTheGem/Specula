@@ -15,7 +15,7 @@ export const bodyOf = (...names: string[]) => ({ body: { type: "object", additio
 type Stored = { id: string; name: string; hash: string };
 const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELECT hash FROM accounts WHERE id = ?").pluck().get(id);
 
-const answerFor = (parts: Parts, { session, account }: Me): SignedIn => ({ status: "signedIn", account, confirmedFor: parts.sessions.confirmedFor(session) });
+export const answerFor = (parts: Parts, { session, account }: Me): SignedIn => ({ status: "signedIn", account, confirmedFor: parts.sessions.confirmedFor(session) });
 
 /** Counts one try and tells the limits in any case how it ended. work calls ended with it. A wrong one in a session is written down, and the last one ends the session. */
 export async function tryOnce<T>({ db, limits, sessions, log }: Parts, who: Who, work: (ended: (outcome: Outcome) => void) => Promise<T>): Promise<T> {

@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
+import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import type { SetupAccess, SetupInfo } from "../../shared/contract.ts";
-import { MINECRAFT_VERSIONS, SERVER_TYPES } from "../../shared/newServer.ts";
-import { isSetUp } from "./auth/gate.ts";
-import { bodyOf } from "./auth/signIn.ts";
+import { isUserName } from "../../shared/access.ts";
+import type { NewServer, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../shared/contract.ts";
+import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../shared/newServer.ts";
+import { isBotToken, nameProblem } from "../../shared/text.ts";
+import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
+import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, makeCode } from "./setupCode.ts";
@@ -16,6 +21,26 @@ export const MOST_SLOW = 50;
 /** Whole GB, rounded down: a limit has to fit into what is really there. */
 const hostMemory = () => Math.max(1, Math.floor(totalmem() / 2 ** 30));
 
+const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+const VALUES = {
+  body: object({
+    user: TYPED,
+    password: TYPED,
+    discordToken: TYPED,
+    eula: { const: true },
+    server: object({ name: TYPED, type: { enum: SERVER_TYPES }, version: { enum: MINECRAFT_VERSIONS }, memory: { type: "integer", minimum: 1 } }),
+  }),
+};
+
+/** Writes a new server, which is stopped. Its container is made later. Returns its id. */
+function addServer({ db, clock, config }: Parts, { name, type, version, memory }: NewServer): string {
+  const known = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ?");
+  // A folder that is there holds the world of another one.
+  const id = newServerId(name, (id) => known.get(id) !== undefined || existsSync(join(config.dataDir, "servers", id)));
+  db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, memory, clock());
+  return id;
+}
+
 /** For every start: the new code, or null when there is an owner. Then nothing of the setup is left. */
 export function startSetup(parts: Parts): string | null {
   return parts.sessions.change(() => {
@@ -27,7 +52,7 @@ export function startSetup(parts: Parts): string | null {
 
 /** The first setup. Once there is an owner the gate refuses all of it, for good. */
 export function setup(app: FastifyInstance, parts: Parts) {
-  const { db, cookies, sessions, steady } = parts;
+  const { db, cookies, sessions, steady, clock, passwords, secrets, log } = parts;
   const tries = createTries(steady);
   let slow = 0;
 
@@ -65,4 +90,35 @@ export function setup(app: FastifyInstance, parts: Parts) {
     types: SERVER_TYPES,
     versions: MINECRAFT_VERSIONS,
   }));
+
+  app.post<{ Body: SetupValues }>("/api/setup", { config: { access: "setup" }, schema: VALUES }, async (request, reply): Promise<SignedIn> => {
+    const { user, password, discordToken, server } = request.body;
+    if (!isUserName(user) || nameProblem(server.name, []) || server.memory > hostMemory() || (discordToken && !isBotToken(discordToken))) throw new Refusal("invalid");
+    const problem = passwords.problem(password, user);
+    if (problem) throw new Refusal(problem);
+    // One at a time for the whole setup.
+    const hash = await tryOnce(parts, { account: "setup" }, () => passwords.hash(password, "known"));
+
+    const { session, known, answer } = sessions.change(({ open, remember }) => {
+      // The hash was slow, and someone else may have been faster.
+      askSetupAgain(parts, request);
+      const me = { id: randomUUID(), name: user };
+      db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, 1, 1, ?)").run(me.id, me.name, hash, clock());
+      db.prepare("INSERT INTO owner (id, account) VALUES (1, ?)").run(me.id);
+      db.prepare("INSERT INTO eula (id, account, name, acceptedAt) VALUES (1, ?, ?, ?)").run(me.id, me.name, clock());
+      log.add(me, { kind: "setUp" });
+      if (discordToken) {
+        db.prepare("INSERT INTO secrets (purpose, sealed) VALUES ('botToken', ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(secrets.seal(discordToken, "botToken"));
+        log.add(me, { kind: "discordTokenSet" });
+      }
+      log.add(me, { kind: "serverAdded" }, addServer(parts, server));
+      forgetSetup(db);
+      const { id, token } = open(me.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
+      return { session: token, known: remember(me.id, cookies.read(request, "known")), answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, me.id)! }) };
+    });
+    cookies.set(reply, "session", session);
+    cookies.set(reply, "known", known);
+    cookies.clear(reply, "setup");
+    return answer;
+  });
 }

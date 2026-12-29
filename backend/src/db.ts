@@ -114,6 +114,15 @@ const migrations = [
     acceptedAt INTEGER NOT NULL
   ) STRICT;
   `,
+  // Who accepted Minecraft's terms for this install, and when. The name is text and stays when the account goes.
+  `
+  CREATE TABLE eula (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    account TEXT NOT NULL,
+    name TEXT NOT NULL,
+    acceptedAt INTEGER NOT NULL
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
