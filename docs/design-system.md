@@ -111,7 +111,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Shell.** The nav is docked and starts open, below 1024px as an icon rail, on a phone it is a drawer. Whoever folds it finds it folded next time. How many columns a dashboard gets depends on the room beside the nav (`data-roomy`, set in `Shell.tsx`), never on the window. Under All servers it lists them, from six on it folds to five. The bar on top picks the server and holds what belongs to the whole app.
 
-**Where a new page belongs.** Something of one server goes to that server's links in the nav, such as Discord. Accounts and people go to Account, as a tab. How this browser looks goes to Settings. The bottom of the nav gets a new entry only for what is none of these: it stays Account, Settings and Sign out.
+**Where a new page belongs.** Something of one server goes to that server's links in the nav, such as Discord once there is a bot. Accounts and people go to Account, as a tab. How this browser looks goes to Settings. The bottom of the nav gets a new entry only for what is none of these: it stays Account, Settings and Sign out.
 
 **Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for one thing that fills the window: the console, or the map with `fullMap`.
 
@@ -157,7 +157,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Own account** (`screens/Account.tsx`). Settings rows for name, role and password, for admins also the Minecraft name, which turns into its field to edit, then a row per session: browser and system as its name, when it was last used, when and from where it signed in. This device comes first. Ending one needs no question, only a toast. All the others at once asks. A session that was ended elsewhere is a plain line on the sign in page, never an error.
 
-**Discord page** (`screens/Discord.tsx`). Two parts with a larger heading each and a line from edge to edge between them: what the bot does for this server, then the one bot for all servers. Without a token the bot comes first. The bot has settings rows, then a row per Discord server with links to its Minecraft servers. Only the first part waits for the Save bar. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
+**Discord page** (`screens/Discord.tsx`). Two parts with a larger heading each and a line from edge to edge between them: what the bot does for this server, then the one bot for all servers. Without a token the bot comes first, and one quiet line in the server settings leads here in place of the nav entry. The bot has settings rows, then a row per Discord server with links to its Minecraft servers. Only the first part waits for the Save bar. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
 
 **Settings row.** `Field` with `layout="inline"`: label and hint, then the control, a hairline between rows. Only the control reacts to a click, never its name or the space beside it (in all forms).
 

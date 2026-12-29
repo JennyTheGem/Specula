@@ -8,6 +8,8 @@ import { Switch } from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import Select from "./beyond/primitives/select";
+import DiscordLine from "./discord/DiscordLine";
+import { useDiscord } from "./discord/useDiscord";
 import { MemoryField } from "./ServerFields";
 import AccentField from "./settings/AccentField";
 
@@ -24,6 +26,7 @@ export type SectionProps<Section extends keyof ServerSettings> = {
 export default function GeneralSettings({ server, host, saved, values, errors, onChange }: SectionProps<"general">) {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
+  const { hasBot } = useDiscord();
   // An old version can be off the list by now.
   const versions = [...new Set([...host.versions, saved.version])];
   const cores = Array.from({ length: host.hostCores }, (_, i) => i + 1);
@@ -58,6 +61,7 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
       <Field label={t("overview.autoRestart")} layout="inline">
         <Switch checked={values.restartAfterCrash} onCheckedChange={(restartAfterCrash) => onChange({ restartAfterCrash })} />
       </Field>
+      {!hasBot && <DiscordLine serverId={server.id} />}
     </section>
   );
 }

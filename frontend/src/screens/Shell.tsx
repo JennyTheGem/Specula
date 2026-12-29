@@ -15,17 +15,33 @@ import Failed from "../components/Failed";
 import LanguagePicker from "../components/LanguagePicker";
 import BanDialog from "../components/BanDialog";
 import PasswordDialog from "../components/PasswordDialog";
+import { useBot } from "../components/discord/useDiscord";
 import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
 import { reconnect, signOut, useCan, useServer, useStore } from "../store";
+import { useHandOn } from "../useHandOn";
 
 const NAV_SERVERS = 5;
 /** From this window width in px on the nav starts open. */
 const NAV_OPEN = 1024;
 /** From this page width in rem on the dashboard fits the window. */
 const ROOMY = 71.5;
+
+const nextEntry = (link: HTMLElement) => link.closest("li")?.nextElementSibling?.querySelector("a");
+
+function DiscordEntry({ to, current }: { to: string; current: boolean }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  useHandOn(link, nextEntry);
+  return (
+    <Sidebar.Item value={to} icon={<DrawnIcon icon={robot} filled={current} />} asChild>
+      <Link ref={link} to={to}>
+        {useTranslation().t("discord.title")}
+      </Link>
+    </Sidebar.Item>
+  );
+}
 
 export default function Shell() {
   const { t } = useTranslation();
@@ -47,7 +63,9 @@ export default function Shell() {
   const connecting = useStore((s) => s.connecting);
   const manage = useCan()("manage");
   const base = `/servers/${server?.id}`;
-  const inSettings = pathname.startsWith(`${base}/settings`);
+  const discord = useBot(manage);
+  // Without a bot its page is reached from the settings.
+  const inSettings = pathname.startsWith(`${base}/settings`) || (!discord.hasBot && pathname === `${base}/discord`);
   const inPlayers = pathname.startsWith(`${base}/players`);
   const inAccount = Boolean(accountPageAt(pathname));
   const [unfolded, setUnfolded] = useState(false);
@@ -175,9 +193,7 @@ export default function Shell() {
           </Sidebar.Item>
           {manage && (
             <>
-              <Sidebar.Item value={`${base}/discord`} icon={<DrawnIcon icon={robot} filled={pathname === `${base}/discord`} />} asChild>
-                <Link to={`${base}/discord`}>{t("discord.title")}</Link>
-              </Sidebar.Item>
+              {discord.hasBot && <DiscordEntry to={`${base}/discord`} current={pathname === `${base}/discord`} />}
               <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>
                 <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
               </Sidebar.Item>
@@ -217,7 +233,7 @@ export default function Shell() {
           {t("load.lost")}
         </Failed>
       )}
-      <Outlet />
+      <Outlet context={discord} />
       <WhenDialog />
       <BanDialog />
       <PasswordDialog />

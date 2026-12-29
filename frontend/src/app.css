@@ -1171,6 +1171,11 @@ html:has(.saveBar) {
   font-weight: var(--weight-body);
 }
 
+/* Broken over two lines, the room around a link is lost. */
+.settings__more .roomyLink .beyBtn__label {
+  white-space: nowrap;
+}
+
 /* A link in a line of text, with room for a finger around it. */
 .roomyLink::after {
   position: absolute;

@@ -144,11 +144,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       </div>
       <div {...at("pages")}>
         <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
-          <PageFold {...fold("join")} title={t("joinPage.title")} note={t(whitelist ? "joinPage.hint" : "joinPage.unused")}>
+          <PageFold {...fold("join")} title={t("joinPage.title")} note={t(whitelist ? "joinPage.hint" : bot ? "joinPage.unused" : "joinPage.noBot")}>
             <JoinPageSection {...part("join")} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} />
+            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />
