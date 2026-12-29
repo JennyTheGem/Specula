@@ -321,6 +321,38 @@ test("a sign-up link works once and for five minutes", async () => {
   expect(await settle(late.requestJoin("demo", "Wandervogel", ""))).toBe("expired");
 });
 
+test("while a ban lasts neither the name nor the Discord person behind it can ask, and the link stays good", async () => {
+  const { api, hands } = createSample();
+  const settle = async <T,>(work: Promise<T>) => (await vi.advanceTimersByTimeAsync(600), work);
+  const survival = () => hands.servers()[0];
+  const ask = (name: string) => settle(api.requestJoin("demo", name, ""));
+  expect(await ask("XX_Griefer_xx")).toBe("refused");
+  // Still on the whitelist, but the ban wins.
+  await api.ban("survival", "Mossfox", "", 3_600_000);
+  expect(await ask("mossfox")).toBe("refused");
+  hands.invites.set("theirs", { server: "survival", discord: "mossfox", until: 0, used: false });
+  expect(await settle(api.requestJoin("theirs", "Wandervogel", ""))).toBe("refused");
+  expect(survival().requests.map((r) => r.id)).toEqual(["r1", "r2"]);
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  hands.invites.set("later", { server: "survival", discord: "mossfox", until: 0, used: false });
+  expect(await settle(api.requestJoin("later", "Wandervogel", ""))).toBe("sent");
+  hands.invites.set("free", { server: "survival", discord: "wanda.w", until: 0, used: false });
+  expect(await settle(api.requestJoin("free", "xX_griefer_Xx", ""))).toBe("refused");
+  await api.unban("survival", "xX_griefer_Xx");
+  expect(await settle(api.requestJoin("free", "xX_griefer_Xx", ""))).toBe("sent");
+});
+
+test("a ban closes the open requests of the name and of the Discord person behind it, and no others", async () => {
+  const { api, hands } = createSample();
+  const ids = () => hands.servers()[0].requests.map((r) => r.id);
+  await api.ban("survival", "haselmaus", "", 3_600_000);
+  expect(ids()).toEqual(["r2"]);
+  // Under another name, by the person who joined as Nachtfalter.
+  hands.change("survival", { requests: [{ id: "other", name: "Nachteule", discord: "falter_n", at: Date.now() }, ...hands.servers()[0].requests] });
+  await api.ban("survival", "Nachtfalter", "");
+  expect(ids()).toEqual(["r2"]);
+});
+
 test("settings: admins only, and every field is checked again", async () => {
   const { api, get } = setup();
   const save = async (id: string, general: object) => {

@@ -495,6 +495,7 @@
     "noteHint": "Optional, zum Beispiel wer dir von uns erzählt hat",
     "remaining_one": "Noch {{count}} Zeichen",
     "remaining_other": "Noch {{count}} Zeichen",
+    "refused": "Mit diesem Namen kannst du bei diesem Server nicht anfragen",
     "send": "Anfrage senden",
     "left": "Dieser Link gilt noch {{time}}.",
     "loading": "Dein Link wird geprüft",

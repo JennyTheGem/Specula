@@ -79,8 +79,8 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
     setFailed(false);
     try {
       const answer = await onSend(player, note.trim());
-      if (answer !== "listed") return onEnd(answer);
-      refuse(t("players.already", { name: player }));
+      if (answer !== "listed" && answer !== "refused") return onEnd(answer);
+      refuse(answer === "listed" ? t("players.already", { name: player }) : t("join.refused"));
     } catch {
       setFailed(true);
     }

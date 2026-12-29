@@ -47,6 +47,20 @@ test("the link has a spinner, a failed look that tries again, and then the form"
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
+test("a banned name is refused at its field without a reason, and the same link takes another name", async () => {
+  open();
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  fireEvent.change(field, { target: { value: "xx_griefer_xx" } });
+  fireEvent.submit(field.form!);
+  const said = await screen.findByText("You cannot ask to join this server with this name", undefined, { timeout: 3000 });
+  expect(field.getAttribute("aria-describedby")).toContain(said.closest("[id]")!.id);
+  expect([document.activeElement, field.getAttribute("aria-invalid")]).toEqual([field, "true"]);
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  expect(field.getAttribute("aria-invalid")).not.toBe("true");
+  fireEvent.submit(field.form!);
+  await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+});
+
 test("the request goes once, keeps what was typed when it fails, and says sent only with the answer", async () => {
   open();
   const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");

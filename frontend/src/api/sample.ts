@@ -4,6 +4,7 @@ import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../acc
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
+import { isShutOut } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
@@ -1202,10 +1203,11 @@ export function createSample(changed = () => {}) {
       if (old && fresh) players.lift(id, player, by.name);
       if (fresh) players.mark(id, player, "ban", by.name, why, until);
       leave(id, player, `Banned ${player}: ${why || "Banned by an operator"}`);
-      const { banned, whitelist } = get(id);
+      const { banned: before, whitelist, requests, discordNames } = get(id);
       const entry = fresh ? { player, until, reason: why } : old;
+      const banned = [entry, ...before.filter((ban) => !is(ban))];
       // One with an end leaves the whitelist alone, or they could not join after it either.
-      change(id, { banned: [entry, ...banned.filter((ban) => !is(ban))], ...(until === null && { whitelist: without(whitelist, player) }) });
+      change(id, { banned, requests: requests.filter((r) => !isShutOut({ banned, discordNames }, r.name, r.discord)), ...(until === null && { whitelist: without(whitelist, player) }) });
       if (fresh) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }) }, get(id));
     },
     async unban(id, name) {
@@ -1298,7 +1300,8 @@ export function createSample(changed = () => {}) {
       const invite = readInvite(token);
       if (invite.status !== "open") return invite.status;
       const open = invites.get(token)!;
-      const { requests, whitelist } = get(open.server);
+      const { requests, whitelist, banned, discordNames } = get(open.server);
+      if (isShutOut({ banned, discordNames }, name, open.discord)) return "refused";
       if (whitelist.some(same(name))) return "listed";
       open.used = true;
       // One open request per Discord user, the newest counts.

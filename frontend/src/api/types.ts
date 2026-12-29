@@ -233,7 +233,7 @@ export type Api = {
   playHours(id: string): Promise<PlayHours>;
   /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. */
   kick(id: string, player: string, reason: string): Promise<void>;
-  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. */
+  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. */
   ban(id: string, player: string, reason: string, lasts?: number | null): Promise<void>;
   unban(id: string, player: string): Promise<void>;
   allow(id: string, player: string): Promise<void>;
@@ -253,5 +253,6 @@ export type Api = {
   map(id: string): Promise<PublicMap | null>;
   /** These two need no session, the token is the key. Looking at an invite does not use it up. It counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
   invite(token: string): Promise<Invite>;
-  requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "expired" | "used">;
+  /** refused: a ban lasts for the name or for the Discord person behind it. The link stays good then, as after listed. */
+  requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "refused" | "expired" | "used">;
 };

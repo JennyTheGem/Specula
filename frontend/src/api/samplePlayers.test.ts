@@ -130,12 +130,13 @@ test("a name typed in another case is spelled as in the game after the first vis
 
 test("whoever asks under the name of a known player does not take over their Discord name", async () => {
   const { api } = createSample();
-  const sent = api.requestJoin("demo", "xX_griefer_Xx", "");
+  await api.disallow("survival", "oxid4te");
+  const sent = api.requestJoin("demo", "oxid4te", "");
   await vi.advanceTimersByTimeAsync(500);
   expect(await sent).toBe("sent");
-  expect((await api.player("survival", "xX_griefer_Xx"))!.discord).toBe("grief3r");
+  expect((await api.player("survival", "oxid4te"))!.discord).toBe("oxid");
   as("jonas");
-  expect((await api.player("survival", "xX_griefer_Xx"))!.discord).toBe("wanda.w");
+  expect((await api.player("survival", "oxid4te"))!.discord).toBe("wanda.w");
 });
 
 test("a helper gets nobody who is offline, no whitelist, bans or Discord names, and nobody without a role gets anything", async () => {

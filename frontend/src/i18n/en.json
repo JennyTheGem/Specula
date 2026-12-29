@@ -495,6 +495,7 @@
     "noteHint": "Optional, for example who told you about us",
     "remaining_one": "{{count}} character left",
     "remaining_other": "{{count}} characters left",
+    "refused": "You cannot ask to join this server with this name",
     "send": "Send request",
     "left": "This link works for another {{time}}.",
     "loading": "Checking your link",
