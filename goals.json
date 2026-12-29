@@ -136,8 +136,7 @@
       "title": "Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server",
       "body": "Sessions are random tokens stored hashed in SQLite, no JWT, so each can be ended at once (see see-your-open-sessions-and-end-them). Admin flag on the account, moderator and helper per server, checked on every call. A form that is a minute old must not give back a role that another admin just took: today it does, even the admin role.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-29T19:07:40.769Z",
+      "status": "done",
       "size": "L",
       "pointers": {
         "how": [
@@ -160,7 +159,7 @@
       },
       "created": "2026-12-26",
       "updated": "2026-12-29",
-      "note": "On main since 2026-12-29 (0.16.75): sign in, sessions, rights on every call, accounts, handing over, the password question for every new account and every set password, single servers in a change, the Minecraft name with its UUID. Left: the same two changes in the frontend (types, sample, AccountDialog), the setup, and the real pages."
+      "note": "Done 2026-12-29 (0.16.86): sign in, sessions, rights on every call, accounts, handing over, the password question also for giving or raising a role on a server, the form sends only what changed, the first setup, and reset-password and set-owner on the machine. Each part was reviewed and attacked on a real server, on Windows and Linux. The real pages are connect-frontend-to-backend."
     },
     {
       "id": "server-start-stop-restart-with-live-console-rcon",
@@ -871,8 +870,8 @@
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-28",
-      "note": "Decided 2026-12-27: built now, right after sign in and roles, not later."
+      "updated": "2026-12-29",
+      "note": "Decided 2026-12-27: built now, right after sign in and roles, not later. The script reset-password is there since 2026-12-29 (backend/src/cli/reset-password.ts): it has to turn two-factor off in the same transaction."
     },
     {
       "id": "setup-code-from-the-server-s-log",

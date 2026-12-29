@@ -15,7 +15,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, owner account) (next)
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
-- `auth-jwt-cookie-bcrypt-per-server-roles-admin` Backend sign in and roles: sessions in SQLite, hashed passwords, admin flag and roles per server (now, working on)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (next)
 - `online-offline-player-count-via-rcon-polling` Online/offline + player count via RCON polling (`list uuids`) (next)
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (next)
