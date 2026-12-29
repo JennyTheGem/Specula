@@ -83,16 +83,18 @@ export default function Accounts() {
     const turn = ++newest.current;
     return api.accounts().then(
       (all) => {
-        if (turn !== newest.current) return;
+        if (turn !== newest.current) return all;
         const focused = document.activeElement;
         redrawn.current = focused && focused !== document.body ? holdFocus(focused) : null;
         setAccounts(all.toSorted((a, b) => Number(b.owner ?? false) - Number(a.owner ?? false)));
         setFailed(false);
         // Nobody can save it for the owner.
         setDialog((now) => (all.some((a) => a.owner && a.id === now.account?.id) ? { ...now, open: false } : now));
+        return all;
       },
       () => {
         if (turn === newest.current) setFailed(true);
+        return null;
       },
     );
   }, []);

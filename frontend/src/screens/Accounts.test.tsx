@@ -203,7 +203,7 @@ test("taking the role from an admin or removing one asks for the password, for o
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another long one" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const take = await screen.findByRole("alertdialog", { name: "Take the admin role from admin?" });
-  within(take).getByText(/also get the new password/);
+  within(take).getByText(/The password changes too/);
   expect(roles()).toContain("admin: Admin");
   await type(take, "Save");
   await vi.waitFor(() => expect(roles()).not.toContain("admin: Admin"));

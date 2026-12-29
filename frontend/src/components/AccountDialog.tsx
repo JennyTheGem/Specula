@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName, roleOn } from "../access";
 import { attempt } from "../actions";
-import { api, type Account, type Role } from "../api";
+import { api, type Access, type Account, type Role } from "../api";
+import i18n from "../i18n";
 import { useStore } from "../store";
+import type { Question } from "../sure";
 import Button, { Switch } from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
@@ -17,9 +19,24 @@ type Shared = {
   /** Null adds a new one. */
   account: Account | null;
   accounts: Account[];
-  onChanged: () => Promise<void>;
+  /** Loads them again, null when that failed. */
+  onChanged: () => Promise<Account[] | null>;
   onClose: () => void;
 };
+
+/** What stands above the password. Without `before` it is a new account. */
+function questionFor(name: string, before: Account | null, { admin, servers, password }: Access & { password: string }): Question {
+  const wasAdmin = before?.admin ?? false;
+  const ids = Object.keys({ ...before?.servers, ...servers });
+  const roles = !password || ids.some((id) => roleOn(servers, id) !== roleOn(before?.servers ?? {}, id));
+  const about = admin && !wasAdmin ? "makeAdmin" : wasAdmin && !admin ? "takeAdmin" : !before ? "addAccount" : !roles ? "setPassword" : admin ? "changeAdminRoles" : "changeRoles";
+  const too = before && password && about !== "setPassword";
+  return {
+    title: i18n.t(`accounts.${about}`, { name }),
+    description: [i18n.t(`accounts.${about}Hint`, { name }), too && i18n.t("accounts.passwordToo")].filter(Boolean).join(" "),
+    confirmLabel: i18n.t(before ? "accounts.save" : "accounts.add"),
+  };
+}
 
 function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & { busy: boolean; onBusy: (busy: boolean) => void }) {
   const { t } = useTranslation();
@@ -49,14 +66,13 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     if (found.name || found.password) return event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
     onBusy(true);
     const work = () => (account ? api.changeAccount(account.id, { password: password || undefined, admin, servers: roles }) : api.addAccount({ name: wanted, password, admin, servers: roles }));
-    const saved = await attempt(() => work().finally(onChanged), {
+    // Someone else can have changed it since: the question is about what it is when it is asked.
+    let now = account;
+    const load = async () => void (now = (await onChanged())?.find((a) => a.id === account?.id) ?? now);
+    const saved = await attempt(() => work().finally(load), {
       done: t(account ? "accounts.changed" : "accounts.added", { name: wanted }),
       failed: t(account ? "accounts.changeFailed" : "accounts.addFailed"),
-      question: {
-        title: t(!admin ? "accounts.takeAdmin" : account?.admin && password ? "accounts.adminPassword" : "accounts.makeAdmin", { name: wanted }),
-        description: [t(admin ? "accounts.makeAdminHint" : "accounts.takeAdminHint"), account && password && admin !== account.admin && t("accounts.passwordToo")].filter(Boolean).join(" "),
-        confirmLabel: t(account ? "accounts.save" : "accounts.add"),
-      },
+      question: () => questionFor(wanted, now, { password, admin, servers: roles }),
     });
     onBusy(false);
     if (saved) onClose();
