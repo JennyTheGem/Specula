@@ -9,14 +9,14 @@ import JoinPageSection from "./JoinPageSection";
 
 const seen = vi.fn<(page: JoinPage) => void>();
 const value = () => seen.mock.lastCall![0];
-function Host({ onUpload }: { onUpload: () => Promise<Media> }) {
+function Host({ onUpload, whitelist = true }: { onUpload: () => Promise<Media>; whitelist?: boolean }) {
   const [page, setPage] = useState(DEFAULT_JOIN_PAGE);
   const change = (patch: Partial<JoinPage>) => {
     seen({ ...page, ...patch });
     setPage({ ...page, ...patch });
   };
   vi.spyOn(api, "uploadBackground").mockImplementation(onUpload);
-  return <JoinPageSection values={page} onChange={change} server={{ id: "survival", name: "Survival", accent: null }} />;
+  return <JoinPageSection values={page} onChange={change} server={{ id: "survival", name: "Survival", accent: null }} whitelist={whitelist} />;
 }
 const sky: Media = { url: "blob:1", kind: "image", name: "sky.png" };
 const pick = (box: HTMLElement) => fireEvent.change(box.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "sky.png", { type: "image/png" })] } });
@@ -73,8 +73,25 @@ test("the preview shows the picked language, empty texts as Specula's own, and l
   expect(i18n.resolvedLanguage).toBe("en");
   expect(document.documentElement.lang).toBe("en");
 
-  fireEvent.click(screen.getByRole("switch"));
+  fireEvent.click(screen.getByRole("switch", { name: "Ask for a note" }));
   expect(preview.queryByText("Sollen wir noch etwas wissen?")).toBeNull();
+});
+
+test("with links as the only way in the preview shows them, a text for Discord names gives way", () => {
+  const { container } = render(<Host whitelist={false} onUpload={() => Promise.resolve(sky)} />);
+  const preview = within(container.querySelector<HTMLElement>(".joinPreview__page")!);
+  fireEvent.change(screen.getByLabelText("Text below it"), { target: { value: "Hi {name}" } });
+  fireEvent.change(screen.getByLabelText("After sending"), { target: { value: "Thanks from {server}" } });
+  preview.getByText("Who are you in Minecraft?");
+  preview.getByText("Someone from the team answers your request.");
+  expect(preview.queryByRole("timer", { hidden: true })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Sent" }));
+  preview.getByText("Thanks from Survival");
+  preview.getByText("Keep this page open or save its address. The answer only shows up here.");
+  fireEvent.click(screen.getByRole("switch", { name: "Invite links" }));
+  expect(value().links).toBe(false);
+  preview.getByText("Thanks from Survival");
+  expect(preview.queryByText(/Keep this page open/)).toBeNull();
 });
 
 test("nothing in the preview can be used", () => {

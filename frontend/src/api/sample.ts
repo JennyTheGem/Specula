@@ -300,6 +300,13 @@ export function createSample(changed = () => {}) {
 
   const pages = createSamplePages();
   const joinPage = (id: string) => pages.of(id).join;
+  const linksOf = (id: string) => (joinPage(id).links ? links.of(id) : null);
+  /** Those that may be made or ended now. */
+  const usableLinks = (id: string) => {
+    const open = linksOf(get(id).id);
+    if (!open) throw new Error("Invite links are off");
+    return open;
+  };
   const players = createPlayers(servers, TIME_ZONE);
   const hours = createHours(servers, TIME_ZONE);
   const activity = createActivity(servers, Date.now(), {
@@ -316,13 +323,17 @@ export function createSample(changed = () => {}) {
     ["used", { server: "survival", discord: "wanda.w", until: 0, used: true }],
   ]);
 
-  const opened = (server: Server, discordName: string | null, direct: boolean, until: number): Invite => ({ status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until - Date.now(), page: { ...joinPage(server.id), look: publicLook(joinPage(server.id).look) } });
+  const opened = (server: Server, discordName: string | null, direct: boolean, until: number): Invite => {
+    const { look, askNote, texts } = joinPage(server.id);
+    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until - Date.now(), page: { look: publicLook(look), askNote, texts } };
+  };
 
   const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);
   /** Neither the bot nor its switch counts for a link of the team. */
   const readLink = (token: string): Invite | null => {
     const link = links.find(token);
     if (!link) return null;
+    if (!joinPage(link.server).links) return { status: "expired" };
     return link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, link.until);
   };
 
@@ -541,7 +552,7 @@ export function createSample(changed = () => {}) {
       for (const { player } of over) activity.add("server", { kind: "banEnded", player }, get(id));
     },
   });
-  const showLinks = (id: string) => change(id, { links: links.of(id) });
+  const showLinks = (id: string) => change(id, { links: linksOf(id) });
   const linkTimes = createEndTimers({ of: (id) => servers.find((s) => s.id === id)?.links ?? [], end: showLinks });
   /** Those of someone who may not make any there now, or whose password an admin set: the old one can be stolen. They stay ended. */
   const endLostLinks = () => {
@@ -1180,7 +1191,7 @@ export function createSample(changed = () => {}) {
       // A link belongs to someone in the Discord server it came from.
       if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
-      change(id, { ...now, ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      change(id, { ...now, ...(checked.join && { links: linksOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
@@ -1315,14 +1326,14 @@ export function createSample(changed = () => {}) {
       const by = need("players", id);
       if (by.id !== before) throw new Error("Another session started");
       if (!isLinkPlan(plan)) throw new Error("Not a link that can be made");
-      if (links.of(get(id).id).length >= MAX_LINKS) throw new Error("Too many links are open");
+      if (usableLinks(id).length >= MAX_LINKS) throw new Error("Too many links are open");
       const made = addLink(id, by, plan);
       activity.add(by, { kind: "linkMade", direct: plan.direct, uses: plan.uses, lasts: plan.lasts }, get(id));
       return { id: made.id, address: `${location.origin}/join/${made.token}` };
     },
     async endLink(id, linkId) {
       const by = need("players", id);
-      if (!links.of(get(id).id).some((link) => link.id === linkId)) return;
+      if (!usableLinks(id).some((link) => link.id === linkId)) return;
       const [gone] = links.end((link) => link.server === id && link.id === linkId);
       showLinks(id);
       activity.add(by, { kind: "linkEnded", account: gone.by }, get(id));
@@ -1363,7 +1374,7 @@ export function createSample(changed = () => {}) {
       if (link?.direct) {
         const answer = links.use(token, name);
         players.list(id, name, link.by, true);
-        change(id, { ...listed(server, name), links: links.of(id) });
+        change(id, { ...listed(server, name), links: linksOf(id) });
         activity.add("server", { kind: "joinedByLink", player: name, account: link.by }, get(id));
         return { answer };
       }
@@ -1372,7 +1383,7 @@ export function createSample(changed = () => {}) {
       if (requests.length > MAX_REQUESTS) return "later";
       if (link) {
         const answer = links.use(token, name, request.id);
-        change(id, { requests, links: links.of(id) });
+        change(id, { requests, links: linksOf(id) });
         return { answer };
       }
       invites.get(token)!.used = true;
@@ -1428,6 +1439,7 @@ export function createSample(changed = () => {}) {
       accounts = [...accounts.filter((a) => !names.some((one) => same(one)(a.name))), ...people().filter((a) => names.includes(a.name))];
       if (names.includes(first)) owner = OWNER;
       oneNameEach(names);
+      endLostLinks();
       saveSession(name);
     },
     invites,
@@ -1438,7 +1450,7 @@ export function createSample(changed = () => {}) {
       const { token } = addLink(id, accounts.find((a) => a.id === owner)!, USUAL_LINK);
       const request = { id: `r${++lastRequest}`, name, discord: null, at: Date.now() };
       const answer = links.use(token, name, request.id);
-      change(id, { requests: withRequest(get(id).requests, request), links: links.of(id) });
+      change(id, { requests: withRequest(get(id).requests, request), links: linksOf(id) });
       if (accept !== undefined) change(id, answered(get(id), request.id, accept)!);
       return answer;
     },
@@ -1446,6 +1458,10 @@ export function createSample(changed = () => {}) {
       const { server } = links.find(token)!;
       links.use(token, "Waldkauz");
       showLinks(server);
+    },
+    allowLinks(id: string, on: boolean) {
+      pages.save(id, { join: { ...joinPage(id), links: on } }, pages.files(id));
+      showLinks(id);
     },
     /** As if someone else ended the newest one. */
     endLink(id: string) {
@@ -1470,9 +1486,9 @@ export function createSample(changed = () => {}) {
     cancelPlan,
     hurry: schedules.hurry,
     /** A whitelist page as if an admin had saved it, with the background it has. */
-    showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look">) {
-      const { background } = pages.of(id).join.look;
-      pages.save(id, { join: { ...page, look: { background, form } } }, pages.files(id));
+    showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look" | "links">) {
+      const { links, look: { background } } = joinPage(id);
+      pages.save(id, { join: { ...page, links, look: { background, form } } }, pages.files(id));
     },
     showBot: discord.show,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),

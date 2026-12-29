@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { USUAL_LINK } from "../joinLinks";
 import { MAX_REQUESTS } from "../joinRequests";
 import { createSample } from "./sample";
-import type { LinkPlan, ServerEvent } from "./types";
+import { DEFAULT_STATUS_PAGE } from "./statusPage";
+import type { LinkPlan, PublicStatus, ServerEvent } from "./types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -47,7 +48,7 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
   const direct = await make({ direct: true, lasts: HOUR });
   expect(asks.address).toMatch(/^http.*\/join\/[0-9a-f]{32}$/);
   expect(asks.token).not.toBe(direct.token);
-  expect(survival().links.map(({ id, by, uses, used, direct: at }) => [id, by, uses, used, at])).toEqual([[direct.id, "admin", 1, 0, true], [asks.id, "admin", 2, 0, false], ["l1", "mira", 5, 1, false]]);
+  expect(survival().links!.map(({ id, by, uses, used, direct: at }) => [id, by, uses, used, at])).toEqual([[direct.id, "admin", 1, 0, true], [asks.id, "admin", 2, 0, false], ["l1", "mira", 5, 1, false]]);
   expect(JSON.stringify(survival())).not.toContain(asks.token);
 
   stranger();
@@ -57,12 +58,12 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
   expect(await ask(asks.token, "Wandervogel", "Hi")).toEqual({ answer: expect.stringMatching(/^[0-9a-f]{32}$/) });
   expect(survival().requests[0]).toMatchObject({ name: "Wandervogel", discord: null, note: "Hi" });
   expect(survival().whitelist).toEqual(before);
-  expect(survival().links.find(({ id }) => id === asks.id)?.used).toBe(1);
+  expect(survival().links!.find(({ id }) => id === asks.id)?.used).toBe(1);
 
   expect(await ask(direct.token, "Zugvogel", "Hi")).toEqual({ answer: expect.any(String) });
   expect(survival().whitelist[0]).toBe("Zugvogel");
   expect(survival().requests.map((r) => r.name)).not.toContain("Zugvogel");
-  expect(survival().links.map(({ id }) => id)).toEqual([asks.id, "l1"]);
+  expect(survival().links!.map(({ id }) => id)).toEqual([asks.id, "l1"]);
   admin();
   expect((await api.player("survival", "Zugvogel"))!.listed).toEqual({ at: expect.any(Number), by: "admin", link: true });
   expect((await api.activity({ server: "survival" })).entries.slice(0, 3)).toMatchObject([
@@ -74,18 +75,18 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
 
 test("every value of a link is checked, and 20 can be open", async () => {
   const { api, hands, survival, make, settle } = setup();
-  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { direct: 1 }, { direct: undefined }]) {
+  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }]) {
     expect([wrong, await settle(api.makeLink("survival", { ...USUAL_LINK, ...wrong } as LinkPlan))]).toEqual([wrong, new Error("Not a link that can be made")]);
   }
   for (const lasts of [HOUR, DAY, 7 * DAY, 30 * DAY]) await make({ lasts, uses: 50 });
-  for (let i = survival().links.length; i < 19; i++) hands.makeLink("survival", USUAL_LINK);
+  for (let i = survival().links!.length; i < 19; i++) hands.makeLink("survival", USUAL_LINK);
   // Two at once for the last place.
   const both = await Promise.all([settle(api.makeLink("survival", USUAL_LINK)), settle(api.makeLink("survival", USUAL_LINK))]);
   expect(both.filter((one) => one instanceof Error)).toEqual([new Error("Too many links are open")]);
-  expect(survival().links).toHaveLength(20);
+  expect(survival().links!).toHaveLength(20);
   // Another server has its own.
   await make({}, "creative");
-  await api.endLink("survival", survival().links[0].id);
+  await api.endLink("survival", survival().links![0].id);
   await make();
 });
 
@@ -101,7 +102,7 @@ test("a ban wins and a refused, listed or wrong name uses nothing up, for both k
     expect(await ask(token, "mossfox")).toBe("listed");
     expect(await ask(token, "@a")).toBeInstanceOf(Error);
     expect(await settle(api.requestJoin(token, "Wandervogel", null as never))).toBeInstanceOf(Error);
-    expect(survival().links[0].used).toBe(0);
+    expect(survival().links![0].used).toBe(0);
     expect(survival().requests).toHaveLength(3);
     expect(await ask(token, "Wandervogel")).toEqual({ answer: expect.any(String) });
   }
@@ -125,6 +126,26 @@ test("two sends for the last use make one, and a ban or an end during the send c
   }
 });
 
+test("a send under way makes nothing once its server is removed or its maker lost the right", async () => {
+  for (const direct of [false, true]) {
+    const { api, hands, survival, make, ask, settle, admin } = setup();
+    as("mira");
+    const theirs = await make({ direct });
+    admin();
+    const elsewhere = await make({ direct }, "creative");
+    const lists = () => JSON.stringify([survival().requests, survival().whitelist]);
+    const before = lists();
+    const sends = [ask(theirs.token, "Wandervogel"), ask(elsewhere.token, "Zugvogel")];
+    void api.changeAccount("a2", { admin: false, servers: { survival: "helper" } });
+    void api.removeServer("creative");
+    expect(await Promise.all(sends)).toEqual(["expired", "expired"]);
+    expect([lists() === before, hands.servers().length]).toEqual([true, 2]);
+    // Not a name, not a token.
+    for (const name of [["Wandervogel"], {}, null, 5]) expect(await settle(api.requestJoin(elsewhere.token, name as never, ""))).toBeInstanceOf(Error);
+    for (const token of ["__proto__", ["demo"], {}, null]) expect([await settle(api.invite(token as never)), await settle(api.joinAnswer(token as never))]).toEqual([{ status: "expired" }, null]);
+  }
+});
+
 test("ended, over, unknown and of a server that is gone are one answer without a name", async () => {
   const { api, hands, survival, make, ask, settle } = setup();
   const closed = { status: "expired" };
@@ -142,11 +163,11 @@ test("ended, over, unknown and of a server that is gone are one answer without a
   await make({ lasts: HOUR }, "creative");
   await vi.advanceTimersByTimeAsync(HOUR - 3500);
   expect(hands.servers()[1].links).toHaveLength(1);
-  expect(survival().links.map(({ id }) => id)).toEqual([long.id, short.id, "l1"]);
+  expect(survival().links!.map(({ id }) => id)).toEqual([long.id, short.id, "l1"]);
   events.length = 0;
   await vi.advanceTimersByTimeAsync(3500);
   // It leaves by itself, and every open page hears it.
-  expect(survival().links.map(({ id }) => id)).toEqual([long.id, "l1"]);
+  expect(survival().links!.map(({ id }) => id)).toEqual([long.id, "l1"]);
   expect(events.findLast((e) => e.type === "server" && e.server.id === "survival")).toMatchObject({ server: { links: [{ id: long.id }, { id: "l1" }] } });
   expect(hands.servers()[1].links).toEqual([]);
   stop();
@@ -198,7 +219,7 @@ test("a direct link closes the open requests of that name", async () => {
 
 test("whoever loses the right loses their links there, for good", async () => {
   const { api, hands, survival, make, ask, settle, admin } = setup();
-  const links = () => hands.servers().map((s) => s.links.map(({ by }) => by));
+  const links = () => hands.servers().map((s) => s.links!.map(({ by }) => by));
   const change = async (id: string, servers: Record<string, "moderator" | "helper" | null>, isAdmin = false) => {
     admin();
     expect(await settle(api.changeAccount(id, { admin: isAdmin, servers }))).toBeUndefined();
@@ -225,9 +246,18 @@ test("whoever loses the right loses their links there, for good", async () => {
   await change("a3", { survival: "moderator" });
   as("jonas");
   await make();
-  expect(survival().links).toHaveLength(2);
+  expect(survival().links!).toHaveLength(2);
   admin();
   await settle(api.removeAccount("a3"));
+  expect(links()).toEqual([["admin"], [], []]);
+
+  // The dev tools put an account back as it was.
+  hands.restoreAccount("jonas");
+  admin();
+  await change("a3", { survival: "moderator" });
+  as("jonas");
+  await make();
+  hands.restoreAccount("jonas");
   expect(links()).toEqual([["admin"], [], []]);
 });
 
@@ -243,7 +273,7 @@ test("a helper sees and does nothing with links, nor does anyone without a sessi
     expect(await settle(api.makeLink(id, USUAL_LINK)), name).toBeInstanceOf(Error);
     expect(await settle(api.endLink(id, "l1")), name).toBeInstanceOf(Error);
   }
-  expect(survival().links.at(-1)).toMatchObject({ id: "l1", used: 1 });
+  expect(survival().links!.at(-1)).toMatchObject({ id: "l1", used: 1 });
   as("mira");
   const events: ServerEvent[] = [];
   api.connect((event) => events.push(event));
@@ -256,7 +286,7 @@ test("a right that is gone during the call makes no link", async () => {
   const made = api.makeLink("survival", USUAL_LINK);
   as("jonas");
   expect(await settle(made)).toEqual(new Error("Not allowed"));
-  expect(survival().links).toHaveLength(1);
+  expect(survival().links!).toHaveLength(1);
 });
 
 test("with 100 open requests a link can be tried later, a direct one still works, and Discord people replace their own", async () => {
@@ -265,7 +295,7 @@ test("with 100 open requests a link can be tried later, a direct one still works
   const many = Array.from({ length: MAX_REQUESTS - 1 }, (_, i) => ({ id: `m${i}`, name: `Spatz${i}`, discord: null, at: Date.now() }));
   hands.change("survival", { requests: [{ id: "own", name: "Old", discord: "wanda.w", at: Date.now() }, ...many] });
   expect(await ask(asks.token, "Wandervogel")).toBe("later");
-  expect(survival().links.map(({ used }) => used)).toEqual([0, 0, 1]);
+  expect(survival().links!.map(({ used }) => used)).toEqual([0, 0, 1]);
   expect(await ask("demo", "Zugvogel")).toBe("sent");
   expect(survival().requests).toHaveLength(MAX_REQUESTS);
   hands.invites.set("other", { server: "survival", discord: "ben.b", until: 0, used: false });
@@ -319,4 +349,77 @@ test("a server that is gone takes its answers along", async () => {
   expect(await at()).toMatchObject({ status: "accepted", server: "Creative" });
   await api.removeServer("creative");
   expect(await at()).toBeNull();
+});
+
+test("switched off, open links pause and nobody makes or ends one, requests and answer pages go on", async () => {
+  const { api, hands, survival, make, ask, answerOf, settle, admin } = setup();
+  const switchTo = async (links: unknown) => {
+    admin();
+    return settle(api.saveSettings("survival", { join: { links } as never }));
+  };
+  const [asks, short, direct] = [await make({ uses: 3 }), await make({ lasts: HOUR }), await make({ direct: true })];
+  const usedUp = await make();
+  const at = await answerOf(asks.token, "Wandervogel");
+  await ask(usedUp.token, "Spottvogel");
+  as("mira");
+  const events: ServerEvent[] = [];
+  const stop = api.connect((event) => events.push(event));
+  // A send that is on its way when it goes off.
+  const late = ask(direct.token, "Zugvogel");
+  expect(await switchTo(false)).not.toBeInstanceOf(Error);
+  expect([await late, survival().links]).toEqual(["expired", null]);
+  // The moderator hears it without asking for the settings.
+  expect(events.findLast((e) => e.type === "server" && e.server.id === "survival")).toMatchObject({ server: { links: null } });
+  stop();
+
+  for (const token of [asks.token, short.token, direct.token, usedUp.token, "nope", "__proto__"]) {
+    expect([token, await settle(api.invite(token))]).toEqual([token, { status: "expired" }]);
+    expect([token, await ask(token, "Zugvogel")]).toEqual([token, "expired"]);
+  }
+  for (const who of ["mira", "admin"]) {
+    as(who);
+    expect(await settle(api.makeLink("survival", USUAL_LINK))).toEqual(new Error("Invite links are off"));
+    expect(await settle(api.endLink("survival", asks.id))).toEqual(new Error("Invite links are off"));
+    // Each server has its own switch.
+    expect(await settle(api.makeLink("creative", USUAL_LINK))).not.toBeInstanceOf(Error);
+  }
+  expect(await at()).toMatchObject({ status: "waiting" });
+  expect(await settle(api.invite("demo"))).toMatchObject({ status: "open", discord: "wanda.w" });
+  as("jonas");
+  await api.answerRequest("survival", survival().requests.find((r) => r.name === "Wandervogel")!.id, true);
+  expect(await at()).toMatchObject({ status: "accepted" });
+  expect(survival().links).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(HOUR);
+  for (const wrong of [null, 1, "true", undefined]) expect(await switchTo(wrong)).toBeInstanceOf(Error);
+  expect(survival().links).toBeNull();
+  await switchTo(true);
+  expect(survival().links!.map(({ id }) => id)).toEqual([direct.id, asks.id, "l1"]);
+  expect(await settle(api.invite(short.token))).toEqual({ status: "expired" });
+  expect(await settle(api.invite(usedUp.token))).toEqual({ status: "used" });
+  expect(await ask(direct.token, "Zugvogel")).toEqual({ answer: expect.any(String) });
+  hands.end();
+});
+
+test("whoever loses the right while links are off has none when they are on again, and a player never gets the switch", async () => {
+  const { api, survival, make, settle, admin } = setup();
+  as("mira");
+  await make();
+  admin();
+  const mine = await make();
+  expect(Object.keys((await settle(api.invite(mine.token)) as { page: object }).page).toSorted()).toEqual(["askNote", "look", "texts"]);
+  await settle(api.saveSettings("survival", { join: { links: false } }));
+  await settle(api.changeAccount("a2", { admin: false, servers: { survival: "helper" } }));
+  expect(survival().links).toBeNull();
+  await settle(api.saveSettings("survival", { join: { links: true } }));
+  expect(survival().links!.map(({ id }) => id)).toEqual([mine.id]);
+});
+
+test("the status page never tells about links, only about /whitelist while that works", async () => {
+  const { api, hands, make, settle } = setup();
+  await make();
+  await settle(api.saveSettings("survival", { status: { parts: { ...DEFAULT_STATUS_PAGE.parts, join: true } } }));
+  expect((await settle(api.status("survival")) as PublicStatus).join).toEqual({ discord: null, whitelist: true });
+  hands.showBot("none");
+  expect(await settle(api.status("survival"))).not.toHaveProperty("join");
 });

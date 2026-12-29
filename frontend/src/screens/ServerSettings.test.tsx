@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api } from "../api";
+import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, signOut, useStore } from "../store";
@@ -387,6 +387,25 @@ test("the whitelist page is saved with everything else, and its texts back as th
   await vi.waitFor(() => expect(bar()).toBeNull());
   expect(save.mock.calls).toMatchObject([["survival", { join: { look: { form: "center" }, texts: { en: { heading: "Hi" } } } }]]);
   expect(heading.value).toBe("Hi");
+});
+
+test("the fold of the whitelist page says who gets there, for each mix of the two ways in", async () => {
+  await open("survival", "settings/pages");
+  const note = () => screen.getByRole("button", { name: /^Whitelist page/ }).querySelector(".meta")!.textContent;
+  await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord or with an invite link"));
+  await act(async () => dev!.bot("none"));
+  await vi.waitFor(() => expect(note()).toBe("What a player sees when they open an invite link"));
+  fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+  fireEvent.click(screen.getByRole("switch", { name: "Invite links" }));
+  // Not saved yet.
+  expect(note()).toBe("What a player sees when they open an invite link");
+  press("Save");
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or set up a Discord bot on the General tab"));
+  expect(dev!.servers()[0].links).toBeNull();
+  await act(async () => dev!.bot("alone"));
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or /whitelist on this server's Discord page"));
+  await act(async () => dev!.bot("online"));
+  await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord"));
 });
 
 test("the status page is saved the same way, and a wrong invite unfolds it, each time", async () => {

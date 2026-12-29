@@ -152,7 +152,7 @@ export function RequestsPane({ server, links }: { server: Server; links?: boolea
     <PlayersPane
       serverId={id}
       className="pane--requests"
-      extra={links && players && <InviteLinks server={server} />}
+      extra={links && players && server.links && <InviteLinks server={server} links={server.links} />}
       title={t("players.requests")}
       note={t("players.waiting", { count: requests.length })}
       empty={t("players.noRequests")}

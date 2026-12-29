@@ -672,7 +672,8 @@
       "error": "Error",
       "lines": "200 lines",
       "linkEnds": "Invite link ends",
-      "linksFull": "20 invite links"
+      "linksFull": "20 invite links",
+      "linksOff": "Links on or off"
     },
     "setup": {
       "code": "Asks for the code",
@@ -869,8 +870,11 @@
   "joinPage": {
     "title": "Whitelist page",
     "hint": "What a player sees after /whitelist in Discord",
-    "unused": "Only used once /whitelist is on for this server, on its Discord page",
-    "noBot": "Only used with a Discord bot. You can set one up on the General tab",
+    "hintLinks": "What a player sees when they open an invite link",
+    "hintBoth": "What a player sees after /whitelist in Discord or with an invite link",
+    "unused": "Not used right now. Turn on invite links here, or /whitelist on this server's Discord page",
+    "noBot": "Not used right now. Turn on invite links here, or set up a Discord bot on the General tab",
+    "linksHint": "Your team can let players in without Discord. When this is off, open links pause.",
     "background": "Background",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 or WebM, up to {{size}} MB. Videos loop without sound.",
     "drop": "Drop a file here",

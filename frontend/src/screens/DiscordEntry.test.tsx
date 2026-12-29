@@ -147,8 +147,8 @@ test("before the answer, and when there is none, it is as it was the last time",
 test("the public pages in the settings say where the bot is set up", async () => {
   dev!.bot("none");
   open("/settings/pages");
-  await screen.findByText("Only used with a Discord bot. You can set one up on the General tab");
+  await screen.findByText("What a player sees when they open an invite link");
   await screen.findByText(/^Without a Discord bot, only the button/);
   act(() => dev!.bot("alone"));
-  await screen.findByText(/on its Discord page$/);
+  await screen.findByText(/^Without \/whitelist, only the button/);
 });

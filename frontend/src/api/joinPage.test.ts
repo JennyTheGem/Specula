@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, ownText, type JoinPage } from "./joinPage";
+import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, ownText, readJoinPage, type JoinPage } from "./joinPage";
 import { MEDIA_MB, mediaKind, type Media } from "./pageLook";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
@@ -150,6 +150,12 @@ test("a removed server takes its page and files with it", async () => {
   await settle(api.saveSettings("creative", { join: { ...withText({ heading: "Hi" }), look: { background: media, form: "side" } } }));
   hands.removeServers();
   expect(revoked).toEqual([media.url]);
+});
+
+test("settings saved before the switch for links existed have them on, a saved choice stays", () => {
+  const { links: _, ...old } = DEFAULT_JOIN_PAGE;
+  expect(readJoinPage(old)).toEqual(DEFAULT_JOIN_PAGE);
+  expect(readJoinPage({ ...old, links: false }).links).toBe(false);
 });
 
 test("a text that wants the Discord name gives way when nobody knows it, any other stays", () => {

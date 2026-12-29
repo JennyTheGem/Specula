@@ -34,7 +34,7 @@ const dialog = () => screen.queryByRole("dialog");
 const inside = () => within(dialog()!);
 const button = (name: string | RegExp) => inside().getByRole("button", { name });
 const rows = () => inside().queryAllByRole("listitem").map((row) => row.querySelector(".beyListRow__main")!.textContent);
-const links = () => dev!.servers()[0].links;
+const links = () => dev!.servers()[0].links!;
 
 async function open(as = "mira") {
   await page(as);
@@ -165,6 +165,16 @@ test("the new link ended elsewhere: its address says so", async () => {
   await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
   await act(async () => void (await api.endLink("survival", links()[0].id)));
   await inside().findByText("This link no longer works.");
+});
+
+test("links switched off: the button and an open dialog are gone at once, and back when they are on", async () => {
+  await open();
+  await act(async () => dev!.triggers.linksOff.run(dev!.servers()[0]));
+  await waitFor(() => expect(dialog()).toBeNull());
+  expect(opener()).toBeNull();
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Players"));
+  await act(async () => dev!.triggers.linksOff.run(dev!.servers()[0]));
+  expect([opener() !== null, dialog()]).toEqual([true, null]);
 });
 
 test("whoever loses the right loses the open dialog", async () => {

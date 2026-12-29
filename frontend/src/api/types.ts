@@ -84,8 +84,8 @@ export type Server = {
   whitelist: string[];
   banned: Ban[];
   requests: JoinRequest[];
-  /** The open invite links, newest first. Always empty without the right for players. */
-  links: JoinLink[];
+  /** The open invite links, newest first. Null while ServerSettings.join.links is off. Always empty without the right for players. */
+  links: JoinLink[] | null;
   /** Who joined through a Discord link. Stays when they leave the whitelist. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
@@ -161,7 +161,7 @@ export type ServerEvent =
 export type PublicPageName = "join" | "status";
 
 /** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
-export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
+export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
 
 /** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
 export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });
@@ -258,7 +258,7 @@ export type Api = {
   backupLink(id: string, backupId: string): Promise<string>;
   /** Accepting closes every open request of that name, declining only this one. */
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
-  /** Needs the right for players, as the next. The address comes only this once. At most MAX_LINKS can be open. All links of someone end when they lose that right on the server. */
+  /** Needs the right for players, as the next. The address comes only this once. At most MAX_LINKS can be open. All links of someone end when they lose that right on the server, and on every server when someone else sets their password. Both fail while links are off: then every link counts as expired, and works again afterwards if its time is not over. */
   makeLink(id: string, plan: LinkPlan): Promise<{ id: string; address: string }>;
   /** Does nothing for one that is over already. */
   endLink(id: string, linkId: string): Promise<void>;

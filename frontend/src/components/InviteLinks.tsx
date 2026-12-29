@@ -50,7 +50,7 @@ function LinkRow({ serverId, link: { id, by, until, uses, used, direct } }: { se
   );
 }
 
-function OpenLinks({ server: { id, links } }: { server: Server }) {
+function OpenLinks({ serverId, links }: { serverId: string; links: JoinLink[] }) {
   const { t } = useTranslation();
   const label = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -69,7 +69,7 @@ function OpenLinks({ server: { id, links } }: { server: Server }) {
       {links.length ? (
         <ListRow.Group className="linkList" aria-labelledby={label} onClickCapture={onlyOnce}>
           {links.map((link) => (
-            <LinkRow key={link.id} serverId={id} link={link} />
+            <LinkRow key={link.id} serverId={serverId} link={link} />
           ))}
         </ListRow.Group>
       ) : (
@@ -168,13 +168,14 @@ function Address({ made: { id, address }, links, close }: { made: Made; links: J
   );
 }
 
-/** The button and its dialog, for those with the right for players. */
-export default function InviteLinks({ server }: { server: Server }) {
+/** The button and its dialog, for those with the right for players and while links are on. */
+export default function InviteLinks({ server, links }: { server: Server; links: JoinLink[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // Only here: the address is shown once and kept nowhere.
   const [made, setMade] = useState<Made | null>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const here = useRef(false);
   useEffect(() => {
     here.current = true;
@@ -197,15 +198,16 @@ export default function InviteLinks({ server }: { server: Server }) {
 
   return (
     <>
-      <Button shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={t("links.title")} onClick={show} />
-      {/* With an address in it only its own button closes it. A double click on the icon opens it, no more. */}
-      <Dialog open={open} onClose={close} onBackdropClick={onlyOnce} dismissible={!busy && !made} title={t(made ? "links.madeTitle" : "links.title")} initialFocus={first}>
+      <Button ref={opener} shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={t("links.title")} onClick={show} />
+      {/* Links can be switched off while it is open: the title gets the focus, the search beside the button would unfold.
+          With an address in it only its own button closes it. A double click on the icon opens it, no more. */}
+      <Dialog open={open} onClose={close} onBackdropClick={onlyOnce} dismissible={!busy && !made} title={t(made ? "links.madeTitle" : "links.title")} initialFocus={first} restoreFocus={() => opener.current ?? document.querySelector<HTMLElement>("h1")}>
         {made ? (
-          <Address made={made} links={server.links} close={close} />
+          <Address made={made} links={links} close={close} />
         ) : (
           <>
-            <OpenLinks server={server} />
-            <NewLink full={server.links.length >= MAX_LINKS} busy={busy} first={first} make={(plan) => void make(plan)} close={close} />
+            <OpenLinks serverId={server.id} links={links} />
+            <NewLink full={links.length >= MAX_LINKS} busy={busy} first={first} make={(plan) => void make(plan)} close={close} />
           </>
         )}
       </Dialog>

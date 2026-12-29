@@ -1,4 +1,4 @@
-import { checkJoinPage, DEFAULT_JOIN_PAGE } from "./joinPage";
+import { checkJoinPage, DEFAULT_JOIN_PAGE, readJoinPage } from "./joinPage";
 import { checkMapPage, DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createUploads } from "./sampleUploads";
@@ -16,7 +16,7 @@ export function createSamplePages() {
   const uploads = createUploads();
   const of = (id: string): Pages => {
     const pages = kept.get(id) ?? FIRST;
-    return { ...pages, status: readStatusPage(pages.status) };
+    return { ...pages, join: readJoinPage(pages.join), status: readStatusPage(pages.status) };
   };
 
   return {

@@ -672,7 +672,8 @@
       "error": "Fehler",
       "lines": "200 Zeilen",
       "linkEnds": "Link endet",
-      "linksFull": "20 Links"
+      "linksFull": "20 Links",
+      "linksOff": "Links an oder aus"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -869,8 +870,11 @@
   "joinPage": {
     "title": "Whitelist-Seite",
     "hint": "Das sieht ein Spieler nach /whitelist in Discord",
-    "unused": "Wird erst benutzt, wenn /whitelist für diesen Server an ist, auf seiner Discord-Seite",
-    "noBot": "Wird nur mit einem Discord-Bot benutzt. Einrichten kannst du ihn im Tab Allgemein",
+    "hintLinks": "Das sieht ein Spieler, der einen Einladungslink öffnet",
+    "hintBoth": "Das sieht ein Spieler nach /whitelist in Discord oder über einen Einladungslink",
+    "unused": "Wird gerade nicht benutzt. Schalte hier Einladungslinks ein oder /whitelist auf der Discord-Seite des Servers",
+    "noBot": "Wird gerade nicht benutzt. Schalte hier Einladungslinks ein oder richte im Tab Allgemein einen Discord-Bot ein",
+    "linksHint": "Damit holt dein Team auch Spieler ohne Discord dazu. Solange das aus ist, pausieren offene Links.",
     "background": "Hintergrund",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 oder WebM, bis {{size}} MB. Videos laufen in Schleife und ohne Ton.",
     "drop": "Datei hier ablegen",

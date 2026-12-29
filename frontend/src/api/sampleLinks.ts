@@ -18,7 +18,7 @@ type Asked = { server: string; player: string; at: number; request?: string; acc
 
 /** The invite links of all servers and what became of those who used them. The caller asks for the right and tells the pages. */
 export function createLinks(servers: Server[], makerOf: (name: string) => string) {
-  const links = new Map<string, Kept>(servers.flatMap(({ id: server, links: some }) => some.map((link) => [newToken(), { ...link, server, maker: makerOf(link.by) }] as const)));
+  const links = new Map<string, Kept>(servers.flatMap(({ id: server, links: some }) => some!.map((link) => [newToken(), { ...link, server, maker: makerOf(link.by) }] as const)));
   const answers = new Map<string, Asked>();
   let last = links.size;
 

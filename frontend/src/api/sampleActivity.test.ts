@@ -62,7 +62,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
       const joined = await api.requestJoin(addresses[0], "Wanderfalke", `${S} ${link}`);
       addresses.push((joined as { answer: string }).answer);
     },
-    endLink: () => api.endLink("survival", hands.servers()[0].links[0].id),
+    endLink: () => api.endLink("survival", hands.servers()[0].links![0].id),
     confirmPassword: async () => {
       await api.confirmPassword("wrong");
       return api.confirmPassword(S);

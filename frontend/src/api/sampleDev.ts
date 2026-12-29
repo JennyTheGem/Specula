@@ -111,13 +111,15 @@ export function createSampleDev() {
     request: { when: () => true, run: (server: Server) => request(server) },
     requestNote: { when: () => true, run: (server: Server) => request(server, { note: "Mossfox told me about you, I mostly build with redstone" }) },
     requestLink: { when: () => true, run: (server: Server) => request(server, { link: true }) },
-    linkEnds: { when: ({ links }: Server) => links.length > 0, run: ({ id }: Server) => sample.hands.endLink(id) },
+    linkEnds: { when: ({ links }: Server) => Boolean(links?.length), run: ({ id }: Server) => sample.hands.endLink(id) },
     linksFull: {
-      when: ({ links }: Server) => links.length < MAX_LINKS,
+      when: ({ links }: Server) => links !== null && links.length < MAX_LINKS,
       run({ id, links }: Server) {
+        if (!links) return;
         for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, uses: 1 + (i % 9), direct: i % 3 === 0 });
       },
     },
+    linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },
@@ -203,6 +205,8 @@ export function createSampleDev() {
     },
     /** A new invite link of the team, its token. */
     link(kind: LinkKind, server: string) {
+      // They may be switched off.
+      sample.hands.allowLinks(server, true);
       const token = sample.hands.makeLink(server, { ...USUAL_LINK, direct: kind === "direct" });
       if (kind === "usedUp") sample.hands.useLink(token);
       return token;

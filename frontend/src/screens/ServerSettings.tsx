@@ -64,6 +64,9 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   // Until the bot is there nothing says it is missing.
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
+  const byLink = saved.join.links;
+  const joinNote = whitelist ? (byLink ? "hintBoth" : "hint") : byLink ? "hintLinks" : bot ? "unused" : "noBot";
+
   const { name, address } = changes.general ?? {};
   const wrongName = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
   const errors: { [Section in keyof Settings]: { [Key in keyof Settings[Section]]?: string } } = {
@@ -144,8 +147,8 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       </div>
       <div {...at("pages")}>
         <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
-          <PageFold {...fold("join")} title={t("joinPage.title")} note={t(whitelist ? "joinPage.hint" : bot ? "joinPage.unused" : "joinPage.noBot")}>
-            <JoinPageSection {...part("join")} />
+          <PageFold {...fold("join")} title={t("joinPage.title")} note={t(`joinPage.${joinNote}`)}>
+            <JoinPageSection {...part("join")} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
             <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} />
