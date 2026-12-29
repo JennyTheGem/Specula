@@ -504,7 +504,13 @@
     "sentHint": "Das Team von {{server}} schaut sie sich an. Die Antwort bekommst du in Discord, du kannst diese Seite also schließen.",
     "expired": "Dieser Link ist abgelaufen",
     "used": "Dieser Link wurde schon benutzt",
-    "again": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen."
+    "again": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen.",
+    "hintLink": "Wie heißt du in Minecraft?",
+    "sentLinkHint": "Das Team von {{server}} schaut sie sich an. Du kannst diese Seite schließen.",
+    "joined": "Du bist auf der Whitelist",
+    "joinedHint": "Du kannst diese Seite schließen.",
+    "enter": "Beitreten",
+    "later": "Gerade sind zu viele Anfragen offen. Versuch es später noch einmal."
   },
   "settings": {
     "title": "Einstellungen",
@@ -650,7 +656,9 @@
       "jobMissed": "Job fällt aus",
       "lag": "Lag-Warnung",
       "error": "Fehler",
-      "lines": "200 Zeilen"
+      "lines": "200 Zeilen",
+      "linkEnds": "Link endet",
+      "linksFull": "20 Links"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -696,7 +704,12 @@
     "swapPassword": "Passwort von lotte",
     "lose": "Verbindung weg",
     "addActivity": "Jemand ist aktiv",
-    "reset": "Alles zurücksetzen"
+    "reset": "Alles zurücksetzen",
+    "link": {
+      "asks": "Teamlink, fragt",
+      "direct": "Teamlink, direkt",
+      "usedUp": "Teamlink, benutzt"
+    }
   },
   "countdown": {
     "when": "Wann",
@@ -1090,7 +1103,8 @@
     "wasKicked": "Gekickt",
     "wasBanned": "Gebannt",
     "noReason": "Kein Grund angegeben",
-    "lifted": "Aufgehoben"
+    "lifted": "Aufgehoben",
+    "byLink": "über einen Link von {{name}}"
   },
   "ownPassword": {
     "title": "Wähl ein eigenes Passwort",
@@ -1310,8 +1324,15 @@
       "backupDownloaded": "Backup vom {{when}} heruntergeladen",
       "discordTokenSet": "Token des Discord-Bots gesetzt",
       "discordTokenReplaced": "Token des Discord-Bots ersetzt",
-      "discordTokenRemoved": "Token des Discord-Bots entfernt"
-    }
+      "discordTokenRemoved": "Token des Discord-Bots entfernt",
+      "linkMade": "Einladungslink erstellt",
+      "linkEnded": "Einladungslink von {{account}} beendet",
+      "joinedByLink": "{{player}} kam über einen Einladungslink von {{account}} auf die Whitelist"
+    },
+    "linkAsks_one": "{{count}} Person, fragt erst an, {{time}}",
+    "linkAsks_other": "{{count}} Leute, fragen erst an, {{time}}",
+    "linkDirect_one": "{{count}} Person, sofort dabei, {{time}}",
+    "linkDirect_other": "{{count}} Leute, sofort dabei, {{time}}"
   },
   "load": {
     "again": "Nochmal versuchen",

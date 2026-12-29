@@ -37,7 +37,7 @@ const FACTS = ["playtime", "visits", "deaths", "mobs", "blocks", "distance"] as 
 /** What this person just did here, until the player is loaded again. is: what the page shows, really: what the backend told. */
 function useMine(is: boolean, really: boolean, change: Change | undefined) {
   const by = useAccount()?.name;
-  const [mine, setMine] = useState<{ at: number; by: string }>();
+  const [mine, setMine] = useState<NonNullable<PlayerInfo["listed"]>>();
   if (!is && mine) setMine(undefined);
   if (is && !really && change && by !== undefined && mine?.at !== change.at) setMine({ at: change.at, by });
   return is ? mine : undefined;
@@ -254,7 +254,7 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
                 <dd>
                   {white && listed ? (
                     <>
-                      <Day at={listed.at} />, {t("player.by", { name: listed.by })}
+                      <Day at={listed.at} />, {t(listed.link ? "player.byLink" : "player.by", { name: listed.by })}
                     </>
                   ) : (
                     t(white ? "player.unknown" : "player.notListed")

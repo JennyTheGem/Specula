@@ -78,3 +78,34 @@ test("the request goes once, keeps what was typed when it fails, and says sent o
   await send.pass(1);
   await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
 });
+
+test("a link of the team says nothing about Discord or a countdown of days, and makes a request or a whitelist entry", async () => {
+  const survival = () => dev!.servers()[0];
+  dev!.joinLook("survival", "side");
+  for (const [kind, button, heading] of [["asks", "Send request", "Request sent"], ["direct", "Join", "You are on the whitelist"]] as const) {
+    render(<MemoryRouter initialEntries={[`/join/${dev!.link(kind, "survival")}`]}><App /></MemoryRouter>);
+    const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+    screen.getByText("Who are you in Minecraft?");
+    expect([screen.queryByRole("timer"), screen.queryAllByRole("textbox").length]).toEqual([null, kind === "asks" ? 2 : 1]);
+    screen.getByRole("button", { name: button });
+    fireEvent.change(field, { target: { value: `Vogel_${kind}` } });
+    fireEvent.submit(field.form!);
+    await screen.findByRole("heading", { name: heading }, { timeout: 3000 });
+    expect(document.body.textContent).not.toMatch(/discord|@|null/i);
+    cleanup();
+  }
+  expect([survival().requests[0].name, survival().whitelist[0]]).toEqual(["Vogel_asks", "Vogel_direct"]);
+  render(<MemoryRouter initialEntries={[`/join/${dev!.link("usedUp", "survival")}`]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "This link was already used" });
+});
+
+test("too many open requests: said above the form, which keeps what was typed", async () => {
+  open();
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  vi.spyOn(api, "requestJoin").mockResolvedValueOnce("later");
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  fireEvent.submit(field.form!);
+  await screen.findByText("There are too many open requests right now. Try again later.");
+  fireEvent.submit(field.form!);
+  await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+});

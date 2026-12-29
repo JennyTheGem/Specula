@@ -58,6 +58,11 @@ export type Deed =
   | { kind: "banned"; player: string; reason: string; lasts?: number }
   /** banEnded: its time ran out, by the server itself. */
   | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined" | "minecraftNameSet"; player: string }
+  /** lasts in ms. */
+  | { kind: "linkMade"; direct: boolean; uses: number; lasts: number }
+  /** account is who made the link. joinedByLink: a player used a direct one, so it is by the server. */
+  | { kind: "linkEnded"; account: string }
+  | { kind: "joinedByLink"; player: string; account: string }
   /** `of` is when the backup was made. */
   | { kind: "backupDeleted" | "backupDownloaded"; of: number };
 export type ActivityKind = Deed["kind"];
@@ -102,6 +107,9 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   unlisted: "players",
   accepted: "players",
   declined: "players",
+  linkMade: "players",
+  linkEnded: "players",
+  joinedByLink: "players",
   backupMade: "backups",
   backupDeleted: "backups",
   backupDownloaded: "backups",

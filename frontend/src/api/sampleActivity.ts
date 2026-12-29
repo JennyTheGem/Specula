@@ -64,6 +64,7 @@ function firstEntries([survival, creative, modded]: Place[], now: number): Fresh
     [27 * HOUR + 18 * MINUTE, jonas, { kind: "passwordWrong", count: 3 }],
     [27 * HOUR + 32 * MINUTE, jonas, { kind: "accepted", player: "Nachtfalter" }, survival],
     [27 * HOUR + 40 * MINUTE, jonas, { kind: "signIn" }],
+    [2 * DAY, mira, { kind: "linkMade", direct: false, uses: 5, lasts: 7 * DAY }, survival],
     [2 * DAY + 3 * HOUR + 14 * MINUTE, admin, { kind: "crashRestart", on: false }, modded],
     [2 * DAY + 3 * HOUR + 37 * MINUTE, admin, { kind: "backupDownloaded", of: lastNight - 2 * DAY }, survival],
     [3 * DAY + 3 * HOUR + 48 * MINUTE, admin, { kind: "maintenanceOff" }, survival],

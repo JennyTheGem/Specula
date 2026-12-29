@@ -4,7 +4,8 @@ import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../acc
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
-import { answered, isShutOut, listed, withRequest } from "../joinRequests";
+import { isLinkPlan, MAX_LINKS } from "../joinLinks";
+import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
@@ -18,10 +19,11 @@ import { MAX_NOTE, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { createActivity } from "./sampleActivity";
-import { createBanTimers } from "./sampleBans";
+import { createEndTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
+import { createLinks } from "./sampleLinks";
 import { createMaintenances } from "./sampleMaintenance";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
@@ -30,7 +32,7 @@ import { createSchedules } from "./sampleSchedule";
 import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
-import type { Access, Account, Api, Backup, Ban, Invite, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
+import type { Access, Account, Api, Backup, Ban, Invite, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -103,6 +105,7 @@ function samples(now: number): Server[] {
         { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
         { id: "r3", name: "Moosbart", discord: null, at: now - 26 * HOUR, note: "lena_baut sent me the link, we build together on another server." },
       ],
+      links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
       map: mapOf("survival"),
@@ -134,6 +137,7 @@ function samples(now: number): Server[] {
       discordNames: [{ player: "lena_baut", discord: "lena.b" }],
       banned: [],
       requests: [],
+      links: [],
       backups: nightly(now, 2, 0.8),
       backingUp: false,
       map: null,
@@ -161,6 +165,7 @@ function samples(now: number): Server[] {
       discordNames: [{ player: "oxid4te", discord: "oxid" }],
       banned: [],
       requests: [],
+      links: [],
       backups: [],
       backingUp: false,
       map: null,
@@ -265,7 +270,7 @@ const firstGames = () =>
 const partOf = (account: Kept, server: Server): Server => ({
   ...server,
   ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
-  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [] }),
+  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [] }),
 });
 
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
@@ -311,15 +316,26 @@ export function createSample(changed = () => {}) {
     ["used", { server: "survival", discord: "wanda.w", until: 0, used: true }],
   ]);
 
+  const opened = (server: Server, discordName: string | null, direct: boolean, until: number): Invite => ({ status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until - Date.now(), page: { ...joinPage(server.id), look: publicLook(joinPage(server.id).look) } });
+
+  const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);
+  /** Neither the bot nor its switch counts for a link of the team. */
+  const readLink = (token: string): Invite | null => {
+    const link = links.find(token);
+    if (!link) return null;
+    return link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, link.until);
+  };
+
   const readInvite = (token: string): Invite => {
+    const link = readLink(token);
+    if (link) return link;
     const invite = invites.get(token);
     const server = servers.find((s) => s.id === invite?.server);
     if (!invite || !server) return { status: "expired" };
     if (invite.used) return { status: "used" };
     if (!takesRequests(discord.read(), discord.of(server.id))) return { status: "expired" };
     invite.until ||= Date.now() + INVITE;
-    const expiresIn = invite.until - Date.now();
-    return expiresIn > 0 ? { status: "open", server: server.name, accent: server.accent, discord: invite.discord, expiresIn, page: { ...joinPage(server.id), look: publicLook(joinPage(server.id).look) } } : { status: "expired" };
+    return invite.until > Date.now() ? opened(server, invite.discord, false, invite.until) : { status: "expired" };
   };
 
   const setup = createSampleSetup();
@@ -410,6 +426,8 @@ export function createSample(changed = () => {}) {
     } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
   };
   const send = (event: ServerEvent) => {
+    // Every change of an account comes through here.
+    if (event.type === "accounts") endLostLinks();
     streams.forEach((stream) => tell(stream, event));
     changed();
   };
@@ -505,14 +523,17 @@ export function createSample(changed = () => {}) {
     players.follow(id, get(id).online, server.online);
     hours.follow(server);
     const rebanned = server.banned !== get(id).banned;
+    const relinked = server.links !== get(id).links;
     servers = servers.map((s) => (s.id === id ? server : s));
+    links.follow(server);
     if (rebanned) bans.watch(id);
+    if (relinked) linkTimes.watch(id);
     send({ type: "server", server });
     if (crashed) activity.add("server", { kind: "crashed" }, server);
     if (interrupted) schedules.interrupted(id);
     if (cameOnline) schedules.look(id);
   };
-  const bans = createBanTimers({
+  const bans = createEndTimers<Ban>({
     of: (id) => servers.find((s) => s.id === id)?.banned ?? [],
     end(id, over) {
       for (const { player } of over) players.lift(id, player, null);
@@ -520,6 +541,21 @@ export function createSample(changed = () => {}) {
       for (const { player } of over) activity.add("server", { kind: "banEnded", player }, get(id));
     },
   });
+  const showLinks = (id: string) => change(id, { links: links.of(id) });
+  const linkTimes = createEndTimers({ of: (id) => servers.find((s) => s.id === id)?.links ?? [], end: showLinks });
+  /** Those of someone who may not make any there now, or whose password an admin set: the old one can be stolen. They stay ended. */
+  const endLostLinks = () => {
+    const ended = links.end(({ server, maker }) => {
+      const account = accounts.find((a) => a.id === maker);
+      return !account?.ownPassword || !can(account, server, "players");
+    });
+    new Set(ended.map(({ server }) => server)).forEach(showLinks);
+  };
+  const addLink = (id: string, by: Kept, plan: LinkPlan) => {
+    const made = links.add(id, by, plan);
+    showLinks(id);
+    return made;
+  };
   const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
     const { type, version, memory, maxPlayers } = get(id);
@@ -728,6 +764,7 @@ export function createSample(changed = () => {}) {
       discordNames: [],
       banned: [],
       requests: [],
+      links: [],
       backups: [],
       backingUp: false,
       map: null,
@@ -753,6 +790,8 @@ export function createSample(changed = () => {}) {
     logs.clear();
     for (const { id } of gone) {
       bans.forget(id);
+      linkTimes.forget(id);
+      links.forget(id);
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
@@ -1041,6 +1080,8 @@ export function createSample(changed = () => {}) {
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
       bans.forget(id);
+      linkTimes.forget(id);
+      links.forget(id);
       countdowns.forget(id);
       schedules.forget(id);
       pages.forget(id);
@@ -1268,6 +1309,24 @@ export function createSample(changed = () => {}) {
       change(id, changes);
       activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));
     },
+    async makeLink(id, plan) {
+      const before = need("players", id).id;
+      await wait(400);
+      const by = need("players", id);
+      if (by.id !== before) throw new Error("Another session started");
+      if (!isLinkPlan(plan)) throw new Error("Not a link that can be made");
+      if (links.of(get(id).id).length >= MAX_LINKS) throw new Error("Too many links are open");
+      const made = addLink(id, by, plan);
+      activity.add(by, { kind: "linkMade", direct: plan.direct, uses: plan.uses, lasts: plan.lasts }, get(id));
+      return { id: made.id, address: `${location.origin}/join/${made.token}` };
+    },
+    async endLink(id, linkId) {
+      const by = need("players", id);
+      if (!links.of(get(id).id).some((link) => link.id === linkId)) return;
+      const [gone] = links.end((link) => link.server === id && link.id === linkId);
+      showLinks(id);
+      activity.add(by, { kind: "linkEnded", account: gone.by }, get(id));
+    },
     async uploadBackground(id, page, file) {
       need("manage", id);
       await wait(600);
@@ -1296,13 +1355,33 @@ export function createSample(changed = () => {}) {
       await wait(500);
       const invite = readInvite(token);
       if (invite.status !== "open") return invite.status;
-      const open = invites.get(token)!;
-      const { requests, whitelist, banned, discordNames } = get(open.server);
-      if (isShutOut({ banned, discordNames }, name, open.discord)) return "refused";
-      if (whitelist.some(same(name))) return "listed";
-      open.used = true;
-      change(open.server, { requests: withRequest(requests, { id: `r${++lastRequest}`, name, discord: open.discord, at: Date.now(), note: (joinPage(open.server).askNote && plainLines(note, MAX_NOTE)) || undefined }) });
+      const link = links.find(token);
+      const id = link?.server ?? invites.get(token)!.server;
+      const server = get(id);
+      if (isShutOut(server, name, invite.discord)) return "refused";
+      if (server.whitelist.some(same(name))) return "listed";
+      if (link?.direct) {
+        const answer = links.use(token, name);
+        players.list(id, name, link.by, true);
+        change(id, { ...listed(server, name), links: links.of(id) });
+        activity.add("server", { kind: "joinedByLink", player: name, account: link.by }, get(id));
+        return { answer };
+      }
+      const request = { id: `r${++lastRequest}`, name, discord: invite.discord, at: Date.now(), note: (joinPage(id).askNote && plainLines(note, MAX_NOTE)) || undefined };
+      const requests = withRequest(server.requests, request);
+      if (requests.length > MAX_REQUESTS) return "later";
+      if (link) {
+        const answer = links.use(token, name, request.id);
+        change(id, { requests, links: links.of(id) });
+        return { answer };
+      }
+      invites.get(token)!.used = true;
+      change(id, { requests });
       return "sent";
+    },
+    async joinAnswer(token) {
+      await wait(300);
+      return links.answer(token, (id) => servers.find((s) => s.id === id), (id) => joinPage(id).look);
     },
   };
 
@@ -1352,6 +1431,19 @@ export function createSample(changed = () => {}) {
       saveSession(name);
     },
     invites,
+    /** As if the owner made it. Its token. */
+    makeLink: (id: string, plan: LinkPlan) => addLink(id, accounts.find((a) => a.id === owner)!, plan).token,
+    useLink(token: string) {
+      const { server } = links.find(token)!;
+      links.use(token, "Waldkauz");
+      showLinks(server);
+    },
+    /** As if someone else ended the newest one. */
+    endLink(id: string) {
+      const [newest] = links.of(id);
+      links.end((link) => link.server === id && link.id === newest?.id);
+      showLinks(id);
+    },
     change,
     log,
     leave,
@@ -1381,6 +1473,7 @@ export function createSample(changed = () => {}) {
       discord.end();
       for (const { id } of servers) {
         bans.forget(id);
+        linkTimes.forget(id);
         countdowns.end(id);
         schedules.forget(id);
         pages.forget(id);
@@ -1390,7 +1483,10 @@ export function createSample(changed = () => {}) {
   const lastWeek = nextRun(SKIPPED, Date.now() - 7 * DAY, TIME_ZONE);
   for (const [id, jobs] of firstJobs()) schedules.save(id, jobs, [{ job: SKIPPED.id, at: lastWeek, why: "countdown" }]);
 
-  for (const { id } of servers) bans.watch(id);
+  for (const { id } of servers) {
+    bans.watch(id);
+    linkTimes.watch(id);
+  }
 
   // The Minecraft name of one of the first accounts outlasts a reload too.
   const { name: here, access, nameless } = saved();

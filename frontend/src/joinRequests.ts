@@ -7,6 +7,9 @@ type Behind = Pick<Server, "banned" | "discordNames">;
 export const isShutOut = ({ banned, discordNames }: Behind, name: string, discord?: string | null) =>
   banned.some(({ player }) => samePlayer(player, name) || (discord != null && discordNames.some((known) => samePlayer(known.player, player) && known.discord === discord)));
 
+/** Open ones of one server. */
+export const MAX_REQUESTS = 100;
+
 /** The newest request of a Discord person replaces their older one. Behind a link nobody is known, so a request from there neither replaces one nor is replaced. */
 export const withRequest = (requests: JoinRequest[], request: JoinRequest) => [request, ...requests.filter(({ discord }) => discord === null || discord !== request.discord)];
 

@@ -4,7 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Session } from "../api";
-import { hasOwnPassword, lookOf, type InviteKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
+import { hasOwnPassword, lookOf, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { clock, close as closeIcon, eyeOff, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
@@ -26,6 +26,7 @@ const dev = tools!;
 
 const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
+const LINKS: LinkKind[] = ["asks", "direct", "usedUp"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
 const NOWHERE = "/servers/no-such-server";
 
@@ -97,11 +98,11 @@ export default function DevTools() {
     else enter(dev.lookAs("owner"), to);
   };
 
-  const visitInvite = (kind: InviteKind) => {
-    const token = dev.invite(kind, server?.id ?? "");
+  const visitJoin = (token: string) => {
     restage();
     go(`/join/${token}`);
   };
+  const visitInvite = (kind: InviteKind) => visitJoin(dev.invite(kind, server?.id ?? ""));
 
   const visitOwnLook = (form: "side" | "center") => {
     if (!server) return;
@@ -180,6 +181,11 @@ export default function DevTools() {
             {INVITES.map((kind) => (
               <Press key={kind} onClick={() => visitInvite(kind)}>
                 {t(`dev.invite.${kind}`)}
+              </Press>
+            ))}
+            {LINKS.map((kind) => (
+              <Press key={kind} disabled={!server} onClick={() => server && visitJoin(dev.link(kind, server.id))}>
+                {t(`dev.link.${kind}`)}
               </Press>
             ))}
             {(["side", "center"] as const).map((form) => (

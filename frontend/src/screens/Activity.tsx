@@ -85,6 +85,12 @@ function useWords() {
       case "declined":
       case "minecraftNameSet":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }) };
+      case "linkMade":
+        return { text: t("activity.did.linkMade"), more: t(entry.direct ? "activity.linkDirect" : "activity.linkAsks", { count: entry.uses, time: spanText(entry.lasts, language) }) };
+      case "linkEnded":
+        return { text: t("activity.did.linkEnded", { account: entry.account }) };
+      case "joinedByLink":
+        return { text: t("activity.did.joinedByLink", { player: SLOT, account: entry.account }) };
       case "backupDeleted":
       case "backupDownloaded":
         return { text: t(`activity.did.${entry.kind}`, { when: when(entry.of) }) };

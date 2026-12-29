@@ -9,7 +9,7 @@ import type { DiscordBot, ServerDiscord } from "./discord";
 import type { Game } from "./game";
 import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
-import type { Media } from "./pageLook";
+import type { Media, PageLook } from "./pageLook";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
 export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
@@ -42,8 +42,8 @@ export type PlayerInfo = {
     /** In blocks, a block is a metre. */
     distance: number;
   } | null;
-  /** Since when they are on the whitelist and who put them there, null when they are not or nobody knows. Missing without the right for players, as marks. */
-  listed?: { at: number; by: string } | null;
+  /** Since when they are on the whitelist and who put them there, null when they are not or nobody knows. link: they came by a direct invite link that this person made. Missing without the right for players, as marks. */
+  listed?: { at: number; by: string; link?: true } | null;
   /** Newest first. */
   marks?: PlayerMark[];
 };
@@ -53,6 +53,10 @@ export type Backup = { id: string; at: number; size: number; automatic: boolean 
 export type Ban = { player: string; until: number | null; reason: string };
 /** discord is null when it came from a link the team made: nobody has proven who they are. Several can carry the same name. */
 export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
+/** An invite link the team made, without its address: that was there once. It leaves the list when it is ended, used up or over. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
+export type JoinLink = { id: string; by: string; at: number; until: number; uses: number; used: number; direct: boolean };
+/** lasts is one of LINK_TIMES. isLinkPlan has the rules. */
+export type LinkPlan = Pick<JoinLink, "uses" | "direct"> & { lasts: number };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };
 
@@ -79,6 +83,8 @@ export type Server = {
   whitelist: string[];
   banned: Ban[];
   requests: JoinRequest[];
+  /** The open invite links, newest first. Always empty without the right for players. */
+  links: JoinLink[];
   /** Who joined through a Discord link. Stays when they leave the whitelist. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
@@ -153,8 +159,11 @@ export type ServerEvent =
 /** The public pages of a server that can have a background. */
 export type PublicPageName = "join" | "status";
 
-/** What a sign-up link from Discord leads to. An unknown link counts as expired. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
-export type Invite = { status: "open"; server: string; accent: string | null; discord: string; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
+/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
+export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number; page: JoinPage } | { status: "expired" | "used" };
+
+/** What became of someone who used an invite link. The address comes only once they are in. */
+export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string; maintenance: boolean } & ({ status: "waiting" | "declined" } | { status: "accepted"; address: string });
 
 /** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {
@@ -248,14 +257,20 @@ export type Api = {
   backupLink(id: string, backupId: string): Promise<string>;
   /** Accepting closes every open request of that name, declining only this one. */
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
+  /** Needs the right for players, as the next. The address comes only this once. At most MAX_LINKS can be open. All links of someone end when they lose that right on the server. */
+  makeLink(id: string, plan: LinkPlan): Promise<{ id: string; address: string }>;
+  /** Does nothing for one that is over already. */
+  endLink(id: string, linkId: string): Promise<void>;
   /** Fails on anything but a picture, GIF or video, and on a big one. It counts once the page is saved with it. */
   uploadBackground(id: string, page: PublicPageName, file: File): Promise<Media>;
   /** Needs no session. Null for a page that is off, exactly as for a server that is not there. */
   status(id: string): Promise<PublicStatus | null>;
   /** For everyone who can see the server, with the players on it. For the rest as status, also while Account.ownPassword is false. */
   map(id: string): Promise<PublicMap | null>;
-  /** These two need no session, the token is the key. Looking at an invite does not use it up. It counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
+  /** These three need no session, the token is the key. Looking at an invite does not use it up. One from Discord counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
   invite(token: string): Promise<Invite>;
-  /** refused: a ban lasts for the name or for the Discord person behind it. The link stays good then, as after listed. */
-  requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "refused" | "expired" | "used">;
+  /** refused: a ban lasts for the name or for the Discord person behind it. later: too many requests are open. The link stays good then, as after listed. An invite link gives back the token for joinAnswer when it worked, Discord people hear from the bot. */
+  requestJoin(token: string, name: string, note: string): Promise<"sent" | "listed" | "refused" | "later" | "expired" | "used" | { answer: string }>;
+  /** Null for an unknown token, 30 days after the request, and for an accepted player who is not on the whitelist any more or banned. A ban declines an open request. */
+  joinAnswer(token: string): Promise<JoinAnswer | null>;
 };

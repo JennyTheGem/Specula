@@ -1,4 +1,5 @@
 import type { JoinPage } from "./joinPage";
+import { MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { withRequest } from "../joinRequests";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
@@ -9,6 +10,7 @@ import type { Api, Server, Session } from "./types";
 export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
+export type LinkKind = "asks" | "direct" | "usedUp";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
@@ -108,6 +110,13 @@ export function createSampleDev() {
     request: { when: () => true, run: (server: Server) => request(server) },
     requestNote: { when: () => true, run: (server: Server) => request(server, { note: "Mossfox told me about you, I mostly build with redstone" }) },
     requestLink: { when: () => true, run: (server: Server) => request(server, { link: true }) },
+    linkEnds: { when: ({ links }: Server) => links.length > 0, run: ({ id }: Server) => sample.hands.endLink(id) },
+    linksFull: {
+      when: ({ links }: Server) => links.length < MAX_LINKS,
+      run({ id, links }: Server) {
+        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, uses: 1 + (i % 9), direct: i % 3 === 0 });
+      },
+    },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },
@@ -189,6 +198,12 @@ export function createSampleDev() {
       const token = `${kind}-${++count}`;
       const until = { fresh: 0, used: 0, soon: Date.now() + 15_000, expired: 1 }[kind];
       sample.hands.invites.set(token, { server, discord: "wanda.w", until, used: kind === "used" });
+      return token;
+    },
+    /** A new invite link of the team, its token. */
+    link(kind: LinkKind, server: string) {
+      const token = sample.hands.makeLink(server, { ...USUAL_LINK, direct: kind === "direct" });
+      if (kind === "usedUp") sample.hands.useLink(token);
       return token;
     },
     /** Own texts for the whitelist page and where its form stands, a background that was uploaded stays. The centred one asks for no note. */

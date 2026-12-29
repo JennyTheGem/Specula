@@ -48,13 +48,21 @@ test("no action leaves a password, token, code or link in the log", async () => 
   const S = "S3CRET";
   const link = `https://example.org/join/${S}`;
   const backups = () => hands.servers()[0].backups;
+  const addresses: string[] = [];
   const actions: { [Key in keyof Api]: (() => unknown) | null } = {
     // They change nothing.
-    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, status: null, map: null, discord: null,
+    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, joinAnswer: null, status: null, map: null, discord: null,
     // At the end, a new install starts over.
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.
     invite: () => api.invite(S), requestJoin: () => api.requestJoin("demo", "Wanda", `${S} ${link}`),
+    makeLink: async () => {
+      const { address } = await api.makeLink("survival", { lasts: 3_600_000, uses: 2, direct: true });
+      addresses.push(address.split("/").at(-1)!);
+      const joined = await api.requestJoin(addresses[0], "Wanderfalke", `${S} ${link}`);
+      addresses.push((joined as { answer: string }).answer);
+    },
+    endLink: () => api.endLink("survival", hands.servers()[0].links[0].id),
     confirmPassword: async () => {
       await api.confirmPassword("wrong");
       return api.confirmPassword(S);
@@ -128,9 +136,11 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "passwordWrong", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "passwordWrong", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "accountAdded", "accountChanged", "accountRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "accepted", "linkMade", "linkEnded", "joinedByLink", "backupMade", "backupDeleted", "backupDownloaded", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
+  expect(addresses.map((token) => token.length)).toEqual([32, 32]);
+  for (const token of addresses) expect(text).not.toContain(token);
   expect(text).not.toMatch(/:\/\/|data:/);
 
   hands.saveSession(null);

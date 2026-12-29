@@ -18,7 +18,7 @@ type Kept = {
   earlier: number;
   sessions: Session[];
   stats: { deaths: number; mobs: number; blocks: number; distance: number };
-  listed: { at: number; by: string } | null;
+  listed: NonNullable<PlayerInfo["listed"]> | null;
   /** Newest first. */
   marks: PlayerMark[];
 };
@@ -130,8 +130,9 @@ export function createPlayers(servers: Server[], timeZone: string) {
       }
       for (const { name, joinedAt } of gone(before, after)) keep(id, name).sessions.push({ from: joinedAt, to: Date.now() });
     },
-    list(id: string, name: string, by: string) {
-      keep(id, name).listed = { at: Date.now(), by };
+    /** link: by a direct link that `by` made. */
+    list(id: string, name: string, by: string, link?: true) {
+      keep(id, name).listed = { at: Date.now(), by, ...(link && { link }) };
     },
     mark(id: string, name: string, action: PlayerMark["action"], by: string, reason = "", until: number | null = null) {
       keep(id, name).marks.unshift({ action, at: Date.now(), by, reason, ...(action === "ban" && { until, lifted: null }) });

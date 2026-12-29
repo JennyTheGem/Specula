@@ -24,6 +24,9 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["maintenanceChanged", ["kicked"]],
   ["settingsSaved", ["tabs"]],
   ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "minecraftNameSet"] as const).map((kind): [ActivityKind, string[]] => [kind, ["player"]]),
+  ["linkMade", ["direct", "uses", "lasts"]],
+  ["linkEnded", ["account"]],
+  ["joinedByLink", ["player", "account"]],
   ["backupDeleted", ["of"]],
   ["backupDownloaded", ["of"]],
 ]);

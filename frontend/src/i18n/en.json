@@ -504,7 +504,13 @@
     "sentHint": "The team of {{server}} will look at it. The answer comes to you in Discord, so you can close this page.",
     "expired": "This link has run out",
     "used": "This link was already used",
-    "again": "Type /whitelist in Discord again to get a new one."
+    "again": "Type /whitelist in Discord again to get a new one.",
+    "hintLink": "Who are you in Minecraft?",
+    "sentLinkHint": "The team of {{server}} will look at it. You can close this page.",
+    "joined": "You are on the whitelist",
+    "joinedHint": "You can close this page.",
+    "enter": "Join",
+    "later": "There are too many open requests right now. Try again later."
   },
   "settings": {
     "title": "Settings",
@@ -650,7 +656,9 @@
       "jobMissed": "Job is missed",
       "lag": "Lag warning",
       "error": "Error",
-      "lines": "200 lines"
+      "lines": "200 lines",
+      "linkEnds": "Invite link ends",
+      "linksFull": "20 invite links"
     },
     "setup": {
       "code": "Asks for the code",
@@ -696,7 +704,12 @@
     "swapPassword": "lotte's password",
     "lose": "Connection lost",
     "addActivity": "Someone is active",
-    "reset": "Reset sample data"
+    "reset": "Reset sample data",
+    "link": {
+      "asks": "Team link, asks",
+      "direct": "Team link, direct",
+      "usedUp": "Team link, used up"
+    }
   },
   "countdown": {
     "when": "When",
@@ -1090,7 +1103,8 @@
     "wasKicked": "Kicked",
     "wasBanned": "Banned",
     "noReason": "No reason given",
-    "lifted": "Lifted"
+    "lifted": "Lifted",
+    "byLink": "with a link from {{name}}"
   },
   "ownPassword": {
     "title": "Choose your own password",
@@ -1310,8 +1324,15 @@
       "backupDownloaded": "Downloaded the backup from {{when}}",
       "discordTokenSet": "Set the Discord bot token",
       "discordTokenReplaced": "Replaced the Discord bot token",
-      "discordTokenRemoved": "Removed the Discord bot token"
-    }
+      "discordTokenRemoved": "Removed the Discord bot token",
+      "linkMade": "Made an invite link",
+      "linkEnded": "Ended an invite link from {{account}}",
+      "joinedByLink": "{{player}} got on the whitelist with an invite link from {{account}}"
+    },
+    "linkAsks_one": "{{count}} player, asks first, {{time}}",
+    "linkAsks_other": "{{count}} players, ask first, {{time}}",
+    "linkDirect_one": "{{count}} player, joins at once, {{time}}",
+    "linkDirect_other": "{{count}} players, join at once, {{time}}"
   },
   "load": {
     "again": "Try again",

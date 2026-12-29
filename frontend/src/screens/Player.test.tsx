@@ -243,6 +243,13 @@ test("accepted here: the page says at once since when and by whom, also until it
   expect(listed()).toMatch(/by mira$/);
 });
 
+test("someone who came by a direct link: the page says whose it was", async () => {
+  await api.requestJoin(dev!.link("direct", "survival"), "Waldkauz", "");
+  open("mira", "/players/Waldkauz");
+  await title("Waldkauz");
+  expect(listed()).toMatch(/, with a link from owner$/);
+});
+
 test("two who ask under one name each have their part, a double click answers only one, and the focus stays on the page", async () => {
   open("jonas", "/players/moosbart");
   await title("Moosbart");

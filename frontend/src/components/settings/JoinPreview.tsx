@@ -18,7 +18,7 @@ type Props = { page: JoinPage; server: Pick<Server, "name" | "accent">; language
 export default function JoinPreview({ page, server, language }: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"form" | "sent">("form");
-  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, discord: "wanda.w", expiresIn: LEFT, page };
+  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, discord: "wanda.w", direct: false, expiresIn: LEFT, page };
   return (
     <PagePreview
       language={language}
