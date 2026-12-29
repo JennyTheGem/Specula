@@ -268,7 +268,7 @@ test("the timers end with a removed server and with the sample, the first server
   const code = api.sendSetupCode(SAMPLE_SETUP_CODE);
   await pass(600);
   await code;
-  const done = api.finishSetup({ user: "admin", password: "long enough", discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } });
+  const done = api.finishSetup({ user: "admin", password: "long enough", discordToken: "", eula: true, server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } });
   await pass(600);
   await done;
   expect((await api.settings("first")).schedule.jobs).toMatchObject([{ action: "backup", time: "04:00", days: [1, 2, 3, 4, 5, 6, 7], on: true }]);

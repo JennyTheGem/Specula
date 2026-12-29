@@ -1,0 +1,276 @@
+/* The label reads the size too, to line its text up with the box. */
+.beyCheckbox,
+.beyCheckboxLabel {
+    --bey-checkbox-size: 18px;
+    --bey-checkbox-target: 44px;
+    --bey-checkbox-bar: 8px;
+    --bey-checkbox-radius: var(--radius-2xs);
+}
+
+.beyCheckbox--lg,
+.beyCheckboxLabel--lg {
+    --bey-checkbox-size: 24px;
+    --bey-checkbox-bar: 12px;
+    --bey-checkbox-radius: calc(var(--radius-2xs) * 4 / 3);
+}
+
+.beyCheckbox {
+    /* Native button styles dropped here rather than globally. Must stay first. */
+    all: unset;
+    position: relative;
+    box-sizing: border-box;
+    width: var(--bey-checkbox-size);
+    height: var(--bey-checkbox-size);
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    border: 2px solid var(--color-fg-secondary);
+    border-radius: var(--bey-checkbox-radius);
+    color: var(--color-on-accent);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-default),
+                border-color var(--duration-fast) var(--ease-default),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+/* Answers the press itself, before the release commits it. */
+.beyCheckbox:active:not(:disabled, [aria-readonly="true"], .beyCheckbox--busy),
+.beyCheckboxLabel:active > .beyCheckbox:not(:disabled, [aria-readonly="true"], .beyCheckbox--busy) {
+    transform: scale(0.88);
+}
+
+@media (hover: hover) {
+    .beyCheckbox:hover:not(:disabled) {
+        border-color: var(--color-foreground);
+        background-color: var(--fill-subtle-hover);
+    }
+}
+
+.beyCheckbox--checked,
+.beyCheckbox--mixed {
+    background-color: var(--color-accent-solid);
+    border-color: var(--color-accent-solid);
+}
+
+@media (hover: hover) {
+    .beyCheckbox--checked:hover:not(:disabled),
+    .beyCheckbox--mixed:hover:not(:disabled) {
+        background-color: var(--color-accent-solid);
+        border-color: var(--color-accent-solid);
+    }
+}
+
+/* Both marks stay mounted and only the current one shows, so a mark leaves the
+   way it came, scaling out, instead of vanishing. */
+.beyCheckbox__mark,
+.beyCheckbox__bar {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+}
+
+.beyCheckbox__mark {
+    display: grid;
+    width: calc(var(--bey-checkbox-size) - 4px);
+    height: calc(var(--bey-checkbox-size) - 4px);
+}
+
+.beyCheckbox__mark > svg {
+    width: 100%;
+    height: 100%;
+}
+
+.beyCheckbox__bar {
+    width: var(--bey-checkbox-bar);
+    /* A border, not a background, so forced colours keep it. */
+    border-top: 2px solid currentColor;
+}
+
+.beyCheckbox--checked:not([data-bey-status="loading"], [data-bey-status="error"]) > .beyCheckbox__mark,
+.beyCheckbox--mixed:not([data-bey-status="loading"], [data-bey-status="error"]) > .beyCheckbox__bar {
+    opacity: 1;
+    transform: none;
+}
+
+/* The spinner and the error glyph take the same cell. */
+.beyCheckbox > .beySpinner,
+.beyCheckbox > svg {
+    grid-area: 1 / 1;
+}
+
+.beyCheckbox > svg {
+    width: calc(var(--bey-checkbox-size) - 4px);
+    height: calc(var(--bey-checkbox-size) - 4px);
+}
+
+/* A clear gap, since the ring and the ticked fill are the same accent. */
+.beyCheckbox:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Waiting or failed: the box goes neutral so the spinner or glyph reads in the
+   shared status colour. aria-checked still carries the real value. The :hover
+   pair outranks the checked hover fill, since the pointer that pressed is still there. */
+.beyCheckbox[data-bey-status="loading"],
+.beyCheckbox[data-bey-status="error"] {
+    background-color: transparent;
+    border-color: var(--color-fg-secondary);
+    color: var(--bey-status);
+}
+
+@media (hover: hover) {
+    .beyCheckbox[data-bey-status="loading"]:hover,
+    .beyCheckbox[data-bey-status="error"]:hover {
+        background-color: transparent;
+        border-color: var(--color-fg-secondary);
+        color: var(--bey-status);
+    }
+}
+
+.beyCheckbox > .beySpinner {
+    width: calc(var(--bey-checkbox-size) - 6px);
+    height: calc(var(--bey-checkbox-size) - 6px);
+}
+
+.beyCheckbox--busy {
+    cursor: progress;
+}
+
+.beyCheckbox[data-bey-status="success"],
+.beyCheckbox[data-bey-status="error"] {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--bey-status);
+}
+
+.beyCheckbox[aria-invalid="true"] {
+    box-shadow: 0 0 0 var(--status-ring-width) var(--color-danger);
+}
+
+/* Focus stays visible outside a status or invalid ring rather than being replaced by it. */
+.beyCheckbox[data-bey-status="success"]:focus-visible,
+.beyCheckbox[data-bey-status="error"]:focus-visible,
+.beyCheckbox[aria-invalid="true"]:focus-visible {
+    outline-offset: calc(var(--status-ring-width) + 2px);
+}
+
+/* Read only: still focusable and announced, the dashed edge says it will not change. */
+.beyCheckbox[aria-readonly="true"] {
+    cursor: default;
+    border-style: dashed;
+}
+
+.beyCheckboxLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    font-family: inherit;
+    font-size: var(--text-control);
+    color: var(--color-foreground);
+    cursor: pointer;
+}
+
+.beyCheckboxLabel:has(> .beyCheckbox[aria-readonly="true"]) {
+    cursor: default;
+}
+
+/* The label spans the row, so the space beside the text toggles too. The box
+   and the first line share a centre, and further lines wrap below it. */
+.beyCheckboxLabel--full {
+    display: flex;
+    align-items: flex-start;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.beyCheckboxLabel--full > .beyCheckbox {
+    margin-block-start: max(0px, calc((1lh - var(--bey-checkbox-size)) / 2));
+}
+
+.beyCheckboxLabel--full > .beyCheckboxLabel__text {
+    min-width: 0;
+    margin-block-start: max(0px, calc((var(--bey-checkbox-size) - 1lh) / 2));
+    overflow-wrap: break-word;
+}
+
+/* Touch: the box keeps its size, only the tappable area grows to 44px. The inset
+   counts from inside the 2px border. */
+@media (pointer: coarse) {
+    .beyCheckbox::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((var(--bey-checkbox-size) - 4px - var(--bey-checkbox-target)) / 2));
+    }
+
+    /* A 44px row on one line, so stacked rows never share a tap area. */
+    .beyCheckboxLabel--full {
+        padding-block: max(0px, calc((var(--bey-checkbox-target) - max(1lh, var(--bey-checkbox-size))) / 2));
+    }
+}
+
+/* Reduce motion: the fill and the mark cross-fade, nothing scales. */
+html[data-reduce-motion] .beyCheckbox {
+    transition: background-color var(--duration-reduced), border-color var(--duration-reduced);
+}
+
+html[data-reduce-motion] .beyCheckbox__mark,
+html[data-reduce-motion] .beyCheckbox__bar {
+    transform: none;
+    transition: opacity var(--duration-reduced);
+}
+
+/* The press is decoration, so it goes too. Weighted to beat the press rule. */
+html[data-reduce-motion] .beyCheckbox:active,
+html[data-reduce-motion] .beyCheckboxLabel:active > .beyCheckbox {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyCheckbox {
+        transition: background-color var(--duration-reduced), border-color var(--duration-reduced);
+    }
+
+    html:not([data-full-motion]) .beyCheckbox__mark,
+    html:not([data-full-motion]) .beyCheckbox__bar {
+        transform: none;
+        transition: opacity var(--duration-reduced);
+    }
+
+    :root:not([data-full-motion]) .beyCheckbox:active,
+    :root:not([data-full-motion]) .beyCheckboxLabel:active > .beyCheckbox {
+        transform: none;
+    }
+}
+
+/* forced-colors strips the fill, so checked and unchecked would only differ by
+   the mark. Restore the fill as a system colour. */
+@media (forced-colors: active) {
+    .beyCheckbox {
+        border-color: CanvasText !important;
+        color: CanvasText !important;
+    }
+
+    /* no-backplate: a glyph, no text */
+    .beyCheckbox--checked:not([data-bey-status="loading"], [data-bey-status="error"]),
+    .beyCheckbox--mixed:not([data-bey-status="loading"], [data-bey-status="error"]) {
+        background-color: Highlight !important;
+        border-color: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    /* box-shadow is dropped here, so rings become outlines. */
+    .beyCheckbox[data-bey-status="success"],
+    .beyCheckbox[data-bey-status="error"],
+    .beyCheckbox[aria-invalid="true"] {
+        outline: 2px solid CanvasText !important;
+        outline-offset: 2px;
+    }
+
+    /* Those outlines outrank the global focus outline, so restate focus. */
+    .beyCheckbox[data-bey-status]:focus-visible,
+    .beyCheckbox[aria-invalid="true"]:focus-visible {
+        outline-color: Highlight !important;
+    }
+}

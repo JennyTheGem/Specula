@@ -5,6 +5,8 @@ import { isPassword, isUserName } from "../access";
 import { api, type SetupAccess, type SetupInfo } from "../api";
 import { isBotToken } from "../api/discord";
 import Alert from "../components/beyond/primitives/alert";
+import Button from "../components/beyond/primitives/button";
+import Checkbox from "../components/beyond/primitives/checkbox";
 import Field from "../components/beyond/primitives/field";
 import Input from "../components/beyond/primitives/input";
 import RadioGroup from "../components/beyond/primitives/radioGroup";
@@ -25,12 +27,16 @@ import { useTitle } from "../useTitle";
 
 type Access = "own" | "caddy" | "later";
 
+const EULA = "https://aka.ms/MinecraftEULA";
+
 function Steps({ info }: { info: SetupInfo }) {
   const { t } = useTranslation();
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [server, setServer] = useState(() => firstValues(info, "Survival"));
+  const [eula, setEula] = useState(false);
+  const eulaBox = useRef<HTMLButtonElement>(null);
   const [access, setAccess] = useState<Access>("own");
   // Steps whose errors show, once Next was pressed on them.
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -52,6 +58,7 @@ function Steps({ info }: { info: SetupInfo }) {
           user: user.trim(),
           password,
           discordToken: skipped.includes("discord") ? "" : token.trim(),
+          eula,
           server: { ...server, name: server.name.trim() },
         });
         setSession(session);
@@ -101,11 +108,27 @@ function Steps({ info }: { info: SetupInfo }) {
         {
           id: "server",
           title: t("setup.server"),
-          validate: check("server", serverOk),
+          validate: () => {
+            if (serverOk && !eula) eulaBox.current?.focus();
+            return check("server", serverOk && eula)();
+          },
           content: (
             <div className="stack">
               <p>{t("setup.serverHint")}</p>
               <ServerFields host={info} value={server} onChange={setServer} nameError={checked.server && !serverOk ? t("setup.serverNameError") : undefined} />
+              <Field
+                label={t("setup.eula")}
+                hint={
+                  <Button tone="link" size="sm" className="roomyLink" href={EULA} external newTabLabel={t("statusPage.newTab")}>
+                    {t("setup.eulaRead")}
+                  </Button>
+                }
+                error={checked.server && !eula ? t("setup.eulaError") : undefined}
+              >
+                <Checkbox ref={eulaBox} checked={eula} onCheckedChange={setEula}>
+                  {t("setup.eulaAccept")}
+                </Checkbox>
+              </Field>
             </div>
           ),
         },

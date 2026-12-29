@@ -105,7 +105,7 @@ test("the status page tells strangers about /whitelist only while the bot takes 
 });
 
 test("the setup starts the bot with its token, and a skipped one leaves none", async () => {
-  const values = { user: "owner", password: "long enough", server: { name: "Survival", type: "Fabric" as const, version: "26.4.1", memory: 2 } };
+  const values = { user: "owner", password: "long enough", eula: true, server: { name: "Survival", type: "Fabric" as const, version: "26.4.1", memory: 2 } };
   for (const [discordToken, state] of [["a.b.c", { state: "online" }], ["", null]] as const) {
     localStorage.clear();
     const { api, hands, settle } = setup();

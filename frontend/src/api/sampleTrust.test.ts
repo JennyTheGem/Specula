@@ -131,8 +131,8 @@ test("a new server takes only what the form offers", async () => {
 });
 
 test("the setup checks everything before it changes anything", async () => {
-  const good = { user: "owner", password: "long enough", discordToken: "", server: SERVER };
-  const bad = [...BAD_SERVERS.map((some) => ({ server: { ...SERVER, ...some } })), ...NOT_NAMES.map((user) => ({ user })), { password: "1" }, { password: Array(10).fill("1") as unknown as string }];
+  const good = { user: "owner", password: "long enough", discordToken: "", eula: true, server: SERVER };
+  const bad = [...BAD_SERVERS.map((some) => ({ server: { ...SERVER, ...some } })), ...NOT_NAMES.map((user) => ({ user })), { password: "1" }, { eula: false }, { eula: "true" as never }, { password: Array(10).fill("1") as unknown as string }];
   vi.useFakeTimers();
   const finish = async (values: typeof good) => {
     localStorage.clear();

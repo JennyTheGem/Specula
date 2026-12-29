@@ -85,7 +85,7 @@ test("the own password cannot be set as someone else, and the account from the s
   localStorage.removeItem(KEY);
   const fresh = createSample().api;
   await settle(fresh.sendSetupCode(SAMPLE_SETUP_CODE));
-  const done = await settle(fresh.finishSetup({ user: "boss", password: NEW, discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
+  const done = await settle(fresh.finishSetup({ user: "boss", password: NEW, discordToken: "", eula: true, server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(done).toMatchObject({ account: { name: "boss", owner: true, ownPassword: true } });
 });
 

@@ -221,7 +221,7 @@ test("the setup makes the one owner, also after a reload", async () => {
   localStorage.removeItem(KEY);
   const { api, settle, addAdmin } = setup();
   await settle(api.sendSetupCode(SAMPLE_SETUP_CODE));
-  const done = await settle(api.finishSetup({ user: "boss", password: "long enough", discordToken: "", server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
+  const done = await settle(api.finishSetup({ user: "boss", password: "long enough", discordToken: "", eula: true, server: { name: "First", type: "Fabric", version: "26.4.1", memory: 2 } }));
   expect(done).toMatchObject({ account: { name: "boss", admin: true, owner: true } });
   expect((await api.accounts()).map((a) => [a.name, a.owner])).toEqual([["boss", true]]);
   const reloaded = createSample().api;

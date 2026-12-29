@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createSampleApi } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 
-const VALUES = { user: "owner", password: "long enough", discordToken: "", server: { name: "First", type: "Fabric" as const, version: "26.4.1", memory: 2 } };
+const VALUES = { user: "owner", password: "long enough", discordToken: "", eula: true, server: { name: "First", type: "Fabric" as const, version: "26.4.1", memory: 2 } };
 
 beforeEach(() => {
   vi.useFakeTimers();

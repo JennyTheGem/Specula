@@ -136,7 +136,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
   hands.saveSession(null);
   await settle(api.sendSetupCode(SAMPLE_SETUP_CODE));
   const server = { name: "First", type: "Fabric" as const, version: "26.4.1", memory: 2 };
-  expect(await settle(api.finishSetup({ user: "owner", password: `${S} long enough`, discordToken: `${S}.${S}.${S}`, server }), 20_000)).toMatchObject({ status: "signedIn" });
+  expect(await settle(api.finishSetup({ user: "owner", password: `${S} long enough`, discordToken: `${S}.${S}.${S}`, eula: true, server }), 20_000)).toMatchObject({ status: "signedIn" });
   expect((await all()).map((e) => e.kind)).toEqual(["serverAdded", "discordTokenSet", "setUp"]);
   expect(JSON.stringify(await all())).not.toMatch(new RegExp(`${S}|${SAMPLE_SETUP_CODE}`));
   Reflect.deleteProperty(URL, "createObjectURL");

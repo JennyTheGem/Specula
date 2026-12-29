@@ -1508,6 +1508,10 @@ html:has(.saveBar) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gap-lg);
 }
+/* On the smallest phones half the width is less than a select wants. */
+.pair .beySelect {
+  min-width: 0;
+}
 
 .plainList {
   display: grid;

@@ -164,11 +164,20 @@ test("Finish sends the setup once, however often it is pressed, and says when it
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
   await press("Next");
   await press("Skip");
+  // Without Minecraft's terms it stays on this step, at the box.
+  await press("Next");
+  const terms = screen.getByRole("checkbox", { name: "Minecraft's terms (EULA) I accept them" });
+  screen.getByText("The server may only run once you accept them", { selector: ".beyField__error span" });
+  expect([document.activeElement, terms.getAttribute("aria-invalid")]).toEqual([terms, "true"]);
+  const link = screen.getByRole("link", { name: /Read the terms/ });
+  expect([link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]).toEqual(["https://aka.ms/MinecraftEULA", "_blank", "noopener noreferrer"]);
+  fireEvent.click(terms);
   await press("Next");
   const finish = hold("finishSetup");
   await press("Finish setup");
   await press("Finish setup");
   expect(finish.spy).toHaveBeenCalledOnce();
+  expect(finish.spy).toHaveBeenCalledWith(expect.objectContaining({ eula: true }));
   expect(screen.getByRole("button", { name: "Finish setup" }).getAttribute("aria-busy")).toBe("true");
   await finish.fail();
   await screen.findAllByText("Could not save the setup. Try again.");

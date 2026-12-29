@@ -898,6 +898,7 @@ export function createSample(changed = () => {}) {
       realAccount(values.user, values.password);
       realServer(values.server, []);
       if (token && !isBotToken(token)) throw new Error("Not a bot token");
+      if (values.eula !== true) throw new Error("Minecraft's terms are not accepted");
       // The dev tools open the setup with servers there.
       removeServers();
       await Promise.allSettled([...writing.values(), ...[...moves.values()].map((m) => m.done)]);

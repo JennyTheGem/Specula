@@ -24,5 +24,5 @@ export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: strin
 export type SetupAccess = { accepted: boolean; waitFor: number };
 /** memory in GB. */
 export type NewServer = { name: string; type: ServerType; version: string; memory: number };
-/** The token is empty when that step was skipped. */
-export type SetupValues = { user: string; password: string; discordToken: string; server: NewServer };
+/** The token is empty when that step was skipped. eula: whether they accept Minecraft's terms, without that nothing is saved. */
+export type SetupValues = { user: string; password: string; discordToken: string; eula: boolean; server: NewServer };
