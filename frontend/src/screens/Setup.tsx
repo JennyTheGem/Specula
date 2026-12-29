@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { isPassword, isUserName } from "../access";
 import { api, type SetupAccess, type SetupInfo } from "../api";
 import { isBotToken } from "../api/discord";
-import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import Checkbox from "../components/beyond/primitives/checkbox";
 import Field from "../components/beyond/primitives/field";
@@ -28,6 +27,11 @@ import { useTitle } from "../useTitle";
 type Access = "own" | "caddy" | "later";
 
 const EULA = "https://aka.ms/MinecraftEULA";
+
+function Copy({ value }: { value: string }) {
+  const { t } = useTranslation();
+  return <CopyText value={value} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("players.failed")} />;
+}
 
 function Steps({ info }: { info: SetupInfo }) {
   const { t } = useTranslation();
@@ -145,9 +149,14 @@ function Steps({ info }: { info: SetupInfo }) {
                 />
               </Field>
               {access === "own" && (
-                <p>
-                  {t("setup.ownDo")} <CopyText value="127.0.0.1:8080" copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("players.failed")} />
-                </p>
+                <>
+                  <p>
+                    {t("setup.ownDo")} <Copy value="127.0.0.1:8080" />
+                  </p>
+                  <p>
+                    {t("setup.ownEnv")} <Copy value="PUBLIC_URL=https://specula.example.org" />
+                  </p>
+                </>
               )}
               {access === "caddy" && (
                 <div>
@@ -155,13 +164,22 @@ function Steps({ info }: { info: SetupInfo }) {
                   <ul className="plainList">
                     {["COMPOSE_PROFILES=proxy", "DOMAIN=specula.example.org"].map((entry) => (
                       <li key={entry}>
-                        <CopyText value={entry} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("players.failed")} />
+                        <Copy value={entry} />
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
-              {access === "later" && <Alert tone="warning">{t("setup.laterDo")}</Alert>}
+              {access === "later" && (
+                <>
+                  <p>
+                    {t("setup.laterDo")} <Copy value="ssh -L 8080:127.0.0.1:8080 specula.example.org" />
+                  </p>
+                  <p>
+                    {t("setup.laterOpen")} <Copy value="http://localhost:8080" />
+                  </p>
+                </>
+              )}
             </div>
           ),
         },

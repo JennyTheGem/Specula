@@ -173,6 +173,8 @@ test("Finish sends the setup once, however often it is pressed, and says when it
   expect([link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]).toEqual(["https://aka.ms/MinecraftEULA", "_blank", "noopener noreferrer"]);
   fireEvent.click(terms);
   await press("Next");
+  fireEvent.click(screen.getByRole("radio", { name: /Not yet/ }));
+  screen.getByText("ssh -L 8080:127.0.0.1:8080 specula.example.org");
   const finish = hold("finishSetup");
   await press("Finish setup");
   await press("Finish setup");

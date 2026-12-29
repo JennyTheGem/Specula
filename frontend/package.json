@@ -1,6 +1,6 @@
 {
   "name": "@specula/frontend",
-  "version": "0.16.47",
+  "version": "0.16.48",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
