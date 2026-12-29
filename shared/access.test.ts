@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { can, isPassword, isUserName, roleOn } from "./access.ts";
+import { can, isPassword, isRaise, isUserName, roleOn } from "./access.ts";
 
 test("a name has exactly the plain letters, digits, dot, dash and underscore", () => {
   const fine = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code)).filter((letter) => isUserName(`a${letter}b`));
@@ -28,6 +28,21 @@ test.each([
   ["the name's dot is only a dot", "0123456789", true, "..."],
   ["a list is no password", ["0123456789"], false],
 ])("%s", (_, password, ok, name = "max") => expect(isPassword(password, name)).toBe(ok));
+
+test("only giving a role or raising it is a raise", () => {
+  const all = [null, "helper", "moderator"] as const;
+  expect(all.flatMap((before) => all.map((after) => [before, after, isRaise(before, after)]))).toEqual([
+    [null, null, false],
+    [null, "helper", true],
+    [null, "moderator", true],
+    ["helper", null, false],
+    ["helper", "helper", false],
+    ["helper", "moderator", true],
+    ["moderator", null, false],
+    ["moderator", "helper", false],
+    ["moderator", "moderator", false],
+  ]);
+});
 
 test("rights come only from the own roles", () => {
   const helper = { id: "1", name: "jonas", admin: false, servers: { survival: "helper" as const }, ownPassword: true };

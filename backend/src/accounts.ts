@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { isUserName, roleOn } from "../../shared/access.ts";
+import { isRaise, isUserName, roleOn } from "../../shared/access.ts";
 import { accountAdded, accountChanged, changedParts } from "../../shared/activity.ts";
 import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
@@ -113,7 +113,8 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       // An admin's roles count again once that right is gone.
       if (before.admin && after.admin && roles.length) changed.unshift("servers");
       if (!changed.length) return null;
-      if (password !== undefined || before.admin || after.admin) askAgain(parts, request, { confirmed: true });
+      const raises = roles.some(([server, role]) => isRaise(roleOn(before.servers, server), role));
+      if (password !== undefined || before.admin || after.admin || raises) askAgain(parts, request, { confirmed: true });
       return { me, before, after, changed, roles };
     };
     if (password !== undefined) sessions.change(allowed);

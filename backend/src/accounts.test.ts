@@ -401,6 +401,68 @@ test("a change of nothing does nothing and ends nothing", async () => {
   expect([stored(all, ids.mira), stored(all, ids.adam).roles, lines]).toEqual([before, [], []]);
 });
 
+test("giving or raising a role asks for the password, taking or lowering one does not", async () => {
+  const all = await filled();
+  const { as, ids, parts, fill, time, lines } = all;
+  fill.server("skyblock");
+  const page = await as("adam");
+  const roles = parts.db.prepare<[string], [string, string]>("SELECT server, role FROM roles WHERE account = ? ORDER BY server").raw();
+  /** From a moderator on survival and a helper on creative, 11 minutes after the password. */
+  const change = async (values: object) => {
+    parts.db.exec("DELETE FROM roles");
+    for (const [server, role] of [["survival", "moderator"], ["creative", "helper"]]) parts.db.prepare("INSERT INTO roles VALUES (?, ?, ?)").run(ids.mira, server, role);
+    lines.length = 0;
+    const [status] = await patch(page, ids.mira, values);
+    return [status, Object.fromEntries(roles.all(ids.mira)), lines.length];
+  };
+  const start = { survival: "moderator", creative: "helper" };
+  time.now += 11 * MINUTE;
+  const raises = [{ skyblock: "helper" }, { skyblock: "moderator" }, { creative: "moderator" }, { survival: "helper", creative: "moderator" }, { survival: null, skyblock: "helper" }, { creative: "moderator", old: "helper", invented: null }];
+  for (const servers of raises) for (const more of [{}, { admin: false }]) expect([servers, ...(await change({ servers, ...more }))]).toEqual([servers, 403, start, 0]);
+  const works: [object, object][] = [
+    [{ survival: "helper" }, { survival: "helper", creative: "helper" }],
+    [{ survival: null }, { creative: "helper" }],
+    [{ survival: "helper", creative: null }, { survival: "helper" }],
+    // One that is gone gets nothing, so it asks for nothing.
+    [{ creative: null, old: "moderator", invented: "helper", constructor: "moderator" }, { survival: "moderator" }],
+  ];
+  for (const [servers, after] of works) expect([servers, ...(await change({ servers }))]).toEqual([servers, 204, after, 1]);
+  expect(await change({ servers: { ...start, old: "moderator" } })).toEqual([204, start, 0]);
+  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  expect(await change({ servers: { survival: null, creative: "moderator" } })).toEqual([204, { creative: "moderator" }, 1]);
+});
+
+test("a role that was taken since the form was opened is given again only with the password", async () => {
+  const { as, ids, parts, late, time, lines } = await filled();
+  const [page, other] = [await as("adam"), await as("olivia")];
+  const role = parts.db.prepare("SELECT role FROM roles WHERE account = ?").pluck();
+  time.now += 11 * MINUTE;
+  lines.length = 0;
+  const keep = { servers: { survival: "moderator" } };
+  expect(await patch(page, ids.mira, keep)).toEqual([204, ""]);
+  // Once the gate let the call in.
+  late.act = () => void parts.db.prepare("UPDATE roles SET role = 'helper' WHERE account = ?").run(ids.mira);
+  expect(await patch(page, ids.mira, keep)).toEqual([403, { error: "confirm" }]);
+  late.act = () => {};
+  expect([role.get(ids.mira), lines]).toEqual(["helper", []]);
+  // Two at once: whichever is first, it is never given back.
+  parts.db.prepare("UPDATE roles SET role = 'moderator' WHERE account = ?").run(ids.mira);
+  const [taken, kept] = await Promise.all([patch(other, ids.mira, { servers: { survival: null } }), patch(page, ids.mira, keep)]);
+  expect([taken, [204, 403].includes(kept[0]), role.get(ids.mira)]).toEqual([[204, ""], true, undefined]);
+});
+
+test("an admin keeps the Minecraft name when only the password or a role changes, and loses it with that right", async () => {
+  const { as, ids, parts, fill } = await filled();
+  const second = await fill.account("second", { admin: true });
+  parts.db.prepare("UPDATE accounts SET minecraftName = 'Nachtfalter', minecraftUuid = ? WHERE id = ?").run(second, second);
+  const page = await as("adam");
+  for (const values of [{ password: NEXT }, { servers: { survival: "helper" } }, { servers: { survival: null }, password: NEXT }]) {
+    expect([values, await patch(page, second, values), await one(page, "second")]).toMatchObject([values, [204, ""], { admin: true, minecraftName: "Nachtfalter" }]);
+  }
+  expect([await patch(page, second, { admin: false }), await patch(page, ids.mira, { password: NEXT })]).toEqual([[204, ""], [204, ""]]);
+  expect(await one(page, "second")).not.toHaveProperty("minecraftName");
+});
+
 test("a role taken from someone who was just made an admin does not come back with the end of that right", async () => {
   const all = await filled();
   const { as, ids, lines, time } = all;
@@ -441,12 +503,13 @@ test("what may not be changed stays, the reasons in their order", async () => {
     [second, { password: "short" }, 400, "invalid"],
     [ids.mira, { password: "Minecraft123", admin: true }, 400, "tooCommon"],
     [ids.mira, { password: "mira123456789" }, 400, "tooCommon"],
-    // Last. It makes an admin, takes that away or sets a password.
+    // Last. It makes an admin, takes that away, sets a password or gives a role.
     [ids.mira, { password: NEXT }, 403, "confirm"],
     [ids.jonas, { password: NEXT, admin: false, servers: {} }, 403, "confirm"],
     [ids.mira, { admin: true }, 403, "confirm"],
     [second, { admin: false }, 403, "confirm"],
     [second, { password: NEXT }, 403, "confirm"],
+    [ids.jonas, { servers: { survival: "moderator" } }, 403, "confirm"],
     [ids.mira, { owner: true }, 400, "invalid"],
     [ids.mira, { id: ids.olivia }, 400, "invalid"],
     [ids.mira, { role: "admin" }, 400, "invalid"],
@@ -459,8 +522,8 @@ test("what may not be changed stays, the reasons in their order", async () => {
   ];
   for (const [id, values, code, error] of refused) expect([id, values, ...(await patch(page, id, values))]).toEqual([id, values, code, { error }]);
   expect([everyone.map((id) => stored(all, id)), lines, late.hashed, tries]).toEqual([before.map((each, i) => (everyone[i] === ids.adam ? { ...each, sessions: 1 } : each)), [], 0, []]);
-  // A role on a server works without the password, the rest once it was typed.
-  expect(await patch(page, ids.jonas, { servers: { survival: "moderator", creative: "helper" } })).toEqual([204, ""]);
+  // Taking a role works without the password, the rest once it was typed.
+  expect(await patch(page, ids.jonas, { servers: { survival: null } })).toEqual([204, ""]);
   await page.call("POST", "/api/session/confirm", { password: PASSWORD });
   expect([await patch(page, ids.mira, { password: NEXT }), await patch(page, second, { admin: false })]).toEqual([[204, ""], [204, ""]]);
 });

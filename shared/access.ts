@@ -8,14 +8,17 @@ const RIGHTS = new Map<Role, Right[]>([
   ["helper", ["answer"]],
 ]);
 
+const rightsOf = (role: Role | null) => (role && RIGHTS.get(role)) || [];
+/** Giving or raising a role: with it someone may do what they could not before. Needs the password, taking or lowering one does not. */
+export const isRaise = (before: Role | null, after: Role | null) => rightsOf(after).some((right) => !rightsOf(before).includes(right));
+
 export const roleOn = (servers: Account["servers"], serverId: string) => (Object.hasOwn(servers, serverId) ? servers[serverId] : null);
 
 /** Without a server it asks for the whole install. The backend enforces the same rules, the pages only hide. */
 export function can(account: Account | null | undefined, serverId: string | undefined, right: Right): boolean {
   if (!account) return false;
   if (account.admin) return true;
-  const role = serverId === undefined ? null : roleOn(account.servers, serverId);
-  return role !== null && (RIGHTS.get(role)?.includes(right) ?? false);
+  return serverId !== undefined && rightsOf(roleOn(account.servers, serverId)).includes(right);
 }
 
 /** Plain letters only, so no name looks like another one. */
