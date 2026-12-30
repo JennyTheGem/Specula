@@ -3059,8 +3059,7 @@
       "title": "Ban a player from Discord too",
       "body": "Someone who is banned in the game is often still in the Discord server. When Specula knows the Discord name of a player, the ban question offers to ban them there too.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-30T23:25:42.111Z",
+      "status": "done",
       "size": "M",
       "scope": [
         "frontend",
@@ -3086,7 +3085,8 @@
         "specula:bot-auto-creates-needed-discord-channels"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Pages on sample data since 0.18.1: a box in the ban question when the Discord name is known, a switch per server, off at first. Bot and backend are backend-ban-from-discord."
     },
     {
       "id": "report-page",
@@ -3686,6 +3686,41 @@
           "Pack on one fresh VPS, unpack on another: sign in, whitelist, bot and worlds work there. A wrong password and a cut file are refused and change nothing."
         ]
       },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "backend-ban-from-discord",
+      "section": 2,
+      "title": "Backend and bot: ban in Discord together with the ban in the game",
+      "body": "The pages run on sample data. The backend has to keep what was asked for, and the bot has to ban, report back and lift it again.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "the-bot-proves-who-it-is-to-the-backend",
+          "backend-invite-links"
+        ],
+        "trap": [
+          "The name the question showed is only a check. The bot gets the stored Discord id, or someone else would be banned."
+        ],
+        "how": [
+          "CLAUDE.md, Ban in Discord too under Discord bot, has every rule. The sample is ban and banInDiscord in frontend/src/api/sample.ts, its tests are the list of cases."
+        ],
+        "check": [
+          "The owner of the Discord server cannot be banned, and the list says that it failed.",
+          "Banned on two servers that share a Discord server and lifted on one: the ban in Discord stays until both are lifted."
+        ]
+      },
+      "related": [
+        "specula:ban-from-discord",
+        "specula:backend-player-reports"
+      ],
       "created": "2026-12-31",
       "updated": "2026-12-31"
     },

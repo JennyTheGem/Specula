@@ -85,7 +85,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `resource-pack-upload` Resource pack: upload one and players get it when they join (later)
 - `owner-alerts` Alerts for the owner by Discord message, if wanted (later)
 - `backend-player-reports` Backend and bot: /report in Discord, with limits (later)
-- `ban-from-discord` Ban a player from Discord too (next, working on)
 - `report-page` Report page: players without Discord can report someone too (later)
 - `join-requests-in-discord` Accept or decline join requests in Discord, if wanted (later)
 - `server-command-in-discord` /server in Discord: is it online, who plays, how to join (later)
@@ -100,6 +99,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-message-after-an-accept-tells-how-to-join` The message after an accept tells how to join (later)
 - `me-in-discord-your-own-playtime-and-stats` /me in Discord: your own playtime and stats (later)
 - `a-player-hears-when-their-ban-is-over` A player hears when their ban is over (later)
+- `backend-ban-from-discord` Backend and bot: ban in Discord together with the ban in the game (later)
 - Plus 2 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
