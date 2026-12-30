@@ -2539,6 +2539,116 @@
       "updated": "2026-12-29"
     },
     {
+      "id": "choose-the-message-channel",
+      "section": 1,
+      "title": "Choose the Discord channel the bot writes its messages in",
+      "body": "The bot makes its own channel for messages about start, stop, crash and backup. Whoever has one for that already wants them there.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "trap": [
+          "The bot's own channel starts closed because the messages tell about crashes. A picked one can be open to everyone, so the page says so before saving.",
+          "The channel can be deleted or closed to the bot later: the page shows that and offers to pick again, and no message goes to another channel meanwhile."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A picker on the server's Discord page, stored per server: a new channel made by the bot, which stays the default, or one that is there.",
+          "The bot reports the text channels of its Discord server, id and name, only those it can see and write in. The backend takes only an id from that list, never a typed one.",
+          "In a picked channel the bot only writes. It never renames it, changes its rights or deletes it."
+        ],
+        "check": [
+          "A picked channel gets the next message. After it is deleted in Discord the page says so."
+        ]
+      },
+      "related": [
+        "specula:discord-status-notifications-crash-backup-start",
+        "specula:bot-auto-creates-needed-discord-channels"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "quick-search-with-ctrl-k",
+      "section": 1,
+      "title": "Quick search with Ctrl+K",
+      "body": "One box to jump to any server, player, page or setting and to start things like Back up now. BeyondUI has a command palette. Shows only what the role may do.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "mod-and-plugin-upload",
+      "section": 1,
+      "title": "Put mods and plugins on a server: upload, switch off, delete",
+      "body": "Fabric is the default type, but today nobody can add a mod without copying files on the machine by hand. The file manager and the mod manager come much later. This is only the simple part: a list of the mods and an upload. A mod is a program that runs on the machine, so the container is the wall, never a look into the file.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "everything-in-a-server-s-folder-is-untrusted",
+          "backgrounds-are-uploaded-safely",
+          "own-server-jar",
+          "a-full-disk-takes-nobody-down"
+        ],
+        "trap": [
+          "The backend never opens a jar to judge it. Name and version of a mod come from strangers: show the file name only, as text."
+        ],
+        "how": [
+          "Admins only, a page of the server. Fabric, Quilt, Forge and NeoForge use the folder mods, Paper and Purpur the folder plugins. Vanilla has no such page. An own jar shows the folder an admin picks.",
+          "List: file name, size, on or off. Off renames the file to .jar.disabled, on renames it back. BlueMap and other files Specula puts there itself are marked and cannot be changed here.",
+          "Upload in parts, with the code and checks of the own server jar: .jar only, at most 100 MB. Names follow the rule of the file manager goal. The same name asks before it replaces.",
+          "Uploading, replacing, switching and deleting work only while the server is stopped. Uploading and replacing ask for the password after 10 minutes, as for an own jar, deleting too.",
+          "The form says: this is a program that runs on your machine, take it only from the page of its maker. It offers a backup first, since a new mod can change the world for good.",
+          "Each change is in the activity log with the file name, never its content."
+        ],
+        "check": [
+          "A Fabric mod and a Paper plugin, each uploaded, load at the next start on a real machine. Switched off they do not.",
+          "Refused: a moderator, an old sign in, a running server, a file that is no .jar, one byte over 100 MB, the names ../x.jar and con.jar.",
+          "The folder mods is a link to a place outside: nothing is read or written there."
+        ]
+      },
+      "related": [
+        "specula:scoped-file-manager-configs-mods-only-server",
+        "specula:mod-manager-modrinth-curseforge-integration"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "server-icon",
+      "section": 1,
+      "title": "Server icon: the picture in Minecraft's server list",
+      "body": "The two lines in Minecraft's server list can be set, the picture beside them cannot. Without one every server shows the same grey default.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "depends": [
+          "backend-writes-server-properties-and-stores"
+        ],
+        "how": [
+          "In the Minecraft settings of a server, beside the two lines, with a preview of how the entry looks in the game. Admins only, and it can be removed again.",
+          "The browser cuts any picture square and draws it as a PNG of 64 by 64, so nothing of the photo's place stays. That is small enough for a normal JSON call, no upload route is needed.",
+          "The backend takes only a PNG of exactly 64 by 64 and at most 24 KB, without text or Exif parts.",
+          "SQLite keeps it. The backend writes server-icon.png before each start, as it does with server.properties, so a restored backup does not bring an old one back. Minecraft reads it only at the start, and the page says so."
+        ],
+        "check": [
+          "A turned phone photo and a wide picture both look right in the real server list after a restart. Removed: the default is back.",
+          "Refused by the backend: a JPEG, a PNG of 65 by 64, one with Exif, one over 24 KB, a moderator."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
@@ -2762,7 +2872,7 @@
       "title": "Players can report someone with /report in Discord",
       "body": "Players write to moderators privately when something happens, and it gets lost. A report should arrive in the dashboard like a join request.",
       "phase": "later",
-      "status": "planned",
+      "status": "done",
       "size": "M",
       "pointers": {
         "depends": [
@@ -2776,16 +2886,17 @@
           "It can be used for spam: a limit per Discord person and hour, and a limit of open reports per server."
         ],
         "how": [
-          "/report asks for the player's name and what happened, only the reporter sees the answer. The Discord server decides the Minecraft server, with several the bot offers a choice.",
-          "A switch per server, off at first. The command exists only where it is on.",
-          "Moderators and admins see open reports, close them, or make a warning, kick or ban from one. The reported player never learns who reported."
+          "With /report someone says who and what happened, only the reporter sees the answer. Who is a Minecraft name, or a Discord person whom Specula knows as a player of this server. The Discord server decides the Minecraft server, with several the bot offers a choice.",
+          "Decided 2026-12-31: a switch per server, on at first. The command exists only where it is on, turned off the open reports stay until they are closed.",
+          "Moderators and admins see open reports, close them, or make a warning, kick or ban from one. Only Close closes a report. The reported player never learns who reported."
         ],
         "check": [
           "Too many reports in an hour are refused. With the switch off the command is gone and the backend refuses it too. A helper gets no reports."
         ]
       },
       "created": "2026-12-30",
-      "updated": "2026-12-30"
+      "updated": "2026-12-31",
+      "note": "Pages on sample data since 0.18.0: reports on the players page, the dashboard and the player's page, a switch per server, on at first. Bot and backend are backend-player-reports. A warning from a report comes with player-warnings-and-notes."
     },
     {
       "id": "server-events",
@@ -2906,6 +3017,677 @@
       },
       "created": "2026-12-30",
       "updated": "2026-12-30"
+    },
+    {
+      "id": "backend-player-reports",
+      "section": 2,
+      "title": "Backend and bot: /report in Discord, with limits",
+      "body": "The pages run on sample data. The bot has to offer the command and the backend has to keep, limit and delete the reports.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "Strangers write the text: always show it as text, and never post it into a Discord channel."
+        ],
+        "how": [
+          "CLAUDE.md, Reports under Discord bot, has every rule. The sample is closeReport and reportsOf in frontend/src/api/sample.ts."
+        ],
+        "check": [
+          "The fourth report in an hour is refused. With the switch off the command is gone and the backend refuses it too. A helper gets no reports.",
+          "A Discord person without a linked player is refused, one with two players gets a choice."
+        ]
+      },
+      "related": [
+        "specula:player-reports",
+        "specula:backend-invite-links"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "ban-from-discord",
+      "section": 2,
+      "title": "Ban a player from Discord too",
+      "body": "Someone who is banned in the game is often still in the Discord server. When Specula knows the Discord name of a player, the ban question offers to ban them there too.",
+      "phase": "next",
+      "status": "planned",
+      "working": "2026-12-30T23:25:42.111Z",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "trap": [
+          "The bot can never ban the owner of the Discord server or someone with a role above its own. That has to be told, not hidden."
+        ],
+        "how": [
+          "A box in the ban question, never ticked at first. It names the Discord person and the Discord server. Only where the name is known.",
+          "A switch per server, off at first: it lets moderators ban in the whole Discord server, and the bot needs the right Ban Members for it, which its invite does not ask for otherwise.",
+          "It lasts as long as the ban in the game. Unban lifts both, but only a Discord ban that Specula made.",
+          "The ban in the game counts at once. The one in Discord shows waiting, done or failed beside it, and never says done before the bot did it."
+        ],
+        "check": [
+          "With the switch off, or for a player without a known name, there is no box and the backend refuses it too."
+        ]
+      },
+      "related": [
+        "specula:player-reports",
+        "specula:bot-auto-creates-needed-discord-channels"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "report-page",
+      "section": 2,
+      "title": "Report page: players without Discord can report someone too",
+      "body": "The command in Discord leaves out everyone who has no Discord. A page with a form lets them report someone as well.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend"
+      ],
+      "pointers": {
+        "trap": [
+          "Anyone on the internet can open it: a limit for each address and hour, a limit of open ones per server apart from those of Discord, so spam from the page never blocks the command.",
+          "Someone can write under another player's name to get them into trouble, so nothing is ever done to a player because of the typed name alone."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server on the Pages tab, off at first. One public address per server, which the status page can link to.",
+          "It asks for the own Minecraft name, whom it is about and what happened. The report goes into the same list as those from Discord.",
+          "Nobody has proven who wrote it, so the list says that it came from the page and that the name is only typed.",
+          "The page never says whether a name is known on the server, whether someone is banned, or what became of a report."
+        ],
+        "check": [
+          "Too many reports from one address are refused. With the switch off the page answers like an unknown server."
+        ]
+      },
+      "related": [
+        "specula:player-reports",
+        "specula:open-sign-up-page",
+        "specula:public-pages-have-a-limit-for-strangers",
+        "specula:backend-player-reports"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "join-requests-in-discord",
+      "section": 2,
+      "title": "Accept or decline join requests in Discord, if wanted",
+      "body": "Moderators are in Discord all day and open Specula only when they think of it, so requests wait. Optional: each server switches it on for itself and picks the channel.",
+      "phase": "later",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "choose-the-message-channel",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "The picked channel can be open to everyone, and a request names a player. The page says so before saving.",
+          "The backend only has the bot's word for who pressed. So Discord can accept and decline and nothing else, never kick, ban or start."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server on its Discord page, off at first, with a channel of its own: one the bot makes, closed for members, or one that is there. Same picker as for the messages.",
+          "Each request is one message with the Minecraft name, the Discord name and two buttons. The note was written by a stranger and stays in Specula. Nothing pings.",
+          "Whoever wants to press ties their Discord account once with a short code from their own account page. The same tie as in owner-alerts, build it once.",
+          "At each press the backend looks up the account and checks its right on this server, the same check as in the dashboard. Someone without a tie or right gets an answer only they see.",
+          "When a request is closed, wherever that was, its message loses the buttons and says accepted or declined. When a request goes by itself or the player is forgotten, the message is deleted.",
+          "The activity log names the account and says that it was done in Discord."
+        ],
+        "check": [
+          "Two people press at the same moment: one counts, the other hears that it is done. A removed moderator presses an old button: refused. Switched off: no message, and old buttons are refused."
+        ]
+      },
+      "related": [
+        "specula:owner-alerts",
+        "specula:player-reports"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "server-command-in-discord",
+      "section": 2,
+      "title": "/server in Discord: is it online, who plays, how to join",
+      "body": "Players ask in the chat for the address and whether someone is on. One command answers that, and only the one who asked sees it.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "the-bot-proves-who-it-is-to-the-backend",
+          "online-offline-player-count-via-rcon-polling"
+        ],
+        "trap": [
+          "Everyone in the Discord server can ask. A crash is only offline, as on the status page, and a part that is off is not in the backend's answer to the bot."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server on its Discord page, off at first. The command exists only in Discord servers where one server has it on.",
+          "Below the switch one for each part, like on the status page: players online, their names, address, version, online since, map, how to join. They are its own switches, and it works without a public status page. Names are off at first.",
+          "Reuse the parts and rules of frontend/src/api/statusPage.ts instead of a second set. The map link shows only while the map is public.",
+          "The Discord server decides the Minecraft server, with several the bot offers a choice. The bot needs no new right."
+        ],
+        "check": [
+          "Each part switched off is missing in the answer of the backend, not only in the message. All off: only name and online or offline. A player called @everyone pings nobody."
+        ]
+      },
+      "related": [
+        "specula:whitelist-flow"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "tell-me-when-it-is-back",
+      "section": 2,
+      "title": "Tell me when it is back: one Discord message when the server is online again",
+      "body": "Who finds the server offline tries again and again or asks in the chat. A button below the answer of /server sends them one message when they can play.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "server-command-in-discord",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "Discord does not deliver to people who block messages from the server's members. The answer to the button says that."
+        ],
+        "how": [
+          "A switch per server beside the one for /server, off at first. The button shows only while the server is offline or under maintenance.",
+          "Sent once the server has been online for a minute and maintenance is over, so a crash loop sends nothing. Then the wish is deleted.",
+          "Stored are only the Discord id, the server and the time, one wish per person and server. It goes after 3 days, when the switch goes off and with the server. A limit per server."
+        ],
+        "check": [
+          "Press twice: one message. Three crashes in a row: no message until it stays up. A banned player gets none."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "discord-role-for-players",
+      "section": 2,
+      "title": "Players on the whitelist get a role in Discord",
+      "body": "Many Discord servers have channels only for players, and someone gives out that role by hand. The bot can give it when a player gets on the whitelist and take it when they leave it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "It needs Manage Roles, which the normal invite never asks for (bot-auto-creates-needed-discord-channels). Only with this switched on does the page offer an invite with that right too.",
+          "The bot can only give roles below its own. The page shows when a role is too high and says how to move it.",
+          "A picked role with rights to manage, kick, ban or administrate would hand those to every player. The backend refuses it, and checks again before each use, since the role can change later."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server on its Discord page, off at first, and a picker: a new role made by the bot without any rights, or one that is there. The bot reports the roles, the backend takes only an id from that list.",
+          "Only players whose Discord person is known get it, that is who came through /whitelist. The page says so.",
+          "The bot takes the role only from people it gave it to. When several servers share one role, it goes only once the person is on none of their whitelists.",
+          "The real whitelist counts, so maintenance changes nothing. A ban with an end keeps the role, one without takes it, because it also ends the whitelist entry.",
+          "Switched on later, it goes slowly through those already on the whitelist. What fails is tried again and shows on the page, the whitelist never waits for Discord."
+        ],
+        "check": [
+          "Accept gives the role, removing takes it. Someone who got it by hand keeps it. A role that gets admin rights later is not given any more. Someone who left the Discord server breaks nothing."
+        ]
+      },
+      "related": [
+        "specula:ban-from-discord",
+        "specula:bot-auto-creates-needed-discord-channels"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "players-who-left-discord",
+      "section": 2,
+      "title": "See which players on the whitelist left the Discord server",
+      "body": "Someone leaves the Discord server and stays on the whitelist for good. Moderators should see that and decide.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "Discord not answering is not the same as gone. Only the clear answer that this person is no member counts, else the whole list looks gone after an outage or when the bot was removed."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server, off at first. A mark in the player list and on the player's page, with a filter. Nothing happens by itself: a moderator removes them or leaves them.",
+          "The bot asks once a day for each known person (Get Guild Member). Discord's docs name the privileged member intent for the whole list, not for this call: try it on a real bot first. If it works without, never ask for the intent.",
+          "Only for moderators and admins, helpers do not get the Discord person. Players without a known Discord person get no mark."
+        ],
+        "check": [
+          "Leaves: marked the next day. Comes back: the mark goes. Bot offline or thrown out: no new marks."
+        ]
+      },
+      "related": [
+        "specula:discord-role-for-players"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "tell-players-in-discord-before-a-restart-or",
+      "section": 2,
+      "title": "Tell players in Discord before a restart or maintenance",
+      "body": "A message in a channel for players when a countdown or maintenance starts, and when it is over. The game chat reaches only those who are online. Off at first, never tells about crashes.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "choose-the-message-channel",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "The bot's own message channel is closed for members and tells about crashes. This needs a channel of its own that players can read, and never says anything about a crash."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server on its Discord page, off at first, and the same channel picker as for the messages.",
+          "One message per countdown or maintenance, changed when it is called off or over, instead of a new one each time. The time is a Discord timestamp, so everyone sees it in their own time zone.",
+          "Only Specula's own words and the server's name, never the text an admin wrote for maintenance. Nothing pings."
+        ],
+        "check": [
+          "A countdown that is called off changes its message. A crash during maintenance says nothing. After a restart of Specula the open message still gets its end."
+        ]
+      },
+      "related": [
+        "specula:choose-the-message-channel"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "banned-players-can-ask-once-for-another-chance",
+      "section": 2,
+      "title": "Banned players can ask once for another chance",
+      "body": "With /appeal a banned player writes one text. It arrives in the dashboard like a report, a moderator lifts the ban or says no. One appeal per ban, so nobody spams or writes to moderators privately.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted",
+          "player-reports"
+        ],
+        "trap": [
+          "Strangers write the text: always show it as text, and never post it into a Discord channel.",
+          "Who is banned from the Discord server too cannot type the command there. The switch says so."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server, off at first. /appeal works only for a person whose Discord is known and tied to a banned player of this server, everyone else gets the same answer.",
+          "One appeal for each ban, also after it was turned down. A new ban allows a new one. The limits for length and open ones are those of the reports.",
+          "Moderators and admins see it beside the ban: lift it or say no, both land in the activity log without the text. The player gets a direct message, without a name of who decided.",
+          "When the ban ends or is lifted another way the appeal closes by itself, and it is deleted with the player's data."
+        ],
+        "check": [
+          "A second appeal for the same ban is refused. Someone who is not banned learns nothing about bans. Switched off: no command, and the backend refuses it too. A helper gets no appeals."
+        ]
+      },
+      "related": [
+        "specula:player-reports"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "tie-a-discord-person-to-a-player-by-hand",
+      "section": 2,
+      "title": "Tie a Discord person to a player by hand",
+      "body": "Specula knows the Discord person only from /whitelist. A moderator picks one on the player's page for everyone else, so the role, the ban in Discord and the mark for who left work for them too.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "Nobody has proven that the two belong together. A wrong pick gives the role to, or bans, the wrong person, so the page always says that it was tied by hand and by whom."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. On the player's page, for moderators and admins, only where the server has a Discord server. It can be changed and taken away.",
+          "Only someone who is in that Discord server can be picked. The bot looks the person up and the page shows their name before saving. The backend stores the id, the name is only for show.",
+          "One that came from /whitelist is replaced only after a question, and a later /whitelist of that player replaces one made by hand.",
+          "It goes with everything else about the player, and each change lands in the activity log."
+        ],
+        "check": [
+          "An id that is not in the Discord server is refused. Taking the tie away also takes a role the bot gave. A helper sees and changes nothing of it."
+        ],
+        "options": [
+          "Finding the person: typing part of the name, if Discord allows that search without the privileged member intent (try it on a real bot), else pasting the Discord id."
+        ]
+      },
+      "related": [
+        "specula:discord-role-for-players",
+        "specula:ban-from-discord",
+        "specula:players-who-left-discord"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "own-texts-for-discord-messages",
+      "section": 2,
+      "title": "Own texts for the bot's Discord messages, set on the Discord page",
+      "body": "The bot always writes Specula's own words. A community has its own tone, and the sign-up and status page can already have their own texts per server.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "discord-status-notifications-crash-backup-start",
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "CLAUDE.md and the goals for messages say that a message holds only Specula's words and the server's name. With this an admin's words are allowed too: change those lines in the same commit. Never a player's name in a channel, a note, a reason, a log line or an error text.",
+          "An own text can hold @everyone or a link. It never pings: allowedMentions stays empty, also when a message is edited. What is filled in goes through escapeMarkdown, the admin's own text keeps its formatting.",
+          "The parts that keep people safe stay Specula's: that the sign-up link is private and lives 5 minutes, errors, and when to try again."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. On the server's Discord page, admins only, stored per server and saved by the Save bar: a text for each kind of message (started, stopped, crashed, backup finished, accepted, declined, the answer to /whitelist). Later kinds such as the heads-up before a restart come in here too.",
+          "Like the own texts of the pages: German and English, plain fields with a limit, empty means Specula's own, a button puts it back. Reuse checkTexts in frontend/src/api/pageTexts.ts and OwnTexts, not a second set.",
+          "Placeholders are a fixed list for each kind, such as {server}, and {name} only in private messages to that player. An unknown one is refused with a hint.",
+          "A preview beside the fields shows the message as Discord will, and a button sends a test to the picked channel.",
+          "Private answers use the language of the person, a channel uses one language picked for the server.",
+          "The backend fills in and checks, the bot only sends what it gets."
+        ],
+        "check": [
+          "Empty text: Specula's own goes out. A text with @everyone pings nobody. A server called [x](https://example.org) in {server} is no link. {name} in the crash message is refused. A too long text is refused by the backend too."
+        ]
+      },
+      "related": [
+        "specula:choose-the-message-channel",
+        "specula:tell-players-in-discord-before-a-restart-or"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "discord-page-checks-what-the-bot-is-missing",
+      "section": 2,
+      "title": "Discord page checks what the bot is missing",
+      "body": "One list per server: each thing that is switched on, whether the bot has the right and the channel for it, and how to fix it in Discord. Else a message just never comes and nobody knows why.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "bot-auto-creates-needed-discord-channels",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "It only reads and explains. The bot never gives itself a right or changes one to fix something."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. On the server's Discord page, admins only. Only what is switched on is listed, and what is fine stays one short line.",
+          "Each feature names the rights and the channel or role it needs in one table, so a new feature brings its line along. The bot reports what it has in the Discord server and in each stored channel, the backend compares.",
+          "For each gap: what does not work because of it, and the steps in Discord. A missing right gets the invite link that asks for it.",
+          "Checked again when the page opens, when Discord tells the bot about a change, and after a message that failed."
+        ],
+        "check": [
+          "Take Send Messages away in one channel: the page names that channel, and the line goes once it is back. A role above the bot's own is named. Bot offline: the page says it does not know, not that all is fine."
+        ]
+      },
+      "related": [
+        "specula:bot-auto-creates-needed-discord-channels",
+        "specula:choose-the-message-channel",
+        "specula:discord-role-for-players"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "the-message-after-an-accept-tells-how-to-join",
+      "section": 2,
+      "title": "The message after an accept tells how to join",
+      "body": "The private message holds address, Minecraft version, the map if it is public, and a few lines of your own such as rules. New players ask for exactly that right after they get in.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "own-texts-for-discord-messages"
+        ],
+        "trap": [
+          "Discord does not deliver to people who block messages from the server's members. The answer page of the sign-up should not promise that one comes."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server for the longer message and one for each part: address, version, map, own lines. Off, the short message stays as it is.",
+          "The map only while it is public. Own lines are plain text by an admin with a limit, in German and English, through the same fields and checks as the other own texts.",
+          "During maintenance it says that they can join afterwards."
+        ],
+        "check": [
+          "Each part switched off is missing. A private map is never linked. A new address is in the next message. Blocked messages: the accept still counts."
+        ]
+      },
+      "related": [
+        "specula:whitelist-flow",
+        "specula:own-texts-for-discord-messages"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "me-in-discord-your-own-playtime-and-stats",
+      "section": 2,
+      "title": "/me in Discord: your own playtime and stats",
+      "body": "A player sees their own playtime, deaths and distance, only for themselves. Works for everyone whose Discord person is known. Nobody can look up someone else.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "A tie made by hand can be wrong and would show someone else's numbers. The answer names the player, and says to tell the team when that is not them."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server, off at first. Only the one who asked sees the answer, and the command takes no name, so nobody looks up someone else.",
+          "Playtime, deaths and distance from the same source as the player's page. No kicks, bans, notes, warnings or reports.",
+          "Without a known Discord person it says how to get one, with several servers the bot offers a choice. A limit per person."
+        ],
+        "check": [
+          "Two people get their own numbers. An unknown person gets none. A broken stats file gives a clear answer. Switched off: no command, and the backend refuses it too."
+        ]
+      },
+      "related": [
+        "specula:leaderboard",
+        "specula:tie-a-discord-person-to-a-player-by-hand"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "a-player-hears-when-their-ban-is-over",
+      "section": 2,
+      "title": "A player hears when their ban is over",
+      "body": "When a ban with an end runs out or is lifted, the bot sends one private message that they can join again. Off at first, only where the Discord person is known.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend",
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "A ban without an end also takes the player off the whitelist. When that one is lifted the message says to ask again, not that they can join.",
+          "Who was banned from the Discord server too may share no server with the bot, then nothing arrives. That is no error."
+        ],
+        "how": [
+          "Asked for by the owner on 2026-12-31. A switch per server, off at first. Sent when a ban runs out or is lifted, only where the Discord person is known.",
+          "Without the reason and without who lifted it. Sent only after the game has really lifted the ban, also when the time ran out while the server or Specula was off.",
+          "Lifted after an appeal: one message, not two."
+        ],
+        "check": [
+          "A ban that is replaced by a longer one sends nothing. One that ran out while Specula was off gives one message after the start. Lifted and banned again at once: no message says they can join."
+        ]
+      },
+      "related": [
+        "specula:banned-players-can-ask-once-for-another-chance"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "new-season",
+      "section": 2,
+      "title": "New season: a fresh world, the old one stays as a download",
+      "body": "Many servers start over now and then. Today that means a new server and all settings, whitelist and Discord again. One button starts a new world on the same server and keeps the rest.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backups-create-list-download-delete-zip-tar",
+          "put-a-backup-back"
+        ],
+        "trap": [
+          "The old world must never be pushed out by newer backups, or it is gone after 10 nights. It needs a mark that keeps it until someone deletes it."
+        ],
+        "how": [
+          "Admins only, the server is stopped, and it asks for the password. First a backup of the old world that has to be a good one, only then the world goes.",
+          "Stays: whitelist, bans, operators, settings, mods, roles, Discord. Goes: the world with inventories and Minecraft's stats, and the pictures of the map. A new seed can be typed or left empty."
+        ],
+        "check": [
+          "Start a new season: the whitelist is the same, the world is new, and the old one can be downloaded and put back. More than 10 backups later it is still there.",
+          "End Specula in the middle: after its start there is one complete world, old or new."
+        ]
+      },
+      "related": [
+        "specula:multi-world-support"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "move-to-another-vps",
+      "section": 2,
+      "title": "Move Specula to another VPS in one file",
+      "body": "Whoever changes the hoster has to copy the database, .env, worlds and backups by hand and get the owners of the files right. One command packs all of it, one command unpacks it on the new machine.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "specula-copies-its-own-database",
+          "where-worlds-lie-and-who-owns-them",
+          "dockerized-setup-docker-compose-bundles"
+        ],
+        "trap": [
+          "The file holds password hashes and the key that opens the bot token. So it is a command on the machine, never a download in the app, and the file is encrypted with a password typed for it.",
+          "Both machines must not run at once: two bots with one token, and players on two copies of the world. The old one stays off after packing until someone says otherwise."
+        ],
+        "how": [
+          "All servers stop first. In it: the database copy without sessions and links, the keys from .env, worlds, uploads, and backups only if wanted, since they are large.",
+          "Address, ports and proxy belong to the new machine and are asked again. The end tells what is left: DNS, and the new address for players."
+        ],
+        "check": [
+          "Pack on one fresh VPS, unpack on another: sign in, whitelist, bot and worlds work there. A wrong password and a cut file are refused and change nothing."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
     },
     {
       "id": "mod-manager-modrinth-curseforge-integration",

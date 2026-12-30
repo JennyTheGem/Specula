@@ -64,6 +64,10 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (next)
 - `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
+- `choose-the-message-channel` Choose the Discord channel the bot writes its messages in (next)
+- `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
+- `mod-and-plugin-upload` Put mods and plugins on a server: upload, switch off, delete (next)
+- `server-icon` Server icon: the picture in Minecraft's server list (next)
 
 ## 2. Phase 2: Hosting panel expansion
 
@@ -76,11 +80,27 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `scheduled-commands` Scheduled commands (later)
 - `server-templates-or-cloning` Copy a server, or save it as a template (later)
 - `player-warnings-and-notes` Warnings and notes on a player (later)
-- `player-reports` Players can report someone with /report in Discord (later)
 - `server-events` Server events on the status page and in Discord (later)
 - `leaderboard` Leaderboard on the status page (later)
 - `resource-pack-upload` Resource pack: upload one and players get it when they join (later)
 - `owner-alerts` Alerts for the owner by Discord message, if wanted (later)
+- `backend-player-reports` Backend and bot: /report in Discord, with limits (later)
+- `ban-from-discord` Ban a player from Discord too (next, working on)
+- `report-page` Report page: players without Discord can report someone too (later)
+- `join-requests-in-discord` Accept or decline join requests in Discord, if wanted (later)
+- `server-command-in-discord` /server in Discord: is it online, who plays, how to join (later)
+- `tell-me-when-it-is-back` Tell me when it is back: one Discord message when the server is online again (later)
+- `discord-role-for-players` Players on the whitelist get a role in Discord (next)
+- `players-who-left-discord` See which players on the whitelist left the Discord server (later)
+- `tell-players-in-discord-before-a-restart-or` Tell players in Discord before a restart or maintenance (later)
+- `banned-players-can-ask-once-for-another-chance` Banned players can ask once for another chance (later)
+- `tie-a-discord-person-to-a-player-by-hand` Tie a Discord person to a player by hand (later)
+- `own-texts-for-discord-messages` Own texts for the bot's Discord messages, set on the Discord page (later)
+- `discord-page-checks-what-the-bot-is-missing` Discord page checks what the bot is missing (later)
+- `the-message-after-an-accept-tells-how-to-join` The message after an accept tells how to join (later)
+- `me-in-discord-your-own-playtime-and-stats` /me in Discord: your own playtime and stats (later)
+- `a-player-hears-when-their-ban-is-over` A player hears when their ban is over (later)
+- Plus 2 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
 
