@@ -2618,6 +2618,115 @@
       "updated": "2026-12-26"
     },
     {
+      "id": "world-import",
+      "section": 2,
+      "title": "World import: bring your own world",
+      "body": "Whoever already runs a server cannot move to Specula today without losing the world or copying files by hand on the machine. An admin uploads a zip or tar.gz, for a new server or in place of the world of a stopped one.",
+      "phase": "later",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "put-a-backup-back",
+          "own-server-jar",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "a-full-disk-takes-nobody-down"
+        ],
+        "trap": [
+          "A world from a newer Minecraft version than the server's can break. Read the version from level.dat and refuse, for an older one say that the way back is only the backup."
+        ],
+        "how": [
+          "Upload in parts like the own server jar, unpack with the same code and limits as putting a backup back. The old world stays until the new one is complete.",
+          "Only the world comes in. Whitelist, bans, operators, server.properties, mods and plugins in the archive are left out, and the page says so."
+        ],
+        "check": [
+          "Import a real single player world and one from a Paper server (its Nether and End lie in folders of their own): all three dimensions are there after the start.",
+          "An archive without level.dat, with '../' or with links is refused, and the old world still starts."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "modpacks",
+      "section": 2,
+      "title": "Modpacks: pick one and the server installs it",
+      "body": "Fabric is the default type, so many people want to play a pack. An admin picks a pack and its version from Modrinth or CurseForge when adding a server, and type, Minecraft version and loader follow from it.",
+      "phase": "later",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "which-minecraft-versions-and-images",
+          "backend-create-and-remove-server-containers",
+          "settings-third-party-api-calls-skins-etc-and"
+        ],
+        "trap": [
+          "The Docker helper takes only a few checked values: no address or file name of a pack may reach it. A pack is foreign code, the container is the wall."
+        ],
+        "how": [
+          "Always an exact pack version. A newer one is only taken when an admin picks it, after a backup.",
+          "Each source has its own switch in the list of outside calls, and calls go only through parts.outside. CurseForge needs an API key from the admin, stored encrypted."
+        ],
+        "check": [
+          "A Modrinth pack starts and players with the same pack can join. A pack that needs a loader we do not have is refused before anything is made."
+        ]
+      },
+      "related": [
+        "specula:mod-manager-modrinth-curseforge-integration"
+      ],
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "scheduled-commands",
+      "section": 2,
+      "title": "Scheduled commands",
+      "body": "The schedule only knows backups and restarts. Admins want console commands at set times too, such as a message in the chat or a daily reset.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "server-start-stop-restart-with-live-console-rcon"
+        ],
+        "how": [
+          "Per server, next to the planned backups and restarts, with the rules in src/schedule.ts. Pick a saved command or type one, checked by commandProblem. It runs only through the normal command call.",
+          "Admins only. The log says that the schedule ran it, and a dangerous command asks once when it is saved.",
+          "A stopped server skips its turn, nothing is caught up later."
+        ],
+        "check": [
+          "A command runs at its time in the time zone of the host, once, also after a restart of Specula. On a stopped server nothing runs."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "server-templates-or-cloning",
+      "section": 2,
+      "title": "Copy a server, or save it as a template",
+      "body": "A second server like the first means setting everything again. One button makes a new server with the same type, version, limits and settings, with or without the world. Saved templates are the second step, only if copying is not enough.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backend-create-and-remove-server-containers",
+          "put-a-backup-back"
+        ],
+        "how": [
+          "The copy gets its own id, port and RCON password, and starts stopped. Roles, invite links, whitelist, bans, players and the Discord server are not copied.",
+          "The world is copied while the server is stopped, or from a backup."
+        ],
+        "check": [
+          "Copy a server with its world: both run at once, and a change on one does not show on the other."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
       "id": "mod-manager-modrinth-curseforge-integration",
       "section": 3,
       "title": "Mod manager (Modrinth/CurseForge integration)",
@@ -2643,6 +2752,52 @@
       "status": "planned",
       "created": "2026-12-26",
       "updated": "2026-12-26"
+    },
+    {
+      "id": "sleep-when-empty",
+      "section": 3,
+      "title": "Sleep when nobody plays, wake when someone joins",
+      "body": "An empty server keeps its memory. With several on one small VPS, sleeping ones would leave room for those in use. A switch per server, off at first.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "per-server-resource-limits-memory-cpu-caps-so",
+          "crash-handling-auto-restart-by-default",
+          "online-offline-player-count-via-rcon-polling"
+        ],
+        "trap": [
+          "A stopped server hears nobody: something has to listen on its port and wake it, and strangers who scan ports must not wake it all day. Only names on the whitelist may.",
+          "Asleep is no crash and no stop: auto-restart, status page, uptime, Discord messages and planned jobs all need to know it."
+        ],
+        "options": [
+          "Pause the process: quick to wake, keeps the memory. Stop the container: frees the memory, the first player waits for the start."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "bedrock-players",
+      "section": 3,
+      "title": "Bedrock players can join",
+      "body": "Friends on phones and consoles cannot join a Java server. Geyser with Floodgate lets them in, as a mod or plugin on the server. A switch per server, off at first.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "which-minecraft-versions-and-images",
+          "whitelist-flow"
+        ],
+        "trap": [
+          "Bedrock players have no Mojang UUID, and their names get a prefix and can hold spaces. isServerName, whitelist, bans, player pages and faces all expect Java names.",
+          "It needs a UDP port of its own for each server, also in the port range and in the docs about the firewall."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
     }
   ]
 }

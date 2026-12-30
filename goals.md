@@ -71,7 +71,11 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
 - `customizable-dashboard-layout-widgets-rearrange` Customizable dashboard layout/widgets (rearrange/add/remove panels) (later)
+- `world-import` World import: bring your own world (later)
+- `modpacks` Modpacks: pick one and the server installs it (later)
+- `scheduled-commands` Scheduled commands (later)
+- `server-templates-or-cloning` Copy a server, or save it as a template (later)
 
 ## 3. Phase 3: Stretch
 
-- Plus 3 way later: `upgo list --section 3 --phase wayLater`
+- Plus 3 way later, 2 maybe: `upgo list --section 3 --phase wayLater,maybe`
