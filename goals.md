@@ -75,7 +75,13 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `modpacks` Modpacks: pick one and the server installs it (later)
 - `scheduled-commands` Scheduled commands (later)
 - `server-templates-or-cloning` Copy a server, or save it as a template (later)
+- `player-warnings-and-notes` Warnings and notes on a player (later)
+- `player-reports` Players can report someone with /report in Discord (later)
+- `server-events` Server events on the status page and in Discord (later)
+- `leaderboard` Leaderboard on the status page (later)
+- `resource-pack-upload` Resource pack: upload one and players get it when they join (later)
+- `owner-alerts` Alerts for the owner by Discord message, if wanted (later)
 
 ## 3. Phase 3: Stretch
 
-- Plus 3 way later, 2 maybe: `upgo list --section 3 --phase wayLater,maybe`
+- Plus 3 way later, 4 maybe: `upgo list --section 3 --phase wayLater,maybe`

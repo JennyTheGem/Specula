@@ -2727,6 +2727,187 @@
       "updated": "2026-12-30"
     },
     {
+      "id": "player-warnings-and-notes",
+      "section": 2,
+      "title": "Warnings and notes on a player",
+      "body": "Moderators do not see what others already did. A player who was warned twice looks like a new one, and the team has to remember it somewhere else.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle",
+          "personal-data-is-kept-short-and-can-be-deleted",
+          "backend-checks-every-player-name-before-a"
+        ],
+        "trap": [
+          "It is personal data: it needs its line in the cleanup list, and Forget this player deletes it."
+        ],
+        "how": [
+          "On the player's page, per server, with who wrote it and when. For moderators and admins, helpers get neither the entries nor their number.",
+          "A note is only for the team. A warning is also told to the player in the game when they are online, and the page says whether it reached them.",
+          "Kept by Mojang UUID. The text is plain text of at most 200 characters, checked like a kick reason.",
+          "The activity log says that someone wrote or deleted one, without its text."
+        ],
+        "check": [
+          "A helper gets nothing of it from the backend. After Forget this player nothing is left. A new name of the player keeps the entries."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "player-reports",
+      "section": 2,
+      "title": "Players can report someone with /report in Discord",
+      "body": "Players write to moderators privately when something happens, and it gets lost. A report should arrive in the dashboard like a join request.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "whitelist-flow",
+          "the-bot-proves-who-it-is-to-the-backend",
+          "personal-data-is-kept-short-and-can-be-deleted",
+          "player-warnings-and-notes"
+        ],
+        "trap": [
+          "Strangers write the text: always show it as text, and never post it into a Discord channel.",
+          "It can be used for spam: a limit per Discord person and hour, and a limit of open reports per server."
+        ],
+        "how": [
+          "/report asks for the player's name and what happened, only the reporter sees the answer. The Discord server decides the Minecraft server, with several the bot offers a choice.",
+          "A switch per server, off at first. The command exists only where it is on.",
+          "Moderators and admins see open reports, close them, or make a warning, kick or ban from one. The reported player never learns who reported."
+        ],
+        "check": [
+          "Too many reports in an hour are refused. With the switch off the command is gone and the backend refuses it too. A helper gets no reports."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "server-events",
+      "section": 2,
+      "title": "Server events on the status page and in Discord",
+      "body": "A build contest on Saturday at 18:00 is announced by hand in several places today. Players should see on the status page what comes next.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "public-pages-have-a-limit-for-strangers",
+          "bot-auto-creates-needed-discord-channels"
+        ],
+        "trap": [
+          "The bot's message channel is closed for members and holds only Specula's own words. An event is written by an admin and meant for everyone, so it cannot go there."
+        ],
+        "how": [
+          "Per server: title, start, an optional end and a short text, all plain text. Admins make, change and delete them. A switch per server, off at first.",
+          "The status page shows the next ones, in the time zone of whoever looks. Past ones go away by themselves."
+        ],
+        "check": [
+          "Someone in another time zone sees the right hour, also across the change to summer time. A title with @everyone or a link pings nobody."
+        ],
+        "options": [
+          "Discord: a message in a channel of its own that members can read (needs no new right), or Discord's own events (the bot would need one more right)."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "leaderboard",
+      "section": 2,
+      "title": "Leaderboard on the status page",
+      "body": "Players like to compare playtime, deaths and distance. Minecraft already counts all of it.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "public-pages-have-a-limit-for-strangers",
+          "personal-data-is-kept-short-and-can-be-deleted"
+        ],
+        "trap": [
+          "Names and playtime of people become public. The switch says so, and docs/privacy.md needs it too."
+        ],
+        "how": [
+          "A switch per server, off at first, and one for each list. The numbers come from stats/<uuid>.json, the same as on the player's page.",
+          "The first 10 of each list. The backend counts them now and then and keeps the result, a visit never reads the files.",
+          "Banned and forgotten players are not in it, and an admin can hide a single player who asks for it."
+        ],
+        "check": [
+          "Switched off, the answer of the status page has nothing of it. A hidden and a banned player are missing. A broken stats file does not break the list."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "resource-pack-upload",
+      "section": 2,
+      "title": "Resource pack: upload one and players get it when they join",
+      "body": "Minecraft wants a public address for a resource pack, so people need a file host and have to work out a checksum. Specula has an address already.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backend-writes-server-properties-and-stores",
+          "own-server-jar",
+          "public-pages-have-a-limit-for-strangers",
+          "a-full-disk-takes-nobody-down"
+        ],
+        "trap": [
+          "The game fetches it without a session, so anyone with the address can. It needs a public address and a limit, or many downloads slow down everything."
+        ],
+        "how": [
+          "Per server, admins only: upload a zip, choose optional or required, and an own text for the question in the game. Upload in parts like the own server jar.",
+          "The backend checks that it is a zip with pack.mcmeta at the top and not over the size the game takes, works out the SHA-1 and writes resource-pack, resource-pack-sha1 and require-resource-pack. It counts from the next start.",
+          "Served only as a download from an address with a random part, never as a page. A new file gets a new address."
+        ],
+        "check": [
+          "A real client gets the pack at joining, also after it was replaced. A zip without pack.mcmeta, a file that is no zip and one that is too big are refused."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "owner-alerts",
+      "section": 2,
+      "title": "Alerts for the owner by Discord message, if wanted",
+      "body": "When a server stays down at night, the disk gets full or a backup fails, the owner finds out only by opening Specula. Optional: off until the owner switches it on.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "discord-status-notifications-crash-backup-start",
+          "a-full-disk-takes-nobody-down",
+          "the-bot-proves-who-it-is-to-the-backend"
+        ],
+        "trap": [
+          "The bot runs on the same machine: when that is down, no message comes. The page has to say so.",
+          "Discord delivers only when both share a Discord server and the owner allows messages. A test button shows whether it works."
+        ],
+        "how": [
+          "On the owner's account page, a switch for each kind: a server stays down after its last try, the disk is nearly full, a backup failed. Nothing of it shows without a bot.",
+          "The owner ties their Discord account once with a short code, so nobody types an id by hand. A hand over ends the tie.",
+          "One message per problem, never one per try. Only Specula's own words and the server's name."
+        ],
+        "check": [
+          "Everything off: nothing is sent. A server that crashes over and over gives one message. After a hand over the old owner gets none."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
       "id": "mod-manager-modrinth-curseforge-integration",
       "section": 3,
       "title": "Mod manager (Modrinth/CurseForge integration)",
@@ -2794,6 +2975,65 @@
         "trap": [
           "Bedrock players have no Mojang UUID, and their names get a prefix and can hold spaces. isServerName, whitelist, bans, player pages and faces all expect Java names.",
           "It needs a UDP port of its own for each server, also in the port range and in the docs about the firewall."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "crash-explained",
+      "section": 3,
+      "title": "A crash is explained in plain words",
+      "body": "A crash report is long and full of Java. Someone without knowledge cannot tell a missing mod from a broken world. The dashboard says what most likely happened and what helps.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "crash-handling-auto-restart-by-default",
+          "everything-in-a-server-s-folder-is-untrusted"
+        ],
+        "trap": [
+          "Players and mods can write into log and report. The result is only a hint, always shown as text, and no decision of the backend may depend on it."
+        ],
+        "how": [
+          "A fixed list of known causes with our own texts in both languages, such as a mod that is missing, two mods that do not fit, the wrong Java, a port in use or a broken world. Too little memory is already in per-server-resource-limits-memory-cpu-caps-so.",
+          "Where a fix exists, a button leads to it, such as the memory setting. It never runs by itself.",
+          "Nothing known fits: it says so and shows the report. Admins only, reports hold addresses and names."
+        ],
+        "check": [
+          "Real reports of each cause give the right text, an unknown one says that the cause is not known."
+        ]
+      },
+      "created": "2026-12-30",
+      "updated": "2026-12-30"
+    },
+    {
+      "id": "backups-to-a-second-place",
+      "section": 3,
+      "title": "Backups to a second place, encrypted",
+      "body": "All backups lie on the same machine as the worlds. When that is lost, both are gone. Optional: a copy goes to storage of the admin's own. This changes the decision that backups stay on the local disk only, so it needs a clear yes first.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "backups-create-list-download-delete-zip-tar",
+          "put-a-backup-back",
+          "settings-third-party-api-calls-skins-etc-and"
+        ],
+        "trap": [
+          "The key in .env is lost together with the machine. Without a recovery key that the admin keeps elsewhere the copies are worthless.",
+          "The address comes from an admin: it must not reach Specula's own networks, and the credentials go through parts.secrets."
+        ],
+        "how": [
+          "Off at first. Encrypted before it leaves the machine, so the other place can read nothing. The local backup stays the main one, a failed copy never harms it."
+        ],
+        "check": [
+          "On a fresh machine a copy is put back with only the recovery key. The other place is off: the local backup is still fine and the page says that the copy failed."
+        ],
+        "options": [
+          "SFTP to another machine, or storage that speaks S3."
         ]
       },
       "created": "2026-12-30",
