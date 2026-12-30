@@ -56,6 +56,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.
     invite: () => api.invite(S), requestJoin: () => api.requestJoin("demo", "Wanda", `${S} ${link}`),
+    closeReport: () => api.closeReport("survival", "p1"),
     makeLink: async () => {
       const { address } = await api.makeLink("survival", { lasts: 3_600_000, uses: 2, direct: true });
       addresses.push(address.split("/").at(-1)!);

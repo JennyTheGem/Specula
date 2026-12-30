@@ -1,6 +1,7 @@
 import type { JoinPage } from "./joinPage";
 import { MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { withRequest } from "../joinRequests";
+import { MAX_REPORT, MAX_REPORTS } from "../reports";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -89,6 +90,14 @@ export function createSampleDev() {
     sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
   };
 
+  const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string) => {
+    const player = online[0]?.name ?? whitelist[0] ?? `Waldkauz${++count}`;
+    // Every second one picks the Discord person.
+    const discord = ++count % 2 ? null : (discordNames.find((known) => known.player === player)?.discord ?? null);
+    sample.hands.change(id, { reports: [{ id: `dev${count}`, player, discord, by: "haselmaus", at: Date.now(), text }, ...(reports ?? [])] });
+  };
+  const reporting = ({ reports }: Server) => reports !== null && reports.length < MAX_REPORTS;
+
   const guest = (server: Server) => sample.hands.guests(server).find((name) => !server.online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
 
   /** What can happen to a server, and when. */
@@ -120,6 +129,9 @@ export function createSampleDev() {
       },
     },
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },
+    report: { when: reporting, run: (server: Server) => report(server, "Pushed me into the lava at the spawn portal") },
+    reportLong: { when: reporting, run: (server: Server) => report(server, `${"It started at the harbour and went on in my base. ".repeat(20)}`.slice(0, MAX_REPORT)) },
+    reportsOff: { when: () => true, run: ({ id }: Server) => sample.hands.allowReports(id) },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },

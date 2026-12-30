@@ -13,7 +13,7 @@ import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
-import { isBotToken, takesRequests } from "./discord";
+import { isBotToken, takesReports, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
@@ -105,6 +105,10 @@ function samples(now: number): Server[] {
         { id: "r2", name: "redstone_rike", discord: "rike.k", at: now - 5 * HOUR, note: "Mossfox knows me from school. I mostly build with redstone and would like to help with the storage room at spawn." },
         { id: "r3", name: "Moosbart", discord: null, at: now - 26 * HOUR, note: "lena_baut sent me the link, we build together on another server." },
       ],
+      reports: [
+        { id: "p1", player: "TinkerTom", discord: null, by: "lena.b", at: now - 42 * MINUTE, text: "Took iron from my chest at the harbour again. I asked in chat and got no answer.\nIt is the chest next to the blue boat." },
+        { id: "p2", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
+      ],
       links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
@@ -138,6 +142,7 @@ function samples(now: number): Server[] {
       banned: [],
       requests: [],
       links: [],
+      reports: null,
       backups: nightly(now, 2, 0.8),
       backingUp: false,
       map: null,
@@ -166,6 +171,7 @@ function samples(now: number): Server[] {
       banned: [],
       requests: [],
       links: [],
+      reports: null,
       backups: [],
       backingUp: false,
       map: null,
@@ -270,7 +276,7 @@ const firstGames = () =>
 const partOf = (account: Kept, server: Server): Server => ({
   ...server,
   ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
-  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [] }),
+  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [], reports: null }),
 });
 
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
@@ -315,7 +321,12 @@ export function createSample(changed = () => {}) {
     changed: () => send({ type: "activity" }),
   });
 
-  const discord = createSampleDiscord(Date.now(), () => send({ type: "discord" }));
+  const discord = createSampleDiscord(Date.now(), () => {
+    send({ type: "discord" });
+    for (const { id, reports } of servers) if ((reportsOf(id) === null) !== (reports === null)) change(id, { reports: reportsOf(id) });
+  });
+  /** Off with some open: those stay until they are closed. */
+  const reportsOf = (id: string, open = get(id).reports ?? []) => (open.length || takesReports(discord.read(), discord.of(id)) ? open : null);
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
@@ -776,6 +787,7 @@ export function createSample(changed = () => {}) {
       banned: [],
       requests: [],
       links: [],
+      reports: null,
       backups: [],
       backingUp: false,
       map: null,
@@ -1320,6 +1332,14 @@ export function createSample(changed = () => {}) {
       change(id, changes);
       activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));
     },
+    async closeReport(id, reportId) {
+      const by = need("players", id);
+      const open = get(id).reports ?? [];
+      const report = open.find((r) => r.id === reportId);
+      if (!report) throw new Error("This report was closed already");
+      change(id, { reports: reportsOf(id, open.filter((r) => r !== report)) });
+      activity.add(by, { kind: "reportClosed", player: report.player }, get(id));
+    },
     async makeLink(id, plan) {
       const before = need("players", id).id;
       await wait(400);
@@ -1491,6 +1511,7 @@ export function createSample(changed = () => {}) {
       pages.save(id, { join: { ...page, links, look: { background, form } } }, pages.files(id));
     },
     showBot: discord.show,
+    allowReports: discord.allowReports,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */
     end() {

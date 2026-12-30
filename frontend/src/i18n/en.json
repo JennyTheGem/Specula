@@ -47,7 +47,7 @@
       "helper": "Helper",
       "moderator": "Moderator"
     },
-    "rolesHint": "Helpers answer join requests. Moderators also kick, ban and edit the whitelist.",
+    "rolesHint": "Helpers answer join requests. Moderators also read reports, kick, ban and edit the whitelist.",
     "moderatorOn": "Moderator on {{servers}}",
     "helperOn": "Helper on {{servers}}",
     "both": "Moderator on {{moderator}}, helper on {{helper}}",
@@ -142,7 +142,11 @@
     "removeTitle": "Remove {{name}}?",
     "removeHint": "It leaves Specula. Its world and backups are kept.",
     "removed": "{{name}} is removed",
-    "removeFailed": "{{name}} was not removed. It has to be stopped, with no backup running."
+    "removeFailed": "{{name}} was not removed. It has to be stopped, with no backup running.",
+    "reports_one": "{{count}} report",
+    "reports_other": "{{count}} reports",
+    "waiting_one": "{{count}} waiting",
+    "waiting_other": "{{count}} waiting"
   },
   "overview": {
     "online": "{{name}} is running",
@@ -263,6 +267,21 @@
     "unbanFailed": "{{name}} is still banned",
     "kickFailed": "{{name}} was not kicked",
     "banFailed": "{{name}} was not banned"
+  },
+  "reports": {
+    "title": "Reports",
+    "open_one": "{{count}} report",
+    "open_other": "{{count}} reports",
+    "none": "No open reports.",
+    "from": "From @{{name}}",
+    "about": "Report about {{name}}",
+    "picked": "Picked in Discord as @{{name}}",
+    "close": "Close report",
+    "closeFrom": "Close the report from @{{name}}",
+    "closeName": "Close the report about {{name}}",
+    "closed": "Report about {{name}} closed",
+    "closeFailed": "The report about {{name}} is still open",
+    "gone": "Someone else already closed the report about {{name}}"
   },
   "maintenance": {
     "title": "Maintenance",
@@ -673,7 +692,10 @@
       "lines": "200 lines",
       "linkEnds": "Invite link ends",
       "linksFull": "20 invite links",
-      "linksOff": "Links on or off"
+      "linksOff": "Links on or off",
+      "report": "Reports someone",
+      "reportLong": "Long report",
+      "reportsOff": "Reports on or off"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1243,7 +1265,9 @@
         "backup": "Backup done"
       },
       "down": "The bot is offline, so none of this works right now.",
-      "toBot": "See the bot"
+      "toBot": "See the bot",
+      "report": "/report",
+      "reportHint": "Players tell your team about someone. Moderators and admins see who wrote it. The reported player does not, unless they are on your team."
     }
   },
   "activity": {
@@ -1351,7 +1375,8 @@
       "discordTokenRemoved": "Removed the Discord bot token",
       "linkMade": "Made an invite link",
       "linkEnded": "Ended an invite link from {{account}}",
-      "joinedByLink": "{{player}} got on the whitelist with an invite link from {{account}}"
+      "joinedByLink": "{{player}} got on the whitelist with an invite link from {{account}}",
+      "reportClosed": "Closed a report about {{player}}"
     },
     "linkAsks_one": "{{count}} player, asks first, {{time}}",
     "linkAsks_other": "{{count}} players, ask first, {{time}}",

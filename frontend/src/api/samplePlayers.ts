@@ -145,7 +145,7 @@ export function createPlayers(servers: Server[], timeZone: string) {
     /** Every visit there was, with those that still run. */
     sessions: ({ id, online }: Pick<Server, "id" | "online">): Session[] => [...[...of(id).values()].flatMap((known) => known.sessions), ...online.map(({ joinedAt }) => ({ from: joinedAt, to: Date.now() }))],
     /** Without `all` it leaves out what a helper does not get, and only knows who is online or has asked to join. */
-    info({ id, online, whitelist, banned, requests, discordNames }: Server, name: string, all: boolean): PlayerInfo | null {
+    info({ id, online, whitelist, banned, requests, reports, discordNames }: Server, name: string, all: boolean): PlayerInfo | null {
       const is = same(name);
       const known = of(id).get(key(name));
       const here = online.find((p) => is(p.name));
@@ -153,7 +153,7 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const [request] = asks;
       if (!all && !here && !request) return null;
       const listed = whitelist.find(is);
-      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined);
+      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined) ?? (all ? reports?.map((r) => r.player).find(is) : undefined);
       if (spelled === undefined) return null;
 
       const now = Date.now();

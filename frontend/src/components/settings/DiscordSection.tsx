@@ -22,7 +22,7 @@ type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
 /** Which Discord server a server belongs to, and what the bot does there. */
 export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
   const { t } = useTranslation();
-  const { guild, whitelist, events, status } = values;
+  const { guild, whitelist, report, events, status } = values;
 
   const toBot = (text: string, link: string) => (
     <p className="settings__row settings__more">
@@ -51,6 +51,7 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
         {there && (
           <>
             <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
+            <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
             <SwitchField label={t("discord.server.status")} hint={t("discord.server.statusHint")} value={status} onChange={(on) => onChange({ status: on })} />
           </>
         )}

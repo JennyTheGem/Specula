@@ -47,7 +47,7 @@
       "helper": "Helfer",
       "moderator": "Moderator"
     },
-    "rolesHint": "Helfer beantworten Beitrittsanfragen. Moderatoren kicken und bannen außerdem und pflegen die Whitelist.",
+    "rolesHint": "Helfer beantworten Beitrittsanfragen. Moderatoren lesen außerdem Meldungen, kicken, bannen und pflegen die Whitelist.",
     "moderatorOn": "Moderator auf {{servers}}",
     "helperOn": "Helfer auf {{servers}}",
     "both": "Moderator auf {{moderator}}, Helfer auf {{helper}}",
@@ -142,7 +142,11 @@
     "removeTitle": "{{name}} entfernen?",
     "removeHint": "Er verschwindet aus Specula. Seine Welt und die Backups bleiben erhalten.",
     "removed": "{{name}} ist entfernt",
-    "removeFailed": "{{name}} wurde nicht entfernt. Er muss gestoppt sein, und es darf kein Backup laufen."
+    "removeFailed": "{{name}} wurde nicht entfernt. Er muss gestoppt sein, und es darf kein Backup laufen.",
+    "reports_one": "{{count}} Meldung",
+    "reports_other": "{{count}} Meldungen",
+    "waiting_one": "{{count}} offen",
+    "waiting_other": "{{count}} offen"
   },
   "overview": {
     "online": "{{name}} läuft",
@@ -263,6 +267,21 @@
     "unbanFailed": "{{name}} ist noch gebannt",
     "kickFailed": "{{name}} wurde nicht gekickt",
     "banFailed": "{{name}} wurde nicht gebannt"
+  },
+  "reports": {
+    "title": "Meldungen",
+    "open_one": "{{count}} Meldung",
+    "open_other": "{{count}} Meldungen",
+    "none": "Keine offenen Meldungen.",
+    "from": "Von @{{name}}",
+    "about": "Meldung über {{name}}",
+    "picked": "In Discord als @{{name}} ausgewählt",
+    "close": "Meldung schließen",
+    "closeFrom": "Meldung von @{{name}} schließen",
+    "closeName": "Meldung über {{name}} schließen",
+    "closed": "Meldung über {{name}} geschlossen",
+    "closeFailed": "Die Meldung über {{name}} ist noch offen",
+    "gone": "Die Meldung über {{name}} hat schon jemand anderes geschlossen"
   },
   "maintenance": {
     "title": "Wartung",
@@ -673,7 +692,10 @@
       "lines": "200 Zeilen",
       "linkEnds": "Link endet",
       "linksFull": "20 Links",
-      "linksOff": "Links an oder aus"
+      "linksOff": "Links an oder aus",
+      "report": "Meldet jemanden",
+      "reportLong": "Lange Meldung",
+      "reportsOff": "Meldungen an/aus"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1243,7 +1265,9 @@
         "backup": "Backup fertig"
       },
       "down": "Der Bot ist offline, deshalb geht das alles gerade nicht.",
-      "toBot": "Bot ansehen"
+      "toBot": "Bot ansehen",
+      "report": "/report",
+      "reportHint": "Damit melden Spieler jemanden beim Team. Moderatoren und Admins sehen, wer gemeldet hat. Die gemeldete Person sieht es nur, wenn sie selbst zum Team gehört."
     }
   },
   "activity": {
@@ -1351,7 +1375,8 @@
       "discordTokenRemoved": "Token des Discord-Bots entfernt",
       "linkMade": "Einladungslink erstellt",
       "linkEnded": "Einladungslink von {{account}} beendet",
-      "joinedByLink": "{{player}} kam über einen Einladungslink von {{account}} auf die Whitelist"
+      "joinedByLink": "{{player}} kam über einen Einladungslink von {{account}} auf die Whitelist",
+      "reportClosed": "Meldung über {{player}} geschlossen"
     },
     "linkAsks_one": "{{count}} Person, fragt erst an, {{time}}",
     "linkAsks_other": "{{count}} Leute, fragen erst an, {{time}}",

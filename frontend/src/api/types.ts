@@ -54,6 +54,8 @@ export type Backup = { id: string; at: number; size: number; automatic: boolean 
 export type Ban = { player: string; until: number | null; reason: string };
 /** discord is null when it came from a link the team made: nobody has proven who they are. Several can carry the same name. */
 export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
+/** Someone wrote it with /report in Discord. player is who it is about, always the Minecraft name. discord: they picked this Discord person, whom discordNames ties to the player, null when they typed the name. by is the Discord name of who wrote it. Names and text come from strangers. */
+export type Report = { id: string; player: string; discord: string | null; by: string; at: number; text: string };
 /** An invite link the team made, without its address: that was there once. It leaves the list when it is ended, used up or over. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
 export type JoinLink = { id: string; by: string; at: number; until: number; uses: number; used: number; direct: boolean };
 /** lasts is one of LINK_TIMES. isLinkPlan has the rules. */
@@ -86,6 +88,8 @@ export type Server = {
   requests: JoinRequest[];
   /** The open invite links, newest first. Null while ServerSettings.join.links is off. Always empty without the right for players. */
   links: JoinLink[] | null;
+  /** Open ones, newest first. Null while /report does not work for the server and none is open, and always without the right for players. */
+  reports: Report[] | null;
   /** Who joined through a Discord link. Stays when they leave the whitelist. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
@@ -238,7 +242,7 @@ export type Api = {
   /** With an id it changes that one, else it is new. commandProblem has the limits. */
   saveCommand(id: string, values: CommandValues): Promise<void>;
   removeCommand(id: string, commandId: string): Promise<void>;
-  /** Names compare without case. Null when nobody by that name was there or asked to join. Without the right for players that is also the answer for everyone who is not online and has no open request. */
+  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
   /** For the chart of when people play. Needs the right for players. */
   playHours(id: string): Promise<PlayHours>;
@@ -258,6 +262,8 @@ export type Api = {
   backupLink(id: string, backupId: string): Promise<string>;
   /** Accepting closes every open request of that name, declining only this one. */
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
+  /** Needs the right for players. Deletes it, nothing is told to who wrote it. A kick or a ban closes none. */
+  closeReport(id: string, reportId: string): Promise<void>;
   /** Needs the right for players, as the next. The address comes only this once. At most MAX_LINKS can be open. All links of someone end when they lose that right on the server, and on every server when someone else sets their password. Both fail while links are off: then every link counts as expired, and works again afterwards if its time is not over. */
   makeLink(id: string, plan: LinkPlan): Promise<{ id: string; address: string }>;
   /** Does nothing for one that is over already. */

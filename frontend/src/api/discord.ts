@@ -26,6 +26,8 @@ export type ServerDiscord = {
   guild: string | null;
   /** Whether /whitelist works for it. */
   whitelist: boolean;
+  /** Whether /report works for it. */
+  report: boolean;
   /** What it posts a message about. */
   events: Record<BotEvent, boolean>;
   /** A voice channel whose name is the state and the player count. */
@@ -35,6 +37,7 @@ export type ServerDiscord = {
 export const DEFAULT_SERVER_DISCORD: ServerDiscord = {
   guild: null,
   whitelist: true,
+  report: true,
   events: { started: true, stopped: true, crashed: true, backup: true },
   status: true,
 };
@@ -43,13 +46,15 @@ export const isIn = (bot: DiscordBot | null | undefined, guild: string | null) =
 
 /** Whether players of a server have a /whitelist to type. A bot that is only offline comes back, one without a good token does not. */
 export const takesRequests = (bot: DiscordBot | null | undefined, { guild, whitelist }: ServerDiscord) => whitelist && bot?.state !== "refused" && isIn(bot, guild);
+/** The same for /report. */
+export const takesReports = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => takesRequests(bot, { ...wanted, whitelist: wanted.report });
 
 /** As it would be saved. Throws when something is wrong. A guild the bot has left can stay. */
 export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, bot: DiscordBot | null): ServerDiscord {
-  const { guild, whitelist, events, status } = next;
+  const { guild, whitelist, report, events, status } = next;
   if (guild !== null && guild !== before.guild && !isIn(bot, guild)) throw new Error("The bot is not in this Discord server");
-  if ([whitelist, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
-  return { guild, whitelist, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
+  if ([whitelist, report, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
+  return { guild, whitelist, report, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
 }
 
 // Manage Channels and Send Messages. Slash commands come with their own scope.

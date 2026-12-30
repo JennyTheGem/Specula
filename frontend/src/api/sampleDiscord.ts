@@ -56,6 +56,12 @@ export function createSampleDiscord(now: number, changed: () => void) {
     },
     /** For the dev tools. */
     show: (kind: BotKind) => put(kind === "none" ? null : kind === "alone" ? { ...first(), guilds: [] } : { ...first(), state: kind }),
+    /** Turns /report on or off. Without a Discord server it gets one. */
+    allowReports(id: string) {
+      const { guild, report } = of(id);
+      wanted.set(id, { ...of(id), guild: guild ?? GUILDS[0].id, report: guild === null || !report });
+      changed();
+    },
     end: () => clearTimeout(login),
   };
 }
