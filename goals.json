@@ -3820,6 +3820,68 @@
       },
       "created": "2026-12-30",
       "updated": "2026-12-30"
+    },
+    {
+      "id": "undo-griefing",
+      "section": 3,
+      "title": "Undo griefing: put back one area from a backup",
+      "body": "When someone destroys a build, the only way back is the whole world, and everyone loses what they did since. Minecraft saves the world in chunks of 16 by 16 blocks, so an admin can mark an area and get only that back.",
+      "phase": "wayLater",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "put-a-backup-back",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "live-minimap-via-bluemap-replaces-dynmap"
+        ],
+        "trap": [
+          "Everything in the area goes back, also good builds and chests since that backup. What the griefer carries stays with them, so items can exist twice. The question says both.",
+          "Terrain, entities and points of interest lie in three folders (region, entities, poi). All three have to go back for the same chunks, or animals and villagers are doubled or lost."
+        ],
+        "how": [
+          "Mark the area on the map or type coordinates, whole chunks only, and pick the backup. Without a map the coordinates are enough.",
+          "Admins only, with the password, while the server is stopped. First a backup of now, so it can be undone.",
+          "Only the marked chunks are copied out of the backup into new region files, then renamed into place. A backup of a newer Minecraft version than the server's is refused."
+        ],
+        "check": [
+          "Destroy a house, put its area back: the house and its chests are there, and a build right outside the area from after the backup is unchanged.",
+          "End Specula in the middle, and a broken region file in the backup: the world still starts and is as before."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "world-size-and-clean-up",
+      "section": 3,
+      "title": "World size: see what takes space and clean up what nobody used",
+      "body": "Worlds grow with every player who explores, and the disk of a VPS is small. Minecraft saves for each chunk how long players were near it (InhabitedTime), so Specula can tell what nobody really used.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "depends": [
+          "backups-create-list-download-delete-zip-tar",
+          "everything-in-a-server-s-folder-is-untrusted",
+          "a-full-disk-takes-nobody-down"
+        ],
+        "trap": [
+          "Something built fast and far away, like a rail line, has a low time too. After a Minecraft update new land can look different, so hard edges can show. The question says both."
+        ],
+        "how": [
+          "First step, safe alone: show the size of Overworld, Nether, End and backups. Second step: the clean up.",
+          "Say before how much goes, such as 3 of 5 GB where nobody stayed longer than 1 minute.",
+          "Only whole region files (512 by 512 blocks) go, and only when every chunk in them is below the limit. One that cannot be read stays. Its files in entities and poi go with it.",
+          "Admins only, with the password, while the server is stopped, after a good backup. The page says that the space is free only once older backups are gone."
+        ],
+        "check": [
+          "A world with a base and far explored land: the base is unchanged, the unused files are gone, and walking there makes new land.",
+          "One chunk above the limit, or one broken file: that region stays."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
     }
   ]
 }

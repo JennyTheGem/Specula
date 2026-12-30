@@ -104,4 +104,4 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 ## 3. Phase 3: Stretch
 
-- Plus 3 way later, 4 maybe: `upgo list --section 3 --phase wayLater,maybe`
+- Plus 4 way later, 5 maybe: `upgo list --section 3 --phase wayLater,maybe`
