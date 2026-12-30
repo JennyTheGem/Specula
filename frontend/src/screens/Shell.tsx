@@ -20,6 +20,7 @@ import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
+import { waitingIn } from "../reports";
 import { reconnect, signOut, useCan, useServer, useStore } from "../store";
 import { useHandOn } from "../useHandOn";
 
@@ -66,6 +67,7 @@ export default function Shell() {
   const discord = useBot(manage);
   // Without a bot its page is reached from the settings.
   const inSettings = pathname.startsWith(`${base}/settings`) || (!discord.hasBot && pathname === `${base}/discord`);
+  const waits = waitingIn(server ?? { requests: [], reports: null });
   const inPlayers = pathname.startsWith(`${base}/players`);
   const inAccount = Boolean(accountPageAt(pathname));
   const [unfolded, setUnfolded] = useState(false);
@@ -185,7 +187,7 @@ export default function Shell() {
               <Link to={`${base}/console`}>{t("nav.console")}</Link>
             </Sidebar.Item>
           )}
-          <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={inPlayers} />} badge={server.requests.length} badgeLabel={(count) => t("nav.waiting", { count })} asChild>
+          <Sidebar.Item value={`${base}/players`} icon={<DrawnIcon icon={users} filled={inPlayers} />} badge={waits.requests + waits.reports} badgeLabel={() => [waits.requests && t("nav.waiting", { count: waits.requests }), waits.reports && t("reports.open", { count: waits.reports })].filter(Boolean).join(", ")} asChild>
             <Link to={`${base}/players`}>{t("nav.players")}</Link>
           </Sidebar.Item>
           <Sidebar.Item value={`${base}/map`} icon={<DrawnIcon icon={mapPin} filled={pathname === `${base}/map`} />} asChild>

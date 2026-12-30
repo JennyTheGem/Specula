@@ -128,6 +128,16 @@
   overflow-wrap: anywhere;
 }
 
+.playerMarks__said {
+  color: var(--color-foreground);
+  white-space: pre-line;
+}
+
+.playerMarks > li > .beyBtn {
+  flex: none;
+  margin-inline-start: auto;
+}
+
 .playerMarks h3 {
   margin: 0;
   font-size: var(--type-body);

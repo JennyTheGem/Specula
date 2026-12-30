@@ -54,7 +54,7 @@ Everyone can see where their own account is signed in and sign out any of those 
 | --- | --- |
 | Owner | Everything an admin can, and nobody else can change or remove this account |
 | Admin | Everything on every server: power, console, backups, servers and accounts |
-| Moderator | Answer join requests, kick, ban, and edit the whitelist |
+| Moderator | Answer join requests, read reports, kick, ban, and edit the whitelist |
 | Helper | Answer join requests |
 
 ## On your phone

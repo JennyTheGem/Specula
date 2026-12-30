@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { copy, playerKey } from "../actions";
-import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Server } from "../api";
+import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Report, type Server } from "../api";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { arrowLeft, block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
+import { alertCircle, arrowLeft, block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
 import BarChart from "../components/beyond/primitives/barChart";
 import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
@@ -15,7 +15,7 @@ import CopyText from "../components/beyond/text/copyText";
 import Failed from "../components/Failed";
 import Loading, { LoadingPane } from "../components/Loading";
 import Pane from "../components/Pane";
-import { onlyOnce, usePlayer, useRequest } from "../components/playerActions";
+import { onlyOnce, usePlayer, useReport, useRequest } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
 import ServerPage from "../components/ServerPage";
@@ -87,6 +87,30 @@ function Asked({ server, request }: { server: Server; request: JoinRequest }) {
           </Button>
         </div>
       </div>
+    </Pane>
+  );
+}
+
+function Reports({ server, reports }: { server: Server; reports: Report[] }) {
+  const { t } = useTranslation();
+  const close = useReport(server.id);
+  return (
+    <Pane fill={false} title={t("reports.title")} note={t("reports.open", { count: reports.length })}>
+      <ul className="playerMarks" onClickCapture={onlyOnce}>
+        {reports.map((report) => (
+          <li key={report.id}>
+            <DrawnIcon icon={alertCircle} />
+            <div>
+              <p className="playerMarks__said selectable">{report.text}</p>
+              <p className="meta">
+                {t("reports.from", { name: report.by })}, <RelativeTime date={report.at} threshold={WEEK} />
+              </p>
+              {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
+            </div>
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} />} label={t("reports.closeFrom", { name: report.by })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />
+          </li>
+        ))}
+      </ul>
     </Pane>
   );
 }
@@ -183,7 +207,8 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
   const fresh = old === undefined;
-  const asking = requests.map((r) => r.id).join(" ");
+  const reports = (server.reports ?? []).filter((r) => samePlayer(r.player, name));
+  const asking = [...requests, ...reports].map((r) => r.id).join(" ");
   // The link that led here is gone, or what had the focus: the request, the button to try again.
   useLayoutEffect(() => {
     if (lost()) heading.current?.focus({ preventScroll: true });
@@ -267,6 +292,7 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
         {requests.map((request) => (
           <Asked key={request.id} server={server} request={request} />
         ))}
+        {reports.length > 0 && <Reports server={server} reports={reports} />}
         {marks && <Marks marks={lifted ? marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted } : mark)) : marks} />}
       </div>
       <div className="column">
@@ -391,9 +417,9 @@ function View({ server, name }: { server: Server; name: string }) {
   // Someone from Discord and someone with a link can ask under the same name.
   const asks = server.requests.filter((r) => is(r.name));
   // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
-  const { state, online, whitelist, banned, requests } = useRealServer(id) ?? server;
+  const { state, online, whitelist, banned, requests, reports } = useRealServer(id) ?? server;
   const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), useCan(id)("players")].join(" ");
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player)).map((r) => r.id), useCan(id)("players")].join(" ");
   const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
   const [shown, setShown] = useState<string>();
   if (player && player.name !== shown) setShown(player.name);

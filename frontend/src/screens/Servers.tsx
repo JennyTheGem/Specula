@@ -17,6 +17,7 @@ import PowerSwitch from "../components/PowerSwitch";
 import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import StateText from "../components/StateText";
+import { waitingIn } from "../reports";
 import { reconnect, useCan, useStore } from "../store";
 import { useRemoval } from "../useRemoval";
 import { useTitle } from "../useTitle";
@@ -24,7 +25,8 @@ import { useTitle } from "../useTitle";
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, online, maxPlayers, requests, backingUp } = server;
+  const { id, name, state, online, maxPlayers, backingUp } = server;
+  const { requests, reports } = waitingIn(server);
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
   const running = state === "online";
@@ -50,11 +52,11 @@ function ServerRow({ server }: { server: Server }) {
         showActions="always"
         actionsLabel={name}
         actions={
-          (manage || requests.length > 0) && (
+          (manage || requests + reports > 0) && (
             <>
-              {requests.length > 0 && (
+              {requests + reports > 0 && (
                 <Button size="sm" tone="primary" onClick={() => void navigate(`${page}/players`)}>
-                  {t("servers.requests", { count: requests.length })}
+                  {t(reports === 0 ? "servers.requests" : requests === 0 ? "servers.reports" : "servers.waiting", { count: requests + reports })}
                 </Button>
               )}
               {manage && (

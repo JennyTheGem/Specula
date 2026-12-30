@@ -631,6 +631,11 @@ dt {
   max-block-size: 50%;
 }
 
+/* With reports too, a third each. */
+.column:where(:has(> .pane--requests ~ .pane--requests)) > .pane--requests:not(:only-child) {
+  max-block-size: calc(100% / 3);
+}
+
 /* A skin's face is 8 pixels wide. */
 .playerFace .beyAvatar__image {
   image-rendering: pixelated;
@@ -730,6 +735,13 @@ dt {
     inset-inline-start: 0;
     inline-size: max(100%, 2.75rem);
   }
+}
+
+.reportActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  margin-block-start: var(--gap-xs);
 }
 
 .requestNote__all {

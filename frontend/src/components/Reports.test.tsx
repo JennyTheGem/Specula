@@ -1,0 +1,144 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { api, dev } from "../api";
+import App from "../App";
+import i18n from "../i18n";
+import { useStore } from "../store";
+import { getToasts, toast } from "./beyond/primitives/toast/toastQueue";
+
+beforeEach(async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // Nobody comes or goes on their own.
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
+  await i18n.changeLanguage("en");
+  dev!.reset();
+  toast.clear();
+  useStore.setState({ session: null, servers: [], loaded: false });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const open = async (as: string, path = "/servers/survival/players") => {
+  localStorage.setItem("specula-sample-session", as);
+  render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
+  await screen.findByRole("heading", { name: "Playing now" }).catch(() => {});
+};
+const pane = () => screen.queryByRole("heading", { name: "Reports" })?.closest("section");
+const rows = () => within(pane()!).queryAllByRole("listitem").length;
+const closer = (name: string) => within(pane()!).getByRole("button", { name: `Close the report about ${name}` });
+
+test("a moderator sees and closes reports, and a failed close brings it back", async () => {
+  await open("mira");
+  expect(rows()).toBe(2);
+  within(pane()!).getByText(/From @lena\.b/);
+  let fail = () => {};
+  const spy = vi.spyOn(api, "closeReport").mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error("no")))));
+  fireEvent.click(closer("TinkerTom"));
+  expect(rows()).toBe(1);
+  await act(async () => fail());
+  expect(rows()).toBe(2);
+  expect(getToasts().at(-1)!.message).toBe("The report about TinkerTom is still open");
+  spy.mockRestore();
+  fireEvent.click(closer("TinkerTom"));
+  await waitFor(() => expect(getToasts().at(-1)!.message).toBe("Report about TinkerTom closed"));
+  expect(dev!.servers()[0].reports).toHaveLength(1);
+});
+
+test("the text opens with everything in it, and a kick starts there", async () => {
+  await open("mira");
+  fireEvent.click(within(pane()!).getByRole("button", { name: /Took iron/ }));
+  const all = within(await screen.findByRole("dialog", { name: "Report about TinkerTom" }));
+  all.getByText(/blue boat/);
+  fireEvent.click(all.getByRole("button", { name: "Kick" }));
+  const ask = await screen.findByRole("dialog", { name: "Kick TinkerTom?" });
+  // Nothing of the report goes to the player.
+  expect(within(ask).getByRole<HTMLInputElement>("textbox").value).toBe("");
+});
+
+test("the search finds who was reported and who wrote it", async () => {
+  await open("mira");
+  const field = within(pane()!).getByLabelText("Search in Reports");
+  for (const [text, found] of [["tinker", 1], ["@kessel.k", 1], ["oxid", 1], ["nobody", 0]] as const) {
+    fireEvent.change(field, { target: { value: text } });
+    expect([text, rows()]).toEqual([text, found]);
+  }
+});
+
+test("a helper sees none, and the pane is gone while they are off", async () => {
+  await open("jonas");
+  expect(pane()).toBeFalsy();
+  cleanup();
+  await open("mira");
+  act(() => {
+    for (const { id } of dev!.servers()[0].reports!) void api.closeReport("survival", id);
+  });
+  within(pane()!).getByText("No open reports.");
+  act(() => dev!.triggers.reportsOff.run(dev!.servers()[0]));
+  expect(pane()).toBeFalsy();
+});
+
+test("the player's page shows what was written and whom they picked", async () => {
+  await open("mira", "/servers/survival/players/oxid4te");
+  await screen.findByRole("heading", { name: "oxid4te" });
+  const box = within(pane()!);
+  box.getByText(/put up a fence/);
+  box.getByText("Picked in Discord as @oxid");
+  fireEvent.click(box.getByRole("button", { name: "Close the report from @kessel.k" }));
+  await waitFor(() => expect(pane()).toBeFalsy());
+});
+
+test("a double click closes one report, not the next one too", async () => {
+  const [one] = dev!.servers()[0].reports!;
+  await open("mira", "/servers/survival/players/TinkerTom");
+  await screen.findByRole("heading", { name: "TinkerTom" });
+  act(() => dev!.triggers.report.run({ ...dev!.servers()[0], online: [{ name: "TinkerTom", joinedAt: 1 }] }));
+  expect(rows()).toBe(2);
+  fireEvent.click(within(pane()!).getByRole("button", { name: "Close the report from @haselmaus" }), { detail: 1 });
+  fireEvent.click(within(pane()!).getByRole("button", { name: "Close the report from @lena.b" }), { detail: 2 });
+  await waitFor(() => expect(dev!.servers()[0].reports).toHaveLength(2));
+  expect(dev!.servers()[0].reports).toContainEqual(one);
+});
+
+test("badge, server list and dashboard count what waits, each account its own", async () => {
+  await open("mira", "/servers/survival");
+  const badge = () => screen.getByRole("link", { name: /^Players/ }).textContent;
+  await waitFor(() => expect(pane()).toBeTruthy());
+  expect(badge()).toMatch(/5/);
+  screen.getByText(/3 join requests, 2 reports/);
+  act(() => {
+    for (const { id } of dev!.servers()[0].reports!) void api.closeReport("survival", id);
+  });
+  expect(pane()).toBeFalsy();
+  expect(badge()).toMatch(/3/);
+  cleanup();
+  dev!.reset();
+  await open("mira", "/servers");
+  await screen.findByRole("button", { name: "5 waiting" });
+  cleanup();
+  await open("jonas", "/servers");
+  await screen.findByRole("button", { name: "3 requests" });
+});
+
+test("the focus stays on the page when the pane leaves with its last report", async () => {
+  await open("mira");
+  act(() => dev!.triggers.reportsOff.run(dev!.servers()[0]));
+  await waitFor(() => expect(rows()).toBe(2));
+  fireEvent.click(closer("TinkerTom"));
+  const real = api.closeReport;
+  let pass = () => {};
+  vi.spyOn(api, "closeReport").mockImplementation((...args) => new Promise((resolve) => (pass = () => resolve(real(...args)))));
+  closer("oxid4te").focus();
+  fireEvent.click(closer("oxid4te"));
+  // The row is gone at once, the pane only with the answer.
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Reports"));
+  await act(async () => pass());
+  await waitFor(() => expect(pane()).toBeFalsy());
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Wants to join"));
+});

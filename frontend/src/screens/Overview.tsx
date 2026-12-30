@@ -12,7 +12,7 @@ import ControlsPane, { LoadingControls } from "../components/ControlsPane";
 import Loading, { LoadingList, LoadingPane } from "../components/Loading";
 import MapPane from "../components/MapPane";
 import Pane from "../components/Pane";
-import { LoadingPlayers, OnlinePane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
+import { LoadingPlayers, OnlinePane, ReportsPane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerLog, { LoadingLog } from "../components/ServerLog";
 import ServerPage from "../components/ServerPage";
 import { useCan } from "../store";
@@ -38,6 +38,7 @@ function Board({ server }: { server: Server }) {
       </div>
       <div className="column">
         {(server.requests.length > 0 || !players) && <RequestsPane server={server} />}
+        {server.reports && server.reports.length > 0 && <ReportsPane server={server} half />}
         {players && <WhitelistPane server={server} />}
       </div>
       {manage ? (

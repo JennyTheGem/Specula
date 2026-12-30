@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
 import { copy, instant, playerKey, run } from "../actions";
-import { api, type JoinRequest, type Server } from "../api";
+import { api, type JoinRequest, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
 import { answered, listed } from "../joinRequests";
 import { openTo } from "../maintenance";
@@ -17,7 +17,7 @@ import { prompt } from "./beyond/primitives/dialog";
 import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
 
 /** off: not possible right now. runs: it is on its way. */
-type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; runs?: boolean; danger?: boolean; run: (from: Element) => void };
+export type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; runs?: boolean; danger?: boolean; run: (from: Element) => void };
 
 const entry = ({ id, label, icon, off, runs, danger, run }: Act, row: Element): MenuEntry => ({
   id,
@@ -149,6 +149,24 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   };
 
   return { allowed, runs, looks, kick, ban, unban, allow, remove, acts, menu, discordOf };
+}
+
+/** Closing a report. What to do with the player is in usePlayer. */
+export function useReport(serverId: string) {
+  const { t } = useTranslation();
+  return ({ id, player: name }: Report, from: Element) =>
+    void instant(
+      serverId,
+      {
+        key: `report:${id}`,
+        apply: ({ reports }) => (reports?.some((one) => one.id === id) ? { reports: reports.filter((one) => one.id !== id) } : null),
+        send: () => api.closeReport(serverId, id),
+        done: t("reports.closed", { name }),
+        failed: t("reports.closeFailed", { name }),
+        gone: t("reports.gone", { name }),
+      },
+      from,
+    );
 }
 
 /** The same for an open join request. */

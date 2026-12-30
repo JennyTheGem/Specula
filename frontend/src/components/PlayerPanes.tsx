@@ -20,7 +20,7 @@ import Skeleton from "./beyond/primitives/skeleton";
 import InviteLinks from "./InviteLinks";
 import { LoadingRows } from "./Loading";
 import Pane from "./Pane";
-import { onlyOnce, usePlayer, useRequest } from "./playerActions";
+import { onlyOnce, usePlayer, useReport, useRequest, type Act } from "./playerActions";
 import PlayerFace from "./PlayerFace";
 import TimeLeft from "./TimeLeft";
 
@@ -28,6 +28,8 @@ type Row = {
   name: string;
   discord?: string;
   showDiscord?: boolean;
+  /** Found by this too, the description shows it. */
+  also?: string;
   description?: ReactNode;
   actions?: ReactNode;
   menu?: (row: Element) => MenuEntry[];
@@ -45,9 +47,9 @@ function PlayersPane({ serverId, rows, empty, extra, ...pane }: { serverId: stri
   const wanted = plain(query);
   const has = (text = "") => text.toLowerCase().includes(wanted);
   const found = rows
-    .filter(({ name, discord }) => has(name) || has(discord))
+    .filter(({ name, discord, also }) => has(name) || has(discord) || has(also))
     // Found by the Discord name only: it shows, so the row explains itself.
-    .map((row) => ({ ...row, showDiscord: row.showDiscord || !has(row.name) }));
+    .map((row) => ({ ...row, showDiscord: row.showDiscord || (!has(row.name) && !has(row.also)) }));
   return (
     <Pane
       {...pane}
@@ -109,8 +111,8 @@ function Rows({ serverId, rows, empty }: { serverId: string; rows: Row[]; empty:
   );
 }
 
-/** One line in the row, all of it on a click. */
-function RequestNote({ title, note }: { title: string; note: string }) {
+/** One line in the row, all of it on a click. children and acts stand under it then. */
+function RequestNote({ title, note, acts, children }: { title: string; note: string; acts?: Act[]; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
 
@@ -131,6 +133,16 @@ function RequestNote({ title, note }: { title: string; note: string }) {
       </Popover.Trigger>
       <Popover.Content title={title}>
         <p className="requestNote__all">{note}</p>
+        {children}
+        {acts && (
+          <div className="reportActs">
+            {acts.map(({ id, label, icon, off, runs, danger, run }) => (
+              <Popover.Close key={id} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled onClick={() => void (line.current && run(line.current))}>
+                {label}
+              </Popover.Close>
+            ))}
+          </div>
+        )}
       </Popover.Content>
     </Popover>
   );
@@ -175,6 +187,50 @@ export function RequestsPane({ server, links }: { server: Server; links?: boolea
           </>
         ),
         menu: menu(request),
+      }))}
+    />
+  );
+}
+
+/** What players wrote with /report. half: as RequestsPane, it leaves room for the list below. */
+export function ReportsPane({ server, half }: { server: Server; half?: boolean }) {
+  const { id } = server;
+  const { t } = useTranslation();
+  const { acts, menu, discordOf } = usePlayer(server);
+  const close = useReport(id);
+  const reports = server.reports ?? [];
+  const pane = useRef<HTMLDivElement>(null);
+
+  // The pane itself can leave with its last report.
+  useEffect(() => {
+    const inside = pane.current;
+    const refocus = inside && holdFocus(inside);
+    return () => void requestAnimationFrame(() => inside?.isConnected || refocus?.());
+  }, []);
+
+  return (
+    <PlayersPane
+      serverId={id}
+      className={half ? "pane--requests" : undefined}
+      extra={<span ref={pane} hidden />}
+      title={t("reports.title")}
+      note={t("reports.open", { count: reports.length })}
+      empty={t("reports.none")}
+      rows={reports.map((report) => ({
+        id: report.id,
+        name: report.player,
+        discord: discordOf(report.player),
+        also: report.by,
+        description: (
+          <>
+            {t("reports.from", { name: report.by })}, <RelativeTime date={report.at} />
+            <RequestNote title={t("reports.about", { name: report.player })} note={report.text} acts={acts(report.player).slice(1)}>
+              {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
+            </RequestNote>
+          </>
+        ),
+        actions: <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} />} label={t("reports.closeName", { name: report.player })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />,
+        menu: (row) => [...menu(report.player)(row), { type: "divider", id: "report" }, { id: "close", label: t("reports.close"), icon: <DrawnIcon icon={check} />, onSelect: () => close(report, row) }],
       }))}
     />
   );

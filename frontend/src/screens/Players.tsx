@@ -5,12 +5,17 @@ import { useParams } from "react-router";
 import type { Server } from "../api";
 import Loading from "../components/Loading";
 import PlayHoursPane, { LoadingPlayHours } from "../components/PlayHoursPane";
-import { BannedPane, LoadingPlayers, OnlinePane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
+import { BannedPane, LoadingPlayers, OnlinePane, ReportsPane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerPage from "../components/ServerPage";
 import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
-const AskingPane = ({ server }: { server: Server }) => <RequestsPane server={server} links />;
+const AskingPane = ({ server }: { server: Server }) => (
+  <>
+    <RequestsPane server={server} links />
+    {server.reports && <ReportsPane server={server} />}
+  </>
+);
 
 function Lists({ server }: { server: Server }) {
   const { t } = useTranslation();

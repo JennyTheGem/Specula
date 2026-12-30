@@ -65,6 +65,10 @@ test("focus stays on the board when the pressed row, or its whole pane, goes awa
   await press("Decline redstone_rike");
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Decline redstone_rike" })).toBeNull());
   await press("Decline Moosbart");
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Reports"));
+  await press("Close the report about TinkerTom");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Close the report about TinkerTom" })).toBeNull());
+  await press("Close the report about oxid4te");
   await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Whitelist"));
 });
 
