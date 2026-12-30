@@ -198,7 +198,8 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
   const { name, discord, played, marks } = player;
   const { allowed, acts } = usePlayer(server);
   const here = server.online.find((p) => samePlayer(p.name, name));
-  const banned = server.banned.some((ban) => samePlayer(ban.player, name));
+  const ban = server.banned.find((one) => samePlayer(one.player, name));
+  const banned = ban !== undefined;
   const white = server.whitelist.some((other) => samePlayer(other, name));
   const real = useRealServer(server.id) ?? server;
   const change = useWaiting(server.id, playerKey(name));
@@ -229,7 +230,12 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
                 </h1>
                 <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={copyIcon} />} label={t("menu.copyName")} onClick={() => copy(name)} />
               </div>
-              {banned && <p className="bad">{t("player.banned")}</p>}
+              {banned && (
+                <p className="bad">
+                  {t("player.banned")}
+                  {ban.discord && `, ${t(`bans.discord.${ban.discord}`)}`}
+                </p>
+              )}
               <p>
                 {here ? (
                   <>

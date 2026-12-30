@@ -51,7 +51,11 @@ export type PlayerInfo = {
 /** Size in GB. */
 export type Backup = { id: string; at: number; size: number; automatic: boolean };
 /** until is when it ends by itself, null for forever. */
-export type Ban = { player: string; until: number | null; reason: string };
+export type Ban = { player: string; until: number | null; reason: string; discord?: DiscordBan };
+/** The ban in the Discord server that goes with one in the game, missing without one. waiting: the bot has not done it yet. failed: it cannot be done or Discord did not let the bot, the ban in the game counts anyway. */
+export type DiscordBan = "waiting" | "done" | "failed";
+/** Whom and where a question named. */
+export type DiscordPerson = { name: string; server: string };
 /** discord is null when it came from a link the team made: nobody has proven who they are. Several can carry the same name. */
 export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
 /** Someone wrote it with /report in Discord. player is who it is about, always the Minecraft name. discord: they picked this Discord person, whom discordNames ties to the player, null when they typed the name. by is the Discord name of who wrote it. Names and text come from strangers. */
@@ -90,6 +94,8 @@ export type Server = {
   links: JoinLink[] | null;
   /** Open ones, newest first. Null while /report does not work for the server and none is open, and always without the right for players. */
   reports: Report[] | null;
+  /** The name of the Discord server where a ban can count too. Null while that is off or the bot cannot do it, and always without the right for players. */
+  discordBans: string | null;
   /** Who joined through a Discord link. Stays when they leave the whitelist. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
@@ -248,8 +254,9 @@ export type Api = {
   playHours(id: string): Promise<PlayHours>;
   /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. */
   kick(id: string, player: string, reason: string): Promise<void>;
-  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. */
-  ban(id: string, player: string, reason: string, lasts?: number | null): Promise<void>;
+  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. inDiscord: also bans the person discordNames has for the player, for as long. It is what the question named and only a check: when that is not who and where any more, only the ban in the game counts and Ban.discord is failed. Answers before the bot did it. Banning again without it leaves the one in Discord. */
+  ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null): Promise<void>;
+  /** Also lifts the ban in Discord that came with it, once the bot can, unless a ban on another server still needs it. */
   unban(id: string, player: string): Promise<void>;
   /** Closes the open requests of that name. */
   allow(id: string, player: string): Promise<void>;

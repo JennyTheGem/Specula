@@ -10,8 +10,8 @@ const DAY = 86_400_000;
 const LOGIN = 1500;
 // Discord's ids never start with a zero, so these are nobody's.
 const GUILDS = [
-  { id: "000000000000000001", name: "Mossfox & Friends" },
-  { id: "000000000000000002", name: "Creative Corner" },
+  { id: "000000000000000001", name: "Mossfox & Friends", mayBan: true },
+  { id: "000000000000000002", name: "Creative Corner", mayBan: false },
 ];
 const SEEN = { name: "Specula", applicationId: "000000000000000000", guilds: GUILDS };
 export const TOKEN_AGE = 58 * DAY;
@@ -20,7 +20,7 @@ export const TOKEN_AGE = 58 * DAY;
 export function createSampleDiscord(now: number, changed: () => void) {
   const first = (): Kept => ({ tokenSetAt: now - TOKEN_AGE, state: "online", ...SEEN });
   let bot: Kept | null = first();
-  const wanted = new Map<string, ServerDiscord>([["survival", { ...DEFAULT_SERVER_DISCORD, guild: GUILDS[0].id }]]);
+  const wanted = new Map<string, ServerDiscord>([["survival", { ...DEFAULT_SERVER_DISCORD, guild: GUILDS[0].id, ban: true }]]);
   let login: ReturnType<typeof setTimeout> | undefined;
 
   const put = (next: Kept | null) => {
@@ -56,6 +56,10 @@ export function createSampleDiscord(now: number, changed: () => void) {
     },
     /** For the dev tools. */
     show: (kind: BotKind) => put(kind === "none" ? null : kind === "alone" ? { ...first(), guilds: [] } : { ...first(), state: kind }),
+    /** Takes Discord's right to ban from the bot, or gives it back, in every Discord server. */
+    allowBans() {
+      if (bot) put({ ...bot, guilds: bot.guilds.map((guild) => ({ ...guild, mayBan: !bot!.guilds[0].mayBan })) });
+    },
     /** Turns /report on or off. Without a Discord server it gets one. */
     allowReports(id: string) {
       const { guild, report } = of(id);

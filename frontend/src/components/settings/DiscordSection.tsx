@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
-import { BOT_EVENTS, isIn } from "../../api/discord";
+import { BOT_EVENTS, inviteUrl, isIn } from "../../api/discord";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
@@ -22,7 +22,7 @@ type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
 /** Which Discord server a server belongs to, and what the bot does there. */
 export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
   const { t } = useTranslation();
-  const { guild, whitelist, report, events, status } = values;
+  const { guild, whitelist, report, ban, events, status } = values;
 
   const toBot = (text: string, link: string) => (
     <p className="settings__row settings__more">
@@ -52,6 +52,15 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
           <>
             <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
             <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
+            <SwitchField label={t("discord.server.ban")} hint={t("discord.server.banHint")} value={ban} onChange={(on) => onChange({ ban: on })} />
+            {ban && !bot.guilds.find(({ id }) => id === guild)!.mayBan && (
+              <p className="settings__row settings__more">
+                {t("discord.server.mayNotBan")}{" "}
+                <Button tone="link" className="roomyLink" href={inviteUrl(bot.applicationId, true)} external newTabLabel={t("statusPage.newTab")}>
+                  {t("discord.server.giveBan")}
+                </Button>
+              </p>
+            )}
             <SwitchField label={t("discord.server.status")} hint={t("discord.server.statusHint")} value={status} onChange={(on) => onChange({ status: on })} />
           </>
         )}

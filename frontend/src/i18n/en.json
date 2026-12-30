@@ -413,7 +413,7 @@
     "permissions": "It needs these permissions when you invite it",
     "manageChannels": "Manage Channels, to create its status and message channels",
     "sendMessages": "Send Messages, to post what happens on your servers",
-    "slashCommands": "Use slash commands, so players can type /whitelist",
+    "slashCommands": "Use slash commands, so players can type /whitelist and /report",
     "token": "Bot token",
     "tokenHint": "In the Discord Developer Portal, open your app, then Bot, then Reset Token.",
     "tokenShow": "Show token",
@@ -695,7 +695,9 @@
       "linksOff": "Links on or off",
       "report": "Reports someone",
       "reportLong": "Long report",
-      "reportsOff": "Reports on or off"
+      "reportsOff": "Reports on or off",
+      "discordBanFails": "Discord ban fails",
+      "discordBansOff": "Bot may ban or not"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1062,7 +1064,14 @@
     "hint": "{{name}} is disconnected and cannot join for {{time}}, unless you unban them sooner.",
     "done": "{{name}} is banned for {{time}}",
     "reasonTitle": "Why {{name}} is banned",
-    "ranOut": "Ran out"
+    "ranOut": "Ran out",
+    "inDiscord": "Also ban @{{name}} from the Discord server {{server}}",
+    "unbannedBoth": "{{name}} is no longer banned. The bot lifts the ban in Discord as soon as it can.",
+    "discord": {
+      "waiting": "waiting for Discord",
+      "done": "also in Discord",
+      "failed": "failed in Discord"
+    }
   },
   "commands": {
     "title": "Saved commands",
@@ -1267,7 +1276,11 @@
       "down": "The bot is offline, so none of this works right now.",
       "toBot": "See the bot",
       "report": "/report",
-      "reportHint": "Players tell your team about someone. Moderators and admins see who wrote it. The reported player does not, unless they are on your team."
+      "reportHint": "Players tell your team about someone. Moderators and admins see who wrote it. The reported player does not, unless they are on your team.",
+      "ban": "Ban in Discord too",
+      "banHint": "Moderators and admins get a box for it when they ban a player whose Discord name is known. It counts in the whole Discord server.",
+      "mayNotBan": "The bot may not ban anyone there yet.",
+      "giveBan": "Give it the right in Discord"
     }
   },
   "activity": {
@@ -1381,7 +1394,8 @@
     "linkAsks_one": "{{count}} player, asks first, {{time}}",
     "linkAsks_other": "{{count}} players, ask first, {{time}}",
     "linkDirect_one": "{{count}} player, joins at once, {{time}}",
-    "linkDirect_other": "{{count}} players, join at once, {{time}}"
+    "linkDirect_other": "{{count}} players, join at once, {{time}}",
+    "inDiscord": "also asked for in Discord"
   },
   "load": {
     "again": "Try again",

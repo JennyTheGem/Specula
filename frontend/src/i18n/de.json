@@ -413,7 +413,7 @@
     "permissions": "Diese Rechte braucht er beim Einladen",
     "manageChannels": "Kanäle verwalten, um seine Status- und Nachrichtenkanäle anzulegen",
     "sendMessages": "Nachrichten senden, um zu melden, was auf deinen Servern passiert",
-    "slashCommands": "Slash-Befehle verwenden, damit Spieler /whitelist schreiben können",
+    "slashCommands": "Slash-Befehle verwenden, damit Spieler /whitelist und /report schreiben können",
     "token": "Bot-Token",
     "tokenHint": "Im Discord Developer Portal: deine App öffnen, dann Bot, dann Reset Token.",
     "tokenShow": "Token anzeigen",
@@ -695,7 +695,9 @@
       "linksOff": "Links an oder aus",
       "report": "Meldet jemanden",
       "reportLong": "Lange Meldung",
-      "reportsOff": "Meldungen an/aus"
+      "reportsOff": "Meldungen an/aus",
+      "discordBanFails": "Discord lehnt ab",
+      "discordBansOff": "Bot darf bannen"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1062,7 +1064,14 @@
     "hint": "{{name}} wird getrennt und kann {{time}} lang nicht beitreten, außer du hebst den Bann früher auf.",
     "done": "{{name}} ist für {{time}} gebannt",
     "reasonTitle": "Warum {{name}} gebannt ist",
-    "ranOut": "Abgelaufen"
+    "ranOut": "Abgelaufen",
+    "inDiscord": "@{{name}} auch vom Discord-Server {{server}} bannen",
+    "unbannedBoth": "{{name}} ist nicht mehr gebannt. Den Bann in Discord hebt der Bot auf, sobald er kann.",
+    "discord": {
+      "waiting": "wartet auf Discord",
+      "done": "auch in Discord",
+      "failed": "in Discord fehlgeschlagen"
+    }
   },
   "commands": {
     "title": "Gespeicherte Befehle",
@@ -1267,7 +1276,11 @@
       "down": "Der Bot ist offline, deshalb geht das alles gerade nicht.",
       "toBot": "Bot ansehen",
       "report": "/report",
-      "reportHint": "Damit melden Spieler jemanden beim Team. Moderatoren und Admins sehen, wer gemeldet hat. Die gemeldete Person sieht es nur, wenn sie selbst zum Team gehört."
+      "reportHint": "Damit melden Spieler jemanden beim Team. Moderatoren und Admins sehen, wer gemeldet hat. Die gemeldete Person sieht es nur, wenn sie selbst zum Team gehört.",
+      "ban": "Auch in Discord bannen",
+      "banHint": "Moderatoren und Admins können es beim Bannen ankreuzen, wenn der Discord-Name bekannt ist. Es gilt für den ganzen Discord-Server.",
+      "mayNotBan": "Der Bot darf dort noch niemanden bannen.",
+      "giveBan": "Recht in Discord geben"
     }
   },
   "activity": {
@@ -1381,7 +1394,8 @@
     "linkAsks_one": "{{count}} Person, fragt erst an, {{time}}",
     "linkAsks_other": "{{count}} Leute, fragen erst an, {{time}}",
     "linkDirect_one": "{{count}} Person, sofort dabei, {{time}}",
-    "linkDirect_other": "{{count}} Leute, sofort dabei, {{time}}"
+    "linkDirect_other": "{{count}} Leute, sofort dabei, {{time}}",
+    "inDiscord": "auch in Discord angefragt"
   },
   "load": {
     "again": "Nochmal versuchen",

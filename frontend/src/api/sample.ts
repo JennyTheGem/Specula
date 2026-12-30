@@ -13,7 +13,7 @@ import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
-import { isBotToken, takesReports, takesRequests } from "./discord";
+import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
 import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
@@ -90,7 +90,7 @@ function samples(now: number): Server[] {
       cpu: 38,
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
       whitelist: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter", "Birkenrinde", "oxid4te", "PixelPaula"],
-      banned: [{ player: "xX_griefer_Xx", until: now + 2 * DAY, reason: "Took apart three houses at spawn" }],
+      banned: [{ player: "xX_griefer_Xx", until: now + 2 * DAY, reason: "Took apart three houses at spawn", discord: "done" }],
       discordNames: [
         { player: "Mossfox", discord: "mossfox" },
         { player: "Kupferkessel", discord: "kessel.k" },
@@ -109,6 +109,7 @@ function samples(now: number): Server[] {
         { id: "p1", player: "TinkerTom", discord: null, by: "lena.b", at: now - 42 * MINUTE, text: "Took iron from my chest at the harbour again. I asked in chat and got no answer.\nIt is the chest next to the blue boat." },
         { id: "p2", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
       ],
+      discordBans: "Mossfox & Friends",
       links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
@@ -143,6 +144,7 @@ function samples(now: number): Server[] {
       requests: [],
       links: [],
       reports: null,
+      discordBans: null,
       backups: nightly(now, 2, 0.8),
       backingUp: false,
       map: null,
@@ -172,6 +174,7 @@ function samples(now: number): Server[] {
       requests: [],
       links: [],
       reports: null,
+      discordBans: null,
       backups: [],
       backingUp: false,
       map: null,
@@ -276,7 +279,7 @@ const firstGames = () =>
 const partOf = (account: Kept, server: Server): Server => ({
   ...server,
   ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
-  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [], reports: null }),
+  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [], reports: null, discordBans: null }),
 });
 
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
@@ -323,8 +326,28 @@ export function createSample(changed = () => {}) {
 
   const discord = createSampleDiscord(Date.now(), () => {
     send({ type: "discord" });
-    for (const { id, reports } of servers) if ((reportsOf(id) === null) !== (reports === null)) change(id, { reports: reportsOf(id) });
+    for (const { id, reports, discordBans } of servers) {
+      const now = bansIn(discord.read(), discord.of(id));
+      if ((reportsOf(id) === null) !== (reports === null) || now !== discordBans) change(id, { reports: reportsOf(id), discordBans: now });
+      banInDiscord(id);
+    }
   });
+  // The bot does what waits a moment later, once it is online.
+  const banning = new Map<string, ReturnType<typeof setTimeout>>();
+  // The Discord server each ban was asked for, it stays when the server gets another one.
+  const askedIn = new Map<string, string | null>();
+  const banInDiscord = (id: string) => {
+    const state = discord.read()?.state;
+    if ((state && state !== "online") || !get(id).banned.some((ban) => ban.discord === "waiting")) return;
+    clearTimeout(banning.get(id));
+    banning.set(id, setTimeout(() => {
+      const server = servers.find((one) => one.id === id);
+      const bot = discord.read();
+      if (!server || (bot && bot.state !== "online")) return;
+      const may = (player: string) => bot?.guilds.some((guild) => guild.mayBan && guild.id === askedIn.get(`${id}/${player}`));
+      change(id, { banned: server.banned.map((ban) => (ban.discord === "waiting" ? { ...ban, discord: may(ban.player) ? "done" : "failed" } : ban)) });
+    }, 1500));
+  };
   /** Off with some open: those stay until they are closed. */
   const reportsOf = (id: string, open = get(id).reports ?? []) => (open.length || takesReports(discord.read(), discord.of(id)) ? open : null);
 
@@ -788,6 +811,7 @@ export function createSample(changed = () => {}) {
       requests: [],
       links: [],
       reports: null,
+      discordBans: null,
       backups: [],
       backingUp: false,
       map: null,
@@ -1257,7 +1281,7 @@ export function createSample(changed = () => {}) {
       leave(id, player, `Kicked ${player}: ${why || "Kicked by an operator"}`);
       activity.add(by, { kind: "kicked", player, reason: why }, get(id));
     },
-    async ban(id, player, reason, lasts = null) {
+    async ban(id, player, reason, lasts = null, inDiscord = null) {
       const by = need("players", id);
       realTarget(id, player);
       if (!isBanTime(lasts)) throw new Error("Not a length for a ban");
@@ -1270,11 +1294,17 @@ export function createSample(changed = () => {}) {
       if (fresh) players.mark(id, player, "ban", by.name, why, until);
       leave(id, player, `Banned ${player}: ${why || "Banned by an operator"}`);
       const { banned: before, whitelist, requests, discordNames } = get(id);
-      const entry = fresh ? { player, until, reason: why } : old;
+      const named = discordNames.find((known) => same(player)(known.player))?.discord;
+      const right = inDiscord && named === inDiscord.name && get(id).discordBans === inDiscord.server;
+      if (right) askedIn.set(`${id}/${player}`, discord.of(id).guild);
+      // One that is done stays, whatever is asked now.
+      const there = inDiscord && old?.discord !== "done" ? (right ? "waiting" : "failed") : old?.discord;
+      const entry: Ban = { ...(fresh ? { player, until, reason: why } : old), ...(there && { discord: there }) };
       const banned = [entry, ...before.filter((ban) => !is(ban))];
       // One with an end leaves the whitelist alone, or they could not join after it either.
       change(id, { banned, requests: requests.filter((r) => !isShutOut({ banned, discordNames }, r.name, r.discord)), ...(until === null && { whitelist: without(whitelist, player) }) });
-      if (fresh) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }) }, get(id));
+      if (right) banInDiscord(id);
+      if (fresh || right) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }), ...(right && { discord: true }) }, get(id));
     },
     async unban(id, name) {
       const by = need("players", id);
@@ -1512,11 +1542,13 @@ export function createSample(changed = () => {}) {
     },
     showBot: discord.show,
     allowReports: discord.allowReports,
+    allowDiscordBans: discord.allowBans,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */
     end() {
       streams.clear();
       discord.end();
+      banning.forEach(clearTimeout);
       for (const { id } of servers) {
         bans.forget(id);
         linkTimes.forget(id);

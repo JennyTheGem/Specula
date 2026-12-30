@@ -132,6 +132,11 @@ export function createSampleDev() {
     report: { when: reporting, run: (server: Server) => report(server, "Pushed me into the lava at the spawn portal") },
     reportLong: { when: reporting, run: (server: Server) => report(server, `${"It started at the harbour and went on in my base. ".repeat(20)}`.slice(0, MAX_REPORT)) },
     reportsOff: { when: () => true, run: ({ id }: Server) => sample.hands.allowReports(id) },
+    discordBanFails: {
+      when: ({ banned }: Server) => banned.some((ban) => ban.discord),
+      run: ({ id, banned }: Server) => sample.hands.change(id, { banned: banned.map((ban) => (ban.discord ? { ...ban, discord: "failed" } : ban)) }),
+    },
+    discordBansOff: { when: () => true, run: () => sample.hands.allowDiscordBans() },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },

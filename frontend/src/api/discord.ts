@@ -1,7 +1,7 @@
 export { isBotToken } from "../../../shared/text.ts";
 
-/** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. */
-export type Guild = { id: string; name: string; servers: string[] };
+/** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. mayBan: whether it has Discord's right to ban there. */
+export type Guild = { id: string; name: string; servers: string[]; mayBan: boolean };
 export const BOT_STATES = ["online", "starting", "offline", "refused"] as const;
 /** refused: Discord does not accept the token. */
 export type BotState = (typeof BOT_STATES)[number];
@@ -28,6 +28,8 @@ export type ServerDiscord = {
   whitelist: boolean;
   /** Whether /report works for it. */
   report: boolean;
+  /** Whether the team can ban in the Discord server too. */
+  ban: boolean;
   /** What it posts a message about. */
   events: Record<BotEvent, boolean>;
   /** A voice channel whose name is the state and the player count. */
@@ -38,6 +40,8 @@ export const DEFAULT_SERVER_DISCORD: ServerDiscord = {
   guild: null,
   whitelist: true,
   report: true,
+  // It gives moderators power over the whole Discord server.
+  ban: false,
   events: { started: true, stopped: true, crashed: true, backup: true },
   status: true,
 };
@@ -49,15 +53,19 @@ export const takesRequests = (bot: DiscordBot | null | undefined, { guild, white
 /** The same for /report. */
 export const takesReports = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => takesRequests(bot, { ...wanted, whitelist: wanted.report });
 
+/** The Discord server where a ban can count too. */
+export const bansIn = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => (takesRequests(bot, { ...wanted, whitelist: wanted.ban }) && bot?.guilds.find(({ id, mayBan }) => id === wanted.guild && mayBan)?.name) || null;
+
 /** As it would be saved. Throws when something is wrong. A guild the bot has left can stay. */
 export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, bot: DiscordBot | null): ServerDiscord {
-  const { guild, whitelist, report, events, status } = next;
+  const { guild, whitelist, report, ban, events, status } = next;
   if (guild !== null && guild !== before.guild && !isIn(bot, guild)) throw new Error("The bot is not in this Discord server");
-  if ([whitelist, report, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
-  return { guild, whitelist, report, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
+  if ([whitelist, report, ban, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
+  return { guild, whitelist, report, ban, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
 }
 
 // Manage Channels and Send Messages. Slash commands come with their own scope.
 const PERMISSIONS = (1 << 4) | (1 << 11);
-/** Discord's own page that adds the bot to a server. */
-export const inviteUrl = (applicationId: string) => `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: applicationId, scope: "bot applications.commands", permissions: String(PERMISSIONS) })}`;
+const BAN_MEMBERS = 1 << 2;
+/** Discord's own page that adds the bot to a server. ban: asks for that right too, also for a bot that is there already. */
+export const inviteUrl = (applicationId: string, ban = false) => `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: applicationId, scope: "bot applications.commands", permissions: String(ban ? PERMISSIONS | BAN_MEMBERS : PERMISSIONS) })}`;

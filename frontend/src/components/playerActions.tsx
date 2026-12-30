@@ -42,7 +42,7 @@ export const onlyOnce = (event: MouseEvent) => {
 };
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
-export function usePlayer({ id, state, online, whitelist, banned, discordNames, maintenance }: Server) {
+export function usePlayer({ id, state, online, whitelist, banned, discordNames, discordBans, maintenance }: Server) {
   const { t, i18n } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
@@ -73,12 +73,13 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   };
 
   const ban = async (from: Element, name: string) => {
-    const answer = await askBan({ name });
+    const person = discordOf(name);
+    const answer = await askBan({ name, ...(person && discordBans && { discord: { name: person, server: discordBans } }) });
     if (!answer) return;
-    const { reason, lasts } = answer;
+    const { reason, lasts, inDiscord } = answer;
     const done = lasts === null ? t("players.bannedDone", { name }) : t("bans.done", { name, time: spanText(lasts, i18n.resolvedLanguage) });
     // Again keeps the reason that was typed.
-    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", () => api.ban(id, name, reason.trim(), lasts), { done, failed: t("players.banFailed", { name }), again: () => send() }, row);
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", () => api.ban(id, name, reason.trim(), lasts, inDiscord), { done, failed: t("players.banFailed", { name }), again: () => send() }, row);
     await send(from);
   };
 
@@ -89,7 +90,7 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
         key: playerKey(name),
         apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, name)) ? { banned: now.filter((ban) => !samePlayer(ban.player, name)) } : null),
         send: () => api.unban(id, name),
-        done: t("players.unbanned", { name }),
+        done: t(banned.some((ban) => samePlayer(ban.player, name) && ban.discord === "done") ? "bans.unbannedBoth" : "players.unbanned", { name }),
         failed: t("players.unbanFailed", { name }),
       },
       from,

@@ -9,6 +9,7 @@ import { useBan } from "../sure";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { alertCircle } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
+import Checkbox from "./beyond/primitives/checkbox";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
@@ -20,10 +21,11 @@ function Form({ field, lasts, setLasts }: Props) {
   const { t, i18n } = useTranslation();
   const asked = useBan((s) => s.asked)!;
   const [reason, setReason] = useState("");
+  const [inDiscord, setInDiscord] = useState(false);
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    asked.answer({ reason, lasts });
+    asked.answer({ reason, lasts, inDiscord: (inDiscord && asked.discord) || null });
   };
 
   return (
@@ -47,6 +49,7 @@ function Form({ field, lasts, setLasts }: Props) {
           ))}
         </Button.Group>
       </Field>
+      {asked.discord && <Checkbox checked={inDiscord} onCheckedChange={setInDiscord}>{t("bans.inDiscord", asked.discord)}</Checkbox>}
       <Dialog.Actions>
         <Button tone="secondary" onClick={() => asked.answer(null)}>
           {t("power.cancel")}

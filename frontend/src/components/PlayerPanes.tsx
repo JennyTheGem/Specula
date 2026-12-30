@@ -363,7 +363,7 @@ export function BannedPane({ server }: { server: Server }) {
       title={t("players.banned")}
       note={t("players.count", { count: banned.length })}
       empty={t("players.noneBanned")}
-      rows={banned.map(({ player: name, until, reason }) => ({
+      rows={banned.map(({ player: name, until, reason, discord: there }) => ({
         name,
         discord: discordOf(name),
         menu: menu(name),
@@ -371,6 +371,7 @@ export function BannedPane({ server }: { server: Server }) {
         description: (
           <>
             <TimeLeft until={until} />
+            {there && `, ${t(`bans.discord.${there}`)}`}
             {reason && <RequestNote title={t("bans.reasonTitle", { name })} note={reason} />}
           </>
         ),

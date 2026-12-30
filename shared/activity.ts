@@ -54,8 +54,8 @@ export type Deed =
   | { kind: "commandSaved" | "commandChanged" | "commandRemoved"; name: string }
   /** The reason can be empty. */
   | { kind: "kicked"; player: string; reason: string }
-  /** lasts in ms, left out for forever. */
-  | { kind: "banned"; player: string; reason: string; lasts?: number }
+  /** lasts in ms, left out for forever. discord: the bot was asked to ban them in Discord too. */
+  | { kind: "banned"; player: string; reason: string; lasts?: number; discord?: true }
   /** banEnded: its time ran out, by the server itself. */
   | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined" | "reportClosed" | "minecraftNameSet"; player: string }
   /** lasts in ms. */

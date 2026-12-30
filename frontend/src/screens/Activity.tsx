@@ -74,7 +74,7 @@ function useWords() {
       case "command":
         return { text: t("activity.did.command"), more: <code>{entry.text}</code> };
       case "banned":
-        return { text: entry.lasts ? t("activity.did.bannedFor", { player: SLOT, time: spanText(entry.lasts, language) }) : t("activity.did.banned", { player: SLOT }), more: entry.reason };
+        return { text: entry.lasts ? t("activity.did.bannedFor", { player: SLOT, time: spanText(entry.lasts, language) }) : t("activity.did.banned", { player: SLOT }), more: [entry.discord && t("activity.inDiscord"), entry.reason].filter(Boolean).join(", ") };
       case "kicked":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }), more: entry.reason };
       case "unbanned":
