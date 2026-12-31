@@ -1,0 +1,434 @@
+{
+  "common": {
+    "name": "specula-mc-survival",
+    "container": {
+      "Hostname": "minecraft",
+      "User": "10001:10001",
+      "WorkingDir": "/data",
+      "Tty": false,
+      "OpenStdin": false,
+      "StopSignal": "SIGTERM",
+      "StopTimeout": 80,
+      "Healthcheck": {
+        "Test": [
+          "NONE"
+        ]
+      },
+      "ExposedPorts": {
+        "25565/tcp": {}
+      },
+      "HostConfig": {
+        "Privileged": false,
+        "CapAdd": [],
+        "CapDrop": [
+          "ALL"
+        ],
+        "SecurityOpt": [
+          "no-new-privileges:true"
+        ],
+        "ReadonlyRootfs": true,
+        "Tmpfs": {
+          "/tmp": "rw,exec,nosuid,nodev,mode=1777,size=256m"
+        },
+        "Memory": 6442450944,
+        "MemorySwap": 6442450944,
+        "OomKillDisable": false,
+        "NanoCpus": 2000000000,
+        "CpuShares": 512,
+        "PidsLimit": 1024,
+        "ShmSize": 67108864,
+        "Ulimits": [
+          {
+            "Name": "core",
+            "Soft": 0,
+            "Hard": 0
+          }
+        ],
+        "Init": false,
+        "RestartPolicy": {
+          "Name": "no",
+          "MaximumRetryCount": 0
+        },
+        "AutoRemove": false,
+        "LogConfig": {
+          "Type": "local",
+          "Config": {
+            "max-size": "10m",
+            "max-file": "3"
+          }
+        },
+        "IpcMode": "private",
+        "CgroupnsMode": "private",
+        "PidMode": "",
+        "UTSMode": "",
+        "UsernsMode": "",
+        "Devices": [],
+        "GroupAdd": [],
+        "Binds": [],
+        "VolumesFrom": [],
+        "Mounts": [
+          {
+            "Type": "volume",
+            "Source": "specula_data",
+            "Target": "/data",
+            "ReadOnly": false,
+            "VolumeOptions": {
+              "NoCopy": true,
+              "Subpath": "servers/survival"
+            }
+          }
+        ],
+        "NetworkMode": "specula-mc-survival",
+        "PublishAllPorts": false,
+        "PortBindings": {
+          "25565/tcp": [
+            {
+              "HostIp": "",
+              "HostPort": "25570"
+            }
+          ]
+        },
+        "Links": [],
+        "ExtraHosts": []
+      },
+      "NetworkingConfig": {
+        "EndpointsConfig": {
+          "specula-mc-survival": {}
+        }
+      }
+    },
+    "network": {
+      "Name": "specula-mc-survival",
+      "Driver": "bridge",
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "EnableIPv6": false,
+      "Options": {
+        "com.docker.network.bridge.gateway_mode_ipv4": "nat",
+        "com.docker.network.bridge.enable_icc": "true",
+        "com.docker.network.bridge.enable_ip_masquerade": "true"
+      },
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival"
+      }
+    }
+  },
+  "servers": {
+    "Fabric 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=FABRIC",
+        "VERSION=1.21.11",
+        "FABRIC_LOADER_VERSION=0.20.1",
+        "FABRIC_LAUNCHER_VERSION=2.0.1",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Fabric\",\"version\":\"1.21.11\",\"loader\":\"0.20.1\",\"installer\":\"2.0.1\",\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "465223d387dd288d9b4b52c0d74ba73a6e9ff8262b33016dab36596f2e0ea219"
+      }
+    },
+    "Fabric 1.21.11 with a map": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=FABRIC",
+        "VERSION=1.21.11",
+        "FABRIC_LOADER_VERSION=0.20.1",
+        "FABRIC_LAUNCHER_VERSION=2.0.1",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=swbUV1cr:TROfpX7m,P7dR8mSH:aBAd8A8F",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Fabric\",\"version\":\"1.21.11\",\"loader\":\"0.20.1\",\"installer\":\"2.0.1\",\"map\":true,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "d11a9dfd9890f36fcdfa525ec883414c1140fc634d0f3e0db9e526facb9b2172"
+      }
+    },
+    "Quilt 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=QUILT",
+        "VERSION=1.21.11",
+        "QUILT_LOADER_VERSION=0.30.2",
+        "QUILT_INSTALLER_VERSION=0.15.1",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Quilt\",\"version\":\"1.21.11\",\"loader\":\"0.30.2\",\"installer\":\"0.15.1\",\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "f1f6f244461c3c76fbede8e0918494e35cf82e365241d1ba06ed25159a27f77f"
+      }
+    },
+    "NeoForge 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=NEOFORGE",
+        "VERSION=1.21.11",
+        "NEOFORGE_VERSION=21.11.48",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"NeoForge\",\"version\":\"1.21.11\",\"loader\":\"21.11.48\",\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "d9fa6a2f29ad3e2c1f0160a61056f7a597324dab68d2d9490f8d65d4461ac4f5"
+      }
+    },
+    "NeoForge 1.21.11 with a map": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=NEOFORGE",
+        "VERSION=1.21.11",
+        "NEOFORGE_VERSION=21.11.48",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=swbUV1cr:F7X1mGES",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"NeoForge\",\"version\":\"1.21.11\",\"loader\":\"21.11.48\",\"installer\":null,\"map\":true,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "16172cac4654355ba1b1759b904a95ce5cb74c5f87fd74d5964bd5f32be24275"
+      }
+    },
+    "Forge 1.12.2": {
+      "Image": "itzg/minecraft-server@sha256:9d129ae55b782c725fc8ea7f263f6db21d58da4ca03dd2ad422a21829b8dfba9",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=FORGE",
+        "VERSION=1.12.2",
+        "FORGE_VERSION=14.23.5.2859",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Forge\",\"version\":\"1.12.2\",\"loader\":\"14.23.5.2859\",\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "eec1fe8a5e8beca9af47c31729e06e47dc829e580259a209d65b9e5fafa15d67"
+      }
+    },
+    "Forge 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=FORGE",
+        "VERSION=1.21.11",
+        "FORGE_VERSION=61.2.7",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Forge\",\"version\":\"1.21.11\",\"loader\":\"61.2.7\",\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "55520492746bdfdc656d9020c94bf3c97fca838145b7bd7e7cb7bec9cc2bef59"
+      }
+    },
+    "Forge 1.21.11 with a map": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=FORGE",
+        "VERSION=1.21.11",
+        "FORGE_VERSION=61.2.7",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=swbUV1cr:cWApJfHT",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Forge\",\"version\":\"1.21.11\",\"loader\":\"61.2.7\",\"installer\":null,\"map\":true,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "a029d80b397eef42f609ad40a264cd9bc9786a97343a489d58fb0f6a431bf731"
+      }
+    },
+    "Paper 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=PAPER",
+        "VERSION=1.21.11",
+        "PAPER_BUILD=133",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Paper\",\"version\":\"1.21.11\",\"loader\":\"133\",\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "c7597a404c6e35e3156bfefd8900c96fef5a56ff1964183886fbc0ac1bcdc24d"
+      }
+    },
+    "Paper 1.21.11 with a map": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=PAPER",
+        "VERSION=1.21.11",
+        "PAPER_BUILD=133",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=swbUV1cr:Vb2ZE8bR",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Paper\",\"version\":\"1.21.11\",\"loader\":\"133\",\"installer\":null,\"map\":true,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "6d53513e901e0858012270246b9f660016d90f43d56da3989606240395dc0f16"
+      }
+    },
+    "Purpur 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=PURPUR",
+        "VERSION=1.21.11",
+        "PURPUR_BUILD=2568",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Purpur\",\"version\":\"1.21.11\",\"loader\":\"2568\",\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "e65d78088f813ce064ee265ebf2e86dca14d36114cdb5f5043e4879a23b8819a"
+      }
+    },
+    "Purpur 1.21.11 with a map": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=PURPUR",
+        "VERSION=1.21.11",
+        "PURPUR_BUILD=2568",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=swbUV1cr:Vb2ZE8bR",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Purpur\",\"version\":\"1.21.11\",\"loader\":\"2568\",\"installer\":null,\"map\":true,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "586618c72edc1d1e53b61ded70aa811bedff1ff9f5dbb12b1429783970d9e29e"
+      }
+    },
+    "Vanilla 1.21.11": {
+      "Image": "itzg/minecraft-server@sha256:67c931d5ee771ac5f2fd62bf369948a04061d4451c4a7e682c14994b2f032f3e",
+      "Env": [
+        "EULA=TRUE",
+        "TYPE=VANILLA",
+        "VERSION=1.21.11",
+        "MEMORY=4915M",
+        "TZ=Europe/Berlin",
+        "STOP_DURATION=180",
+        "SKIP_SERVER_PROPERTIES=true",
+        "ENABLE_RCON=false",
+        "SKIP_DOWNLOAD_DEFAULTS=true",
+        "IGNORE_FAILED_UPGRADES=true",
+        "MODRINTH_PROJECTS=",
+        "JVM_OPTS=-Dlog4j.configurationFile=specula-log4j2.xml -Dlog4j2.formatMsgNoLookups=true"
+      ],
+      "Labels": {
+        "specula.project": "specula",
+        "specula.server": "survival",
+        "specula.wanted": "{\"id\":\"survival\",\"type\":\"Vanilla\",\"version\":\"1.21.11\",\"loader\":null,\"installer\":null,\"map\":false,\"memory\":6,\"cpu\":2,\"port\":25570}",
+        "specula.template": "3b19f9ad16cb07ac5e4426f929e17d5c88a7a45aa4c9539395a7ca82ebbfe4ae"
+      }
+    }
+  }
+}

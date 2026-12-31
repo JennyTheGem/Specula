@@ -15,5 +15,8 @@ export function newServerId(name: string, wasUsed: (id: string) => boolean): str
   return id;
 }
 
-/** Whether it can be one that newServerId made. It becomes the name of a folder. */
-export const isServerId = (id: string) => id.length <= 50 && /^[a-z\d]+(-[a-z\d]+)*$/.test(id) && !DEVICE.test(id);
+/** In GB. With less nothing is left beside the game for Java itself. */
+export const LEAST_MEMORY = 2;
+
+/** Whether newServerId can have made it: at most 32 letters and a number. It becomes the name of a folder and of a container. */
+export const isServerId = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && /^[a-z\d]+(-[a-z\d]+)*$/.test(value) && !DEVICE.test(value);
