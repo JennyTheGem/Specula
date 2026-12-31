@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { NotBuiltError } from "../api";
 import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import Field from "../components/beyond/primitives/field";
@@ -59,7 +60,7 @@ export default function Login() {
     } catch (error) {
       const wait = waitOf(error);
       if (wait) start(wait);
-      else setProblem(problemText(error));
+      else setProblem(error instanceof NotBuiltError ? t("login.codeNotBuilt") : problemText(error));
       useStore.setState({ ended: false });
     }
     setBusy(false);

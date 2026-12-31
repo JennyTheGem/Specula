@@ -77,6 +77,11 @@ test("the answers are those of the contract: null for a wrong password, a boolea
   expect(await api.endOtherSessions()).toBeUndefined();
 });
 
+test("a sign in that needs a code is none", async () => {
+  answer = { status: "code", expiresIn: 300_000 };
+  await expect(api.signIn("nora", "pw")).rejects.toBeInstanceOf(NotBuiltError);
+});
+
 test("nothing public is there yet, no player has a face, and an id that leads elsewhere is no id", async () => {
   expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one"), api.face("Mossfox")]).toEqual([null, null, null, null, null]);
   expect(await api.invite("one")).toEqual({ status: "expired" });

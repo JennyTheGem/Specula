@@ -382,6 +382,7 @@
     "failed": "Could not reach Specula. Try again.",
     "busy": "Specula is busy right now. Try again in a moment.",
     "wait": "Too many tries. Wait a moment before the next one.",
+    "codeNotBuilt": "This account has two-factor sign in on. This version of Specula cannot ask for the code yet.",
     "forgot": "Forgot it? It can be reset on the server with",
     "copied": "Command copied",
     "show": "Show password",

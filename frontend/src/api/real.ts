@@ -1,3 +1,4 @@
+import type { CodeNeeded, SignedIn } from "../../../shared/contract.ts";
 import { call, path } from "./call";
 import { NotBuiltError } from "./confirm";
 import { connect } from "./stream";
@@ -11,7 +12,12 @@ const none = () => Promise.resolve(null);
 /** The backend. What it does not have yet fails with a NotBuiltError and is never made up. */
 export const createRealApi = (): Api => ({
   session: () => call("GET", "/api/session"),
-  signIn: (name, password) => call("POST", "/api/session", { name, password }),
+  async signIn(name, password) {
+    const answer = await call<SignedIn | CodeNeeded | null>("POST", "/api/session", { name, password });
+    // Nobody is signed in then, and no page asks for the code yet.
+    if (answer?.status === "code") throw new NotBuiltError();
+    return answer;
+  },
   confirmPassword: (password) => call("POST", "/api/session/confirm", { password }),
   signOut: () => call("DELETE", "/api/session"),
   sessions: () => call("GET", "/api/sessions"),

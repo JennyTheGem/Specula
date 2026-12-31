@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "./App";
-import { api, ApiError, dev } from "./api";
+import { api, ApiError, dev, NotBuiltError } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import i18n from "./i18n";
@@ -97,6 +97,18 @@ test.each([
   type("Password", "long enough");
   await press("Sign in");
   screen.getByText(text);
+});
+
+test("the sign in says when the account needs a code, which no page asks for yet, and lets nobody in", async () => {
+  localStorage.setItem(KEY, "");
+  open("/login");
+  vi.spyOn(api, "signIn").mockRejectedValue(new NotBuiltError());
+  await screen.findByLabelText("User name");
+  type("User name", "owner");
+  type("Password", "long enough");
+  await press("Sign in");
+  screen.getByText("This account has two-factor sign in on. This version of Specula cannot ask for the code yet.");
+  expect(useStore.getState().session).toEqual({ status: "signedOut" });
 });
 
 test("a password question counts down too, also one whose action takes the password itself", async () => {

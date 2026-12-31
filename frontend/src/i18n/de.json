@@ -382,6 +382,7 @@
     "failed": "Specula ist nicht erreichbar. Versuch es noch einmal.",
     "busy": "Specula ist gerade ausgelastet. Versuch es gleich noch einmal.",
     "wait": "Zu viele Versuche. Warte kurz bis zum nächsten.",
+    "codeNotBuilt": "Für dieses Konto ist die Zwei-Faktor-Anmeldung an. Diese Version von Specula kann den Code noch nicht abfragen.",
     "forgot": "Vergessen? Zurücksetzen geht auf dem Server mit",
     "copied": "Befehl kopiert",
     "show": "Passwort anzeigen",
