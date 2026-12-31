@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
-import { BOT_EVENTS, channelIn, inviteUrl, isIn } from "../../api/discord";
+import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, roleIn, roleProblem } from "../../api/discord";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
@@ -10,8 +10,9 @@ import Select from "../beyond/primitives/select";
 import type { SectionProps } from "../GeneralSettings";
 import { SwitchField } from "./fields";
 
-// No Discord server and no channel has this id.
+// No Discord server, channel or role has this id.
 const NONE = "none";
+const PICKS = ["channel", "role"] as const;
 
 type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
   /** Null without a token. */
@@ -20,19 +21,52 @@ type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
   onBot: () => void;
 };
 
+/** What goes with the focus, or with its list open, leaves it to the switch above. */
+function handBack(here: Element) {
+  if (!here.contains(document.activeElement) && !here.querySelector("[aria-expanded=true]")) return;
+  let row = here.previousElementSibling;
+  while (row && !row.querySelector("[role=switch]")) row = row.previousElementSibling;
+  row?.querySelector<HTMLElement>("[role=switch]")!.focus({ preventScroll: true });
+}
+// One function for good, or React runs it on every render.
+const handsBack = (here: HTMLElement | null) => () => handBack(here!);
+
+/** Stands below its switch and goes once the bot has the right. Whoever comes back from that link then keeps the focus, on the switch. */
+function MissingRight({ text, link, href }: { text: string; link: string; href: string }) {
+  const { t } = useTranslation();
+  const row = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const here = row.current!;
+    return () => handBack(here);
+  }, []);
+  return (
+    <p ref={row} className="settings__row settings__more">
+      {text}{" "}
+      <Button tone="link" className="roomyLink" href={href} external newTabLabel={t("statusPage.newTab")}>
+        {link}
+      </Button>
+    </p>
+  );
+}
+
 /** Which Discord server a server belongs to, and what the bot does there. */
 export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
   const { t } = useTranslation();
-  const { guild, whitelist, report, ban, events, status } = values;
-  // Picked here and not saved, and the shown Discord server has no such channel.
-  const lost = values.channel !== saved.channel && values.channel !== null && !channelIn(bot, values);
-  const kept = lost ? saved.channel : values.channel;
-  // What Save gives: another Discord server does not take the saved channel along.
-  const channel = guild !== saved.guild && kept === saved.channel ? null : kept;
+  const { guild, whitelist, report, ban, giveRole, events, status } = values;
+  const found = { channel: channelIn(bot, values), role: roleIn(bot, values) };
+  // Picked here and not saved, and the shown Discord server has no such channel or role, or roles are off: Save would hold a change nobody sees.
+  const lost = PICKS.filter((pick) => values[pick] !== saved[pick] && ((values[pick] !== null && !found[pick]) || (pick === "role" && !giveRole)));
+  // What Save gives: another Discord server does not take the saved ones along.
+  const [channel, role] = PICKS.map((pick) => {
+    const kept = lost.includes(pick) ? saved[pick] : values[pick];
+    return guild !== saved.guild && kept === saved[pick] ? null : kept;
+  });
   useEffect(() => {
-    if (lost) onChange({ channel: saved.channel });
-  }, [lost, onChange, saved.channel]);
+    if (lost.length) onChange(Object.fromEntries(lost.map((pick) => [pick, saved[pick]])));
+  });
 
+  const here = bot?.guilds.find(({ id }) => id === guild);
+  const problem = roleProblem(bot, { guild, role });
   const toBot = (text: string, link: string) => (
     <p className="settings__row settings__more">
       {text}{" "}
@@ -41,6 +75,23 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
       </Button>
     </p>
   );
+
+  const toDiscord = (text: string, link: string) => <MissingRight text={text} link={link} href={inviteUrl(bot!.applicationId!, extraRights(here!, values))} />;
+
+  const roles = () => {
+    // The saved one stays to pick, also while another is.
+    const gone = guild === saved.guild && !roleIn(bot, saved) ? saved.role : null;
+    return [
+      { value: NONE, label: t("discord.server.ownRole") },
+      ...(gone ? [{ value: gone, label: t("discord.server.channelLeft") }] : []),
+      ...here!.roles.map(({ id, name, canGive, power }) => ({
+        value: id,
+        label: `@${name}`,
+        disabled: power && id !== saved.role,
+        hint: power ? t("discord.server.roleHasPower") : canGive ? undefined : t("discord.server.roleIsHigh"),
+      })),
+    ];
+  };
 
   const content = () => {
     if (bot === null) return <p className="settings__row settings__more">{t("discord.server.noBot")}</p>;
@@ -53,7 +104,7 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     return (
       <>
         <Field label={t("discord.server.guild")} hint={t("discord.server.guildHint")} layout="inline">
-          <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next, channel: next === saved.guild ? saved.channel : null })} />
+          <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next, channel: next === saved.guild ? saved.channel : null, role: next === saved.guild ? saved.role : null })} />
         </Field>
         {guild === null && toBot(t("discord.server.pick"), t("discord.server.addBot"))}
         {guild !== null && !there && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
@@ -62,13 +113,16 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
             <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
             <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
             <SwitchField label={t("discord.server.ban")} hint={t("discord.server.banHint")} value={ban} onChange={(on) => onChange({ ban: on })} />
-            {ban && !bot.guilds.find(({ id }) => id === guild)!.mayBan && (
-              <p className="settings__row settings__more">
-                {t("discord.server.mayNotBan")}{" "}
-                <Button tone="link" className="roomyLink" href={inviteUrl(bot.applicationId, true)} external newTabLabel={t("statusPage.newTab")}>
-                  {t("discord.server.giveBan")}
-                </Button>
-              </p>
+            {ban && !here!.mayBan && toDiscord(t("discord.server.mayNotBan"), t("discord.server.giveBan"))}
+            <SwitchField label={t("discord.server.giveRole")} hint={t("discord.server.giveRoleHint")} value={giveRole} onChange={(on) => onChange({ giveRole: on })} />
+            {giveRole && (
+              <>
+                {!here!.mayGiveRoles && toDiscord(t("discord.server.mayNotGiveRoles"), t("discord.server.allowRoles"))}
+                <Field ref={handsBack} label={t("discord.server.role")} hint={t(role === null ? "discord.server.ownRoleHint" : "discord.server.roleHint")} layout="inline">
+                  <Select value={role ?? NONE} options={roles()} onValueChange={(next) => onChange({ role: next === NONE ? null : next })} />
+                </Field>
+                {problem && <Alert tone="warning">{t(`discord.server.roleProblem.${problem}`)}</Alert>}
+              </>
             )}
             <SwitchField label={t("discord.server.status")} hint={t("discord.server.statusHint")} value={status} onChange={(on) => onChange({ status: on })} />
           </>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_SERVER_DISCORD, inviteUrl } from "./discord";
+import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem } from "./discord";
 import { createSample } from "./sample";
 import type { ServerEvent } from "./types";
 
@@ -22,6 +22,23 @@ function setup() {
 test("the invite asks for exactly what the page names", () => {
   const { searchParams, origin } = new URL(inviteUrl("42"));
   expect([origin, ...["client_id", "scope", "permissions"].map((key) => searchParams.get(key))]).toEqual(["https://discord.com", "42", "bot applications.commands", String(16 + 2048)]);
+});
+
+test("a link for a right asks for each one that is on or held there, or opening it takes that away", async () => {
+  const guild = (await setup().guilds())[1];
+  const asks = (held: object, on: object) => Number(new URL(inviteUrl("42", extraRights({ ...guild, mayBan: false, mayGiveRoles: false, ...held }, { ...DEFAULT_SERVER_DISCORD, ...on }))).searchParams.get("permissions"));
+  const [usual, ban, roles] = [2064, 4, 268435456];
+  expect([asks({}, {}), asks({}, { ban: true }), asks({}, { giveRole: true }), asks({}, { ban: true, giveRole: true })]).toEqual([usual, usual + ban, usual + roles, usual + ban + roles]);
+  expect([asks({ mayBan: true }, { giveRole: true }), asks({ mayGiveRoles: true }, { ban: true }), asks({ mayBan: true, mayGiveRoles: true }, {})]).toEqual(Array(3).fill(usual + ban + roles));
+});
+
+test("a link for a right opens only the Discord server it was made for, or another one gets or loses rights", async () => {
+  const [guild] = await setup().guilds();
+  const ask = (url: string) => Object.fromEntries(new URL(url).searchParams);
+  expect(ask(inviteUrl("42", extraRights(guild, DEFAULT_SERVER_DISCORD)))).toMatchObject({ guild_id: guild.id, disable_guild_select: "true" });
+  expect(Object.keys(ask(inviteUrl("42")))).toEqual(["client_id", "scope", "permissions"]);
+  // Both ids come from the bot, they add nothing to the link.
+  expect(ask(inviteUrl("42&permissions=8", extraRights({ ...guild, id: "1&permissions=8#" }, DEFAULT_SERVER_DISCORD)))).toMatchObject({ client_id: "42&permissions=8", guild_id: "1&permissions=8#", permissions: "268437524" });
 });
 
 test("a token never comes back, not from the bot, an event or the storage", async () => {
@@ -107,6 +124,53 @@ test("messages go only to a channel the bot named, one that is gone stays, and a
   expect(await save({ guild: second.id })).toMatchObject({ discord: { guild: second.id, channel: null } });
   expect(await save({ guild: first.id, channel: first.channels[2].id })).toMatchObject({ discord: { channel: first.channels[2].id } });
   expect(await save({ guild: null })).toMatchObject({ discord: { guild: null, channel: null } });
+});
+
+test("players get only a role without power that the bot named, and another Discord server ends it", async () => {
+  const { api, settle, guilds } = setup();
+  const [first, second] = await guilds();
+  const named = (name: string) => first.roles.find((role) => role.name === name)!.id;
+  const save = (discord: object) => settle(api.saveSettings("survival", { discord }));
+  const saved = async () => (await api.settings("survival")).discord;
+  expect(await saved()).toMatchObject({ giveRole: false, role: null });
+  for (const role of [named("Moderator"), named("Admin"), second.roles[0].id, "999", "Player", undefined, 7]) expect(await save({ giveRole: true, role }), String(role)).toBeInstanceOf(Error);
+  for (const giveRole of [undefined, "yes", null]) expect(await save({ giveRole })).toBeInstanceOf(Error);
+  as("mira");
+  expect(await save({ giveRole: true })).toMatchObject({ message: "Not allowed" });
+  as("admin");
+  expect(await saved()).toMatchObject({ giveRole: false, role: null });
+  expect(await save({ giveRole: true, role: named("Player") })).toMatchObject({ discord: { giveRole: true, role: named("Player") } });
+  // It can still be moved in Discord.
+  expect(await save({ role: named("Founder") })).toMatchObject({ discord: { role: named("Founder") } });
+  expect(await save({ guild: second.id })).toMatchObject({ discord: { giveRole: true, role: null } });
+  expect(await save({ guild: first.id, role: named("Player") })).toMatchObject({ discord: { role: named("Player") } });
+});
+
+test("a saved role that is too high, gets power or is gone stays, and says which of these it is", async () => {
+  const { api, hands, settle } = setup();
+  const state = async () => {
+    const { discord } = await api.settings("survival");
+    return [discord.role, roleProblem(await api.discord(), discord)];
+  };
+  const save = (discord: object) => settle(api.saveSettings("survival", { discord }));
+  const id = "000000000000000115";
+  await save({ giveRole: true, role: id });
+  expect(await state()).toEqual([id, null]);
+  for (const problem of ["tooHigh", "power", "gone"]) {
+    hands.stepRole("survival");
+    expect(await state()).toEqual([id, problem]);
+    expect(await save({ status: false })).toMatchObject({ discord: { role: id } });
+  }
+  await save({ role: null });
+  expect(await save({ role: id })).toBeInstanceOf(Error);
+  expect(await state()).toEqual([null, null]);
+});
+
+test("settings from before the role read as off", () => {
+  const { giveRole, role, ...old } = { ...DEFAULT_SERVER_DISCORD, guild: "9", ban: true };
+  expect([giveRole, role]).toEqual([false, null]);
+  expect(readServerDiscord(old)).toEqual({ ...old, giveRole: false, role: null });
+  expect(readServerDiscord()).toEqual(DEFAULT_SERVER_DISCORD);
 });
 
 test("the status page tells strangers about /whitelist only while the bot takes it", async () => {

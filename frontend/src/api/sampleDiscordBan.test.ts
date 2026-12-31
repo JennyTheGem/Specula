@@ -99,8 +99,8 @@ test("a helper does not hear where bans count", () => {
 test("off at first, and only the link for it asks Discord for the right to ban", () => {
   expect(DEFAULT_SERVER_DISCORD.ban).toBe(false);
   const asks = (url: string) => BigInt(new URL(url).searchParams.get("permissions")!) & 4n;
-  expect([asks(inviteUrl("42")), asks(inviteUrl("42", true))]).toEqual([0n, 4n]);
-  const bot: DiscordBot = { tokenSetAt: 1, state: "online", name: "S", applicationId: "1", guilds: [{ id: "9", name: "G", servers: [], mayBan: true, channels: [] }] };
+  expect([asks(inviteUrl("42")), asks(inviteUrl("42", { guild: "9", ban: true, roles: false }))]).toEqual([0n, 4n]);
+  const bot: DiscordBot = { tokenSetAt: 1, state: "online", name: "S", applicationId: "1", guilds: [{ id: "9", name: "G", servers: [], mayBan: true, mayGiveRoles: false, channels: [], roles: [] }] };
   const wanted = { ...DEFAULT_SERVER_DISCORD, guild: "9", ban: true };
   expect([bansIn(bot, wanted), bansIn({ ...bot, guilds: [] }, wanted), bansIn(null, wanted), bansIn(bot, { ...wanted, ban: false })]).toEqual(["G", null, null, null]);
 });

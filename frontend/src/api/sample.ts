@@ -1543,6 +1543,11 @@ export function createSample(changed = () => {}) {
     showBot: discord.show,
     allowReports: discord.allowReports,
     allowDiscordBans: discord.allowBans,
+    allowRoles: discord.allowRoles,
+    stepRole(id: string) {
+      discord.stepRole(id);
+      send({ type: "settings", serverId: id });
+    },
     hasChannel: discord.hasChannel,
     loseChannel: discord.loseChannel,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),

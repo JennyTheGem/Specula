@@ -698,7 +698,9 @@
       "reportsOff": "Meldungen an/aus",
       "discordBanFails": "Discord lehnt ab",
       "discordBansOff": "Bot darf bannen",
-      "channelGone": "Kanal ist weg"
+      "channelGone": "Kanal ist weg",
+      "roleStep": "Rolle: Problem",
+      "rolesOff": "Bot darf Rollen"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1297,7 +1299,22 @@
       "channelLeft": "Nicht mehr verfügbar",
       "channelGone": "Diesen Kanal gibt es nicht mehr, oder der Bot darf dort nicht mehr schreiben. Bis du einen anderen auswählst, kommt keine Nachricht.",
       "channelOpen": "Alle im Discord-Server können diesen Kanal lesen.",
-      "channelOpenCrash": "Alle im Discord-Server können diesen Kanal lesen und sehen damit auch, wenn der Server abstürzt."
+      "channelOpenCrash": "Alle im Discord-Server können diesen Kanal lesen und sehen damit auch, wenn der Server abstürzt.",
+      "giveRole": "Rolle für Spieler",
+      "giveRoleHint": "Wer auf der Whitelist steht, bekommt eine Rolle in Discord. Das geht nur bei Spielern, die über /whitelist kamen, weil der Bot ihren Discord-Namen kennen muss.",
+      "mayNotGiveRoles": "Der Bot darf dort noch keine Rollen vergeben.",
+      "allowRoles": "Rollen in Discord erlauben",
+      "role": "Rolle",
+      "roleHint": "Rollen, die zu anderen Bots gehören, stehen nicht in der Liste.",
+      "ownRole": "Neue Rolle vom Bot",
+      "ownRoleHint": "Die legt der Bot an, ganz ohne Rechte. In Discord kannst du Kanäle für sie öffnen.",
+      "roleHasPower": "Darf moderieren oder verwalten",
+      "roleIsHigh": "Über der Rolle des Bots",
+      "roleProblem": {
+        "gone": "Diese Rolle wurde in Discord gelöscht. Bis du eine andere auswählst, bekommt niemand eine.",
+        "power": "Mit dieser Rolle kann man im Discord-Server moderieren oder verwalten, zum Beispiel Leute kicken, und das könnte dann jeder Spieler. Nimm der Rolle diese Rechte in Discord weg oder wähl eine andere. Bis dahin bekommt sie niemand.",
+        "tooHigh": "Der Bot kann keine Rolle vergeben, die über seiner eigenen steht, deshalb bekommt sie noch niemand. Öffne in Discord die Servereinstellungen, dann Rollen, und zieh die Rolle des Bots darüber."
+      }
     }
   },
   "activity": {

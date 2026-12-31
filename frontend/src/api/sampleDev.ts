@@ -138,6 +138,8 @@ export function createSampleDev() {
     },
     discordBansOff: { when: () => true, run: () => sample.hands.allowDiscordBans() },
     channelGone: { when: ({ id }: Server) => sample.hands.hasChannel(id), run: ({ id }: Server) => sample.hands.loseChannel(id) },
+    roleStep: { when: () => true, run: ({ id }: Server) => sample.hands.stepRole(id) },
+    rolesOff: { when: () => true, run: () => sample.hands.allowRoles() },
     lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },

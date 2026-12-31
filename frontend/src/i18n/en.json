@@ -698,7 +698,9 @@
       "reportsOff": "Reports on or off",
       "discordBanFails": "Discord ban fails",
       "discordBansOff": "Bot may ban or not",
-      "channelGone": "Channel is gone"
+      "channelGone": "Channel is gone",
+      "roleStep": "Next role problem",
+      "rolesOff": "May give roles?"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1297,7 +1299,22 @@
       "channelLeft": "No longer available",
       "channelGone": "This channel is gone, or the bot may not write in it any more. Nothing is posted until you pick another one.",
       "channelOpen": "Everyone in the Discord server can read this channel.",
-      "channelOpenCrash": "Everyone in the Discord server can read this channel, so they also see when the server crashed."
+      "channelOpenCrash": "Everyone in the Discord server can read this channel, so they also see when the server crashed.",
+      "giveRole": "Role for players",
+      "giveRoleHint": "Players on the whitelist get a role in Discord. Only those who came through /whitelist, because the bot has to know their Discord name.",
+      "mayNotGiveRoles": "The bot may not give roles there yet.",
+      "allowRoles": "Allow roles in Discord",
+      "role": "Role",
+      "roleHint": "Roles that belong to other bots are not in the list.",
+      "ownRole": "A new role from the bot",
+      "ownRoleHint": "The bot makes it, without any rights. In Discord you can open channels for it.",
+      "roleHasPower": "Can moderate or manage",
+      "roleIsHigh": "Above the bot's own role",
+      "roleProblem": {
+        "gone": "This role was deleted in Discord. Nobody gets a role until you pick another one.",
+        "power": "This role has rights over the Discord server, such as kicking or managing, and every player would get them. Until you take them away in Discord or pick another role, nobody gets it.",
+        "tooHigh": "The bot cannot give a role that is above its own, so nobody gets this one yet. In Discord, open the server settings, then Roles, and drag the bot's role above it."
+      }
     }
   },
   "activity": {

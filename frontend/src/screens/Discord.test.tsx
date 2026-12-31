@@ -3,7 +3,9 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "../api";
+import { DEFAULT_SERVER_DISCORD } from "../api/discord";
 import App from "../App";
+import DiscordSection from "../components/settings/DiscordSection";
 import i18n from "../i18n";
 import { applyEvent, setSession, useStore } from "../store";
 
@@ -209,6 +211,152 @@ test("a channel picked but not saved is let go when another admin changes the Di
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), { timeout: 3000 });
   expect(picker().textContent).toContain("The bot's own channel");
   expect(screen.queryByText(/Nothing is posted until/)).toBeNull();
+});
+
+const roleBox = () => screen.getByRole("combobox", { name: "Role" });
+const pickIn = async (box: string, name: string | RegExp) => {
+  fireEvent.click(await screen.findByRole("combobox", { name: box }));
+  fireEvent.click(await screen.findByRole("option", { name }));
+};
+const saveGone = () => vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), { timeout: 3000 });
+
+test("a role for players is off at first, one with power cannot be picked, and what is saved comes back", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  const toggle = await screen.findByRole("switch", { name: "Role for players" });
+  expect([toggle.getAttribute("aria-checked"), screen.queryByRole("combobox", { name: "Role" })]).toEqual(["false", null]);
+  fireEvent.click(toggle);
+  expect(roleBox().textContent).toContain("A new role from the bot");
+  screen.getByText(/without any rights/);
+  fireEvent.click(roleBox());
+  const list = await screen.findByRole("listbox", { name: "Role" });
+  expect(within(list).getAllByRole("option").map((one) => [one.getAttribute("aria-label") ?? one.querySelector("[class*=label]")?.textContent, one.getAttribute("aria-disabled")])).toEqual([["A new role from the bot", null], ["@Admin", "true"], ["@Founder", null], ["@Moderator", "true"], ["@Builder", null], ["@Player", null]]);
+  fireEvent.click(within(list).getByRole("option", { name: "@Moderator" }));
+  expect(roleBox().textContent).toContain("A new role from the bot");
+  fireEvent.click(within(list).getByRole("option", { name: "@Player" }));
+  // Off takes the pick along, so nothing unseen is left to save.
+  fireEvent.click(toggle);
+  await saveGone();
+  fireEvent.click(toggle);
+  await pickIn("Role", "@Player");
+  press("Save");
+  await vi.waitFor(() => expect(sent.mock.calls).toEqual([["survival", { discord: { giveRole: true, role: "000000000000000115" } }]]));
+  await saveGone();
+  cleanup();
+  open();
+  await vi.waitFor(() => expect(roleBox().textContent).toContain("@Player"));
+});
+
+test("a role that is too high, got power or is gone says so, also while something else is changed", async () => {
+  await api.saveSettings("survival", { discord: { giveRole: true, role: "000000000000000115" } });
+  open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
+  const step = () => act(() => dev!.triggers.roleStep.run(dev!.servers()[0]));
+  step();
+  await screen.findByText(/drag the bot's role above it/);
+  await act(() => api.saveSettings("survival", { discord: { report: false } }));
+  await vi.waitFor(() => expect(screen.getByRole("switch", { name: "/report" }).getAttribute("aria-checked")).toBe("false"));
+  screen.getByText(/drag the bot's role above it/);
+  step();
+  await screen.findByText(/every player would get them/);
+  expect(roleBox().textContent).toContain("@Player");
+  // The saved one can be put back.
+  await pickIn("Role", "A new role from the bot");
+  await pickIn("Role", "@Player");
+  step();
+  await screen.findByText(/This role was deleted in Discord/);
+  expect(roleBox().textContent).toContain("No longer available");
+  expect(screen.getByRole("switch", { name: "Status channel" }).getAttribute("aria-checked")).toBe("false");
+  step();
+  await vi.waitFor(() => expect(screen.queryByText(/This role was deleted/)).toBeNull());
+  expect(roleBox().textContent).toContain("@Player");
+});
+
+test("another Discord server has its own roles, going back brings the saved one, and a missing right offers one link for all", async () => {
+  await api.saveSettings("survival", { discord: { giveRole: true, role: "000000000000000115" } });
+  open();
+  await pickIn("Discord server", "Creative Corner");
+  expect(roleBox().textContent).toContain("A new role from the bot");
+  const rights = (name: RegExp) => new URL(screen.getByRole("link", { name }).getAttribute("href")!).searchParams.get("permissions");
+  expect([rights(/^Allow roles in Discord/), rights(/^Give it the right in Discord/), rights(/^Add to Discord/)]).toEqual(["268437524", "268437524", "2064"]);
+  expect(new URL(screen.getByRole("link", { name: /^Allow roles in Discord/ }).getAttribute("href")!).searchParams.get("guild_id")).toBe("000000000000000002");
+  fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
+  expect(rights(/^Allow roles in Discord/)).toBe("268437520");
+  fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
+  await pickIn("Discord server", "Mossfox & Friends");
+  expect(roleBox().textContent).toContain("@Player");
+  expect(screen.queryByRole("link", { name: /^Allow roles in Discord/ })).toBeNull();
+  await saveGone();
+});
+
+test("a role picked but not saved is let go when another admin changes the Discord server", async () => {
+  open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Role for players" }));
+  await pickIn("Role", "@Builder");
+  await act(() => api.saveSettings("survival", { discord: { guild: "000000000000000002" } }));
+  await vi.waitFor(() => expect(screen.getByRole("combobox", { name: "Discord server" }).textContent).toContain("Creative Corner"));
+  expect(roleBox().textContent).toContain("A new role from the bot");
+  press("Save");
+  await saveGone();
+  expect((await api.settings("survival")).discord).toMatchObject({ giveRole: true, role: null });
+});
+
+test("a role picked but not saved is let go when another admin switches roles off", async () => {
+  await api.saveSettings("survival", { discord: { giveRole: true, role: "000000000000000115" } });
+  open();
+  await pickIn("Role", "@Builder");
+  screen.getByRole("button", { name: "Save" });
+  await act(() => api.saveSettings("survival", { discord: { giveRole: false } }));
+  await vi.waitFor(() => expect(screen.queryByRole("combobox", { name: "Role" })).toBeNull());
+  await saveGone();
+  fireEvent.click(screen.getByRole("switch", { name: "Role for players" }));
+  expect(roleBox().textContent).toContain("@Player");
+});
+
+test.each([false, true])("the role picker goes while it has the focus, list open %s: its switch takes it", async (listOpen) => {
+  await api.saveSettings("survival", { discord: { giveRole: true } });
+  open();
+  const toggle = await screen.findByRole("switch", { name: "Role for players" });
+  roleBox().focus();
+  if (listOpen) {
+    fireEvent.click(roleBox());
+    const list = await screen.findByRole("listbox", { name: "Role" });
+    await vi.waitFor(() => expect(list.contains(document.activeElement)).toBe(true));
+  }
+  await act(() => api.saveSettings("survival", { discord: { giveRole: false } }));
+  await vi.waitFor(() => expect(screen.queryByRole("combobox", { name: "Role" })).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
+});
+
+test.each([
+  ["Role for players", /^Allow roles in Discord/, "rolesOff"],
+  ["Ban in Discord too", /^Give it the right in Discord/, "discordBansOff"],
+] as const)("%s: once the bot has the right its link goes and the switch has the focus", async (name, link, trigger) => {
+  await api.saveSettings("survival", { discord: { giveRole: true } });
+  open();
+  const toggle = await screen.findByRole("switch", { name });
+  const flip = () => act(() => dev!.triggers[trigger].run());
+  flip();
+  (await screen.findByRole("link", { name: link })).focus();
+  flip();
+  await vi.waitFor(() => expect(screen.queryByRole("link", { name: link })).toBeNull());
+  expect(document.activeElement).toBe(toggle);
+});
+
+test("a role picked but not saved says so when it gets power, and is let go when it is deleted", async () => {
+  const bot = (await api.discord())!;
+  const saved = { ...DEFAULT_SERVER_DISCORD, guild: bot.guilds[0].id };
+  const values = { ...saved, giveRole: true, role: bot.guilds[0].roles.at(-1)!.id };
+  const onChange = vi.fn();
+  const section = (roles: (typeof bot.guilds)[0]["roles"]) => <DiscordSection saved={saved} values={values} onChange={onChange} bot={{ ...bot, guilds: [{ ...bot.guilds[0], roles }] }} onBot={() => {}} />;
+  const { rerender } = render(section(bot.guilds[0].roles));
+  expect(screen.queryByRole("alert")).toBeNull();
+  rerender(section(bot.guilds[0].roles.map((role) => ({ ...role, power: true }))));
+  await screen.findByText(/every player would get them/);
+  expect(onChange).not.toHaveBeenCalled();
+  rerender(section([]));
+  expect(onChange).toHaveBeenLastCalledWith({ role: null });
+  expect(roleBox().textContent).toContain("A new role from the bot");
 });
 
 test("each Discord server names its Minecraft servers, an empty one leads to their pages", async () => {
