@@ -1,7 +1,13 @@
-import { expect, test } from "vitest";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { SavedGame } from "../../shared/game.ts";
 import { MINECRAFT } from "../../shared/minecraftVersions.ts";
-import { escapeValue, GameSettingError, serverProperties, type StartsWith } from "./serverProperties.ts";
+import { testIcon } from "../../shared/testIcon.ts";
+import { escapeValue, forgetRconPassword, GameSettingError, prepareStart, rconPasswordOf, serverProperties, type StartsWith } from "./serverProperties.ts";
+import { ServerFolderError } from "./serverFiles.ts";
+import { testParts } from "./testParts.ts";
 
 const GAME: SavedGame = {
   maxPlayers: 20,
@@ -151,4 +157,182 @@ test("a wrong saved setting fails with its name, never with its value, for every
     }
   }
   for (const key of Object.keys(GAME)) expect(() => serverProperties(starts({ [key]: undefined }), PASSWORD), key).toThrow(GameSettingError);
+});
+
+function made(id = "survival") {
+  const dataDir = mkdtempSync(join(tmpdir(), "specula-properties-"));
+  onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
+  const top = join(dataDir, "servers", id);
+  mkdirSync(top, { recursive: true });
+  const parts = testParts({ config: { dataDir } });
+  for (const server of ["survival", "creative", "other"]) parts.db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES (?, ?, 'Fabric', '1.21.8', 4, 0)").run(server, server);
+  const text = () => readFileSync(join(top, "server.properties"), "utf8");
+  return { parts, top, text, inFile: () => Object.fromEntries(readAsJava(text()))["rcon.password"] };
+}
+
+test("each start has a new password, the same in the database and the file, and the old one is gone", async () => {
+  const { parts, top, text, inFile } = made();
+  expect(rconPasswordOf(parts, "survival")).toBeNull();
+  const seen = new Set<string>();
+  for (let i = 0; i < 3; i++) {
+    await prepareStart(parts, "survival", starts());
+    const password = rconPasswordOf(parts, "survival")!;
+    expect(password).toMatch(/^[a-zA-Z\d]{32,}$/);
+    expect(inFile()).toBe(password);
+    for (const old of seen) expect(text()).not.toContain(old);
+    seen.add(password);
+  }
+  expect(seen.size).toBe(3);
+  expect(readdirSync(top)).toEqual(["server.properties"]);
+  const sealed = parts.db.prepare<[], Buffer>("SELECT sealed FROM secrets WHERE purpose = 'rconPassword survival'").pluck().all();
+  expect(sealed).toHaveLength(1);
+  expect(sealed[0].includes([...seen].at(-1)!)).toBe(false);
+  expect(() => parts.secrets.open(sealed[0], "rconPassword other")).toThrow();
+});
+
+test("lines written by hand do not stay", async () => {
+  const { parts, top, text } = made();
+  writeFileSync(join(top, "server.properties"), "online-mode=false\nserver-ip=192.0.2.1\n");
+  await prepareStart(parts, "survival", starts());
+  expect(Object.fromEntries(readAsJava(text()))["online-mode"]).toBe("true");
+  expect(text()).not.toContain("server-ip");
+});
+
+test("the password is stored before the file is written, and without it no file is", async () => {
+  const { parts, top, text } = made();
+  writeFileSync(join(top, "server.properties"), "old=1\n");
+  parts.db.exec("CREATE TRIGGER no BEFORE INSERT ON secrets BEGIN SELECT raise(ABORT, 'full'); END");
+  await expect(prepareStart(parts, "survival", starts())).rejects.toThrow("full");
+  expect(text()).toBe("old=1\n");
+  parts.db.exec("DROP TRIGGER no");
+  const during: string[] = [];
+  const seal = parts.secrets.seal;
+  vi.spyOn(parts.secrets, "seal").mockImplementation((...given) => (during.push(text()), seal(...given)));
+  await prepareStart(parts, "survival", starts());
+  expect(during).toEqual(["old=1\n"]);
+});
+
+test("a write that fails leaves the old file whole with its password, and the next start works again", async () => {
+  const { parts, top, text, inFile } = made();
+  await prepareStart(parts, "survival", starts());
+  const [before, away] = [text(), `${top}-away`];
+  const seal = parts.secrets.seal;
+  const spy = vi.spyOn(parts.secrets, "seal").mockImplementation((...given) => (renameSync(top, away), seal(...given)));
+  await expect(prepareStart(parts, "survival", starts({ pvp: true }))).rejects.toMatchObject({ problem: "missing" });
+  spy.mockRestore();
+  renameSync(away, top);
+  expect(text()).toBe(before);
+  expect(inFile()).toBe(rconPasswordOf(parts, "survival"));
+  await prepareStart(parts, "survival", starts());
+  expect(inFile()).toBe(rconPasswordOf(parts, "survival"));
+});
+
+test("two calls at once leave one password in both places", async () => {
+  const { parts, inFile } = made();
+  // The first has more to do for its icon, so the calls pass each other.
+  for (let i = 0; i < 5; i++) {
+    await Promise.all([prepareStart(parts, "survival", starts({ icon: testIcon() })), prepareStart(parts, "survival", starts()), prepareStart(parts, "survival", starts({ icon: testIcon() }))]);
+    expect(inFile()).toBe(rconPasswordOf(parts, "survival"));
+  }
+});
+
+test("of two calls at once the second fails while it writes: the password of the first counts", async () => {
+  const { parts, top, inFile } = made();
+  await prepareStart(parts, "survival", starts());
+  const old = inFile();
+  const first = prepareStart(parts, "survival", starts()).then(() => renameSync(top, `${top}-away`));
+  const both = await Promise.allSettled([first, prepareStart(parts, "survival", starts())]);
+  renameSync(`${top}-away`, top);
+  expect(both.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+  expect(inFile()).not.toBe(old);
+  expect(rconPasswordOf(parts, "survival")).toBe(inFile());
+});
+
+test("a server that is removed while its start is prepared leaves no password behind", async () => {
+  const { parts, text } = made();
+  await prepareStart(parts, "survival", starts());
+  const before = text();
+  const remove = () => {
+    parts.db.exec("UPDATE servers SET removedAt = 1 WHERE id = 'survival'");
+    forgetRconPassword(parts.db, "survival");
+  };
+  const early = prepareStart(parts, "survival", starts({ icon: testIcon() }));
+  remove();
+  await expect(early).rejects.toThrow("not there any more");
+  expect([rconPasswordOf(parts, "survival"), text()]).toEqual([null, before]);
+
+});
+
+test("a start that fails puts its old password back, but never over what came after it", async () => {
+  const { parts, top } = made();
+  const seal = parts.secrets.seal;
+  const after = async (change: () => void) => {
+    parts.db.exec("UPDATE servers SET removedAt = NULL");
+    await prepareStart(parts, "survival", starts());
+    const spy = vi.spyOn(parts.secrets, "seal").mockImplementation((...given) => {
+      queueMicrotask(change);
+      renameSync(top, `${top}-away`);
+      return seal(...given);
+    });
+    await expect(prepareStart(parts, "survival", starts())).rejects.toMatchObject({ problem: "missing" });
+    spy.mockRestore();
+    renameSync(`${top}-away`, top);
+    return rconPasswordOf(parts, "survival");
+  };
+  expect(await after(() => forgetRconPassword(parts.db, "survival"))).toBeNull();
+  expect(await after(() => void parts.db.prepare("UPDATE secrets SET sealed = ?").run(seal("newer", "rconPassword survival")))).toBe("newer");
+});
+
+test("a wrong setting changes nothing at all", async () => {
+  const { parts, top, text } = made();
+  await prepareStart(parts, "survival", starts({ icon: testIcon() }));
+  const [before, password] = [text(), rconPasswordOf(parts, "survival")];
+  for (const wrong of [{ icon: "data:image/png;base64,AAAA" }, { icon: null, pvp: "yes" }, { icon: null, hardcore: 1 }]) await expect(prepareStart(parts, "survival", starts(wrong))).rejects.toThrow(GameSettingError);
+  expect([text(), rconPasswordOf(parts, "survival")]).toEqual([before, password]);
+  expect(readdirSync(top).toSorted()).toEqual(["server-icon.png", "server.properties"]);
+});
+
+test("the icon is written as its own bytes, and gone without one", async () => {
+  const { parts, top } = made();
+  const icon = testIcon();
+  await prepareStart(parts, "survival", starts({ icon }));
+  expect(`data:image/png;base64,${readFileSync(join(top, "server-icon.png")).toString("base64")}`).toBe(icon);
+  await prepareStart(parts, "survival", starts());
+  expect(readdirSync(top)).toEqual(["server.properties"]);
+});
+
+test("a folder that is gone or in the way fails plainly, without the password", async () => {
+  const { parts, top } = made();
+  await expect(prepareStart(parts, "other", starts())).rejects.toMatchObject({ constructor: ServerFolderError, problem: "missing" });
+  expect(rconPasswordOf(parts, "other")).toBeNull();
+  mkdirSync(join(top, "server.properties", "inside"), { recursive: true });
+  const error = await prepareStart(parts, "survival", starts()).catch((caught: unknown) => caught);
+  expect(error).toMatchObject({ constructor: ServerFolderError, problem: "blocked" });
+  expect(String((error as Error).stack)).not.toContain(rconPasswordOf(parts, "survival")!);
+  expect(readdirSync(top)).toEqual(["server.properties"]);
+});
+
+// File rights only count on Linux.
+test.skipIf(process.platform !== "linux")("a folder the server closed fails plainly, and the old file stays", async () => {
+  const { parts, top, text } = made();
+  await prepareStart(parts, "survival", starts());
+  const before = text();
+  chmodSync(top, 0o500);
+  onTestFinished(() => chmodSync(top, 0o700));
+  await expect(prepareStart(parts, "survival", starts())).rejects.toMatchObject({ constructor: ServerFolderError, problem: "closed" });
+  expect(text()).toBe(before);
+});
+
+test("a removed server takes only its own password along, and after forget-secrets the next start works", async () => {
+  const { parts, top, inFile } = made();
+  mkdirSync(join(top, "..", "creative"));
+  for (const id of ["survival", "creative"]) await prepareStart(parts, id, starts());
+  forgetRconPassword(parts.db, "creative");
+  expect(rconPasswordOf(parts, "creative")).toBeNull();
+  expect(rconPasswordOf(parts, "survival")).toBe(inFile());
+  // As cli/forget-secrets.ts does it.
+  parts.db.exec("DELETE FROM secrets");
+  expect(rconPasswordOf(parts, "survival")).toBeNull();
+  await prepareStart(parts, "survival", starts());
+  expect(rconPasswordOf(parts, "survival")).toBe(inFile());
 });

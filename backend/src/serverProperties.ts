@@ -1,5 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { DIFFICULTIES, GAME_MODES, isGameValue, readGame, type GameSettings, type SavedGame } from "../../shared/game.ts";
 import { compareVersions, PLAIN } from "../../shared/minecraftVersions.ts";
+import type { Db } from "./db.ts";
+import type { SecretBox } from "./secretBox.ts";
+import { serverFiles } from "./serverFiles.ts";
 
 /** What one start runs with. ownJar: it can be another version than the typed one, so it gets the lines of every range. maintenance: it is on, so the whitelist is too, whatever the settings say. */
 export type StartsWith = { game: SavedGame; version: string; ownJar: boolean; maintenance: boolean };
@@ -85,3 +89,36 @@ export function serverProperties({ game, version, ownJar, maintenance }: StartsW
     .map(([key, value]) => `${key}=${escapeValue(String(value))}\n`)
     .join("");
 }
+
+type Stores = { config: { dataDir: string }; db: Db; secrets: SecretBox };
+const purposeOf = (id: string) => `rconPassword ${id}`;
+
+/** ONLY while Docker says that this server does not run, and one start at a time for each server, until its container has read the file. A new RCON password, stored first, then server.properties. The icon comes before both. Throws a GameSettingError or a ServerFolderError, or what the disk says: then the old file and its password stay, and nothing may start. */
+export async function prepareStart({ config, db, secrets }: Stores, id: string, start: StartsWith): Promise<void> {
+  const password = randomBytes(32).toString("hex");
+  const text = serverProperties(start, password);
+  const icon = checked(start.game)("icon");
+  const files = serverFiles(config.dataDir, id);
+  if (icon) await files.write("server-icon.png", Buffer.from(icon.slice(icon.indexOf(",") + 1), "base64"));
+  else await files.remove("server-icon.png");
+  // No await from here to the write. A server removed meanwhile would get a secret that nobody deletes any more.
+  if (!db.prepare("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL").get(id)) throw new Error("This server is not there any more.");
+  const purpose = purposeOf(id);
+  const before = db.prepare<[string], Buffer>("SELECT sealed FROM secrets WHERE purpose = ?").pluck().get(purpose);
+  const mine = secrets.seal(password, purpose);
+  db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(purpose, mine);
+  await files.write("server.properties", text).catch((error: unknown) => {
+    // Only its own: another start or the removal can have come in between.
+    if (before) db.prepare("UPDATE secrets SET sealed = ? WHERE purpose = ? AND sealed = ?").run(before, purpose, mine);
+    throw error;
+  });
+}
+
+/** The one of the last start, or null: never started, or forget-secrets deleted it. The next start makes a new one. */
+export function rconPasswordOf({ db, secrets }: Pick<Stores, "db" | "secrets">, id: string): string | null {
+  const sealed = db.prepare<[string], Buffer>("SELECT sealed FROM secrets WHERE purpose = ?").pluck().get(purposeOf(id));
+  return sealed ? secrets.open(sealed, purposeOf(id)) : null;
+}
+
+/** Goes along with a removed server, in the same transaction. */
+export const forgetRconPassword = (db: Db, id: string) => void db.prepare("DELETE FROM secrets WHERE purpose = ?").run(purposeOf(id));

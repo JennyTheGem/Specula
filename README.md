@@ -121,6 +121,8 @@ flowchart LR
 
 Each Minecraft server gets its own Docker container. The backend never touches Docker directly: a proxy in between only lets through the few calls it needs. The bot runs on its own, so a Discord outage does not take the dashboard down.
 
+Before every start, Specula writes a server's `server.properties` anew from its settings. Lines you add to that file by hand do not stay.
+
 Your worlds, backups and accounts stay on your VPS. The web app loads its fonts and icons from your own server and nothing from anyone else's.
 
 ## Working on it
