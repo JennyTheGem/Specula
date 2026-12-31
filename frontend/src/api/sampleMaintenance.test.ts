@@ -186,7 +186,7 @@ test("an admin sets, changes and removes only the own Minecraft name, and who ca
   const names = async () => (await api.accounts()).map(({ name, minecraftName }) => [name, minecraftName]);
   // A second argument is somebody else's id, it does not count.
   expect(await settle((api.setMinecraftName as (...args: string[]) => Promise<boolean>)("PixelPaula", "a1"))).toBe(true);
-  expect(await names()).toEqual([["owner", "Kupferkessel"], ["mira", undefined], ["jonas", undefined], ["admin", "PixelPaula"], ["lotte", undefined]]);
+  expect(await names()).toEqual([["owner", "Kupferkessel"], ["mira", undefined], ["jonas", undefined], ["admin", "PixelPaula"], ["lotte", undefined], ["nora", undefined]]);
   expect(guests()).toEqual(["Mossfox", "Kupferkessel", "PixelPaula"]);
   expect(await newest()).toMatchObject({ kind: "minecraftNameSet", player: "PixelPaula", by: { name: "admin" }, server: null });
   await api.ban("survival", "pixelpaula", "");

@@ -1,8 +1,8 @@
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
 import { newServerId } from "../../../shared/newServer.ts";
-import { eventFor } from "../../../shared/visible.ts";
+import { botFor, eventFor, mayTie } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
-import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../access";
+import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
@@ -231,6 +231,7 @@ const people = (): Kept[] => [
   { id: "a3", name: "jonas", admin: false, servers: { survival: "helper" }, ownPassword: true },
   { id: "a4", name: "admin", admin: true, servers: {}, ownPassword: true, minecraftName: "Nachtfalter" },
   { id: "a5", name: "lotte", admin: true, servers: {}, ownPassword: false },
+  { id: "a6", name: "nora", admin: false, servers: { survival: "admin", creative: "helper" }, ownPassword: true },
 ];
 
 const isWhole = (value: unknown, max: number) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= max;
@@ -486,6 +487,13 @@ export function createSample(changed = () => {}) {
     throw new Error(id !== undefined && !can(account, id, "answer") ? `No server called ${id}` : "Not allowed");
   };
 
+  /** Throws unless they manage the install or at least one server. */
+  const needAny = () => {
+    const account = withOwnPassword();
+    if (account && managesAny(account)) return account;
+    throw new Error("Not allowed");
+  };
+
   const confirmedFor = () => {
     const left = saved().typedAt + CONFIRMED - Date.now();
     // More than that: the clock was set back.
@@ -610,7 +618,8 @@ export function createSample(changed = () => {}) {
     if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
     return { by, other: someoneElse(id).other };
   };
-  const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
+  const isRole = (role: string) => ["admin", "moderator", "helper"].includes(role);
+  const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && isRole(role)));
 
   const get = (id: string) => {
     const server = servers.find((s) => s.id === id);
@@ -848,7 +857,8 @@ export function createSample(changed = () => {}) {
   /** The name where only an admin finds it: on an answer page, picked for maintenance, typed on the report page. */
   const keptOf = (id: string, name: string) => links.asked(id, name) ?? maintenances.of(id).players.find(same(name)) ?? get(id).reports?.find((report) => typedBy(report, name))?.by;
   /** The same for a page. An operator has one too, but forgetPlayer has nothing to do with them. */
-  const shownOf = (id: string, name: string) => keptOf(id, name) ?? get(id).operators.find(same(name));
+  const shownOf = (id: string, name: string) => keptOf(id, name) ?? operatorOf(id, name);
+  const operatorOf = (id: string, name: string) => get(id).operators.find(same(name));
   /** Whether forgetPlayer finds more than a running ban. */
   const isKept = (name: string) => players.has(name) || servers.some((server) => server.online.some((p) => same(name)(p.name)) || keptOf(server.id, name) !== undefined || Object.keys(withoutPlayer(server, { name, persons: [] })).length > 0);
   /** All that is kept about a player, on every server: something new with a name in it goes in here and into isKept, or for a field of Server into sampleForget.ts. A running ban, the activity log and an admin's own Minecraft name stay. False when there was nothing else. */
@@ -1105,7 +1115,7 @@ export function createSample(changed = () => {}) {
     },
     async setupInfo(): Promise<SetupInfo> {
       if (savedName() === null) setup.need();
-      else need("manage");
+      else needAny();
       return {
         hostMemory: HOST_MEMORY,
         hostCores: HOST_CORES,
@@ -1172,6 +1182,7 @@ export function createSample(changed = () => {}) {
     async changeAccount(id, { password, admin, servers: roles = {} }) {
       await wait(400);
       const { own, other } = someoneElse(id);
+      if (Object.values(roles).some((role) => role !== null && !isRole(role))) throw new ApiError("invalid");
       if (coOwners.has(id) && admin === false) throw new Error("The owner role goes first");
       if (password !== undefined) realPassword(password, other.name);
       // Roles on servers that are gone do not count.
@@ -1249,8 +1260,7 @@ export function createSample(changed = () => {}) {
       return confirmedFor();
     },
     async discord() {
-      need("manage");
-      return discord.read();
+      return botFor(needAny(), discord.read());
     },
     async setDiscordToken(token) {
       await wait(400);
@@ -1301,7 +1311,7 @@ export function createSample(changed = () => {}) {
       activity.add(by, { kind: "serverAdded" }, get(addServer(values)));
     },
     async removeServer(id) {
-      const by = need("manage", id);
+      const by = need("manage");
       const server = get(id);
       const { name, state, restoring } = server;
       if ((state !== "offline" && state !== "crashed") || writing.has(id) || restoring) throw new Error(`${name} is not stopped`);
@@ -1381,6 +1391,7 @@ export function createSample(changed = () => {}) {
       const before = pages.files(id);
       await wait(400);
       const by = need("manage", id);
+      if (!maySave(by, id, changes) || (wanted?.guild !== undefined && !mayTie(by, id, wanted.guild, discord.of(id).guild))) throw new Error("Not allowed");
       const { state, restartAfterCrash: was } = get(id);
       const stopped = ["offline", "crashed"].includes(state);
       const wrong = Object.entries({ general, game, rules, maintenance, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
@@ -1390,7 +1401,8 @@ export function createSample(changed = () => {}) {
       const tied = wanted && discord.check(id, wanted);
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
-      if (name !== undefined && nameProblem(name, servers.filter((s) => s.id !== id))) throw new Error("The name is empty, too long or taken");
+      const problem = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
+      if (problem) throw problem === "servers.nameTaken" ? new ApiError("taken") : new Error("The name is empty or too long");
       const { keep } = settingsOf(id).backups;
       if ((backups.keep !== undefined && backups.keep < keep) || (schedule.jobs && plansBackups(schedule.jobs, schedules.of(id).jobs))) needPassword();
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
@@ -1449,9 +1461,10 @@ export function createSample(changed = () => {}) {
     },
     async player(id, name) {
       const account = need("answer", id);
-      const admin = can(account, id, "manage");
-      const info = players.info(get(id), name, can(account, id, "players"), admin ? shownOf(id, name) : undefined);
-      return info && { ...info, ...(admin && !isKept(name) && { onlyBan: true }) };
+      const overall = can(account, undefined, "manage");
+      const kept = overall ? shownOf(id, name) : can(account, id, "manage") ? operatorOf(id, name) : undefined;
+      const info = players.info(get(id), name, can(account, id, "players"), kept);
+      return info && { ...info, ...(overall && !isKept(name) && { onlyBan: true }) };
     },
     async forgetPlayer(name) {
       const by = need("manage");

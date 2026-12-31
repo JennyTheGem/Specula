@@ -9,7 +9,7 @@ import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
 import type { Api, JoinNote, Report, Server, Session } from "./types";
 
-export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
+export type Look = "owner" | "admin" | "serverAdmin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "note" | "soon" | "expired" | "used";
 /** Some without one, one as long as it can be. */
@@ -19,14 +19,16 @@ export type AnswerKind = "waiting" | "accepted" | "declined" | "over";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember", "reportPage", "reportPageFull", "reportPageOff"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
-const NAMES: Record<Look, string | null> = { owner: "owner", admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
+const NAMES: Record<Look, string | null> = { owner: "owner", admin: "admin", serverAdmin: "nora", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
 
 export function lookOf(session: Session): Look {
   if (session.status !== "signedIn") return session.status;
   const { admin, owner, servers } = session.account;
   if (owner) return "owner";
   if (admin) return "admin";
-  return Object.values(servers).includes("moderator") ? "moderator" : "helper";
+  const roles = Object.values(servers);
+  if (roles.includes("admin")) return "serverAdmin";
+  return roles.includes("moderator") ? "moderator" : "helper";
 }
 
 export const hasOwnPassword = (session: Session) => session.status === "signedIn" && session.account.ownPassword;

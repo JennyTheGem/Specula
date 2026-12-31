@@ -76,7 +76,7 @@ test("admins still manage each other, and the owner them", async () => {
   const { api, settle } = setup();
   await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
   as("admin");
-  expect(await settle(api.changeAccount("a6", access))).toBeUndefined();
+  expect(await settle(api.changeAccount("a7", access))).toBeUndefined();
   as("owner");
   expect(await settle(api.changeAccount("a4", { ...access, password: "long enough" }))).toBeUndefined();
   expect(await settle(api.removeAccount("a4"))).toBeUndefined();

@@ -28,7 +28,7 @@ function setup() {
 test("every dangerous action fails without the password, changes nothing, and works right after it", async () => {
   const { api, hands, settle, confirm, backup } = setup();
   const dangerous: [string, () => Promise<unknown>][] = [
-    ["a new account", () => api.addAccount({ ...access, name: "nora", password: "long enough" })],
+    ["a new account", () => api.addAccount({ ...access, name: "nele", password: "long enough" })],
     ["a new admin", () => api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" })],
     ["a role on another server", () => api.changeAccount("a3", { servers: { creative: "helper" } })],
     ["a helper becomes a moderator", () => api.changeAccount("a3", { servers: { survival: "moderator" } })],

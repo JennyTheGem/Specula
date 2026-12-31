@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import i18n from "../i18n";
+import { useStore } from "../store";
 import { showDev } from "./open";
 
 beforeEach(async () => {
@@ -33,6 +34,16 @@ test("the dev tools open a public page as a stranger sees it, and the dev button
   await screen.findByRole("link", { name: "Open the full map" }, { timeout: 5000 });
   screen.getByText("Mossfox");
 }, 40_000);
+
+test("the server admin of the role switch is nora, who runs Survival and helps on Creative", async () => {
+  showDev(true);
+  render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
+  const button = await screen.findByRole("button", { name: "Server admin" });
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(button);
+  await vi.waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+  expect(useStore.getState().session).toMatchObject({ status: "signedIn", account: { name: "nora", admin: false, servers: { survival: "admin", creative: "helper" } } });
+});
 
 test("the panel opens again on the tab it was closed on", async () => {
   showDev(true);

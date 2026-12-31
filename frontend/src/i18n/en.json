@@ -798,6 +798,7 @@
     "look": {
       "owner": "Owner",
       "admin": "Admin",
+      "serverAdmin": "Server admin",
       "moderator": "Moderator",
       "helper": "Helper",
       "signedOut": "Signed out",

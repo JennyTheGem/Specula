@@ -4,7 +4,7 @@
 
 ## Status
 
-Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, mods, a page for each player, accounts with roles, server settings, activity log, own account, settings, the Discord bot, whitelist sign-up, public status, map and report pages). Sign in as `mira` (moderator) or `jonas` (helper) to see it as they do. `owner` is the owner, `admin` and any other name an admin. `lotte` still has the password an admin gave her. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background and texts, the sign-up page also a form position. Backend and bot are only scaffolded.
+Architecture decided. The frontend runs on sample data (sign in, setup, servers, dashboard, console, players, mods, a page for each player, accounts with roles, server settings, activity log, own account, settings, the Discord bot, whitelist sign-up, public status, map and report pages). Sign in as `nora` (admin on Survival, helper on Creative), `mira` (moderator) or `jonas` (helper) to see it as they do. `owner` is the owner, `admin` and any other name an admin for all servers. `lotte` still has the password an admin gave her. `/join/demo` opens a sample sign-up link, `/status/survival` a public status page. Each server can give these two their own background and texts, the sign-up page also a form position. Backend and bot are only scaffolded.
 
 Goals live in goals.json, managed by upgo; goals.md is generated and auto-loaded. Use the upgo CLI (see the upgo skill), never edit either file.
 

@@ -164,7 +164,7 @@ export type Api = {
   endMaintenance(id: string): Promise<void>;
   /** A section the backend does not have yet is missing. ServerSettings.tsx says so in its place. */
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So are another Discord server and switching on bans in it (discord.ban), see mayTie and mayBanThere in shared/visible.ts. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Fails with `taken` when another server has the name, also one this account does not see. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So are another Discord server and switching on bans in it (discord.ban), see mayTie and mayBanThere in shared/visible.ts. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   /** Tidied by tidyCommand. lineProblem has the limits. */
   command(id: string, text: string): Promise<void>;
