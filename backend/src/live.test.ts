@@ -66,6 +66,7 @@ const SURVIVAL: Server = {
   banned: [],
   requests: [],
   links: null,
+  joinNote: "optional",
   reports: null,
   discordBans: null,
   discordNames: [],
@@ -88,7 +89,7 @@ test("at the start everyone gets what they may see, then ready", async () => {
   const server = (what: Partial<Server> = {}) => ({ type: "server", server: { ...SURVIVAL, ...what } });
   const owner = { type: "owner", id: ids.olivia };
   const [password, ready] = [{ type: "password", own: true }, { type: "ready" }];
-  expect((await hear("jonas")).heard()).toEqual([server({ links: [] }), password, ready]);
+  expect((await hear("jonas")).heard()).toEqual([server({ links: [], joinNote: null }), password, ready]);
   expect((await hear("mira")).heard()).toEqual([server(), password, ready]);
   const creative = server({ id: "creative", name: "creative" });
   expect((await hear("adam")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: "Mossfox" }, ready]);

@@ -23,8 +23,10 @@ export type DiscordBan = "waiting" | "done" | "failed";
 export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
 /** Someone wrote it with /report in Discord. player is who it is about, always the Minecraft name. discord: they picked this Discord person, whom discordNames ties to the player, null when they typed the name. by is the Discord name of who wrote it. from page: written on the report page, then by is only a Minecraft name someone typed, never to be shown as proven, and discord is null. Names and text come from strangers. */
 export type Report = { id: string; from: "discord" | "page"; player: string; discord: string | null; by: string; at: number; text: string };
-/** An invite link the team made, without its address: that was there once. name is what the team calls it, empty without one, and never goes to a player or into the log. It leaves the list when it is ended, used up or over. until and uses are both null for one that works until someone ends it, never only one of them. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
-export type JoinLink = { id: string; name: string; by: string; at: number; until: number | null; uses: number | null; used: number; direct: boolean };
+/** Whether someone who asks to join is asked for a note, and whether they have to write one. */
+export type JoinNote = "off" | "optional" | "required";
+/** An invite link the team made, without its address: that was there once. name is what the team calls it, empty without one, and never goes to a player or into the log. It leaves the list when it is ended, used up or over. until and uses are both null for one that works until someone ends it, never only one of them. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. note is the link's own and stays when the server's changes, always off for a direct one. */
+export type JoinLink = { id: string; name: string; by: string; at: number; until: number | null; uses: number | null; used: number; direct: boolean; note: JoinNote };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };
 
@@ -53,6 +55,8 @@ export type Server = {
   requests: JoinRequest[];
   /** The open invite links, newest first. Null while ServerSettings.join.links is off. Always empty without the right for players. */
   links: JoinLink[] | null;
+  /** ServerSettings.join.note, what the form for a new link starts with. Always null without the right for players. */
+  joinNote: JoinNote | null;
   /** Open ones, newest first. Null while neither /report nor the report page works for the server and none is open, and always without the right for players. */
   reports: Report[] | null;
   /** The name of the Discord server where a ban can count too. Null while that is off or the bot cannot do it, and always without the right for players. */

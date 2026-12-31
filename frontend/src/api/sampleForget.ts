@@ -31,6 +31,7 @@ const FIELDS: { [Field in keyof Server]: "stays" | ((value: Server[Field], is: (
   memory: "stays",
   cpu: "stays",
   links: "stays",
+  joinNote: "stays",
   discordBans: "stays",
   backups: "stays",
   backingUp: "stays",

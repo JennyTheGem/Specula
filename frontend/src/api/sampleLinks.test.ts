@@ -28,7 +28,7 @@ function setup() {
   const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((error: Error) => error), vi.advanceTimersByTimeAsync(1000)]))[0];
   const survival = () => hands.servers().find((s) => s.id === "survival")!;
   const make = async (plan: Partial<LinkPlan> = {}, id = "survival") => {
-    const made = await settle(api.makeLink(id, { ...USUAL_LINK, ...plan }));
+    const made = await settle(api.makeLink(id, { ...USUAL_LINK, ...plan, note: plan.note ?? (plan.direct ? "off" : "optional") }));
     if (made instanceof Error) throw made;
     return { ...made, token: made.address.split("/join/")[1] };
   };
@@ -75,7 +75,7 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
 
 test("every value of a link is checked, and 20 can be open", async () => {
   const { api, hands, survival, make, settle } = setup();
-  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { lasts: null }, { lasts: null, uses: undefined }, { lasts: undefined, uses: null }, { lasts: undefined }, { lasts: undefined, uses: undefined }, { lasts: null, uses: 0 }, { lasts: null, uses: NaN }, { lasts: null, uses: Infinity }, { lasts: Infinity, uses: null }, { lasts: 0, uses: null }, { lasts: "null", uses: null }, { lasts: null, uses: null, direct: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }, { name: "n".repeat(41) }, { name: "two\nlines" }, { name: "a\u0007b" }, { name: "\u2028" }, { name: "\u200b\u2060" }, ...["\u3164", "\u2800", "\ufe0f", "\u034f", "\ud800", "\u202eForum", "Forum \u2067x", "\u2069\u202eForum"].map((name) => ({ name })), { name: " " }, { name: "Forum " }, { name: 5 }, { name: null }, { name: undefined }, { name: ["Forum"] }]) {
+  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { lasts: null }, { lasts: null, uses: undefined }, { lasts: undefined, uses: null }, { lasts: undefined }, { lasts: undefined, uses: undefined }, { lasts: null, uses: 0 }, { lasts: null, uses: NaN }, { lasts: null, uses: Infinity }, { lasts: Infinity, uses: null }, { lasts: 0, uses: null }, { lasts: "null", uses: null }, { lasts: null, uses: null, direct: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }, { direct: true }, { direct: true, note: "required" }, { note: "" }, { note: true }, { note: null }, { note: undefined }, { note: ["off"] }, { note: "Required" }, { name: "n".repeat(41) }, { name: "two\nlines" }, { name: "a\u0007b" }, { name: "\u2028" }, { name: "\u200b\u2060" }, ...["\u3164", "\u2800", "\ufe0f", "\u034f", "\ud800", "\u202eForum", "Forum \u2067x", "\u2069\u202eForum"].map((name) => ({ name })), { name: " " }, { name: "Forum " }, { name: 5 }, { name: null }, { name: undefined }, { name: ["Forum"] }]) {
     expect([wrong, await settle(api.makeLink("survival", { ...USUAL_LINK, ...wrong } as LinkPlan))]).toEqual([wrong, new Error("Not a link that can be made")]);
   }
   const forever = { ...USUAL_LINK, lasts: null, uses: null };
@@ -482,7 +482,7 @@ test("whoever loses the right while links are off has none when they are on agai
   await make();
   admin();
   const mine = await make();
-  expect(Object.keys((await settle(api.invite(mine.token)) as { page: object }).page).toSorted()).toEqual(["askNote", "look", "texts"]);
+  expect(Object.keys((await settle(api.invite(mine.token)) as { page: object }).page).toSorted()).toEqual(["look", "note", "texts"]);
   await settle(api.saveSettings("survival", { join: { links: false } }));
   await settle(api.changeAccount("a2", { admin: false, servers: { survival: "helper" } }));
   expect(survival().links).toBeNull();
@@ -497,4 +497,44 @@ test("the status page never tells about links, only about /whitelist while that 
   expect((await settle(api.status("survival")) as PublicStatus).join).toEqual({ discord: null, whitelist: true });
   hands.showBot("none");
   expect(await settle(api.status("survival"))).not.toHaveProperty("join");
+});
+
+test("a link that needs a note refuses one without, and works after it", async () => {
+  const { survival, make, ask } = setup();
+  const { id, token } = await make({ note: "required" });
+  const before = survival().requests.length;
+  for (const nothing of ["", "   ", "\n\r\n", "\u0007\t", "\u200b\u3164"]) expect(await ask(token, "Wandervogel", nothing)).toBe("note");
+  for (const name of ["mossfox", "XX_Griefer_xx"]) expect(await ask(token, name)).toBe("note");
+  expect([survival().links![0], survival().requests.length]).toMatchObject([{ id, used: 0, note: "required" }, before]);
+  expect(await ask(token, "Wandervogel", " Hi\n")).toEqual({ answer: expect.any(String) });
+  expect(survival().requests[0]).toMatchObject({ name: "Wandervogel", note: "Hi" });
+});
+
+test("a link keeps its own value when the server's changes, a direct one never has a note", async () => {
+  const { api, survival, make, ask, settle } = setup();
+  const links = [await make({ note: "off" }), await make({ note: "optional" }), await make({ note: "required" }), await make({ direct: true })];
+  for (const note of ["required", "off"] as const) {
+    await settle(api.saveSettings("survival", { join: { note } }));
+    expect(survival().joinNote).toBe(note);
+    expect(await Promise.all(links.map(async ({ token }) => (await settle(api.invite(token)) as { page: { note: string } }).page.note))).toEqual(["off", "optional", "required", "off"]);
+  }
+  await settle(api.saveSettings("survival", { join: { note: "required" } }));
+  expect([await ask(links[0].token, "Wandervogel", "Hi"), await ask(links[1].token, "Zugvogel"), await ask(links[3].token, "Nachtvogel", "Hi")]).toEqual(Array(3).fill({ answer: expect.any(String) }));
+  expect(survival().requests.slice(0, 2).map(({ name, note }) => [name, note])).toEqual([["Zugvogel", undefined], ["Wandervogel", undefined]]);
+  // One that is over, used up or unknown tells nothing of it.
+  await api.endLink("survival", links[2].id);
+  for (const token of [links[0].token, links[2].token, "nope"]) expect([Object.keys(await settle(api.invite(token))), await ask(token, "Singvogel")]).toEqual([["status"], token === links[0].token ? "used" : "expired"]);
+});
+
+test("whoever makes links hears the server's value at once, a helper never", async () => {
+  const { api, admin, settle } = setup();
+  const heard: Record<string, unknown> = {};
+  for (const name of ["mira", "jonas"]) {
+    as(name);
+    api.connect((event) => event.type === "server" && event.server.id === "survival" && (heard[name] = event.server.joinNote));
+  }
+  expect(heard).toEqual({ mira: "optional", jonas: null });
+  admin();
+  await settle(api.saveSettings("survival", { join: { note: "required" } }));
+  expect(heard).toEqual({ mira: "required", jonas: null });
 });

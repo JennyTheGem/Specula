@@ -75,11 +75,11 @@ test("the usual link needs no change: open, make, copy, and only Done leads on, 
   Object.defineProperty(navigator, "clipboard", { value: { writeText: written }, configurable: true });
   await open();
   expect(opener()!.getAttribute("aria-label")).toBe("Invite links, 2 open");
-  expect(rows()).toEqual(["Players ask first5 days left, 4 of 5 places free, by mira", "Pinned in the forumPlayers ask first. No end, 12 players used it, by admin"]);
+  expect(rows()).toEqual(["Players ask first5 days left, 4 of 5 places free, by mira", "Pinned in the forumPlayers ask with a note. No end, 12 players used it, by admin"]);
   const make = vi.spyOn(api, "makeLink");
   fireEvent.click(button("Make link"));
   const field = await waitFor(() => inside().getByLabelText<HTMLInputElement>("Address"), { timeout: 3000 });
-  expect(make).toHaveBeenCalledExactlyOnceWith("survival", { lasts: 7 * 86_400_000, uses: 1, direct: false, name: "" });
+  expect(make).toHaveBeenCalledExactlyOnceWith("survival", { lasts: 7 * 86_400_000, uses: 1, direct: false, name: "", note: "optional" });
   expect(field.value).toMatch(/^http:\/\/localhost.*\/join\/[0-9a-f]{32}$/);
   expect(document.activeElement).toBe(field);
   inside().getByText("Copy it now, it is not shown again. You can end it under Open links.");
@@ -185,7 +185,7 @@ test("forever has no limit of players, says what that means, and the number is b
   await make.fail();
   expect(number()).toBeNull();
   await act(async () => getToasts().at(-1)!.action!());
-  expect(make.spy).toHaveBeenLastCalledWith("survival", { name: "", lasts: null, uses: null, direct: true });
+  expect(make.spy).toHaveBeenLastCalledWith("survival", { name: "", lasts: null, uses: null, direct: true, note: "off" });
   pick("1 day");
   expect(number()!.value).toBe("12");
   await make.pass(1);
@@ -267,4 +267,42 @@ test("whoever loses the right loses the open dialog", async () => {
   await act(async () => setSession({ status: "signedIn", confirmedFor: 0, account: { id: "a2", name: "mira", admin: false, servers: { survival: "helper" }, ownPassword: true } }));
   await waitFor(() => expect(dialog()).toBeNull());
   expect(opener()).toBeNull();
+});
+
+const noteBox = () => inside().queryByRole("combobox", { name: "Note from players" });
+function pickNote(name: string) {
+  fireEvent.click(noteBox()!);
+  fireEvent.click(screen.getByRole("option", { name }));
+}
+async function made() {
+  fireEvent.click(button("Make link"));
+  await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
+  fireEvent.click(button("Done"));
+  return links()[0];
+}
+
+test("a moderator's form starts with the server's value, and each link can have another", async () => {
+  dev!.askNote("survival", "required");
+  await open();
+  expect(noteBox()!.textContent).toBe("Required");
+  expect((await made()).note).toBe("required");
+  expect(rows()[0]).toBe("Players ask with a note7 days left, 1 of 1 place free, by mira");
+  pickNote("Off");
+  expect((await made()).note).toBe("off");
+  expect(rows()[0]).toBe("Players ask first7 days left, 1 of 1 place free, by mira");
+  // The next one starts over.
+  expect(noteBox()!.textContent).toBe("Required");
+});
+
+test("a link that joins at once has no note, what was picked is back with the other kind", async () => {
+  await open();
+  pickNote("Required");
+  fireEvent.click(inside().getByRole("radio", { name: "Joins at once" }));
+  expect(noteBox()).toBeNull();
+  const make = hold("makeLink");
+  fireEvent.click(button("Make link"));
+  expect(make.spy).toHaveBeenLastCalledWith("survival", expect.objectContaining({ direct: true, note: "off" }));
+  await make.fail();
+  fireEvent.click(inside().getByRole("radio", { name: "Asks first" }));
+  expect(noteBox()!.textContent).toBe("Required");
 });

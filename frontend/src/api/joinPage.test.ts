@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, ownText, readJoinPage, type JoinPage } from "./joinPage";
+import { DEFAULT_JOIN_PAGE, fillText, JOIN_TEXTS, ownText, readJoinPage, tidyNote, type JoinPage } from "./joinPage";
 import { MEDIA_MB, mediaKind, type Media } from "./pageLook";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
@@ -63,7 +63,7 @@ test("a page with a foreign background, a long text or an unknown form is not sa
     look(other),
     withText({ button: "x".repeat(JOIN_TEXTS.button + 1) }),
     { ...DEFAULT_JOIN_PAGE, look: { background: null, form: "top" as "side" } },
-    { ...DEFAULT_JOIN_PAGE, askNote: "no" as unknown as boolean },
+    { ...DEFAULT_JOIN_PAGE, note: "no" as JoinPage["note"] },
   ])
     expect(await settle(api.saveSettings("survival", { join: page }))).toBeInstanceOf(Error);
   expect(await settle(api.settings("survival").then(({ join }) => join))).toEqual(DEFAULT_JOIN_PAGE);
@@ -119,7 +119,7 @@ test("a new sample lets the files of the old one go", async () => {
 
 test("without the question a sent note is left out", async () => {
   const api = createSampleApi();
-  await settle(api.saveSettings("survival", { join: { ...DEFAULT_JOIN_PAGE, askNote: false } }));
+  await settle(api.saveSettings("survival", { join: { ...DEFAULT_JOIN_PAGE, note: "off" } }));
   expect(await settle(api.requestJoin("demo", "Wandervogel", "Hi"))).toBe("sent");
   const seen: unknown[] = [];
   api.connect((event) => event.type === "server" && seen.push(event.server.requests[0]))();
@@ -171,6 +171,45 @@ test("the dev tools' own look is one that can be saved again", async () => {
   await settle(api.saveSettings("survival", { join: { ...withText({ heading: "Hi" }), look: { background: media, form: "side" } } }));
   dev.joinLook("survival", "center");
   const page = (await settle(api.settings("survival").then(({ join }) => join))) as JoinPage;
-  expect(page).toMatchObject({ look: { background: media, form: "center" }, askNote: false });
+  expect(page).toMatchObject({ look: { background: media, form: "center" }, note: "off" });
   expect(await settle(api.saveSettings("survival", { join: page }))).not.toBeInstanceOf(Error);
+});
+
+test("a note saved as yes or no is read as optional or off, a missing one as optional, and one of the three stays", () => {
+  const { note: _, ...old } = DEFAULT_JOIN_PAGE;
+  expect([{ askNote: true }, { askNote: false }, {}, { note: "required" as const }, { askNote: false, note: "optional" as const }].map((saved) => readJoinPage({ ...old, ...saved }).note)).toEqual(["optional", "off", "optional", "required", "optional"]);
+  expect(readJoinPage({ ...old, askNote: true })).toEqual(DEFAULT_JOIN_PAGE);
+});
+
+test("anything but the three words is refused, and nothing changes", async () => {
+  const { api } = createSample();
+  for (const note of ["", "Required", true, false, null, undefined, 1, ["required"], {}, "constructor"]) expect([note, await settle(api.saveSettings("survival", { join: { note } as never }))]).toEqual([note, new Error("The note is off, optional or required")]);
+  expect((await settle(api.settings("survival"))) as object).toMatchObject({ join: { note: "optional" } });
+});
+
+test("what nobody can see is no note, the rest stays as it was typed", () => {
+  for (const nothing of ["", "   ", "\n\r\n \u2028", "\u0007\u0000\t", "\u200b\u2060\ufeff", "\u3164\u2800\u00ad"]) expect(tidyNote(nothing)).toBe("");
+  expect(tidyNote(" Hi\r\n\u05d0 \ud83d\udc69\u200d\ud83c\udf3e ")).toBe("Hi\n\u05d0 \ud83d\udc69\u200d\ud83c\udf3e");
+  expect(tidyNote("x".repeat(300))).toHaveLength(200);
+});
+
+test("/whitelist follows the server's value: a missing note uses nothing up, off drops one", async () => {
+  const { api, hands } = createSample();
+  const save = (note: JoinPage["note"]) => settle(api.saveSettings("survival", { join: { note } }));
+  const theirs = () => hands.servers()[0].requests.find(({ discord }) => discord === "wanda.w");
+  await save("required");
+  expect(await settle(api.invite("demo"))).toMatchObject({ page: { note: "required" } });
+  for (const nothing of ["", " \n ", "\u0007", "\u200b"]) expect(await settle(api.requestJoin("demo", "Wandervogel", nothing))).toBe("note");
+  // Before the name is looked at, so it says nothing about it.
+  for (const name of ["mossfox", "XX_Griefer_xx"]) expect(await settle(api.requestJoin("demo", name, ""))).toBe("note");
+  expect(theirs()).toBeUndefined();
+  expect(await settle(api.requestJoin("demo", "Wandervogel", " Hi "))).toBe("sent");
+  expect(theirs()?.note).toBe("Hi");
+  for (const [value, typed, kept] of [["off", "Hi", undefined], ["optional", "\u200b", undefined], ["optional", "Hi", "Hi"]] as const) {
+    await save(value);
+    hands.invites.set(`${value}${typed}`, { server: "survival", discord: "wanda.w", until: 0, used: false });
+    expect(await settle(api.requestJoin(`${value}${typed}`, "Wandervogel", typed))).toBe("sent");
+    expect(theirs()).toMatchObject({ name: "Wandervogel" });
+    expect(theirs()?.note).toBe(kept);
+  }
 });

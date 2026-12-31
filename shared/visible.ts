@@ -26,6 +26,7 @@ const FIELDS: Fields = {
   banned: ["players", []],
   requests: "all",
   links: ["players", []],
+  joinNote: ["players", null],
   reports: ["players", null],
   discordBans: ["players", null],
   discordNames: ["players", []],

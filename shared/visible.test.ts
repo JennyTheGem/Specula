@@ -28,7 +28,8 @@ const SERVER: Server = {
   whitelist: ["Mossfox"],
   banned: [{ player: "Birkenrinde", until: null, reason: "" }],
   requests: [{ id: "r", name: "Finn", discord: "finn", at: 1 }],
-  links: [{ id: "l", name: "Forum", by: "mira", at: 1, until: 2, uses: 1, used: 0, direct: false }],
+  links: [{ id: "l", name: "Forum", by: "mira", at: 1, until: 2, uses: 1, used: 0, direct: false, note: "required" }],
+  joinNote: "required",
   reports: [{ id: "p", from: "discord", player: "Mossfox", discord: null, by: "finn", at: 1, text: "took my boat" }],
   discordBans: "Our server",
   discordNames: [{ player: "Mossfox", discord: "mossfox" }],
@@ -44,7 +45,7 @@ const SERVER: Server = {
   mods: [{ name: "better-lanterns-2.1.0.jar", size: 1, on: true }],
 };
 const HELPER = ["id", "name", "type", "version", "address", "accent", "state", "since", "restartAfterCrash", "restartNeeded", "maxPlayers", "memory", "cpu", "online", "requests", "map", "countdown", "maintenance"];
-const MODERATOR = [...HELPER, "whitelist", "banned", "links", "reports", "discordBans", "discordNames"];
+const MODERATOR = [...HELPER, "whitelist", "banned", "links", "joinNote", "reports", "discordBans", "discordNames"];
 
 /** The names of the fields that came through as they are. */
 const filled = (who: Account) => Object.entries(serverFor(who, SERVER)!).filter(([key, value]) => value === SERVER[key as keyof Server]).map(([key]) => key).sort();
@@ -55,7 +56,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(filled(admin)).toEqual(Object.keys(SERVER).sort());
   const nothing = { backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
-  expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], reports: null, discordBans: null, discordNames: [] });
+  expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], joinNote: null, reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();
 });
 

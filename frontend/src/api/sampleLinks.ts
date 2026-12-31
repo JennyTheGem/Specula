@@ -35,13 +35,13 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
     of: (server: string): JoinLink[] =>
       [...links.values()]
         .filter((link) => link.server === server && isOpenLink(link))
-        .map(({ id, name, by, at, until, uses, used, direct }) => ({ id, name, by, at, until, uses, used, direct }))
+        .map(({ id, name, by, at, until, uses, used, direct, note }) => ({ id, name, by, at, until, uses, used, direct, note }))
         .reverse(),
-    add(server: string, { id: maker, name: by }: { id: string; name: string }, { name, lasts, uses, direct }: LinkPlan) {
+    add(server: string, { id: maker, name: by }: { id: string; name: string }, { name, lasts, uses, direct, note }: LinkPlan) {
       drop(isOver);
       const token = newToken();
       const id = `l${++last}`;
-      links.set(token, { id, name, by, at: Date.now(), until: lasts === null ? null : Date.now() + lasts, uses, used: 0, direct, server, maker });
+      links.set(token, { id, name, by, at: Date.now(), until: lasts === null ? null : Date.now() + lasts, uses, used: 0, direct, note, server, maker });
       return { id, token };
     },
     /** Undefined for one that is unknown, ended or over. One that is used up is still there until its time is over. */

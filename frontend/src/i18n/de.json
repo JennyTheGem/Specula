@@ -622,6 +622,8 @@
     "nameHint": "Genau so geschrieben wie im Spiel",
     "note": "Sollen wir noch etwas wissen?",
     "noteHint": "Optional, zum Beispiel wer dir von uns erzählt hat",
+    "noteNeeded": "Pflicht, zum Beispiel wer dir von uns erzählt hat",
+    "noteMissing": "Schreib hier eine Notiz, sie ist Pflicht",
     "remaining_one": "Noch {{count}} Zeichen",
     "remaining_other": "Noch {{count}} Zeichen",
     "refused": "Mit diesem Namen kannst du bei diesem Server nicht anfragen",
@@ -825,6 +827,7 @@
     },
     "invite": {
       "fresh": "Gültig",
+      "note": "Notiz ist Pflicht",
       "soon": "Noch 15 Sekunden",
       "expired": "Abgelaufen",
       "used": "Schon benutzt"
@@ -868,6 +871,7 @@
     "reset": "Alles zurücksetzen",
     "link": {
       "asks": "Teamlink, fragt",
+      "note": "Teamlink, Notiz",
       "direct": "Teamlink, direkt",
       "usedUp": "Teamlink, benutzt"
     },
@@ -1048,8 +1052,18 @@
     "language": "Sprache der Texte",
     "heading": "Überschrift",
     "intro": "Text darunter",
-    "askNote": "Nach einer Notiz fragen",
-    "askNoteHint": "Spieler können etwas zu ihrer Anfrage schreiben.",
+    "note": "Notiz zur Anfrage",
+    "notes": {
+      "off": "Aus",
+      "optional": "Optional",
+      "required": "Pflicht"
+    },
+    "noteHints": {
+      "off": "Spieler schicken nur ihren Namen.",
+      "optional": "Spieler können eine Notiz schreiben oder das Feld leer lassen.",
+      "required": "Spieler müssen eine Notiz schreiben."
+    },
+    "noteFor": "Gilt für /whitelist in Discord. Neue Einladungslinks fangen damit an.",
     "question": "Frage",
     "button": "Text auf dem Button",
     "sent": "Nach dem Senden",
@@ -1059,8 +1073,7 @@
     "phone": "Handy",
     "step": "Ansicht",
     "stepForm": "Formular",
-    "stepSent": "Gesendet",
-    "optional": "Optional"
+    "stepSent": "Gesendet"
   },
   "statusPage": {
     "title": "Statusseite",
@@ -1624,6 +1637,7 @@
     "kind": "Wer den Link hat",
     "asks": "Fragt erst an",
     "direct": "Ist sofort dabei",
+    "note": "Notiz von Spielern",
     "asksHint": "Du nimmst jede Anfrage an oder lehnst sie ab.",
     "directHint": "Wer den Link bekommt, steht sofort auf der Whitelist, auch wenn ihn jemand weitergibt.",
     "uses": "Für wie viele Leute",
@@ -1651,6 +1665,7 @@
     "copy": "Link kopieren",
     "done": "Fertig",
     "rowAsks": "Spieler fragen erst an",
+    "rowNote": "Anfrage mit Notiz",
     "rowDirect": "Spieler sind sofort dabei"
   }
 }

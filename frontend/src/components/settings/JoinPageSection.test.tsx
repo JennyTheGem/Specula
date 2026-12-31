@@ -73,7 +73,7 @@ test("the preview shows the picked language, empty texts as Specula's own, and l
   expect(i18n.resolvedLanguage).toBe("en");
   expect(document.documentElement.lang).toBe("en");
 
-  fireEvent.click(screen.getByRole("switch", { name: "Ask for a note" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Off" }));
   expect(preview.queryByText("Sollen wir noch etwas wissen?")).toBeNull();
 });
 
@@ -110,4 +110,24 @@ test("a file that arrives after the section closed changes nothing", async () =>
   unmount();
   await act(async () => done(sky));
   expect(seen).not.toHaveBeenCalled();
+});
+
+test("the note is off, optional or required: the hint, the question and the preview follow", () => {
+  const { container } = render(<Host onUpload={() => Promise.resolve(sky)} />);
+  const preview = within(container.querySelector<HTMLElement>(".joinPreview__page")!);
+  const both = "Applies to /whitelist in Discord. New invite links start with it.";
+  for (const [name, note, hint, onPage] of [
+    ["Required", "required", "Players have to write a note.", "Required, for example who told you about us"],
+    ["Optional", "optional", "Players can write a note or leave it empty.", "Optional, for example who told you about us"],
+  ]) {
+    fireEvent.click(screen.getByRole("radio", { name }));
+    expect(value().note).toBe(note);
+    screen.getByText(`${hint} ${both}`);
+    screen.getByLabelText("Question");
+    preview.getByText(onPage);
+  }
+  fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+  expect(value().note).toBe("off");
+  screen.getByText(`Players only send their name. ${both}`);
+  expect([screen.queryByLabelText("Question"), preview.queryByText("Anything we should know?")]).toEqual([null, null]);
 });

@@ -37,9 +37,27 @@ section.linkPart {
   }
 }
 
-/* As tall with the number as with the longest sentence, so nothing moves. */
+form.linkPart {
+  --between: var(--gap-lg);
+  gap: var(--between);
+}
+
+/* As tall with the number as with a sentence, so nothing moves away from the finger. */
 .linkUses {
-  min-block-size: calc(2 * var(--leading-body) * 1em);
+  --control: 2.25rem;
+  --usual: max(2lh, var(--control) + 2px);
+  min-block-size: var(--usual);
+}
+
+/* It takes the room of the note, less the longer hint above. */
+.linkUses--direct {
+  min-block-size: calc(var(--usual) + var(--control) + var(--between) - 1lh);
+}
+
+@media (pointer: coarse) {
+  .linkUses {
+    --control: 44px;
+  }
 }
 
 /* Three rows and a bit of the fourth, on a phone two and a bit: the form below stays in sight. */
@@ -66,10 +84,11 @@ section.linkPart {
 
 @media (max-width: 44.99rem) {
   .linkList {
-    max-block-size: 10rem;
+    max-block-size: 9.5rem;
   }
 
-  .linkUses {
-    min-block-size: calc(3 * var(--leading-body) * 1em);
+  /* So Make link stays in sight on a usual phone. */
+  form.linkPart {
+    --between: var(--gap-md);
   }
 }

@@ -28,8 +28,8 @@ const dev = tools!;
 const NARROW = "(max-width: 47.99rem)";
 
 const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
-const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
-const LINKS: LinkKind[] = ["asks", "direct", "usedUp"];
+const INVITES: InviteKind[] = ["fresh", "note", "soon", "expired", "used"];
+const LINKS: LinkKind[] = ["asks", "note", "direct", "usedUp"];
 const ANSWERS: AnswerKind[] = ["waiting", "accepted", "declined", "over"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
 const NOWHERE = "/servers/no-such-server";

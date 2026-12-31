@@ -6,14 +6,14 @@ import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
-import type { Api, Report, Server, Session } from "./types";
+import type { Api, JoinNote, Report, Server, Session } from "./types";
 
 export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
-export type InviteKind = "fresh" | "soon" | "expired" | "used";
+export type InviteKind = "fresh" | "note" | "soon" | "expired" | "used";
 /** Some without one, one as long as it can be. */
 const LINK_NAMES = ["", "Building club", "Pinned in the forum", "Summer-camp-at-the-lake-with-everyone-2026".slice(0, MAX_LINK_NAME), ""];
-export type LinkKind = "asks" | "direct" | "usedUp";
+export type LinkKind = "asks" | "note" | "direct" | "usedUp";
 export type AnswerKind = "waiting" | "accepted" | "declined" | "over";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember", "reportPage", "reportPageFull", "reportPageOff"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
@@ -129,7 +129,7 @@ export function createSampleDev() {
       when: ({ links }: Server) => links !== null && links.length < MAX_LINKS,
       run({ id, links }: Server) {
         if (!links) return;
-        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, name: LINK_NAMES[i % LINK_NAMES.length], uses: 1 + (i % 9), direct: i % 3 === 0, ...(i % 4 === 0 && { lasts: null, uses: null }) });
+        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, name: LINK_NAMES[i % LINK_NAMES.length], uses: 1 + (i % 9), direct: i % 3 === 0, note: i % 3 === 0 ? "off" : i % 2 ? "required" : "optional", ...(i % 4 === 0 && { lasts: null, uses: null }) });
       },
     },
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },
@@ -242,15 +242,15 @@ export function createSampleDev() {
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {
       const token = `${kind}-${++count}`;
-      const until = { fresh: 0, used: 0, soon: Date.now() + 15_000, expired: 1 }[kind];
-      sample.hands.invites.set(token, { server, discord: "wanda.w", until, used: kind === "used" });
+      const until = { fresh: 0, note: 0, used: 0, soon: Date.now() + 15_000, expired: 1 }[kind];
+      sample.hands.invites.set(token, { server, discord: "wanda.w", until, used: kind === "used", note: kind === "note" ? "required" : undefined });
       return token;
     },
     /** A new invite link of the team, its token. */
     link(kind: LinkKind, server: string) {
       // They may be switched off.
       sample.hands.allowLinks(server, true);
-      const token = sample.hands.makeLink(server, { ...USUAL_LINK, direct: kind === "direct" });
+      const token = sample.hands.makeLink(server, { ...USUAL_LINK, direct: kind === "direct", note: kind === "note" ? "required" : kind === "direct" ? "off" : "optional" });
       if (kind === "usedUp") sample.hands.useLink(token);
       return token;
     },
@@ -259,9 +259,10 @@ export function createSampleDev() {
       if (kind === "over") return `over-${++count}`;
       return sample.hands.askByLink(server, `Waldkauz${++count}`, kind === "waiting" ? undefined : kind === "accepted");
     },
+    askNote: (server: string, note: JoinNote) => sample.hands.askNote(server, note),
     /** Own texts for the whitelist page and where its form stands, a background that was uploaded stays. The centred one asks for no note. */
     joinLook(server: string, form: JoinPage["look"]["form"]) {
-      sample.hands.showJoinPage(server, form, { askNote: form === "side", texts: OWN_TEXTS });
+      sample.hands.showJoinPage(server, form, { note: form === "side" ? "optional" : "off", texts: OWN_TEXTS });
     },
     /** Sets a server's public pages for one state and says where to look. */
     publicPage(kind: PublicKind, server: string) {

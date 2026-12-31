@@ -3,7 +3,8 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
-import { api, type JoinLink, type LinkPlan, type Server } from "../api";
+import { api, type JoinLink, type JoinNote, type LinkPlan, type Server } from "../api";
+import { JOIN_NOTES } from "../api/joinPage";
 import { spanText } from "../banTime";
 import { LINK_TIMES, linkName, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
 import { useRunning } from "../store";
@@ -15,20 +16,21 @@ import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import ListRow from "./beyond/primitives/listRow";
 import NumberInput from "./beyond/primitives/numberInput";
+import Select from "./beyond/primitives/select";
 import { onlyOnce } from "./playerActions";
 import TimeLeft from "./TimeLeft";
 import "./inviteLinks.css";
 
 type Made = { id: string; address: string };
-/** uses stays while there is no limit, for when another length is picked. */
+/** uses stays while there is no limit, for when another length is picked, and note while it is a direct one. */
 type Draft = Omit<LinkPlan, "uses"> & { uses: number };
 
-function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct } }: { serverId: string; link: JoinLink }) {
+function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct, note } }: { serverId: string; link: JoinLink }) {
   const { t } = useTranslation();
   const about = useId();
   const key = `${serverId}/link/${id}`;
   const running = useRunning()(key) !== undefined;
-  const kind = t(direct ? "links.rowDirect" : "links.rowAsks");
+  const kind = t(direct ? "links.rowDirect" : note === "required" ? "links.rowNote" : "links.rowAsks");
   const title = name || kind;
   const end = (): Promise<boolean> => run(key, "end", () => api.endLink(serverId, id), { done: name ? t("links.endedName", { name: `\u2068${name}\u2069` }) : t("links.ended"), failed: t("links.endFailed"), again: () => end() });
 
@@ -110,6 +112,11 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
           <Button value="direct">{t("links.direct")}</Button>
         </Button.Group>
       </Field>
+      {!plan.direct && (
+        <Field label={t("links.note")} layout="inline">
+          <Select value={plan.note} options={JOIN_NOTES.map((value) => ({ value, label: t(`joinPage.notes.${value}`) }))} onValueChange={(note) => change({ note: note as JoinNote })} />
+        </Field>
+      )}
       <Field label={t("bans.how")}>
         <Button.Group type="switcher" tone="field" className="linkTimes" value={String(plan.lasts)} onValueChange={(value) => change({ lasts: value === "null" ? null : Number(value) })}>
           {LINK_TIMES.map((time) => (
@@ -120,7 +127,7 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
         </Button.Group>
       </Field>
       <Field label={t("links.uses")}>
-        <div className="linkUses">
+        <div className={plan.direct ? "linkUses linkUses--direct" : "linkUses"}>
           {plan.lasts !== null && (
             <NumberInput
               min={1}
@@ -202,7 +209,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const key = `${server.id}/link`;
   const busy = useRunning()(key) !== undefined;
 
-  const show = (start: Draft = USUAL_LINK) => {
+  const show = (start: Draft = { ...USUAL_LINK, note: server.joinNote ?? USUAL_LINK.note }) => {
     setPlan(start);
     setMade(null);
     setArrive(false);
@@ -217,7 +224,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
     // Try again can be pressed after the dialog or the page was left.
     if (!here.current) return;
     show(plan);
-    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: linkName(plan.name), uses: plan.lasts === null ? null : plan.uses })), { failed: t("links.makeFailed"), again: () => make(plan) });
+    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: linkName(plan.name), uses: plan.lasts === null ? null : plan.uses, note: plan.direct ? "off" : plan.note })), { failed: t("links.makeFailed"), again: () => make(plan) });
   };
 
   return (

@@ -622,6 +622,8 @@
     "nameHint": "Spelled the way it is in the game",
     "note": "Anything we should know?",
     "noteHint": "Optional, for example who told you about us",
+    "noteNeeded": "Required, for example who told you about us",
+    "noteMissing": "Write a note here, it is required",
     "remaining_one": "{{count}} character left",
     "remaining_other": "{{count}} characters left",
     "refused": "You cannot ask to join this server with this name",
@@ -825,6 +827,7 @@
     },
     "invite": {
       "fresh": "Works",
+      "note": "Needs a note",
       "soon": "15 seconds left",
       "expired": "Expired",
       "used": "Already used"
@@ -868,6 +871,7 @@
     "reset": "Reset sample data",
     "link": {
       "asks": "Team link, asks",
+      "note": "Team link, note",
       "direct": "Team link, direct",
       "usedUp": "Team link, used up"
     },
@@ -1048,8 +1052,18 @@
     "language": "Language of the texts",
     "heading": "Heading",
     "intro": "Text below it",
-    "askNote": "Ask for a note",
-    "askNoteHint": "Players can write something with their request.",
+    "note": "Note with a request",
+    "notes": {
+      "off": "Off",
+      "optional": "Optional",
+      "required": "Required"
+    },
+    "noteHints": {
+      "off": "Players only send their name.",
+      "optional": "Players can write a note or leave it empty.",
+      "required": "Players have to write a note."
+    },
+    "noteFor": "Applies to /whitelist in Discord. New invite links start with it.",
     "question": "Question",
     "button": "Button text",
     "sent": "After sending",
@@ -1059,8 +1073,7 @@
     "phone": "Phone",
     "step": "View",
     "stepForm": "Form",
-    "stepSent": "Sent",
-    "optional": "Optional"
+    "stepSent": "Sent"
   },
   "statusPage": {
     "title": "Status page",
@@ -1624,6 +1637,7 @@
     "kind": "Whoever has the link",
     "asks": "Asks first",
     "direct": "Joins at once",
+    "note": "Note from players",
     "asksHint": "You accept or decline each request.",
     "directHint": "Anyone who gets this link is on the whitelist right away, also when it is passed on.",
     "uses": "For how many players",
@@ -1651,6 +1665,7 @@
     "copy": "Copy link",
     "done": "Done",
     "rowAsks": "Players ask first",
+    "rowNote": "Players ask with a note",
     "rowDirect": "Players join at once"
   }
 }

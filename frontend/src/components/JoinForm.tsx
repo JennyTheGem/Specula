@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { Api, Invite } from "../api";
-import { MAX_NOTE, ownText, type JoinText } from "../api/joinPage";
+import { MAX_NOTE, ownText, tidyNote, type JoinText } from "../api/joinPage";
 import { isPlayerName } from "../playerName";
 import Alert from "./beyond/primitives/alert";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -54,6 +55,11 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [noNote, setNoNote] = useState(false);
+  // The server can ask for one since this page was opened.
+  const [asked, setAsked] = useState(false);
+  const needed = asked || page.note === "required";
+  const noteField = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
@@ -73,13 +79,28 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
       setError(message);
       if (input instanceof HTMLElement) input.focus();
     };
-    if (!isPlayerName(player)) return refuse(t("players.nameError"));
+    const refuseNote = () => {
+      flushSync(() => {
+        setAsked(true);
+        setNoNote(true);
+      });
+      noteField.current?.focus();
+    };
+    const missing = needed && !tidyNote(note);
+    if (!isPlayerName(player)) {
+      setNoNote(missing);
+      return refuse(t("players.nameError"));
+    }
+    // A server can stop asking for one since, a link of the team keeps its own.
+    if (missing && !counts) return refuseNote();
     setBusy(true);
+    setNoNote(false);
     setFailed(false);
     setFull(false);
     try {
       const answer = await onSend(player, note.trim());
       if (answer === "later") setFull(true);
+      else if (answer === "note") refuseNote();
       else if (answer === "listed" || answer === "refused") refuse(answer === "listed" ? t("players.already", { name: player }) : t(direct ? "join.refusedDirect" : "join.refused"));
       else return onEnd(answer);
     } catch {
@@ -96,6 +117,8 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
         <PlayerNameInput
           name="player"
           autoFocus={!preview}
+          // Both fields wait, so the answer is about what stands there.
+          readOnly={busy}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -103,9 +126,22 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
           }}
         />
       </Field>
-      {page.askNote && !direct && (
-        <Field label={own("question") ?? t("join.note")} hint={own("question") ? t("joinPage.optional") : t("join.noteHint")}>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_NOTE} minRows={3} maxRows={6} remainingLabel={(count) => t("join.remaining", { count })} />
+      {(needed || page.note !== "off") && (
+        <Field label={own("question") ?? t("join.note")} hint={noNote ? undefined : own("question") ? t(needed ? "joinPage.notes.required" : "joinPage.notes.optional") : t(needed ? "join.noteNeeded" : "join.noteHint")} error={noNote ? t("join.noteMissing") : undefined}>
+          <Textarea
+            ref={noteField}
+            required={needed}
+            readOnly={busy}
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setNoNote(false);
+            }}
+            maxLength={MAX_NOTE}
+            minRows={3}
+            maxRows={6}
+            remainingLabel={(count) => t("join.remaining", { count })}
+          />
         </Field>
       )}
       <Button type={preview ? "button" : "submit"} tone="solid" size="lg" fullWidth status={busy ? "loading" : "idle"}>

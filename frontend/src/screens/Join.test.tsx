@@ -153,3 +153,114 @@ test("too many open requests: said above the form, which keeps what was typed", 
   fireEvent.submit(field.form!);
   await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
 });
+
+const visit = (token: string) => render(<MemoryRouter initialEntries={[`/join/${token}`]}><App /></MemoryRouter>);
+const requests = () => dev!.servers()[0].requests;
+/** What a control is described by, its error too. */
+const said = (field: HTMLElement) => field.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");
+
+test("a required note says so, an empty one is refused at its field, and what was typed goes on", async () => {
+  visit(dev!.link("note", "survival"));
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  const note = screen.getByLabelText<HTMLTextAreaElement>("Anything we should know?");
+  expect([note.required, said(note)]).toEqual([true, expect.stringContaining("Required, for example who told you about us")]);
+  const send = vi.spyOn(api, "requestJoin");
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  for (const nothing of ["", "  \n ", "\u200b", "\u0007"]) {
+    fireEvent.change(note, { target: { value: nothing } });
+    expect(note.getAttribute("aria-invalid")).not.toBe("true");
+    field.focus();
+    fireEvent.submit(field.form!);
+    expect([document.activeElement, note.getAttribute("aria-invalid"), field.value, note.value]).toEqual([note, "true", "Waldkauz", nothing]);
+    expect(said(note)).toContain("Write a note here, it is required");
+  }
+  // Both wrong: the first one gets the focus, both say so.
+  fireEvent.change(field, { target: { value: "no name" } });
+  fireEvent.submit(field.form!);
+  expect([document.activeElement, field.getAttribute("aria-invalid"), note.getAttribute("aria-invalid")]).toEqual([field, "true", "true"]);
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  fireEvent.change(note, { target: { value: "Mossfox sent me" } });
+  fireEvent.submit(field.form!);
+  await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+  expect(requests()[0]).toMatchObject({ name: "Waldkauz", note: "Mossfox sent me" });
+});
+
+test("below the server's own question it says required or optional too", async () => {
+  dev!.joinLook("survival", "side");
+  for (const [note, word] of [["optional", "Optional"], ["required", "Required"]] as const) {
+    dev!.askNote("survival", note);
+    visit(dev!.invite("fresh", "survival"));
+    expect(said(await screen.findByLabelText("What do you like to build?"))).toContain(word);
+    cleanup();
+  }
+});
+
+test("a note that became required while the page is open: the field shows with the answer, and nothing is lost", async () => {
+  for (const before of ["off", "optional"] as const) {
+    dev!.askNote("survival", before);
+    visit(dev!.invite("fresh", "survival"));
+    const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+    expect(screen.queryByLabelText("Anything we should know?") === null).toBe(before === "off");
+    dev!.askNote("survival", "required");
+    fireEvent.change(field, { target: { value: `Vogel_${before}` } });
+    fireEvent.submit(field.form!);
+    await screen.findByText("Write a note here, it is required", undefined, { timeout: 3000 });
+    const note = screen.getByLabelText("Anything we should know?");
+    expect([document.activeElement, field.value, button("Send request").getAttribute("aria-busy")]).toEqual([note, `Vogel_${before}`, null]);
+    fireEvent.change(note, { target: { value: "Hi" } });
+    fireEvent.submit(field.form!);
+    await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+    expect(requests()[0]).toMatchObject({ name: `Vogel_${before}`, note: "Hi" });
+    cleanup();
+  }
+});
+
+test("a note that is not required any more while the page is open: an empty one goes through", async () => {
+  for (const after of ["optional", "off"] as const) {
+    dev!.askNote("survival", "required");
+    visit(dev!.invite("fresh", "survival"));
+    const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Anything we should know?").required).toBe(true);
+    dev!.askNote("survival", after);
+    fireEvent.change(field, { target: { value: `Vogel_${after}` } });
+    fireEvent.submit(field.form!);
+    await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+    expect(requests()[0]).toMatchObject({ name: `Vogel_${after}`, note: undefined });
+    cleanup();
+  }
+});
+
+test("a refused name says nothing about a note that is not required any more", async () => {
+  dev!.askNote("survival", "required");
+  visit(dev!.invite("fresh", "survival"));
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  const note = screen.getByLabelText<HTMLTextAreaElement>("Anything we should know?");
+  fireEvent.change(field, { target: { value: "mossfox" } });
+  fireEvent.submit(field.form!);
+  await screen.findByText("Write a note here, it is required", undefined, { timeout: 3000 });
+  dev!.askNote("survival", "optional");
+  fireEvent.submit(field.form!);
+  await screen.findByText("mossfox is already on the whitelist", undefined, { timeout: 3000 });
+  expect([document.activeElement, field.getAttribute("aria-invalid"), note.getAttribute("aria-invalid")]).toEqual([field, "true", null]);
+});
+
+test("nobody can write into the fields while they are sent, and after the answer they can", async () => {
+  visit(dev!.invite("fresh", "survival"));
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  const note = screen.getByLabelText<HTMLTextAreaElement>("Anything we should know?");
+  dev!.askNote("survival", "required");
+  const send = hold("requestJoin");
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  fireEvent.submit(field.form!);
+  expect([field.readOnly, note.readOnly]).toEqual([true, true]);
+  await send.pass();
+  await screen.findByText("Write a note here, it is required", undefined, { timeout: 3000 });
+  expect([field.readOnly, note.readOnly, document.activeElement]).toEqual([false, false, note]);
+});
+
+test("the dev tools' invite with a required note leaves the server's own value alone", async () => {
+  visit(dev!.invite("note", "survival"));
+  expect((await screen.findByLabelText<HTMLTextAreaElement>("Anything we should know?")).required).toBe(true);
+  expect(dev!.servers()[0].joinNote).toBe("optional");
+});

@@ -10,6 +10,9 @@ export const plain = (text: string, max: number) => cut(text.replace(/[\p{Cc}\u2
 /** The same, but line breaks stay. */
 export const plainLines = (text: string, max: number) => cut(text.replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/(?:(?!\n)\p{Cc})+/gu, " "), max);
 
+/** False for text that only has spaces, control and invisible characters. */
+export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+
 /** The text that says what is wrong with a server's name. */
 export function nameProblem(name: string, others: { name: string }[]) {
   const wanted = name.trim().toLowerCase();

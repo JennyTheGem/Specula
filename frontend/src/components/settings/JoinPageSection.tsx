@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { Server } from "../../api";
-import { JOIN_TEXTS, type JoinText } from "../../api/joinPage";
+import type { JoinNote, Server } from "../../api";
+import { JOIN_NOTES, JOIN_TEXTS, type JoinText } from "../../api/joinPage";
 import type { Language } from "../../api/pageTexts";
-import { Switch } from "../beyond/primitives/button";
+import Button, { Switch } from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
 import type { SectionProps } from "../GeneralSettings";
 import JoinPreview from "./JoinPreview";
@@ -24,7 +24,7 @@ type Props = Pick<SectionProps<"join">, "values" | "onChange"> & {
 export default function JoinPageSection({ values, onChange, server, whitelist }: Props) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
-  const { links, look, askNote, texts } = values;
+  const { links, look, note, texts } = values;
   // The preview and the grey texts show the only way in that is on.
   const byLink = links && !whitelist;
 
@@ -60,10 +60,16 @@ export default function JoinPageSection({ values, onChange, server, whitelist }:
           <OwnTextsHead language={language} onLanguage={setLanguage} hint={t("joinPage.textsHint")} />
           {textField("heading")}
           {textField("intro")}
-          <Field label={t("joinPage.askNote")} hint={t("joinPage.askNoteHint")} layout="inline">
-            <Switch checked={askNote} onCheckedChange={(on) => onChange({ askNote: on })} />
+          <Field label={t("joinPage.note")} hint={`${t(`joinPage.noteHints.${note}`)} ${t("joinPage.noteFor")}`}>
+            <Button.Group type="switcher" tone="field" value={note} onValueChange={(next) => onChange({ note: next as JoinNote })}>
+              {JOIN_NOTES.map((one) => (
+                <Button key={one} value={one}>
+                  {t(`joinPage.notes.${one}`)}
+                </Button>
+              ))}
+            </Button.Group>
           </Field>
-          {askNote && textField("question")}
+          {note !== "off" && textField("question")}
           {textField("button")}
           {textField("sent")}
         </div>

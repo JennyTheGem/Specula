@@ -4,7 +4,7 @@ import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
-import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
+import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR, typedBy } from "../reports";
 import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
@@ -17,7 +17,7 @@ import { accountAdded, accountChanged, changedParts, type By, type Deed } from "
 import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
 import { isGameValue, readGame, type Game, type GameSettings, type WorldRules } from "./game";
-import { MAX_NOTE, type JoinPage } from "./joinPage";
+import { tidyNote, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
 import { createActivity } from "./sampleActivity";
@@ -36,7 +36,7 @@ import { createSchedules } from "./sampleSchedule";
 import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
-import type { Access, Account, Api, Backup, Ban, Invite, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
+import type { Access, Account, Api, Backup, Ban, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -116,7 +116,8 @@ function samples(now: number): Omit<Server, "mods">[] {
         { id: "p2", from: "discord", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
       ],
       discordBans: "Mossfox & Friends",
-      links: [{ id: "l1", name: "", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }, { id: "l2", name: "Pinned in the forum", by: "admin", at: now - 40 * DAY, until: null, uses: null, used: 12, direct: false }],
+      links: [{ id: "l1", name: "", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false, note: "optional" }, { id: "l2", name: "Pinned in the forum", by: "admin", at: now - 40 * DAY, until: null, uses: null, used: 12, direct: false, note: "required" }],
+      joinNote: "optional",
       backups: nightly(now, 7, 2.4),
       backingUp: false,
       restoring: null,
@@ -151,6 +152,7 @@ function samples(now: number): Omit<Server, "mods">[] {
       banned: [],
       requests: [],
       links: [],
+      joinNote: "optional",
       reports: null,
       discordBans: null,
       // The older one is from before an update.
@@ -184,6 +186,7 @@ function samples(now: number): Omit<Server, "mods">[] {
       banned: [],
       requests: [],
       links: [],
+      joinNote: "optional",
       reports: null,
       discordBans: null,
       backups: [],
@@ -370,15 +373,15 @@ export function createSample(changed = () => {}) {
   /** Off with some open: those stay until they are closed. */
   const reportsOf = (id: string, open = get(id).reports ?? []) => (open.length || takesReports(discord.read(), discord.of(id)) || pages.of(id).report.public ? open : null);
 
-  // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
-  const invites = new Map([
+  // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened. Only the dev tools give one a note of its own.
+  const invites = new Map<string, { server: string; discord: string; until: number; used: boolean; note?: JoinNote }>([
     ["demo", { server: "survival", discord: "wanda.w", until: 0, used: false }],
     ["used", { server: "survival", discord: "wanda.w", until: 0, used: true }],
   ]);
 
-  const opened = (server: Server, discordName: string | null, direct: boolean, until: number | null): Invite => {
-    const { look, askNote, texts } = joinPage(server.id);
-    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), askNote, texts } };
+  const opened = (server: Server, discordName: string | null, direct: boolean, note: JoinNote, until: number | null): Invite => {
+    const { look, texts } = joinPage(server.id);
+    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), note, texts } };
   };
 
   const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);
@@ -387,7 +390,7 @@ export function createSample(changed = () => {}) {
     const link = links.find(token);
     if (!link) return null;
     if (!joinPage(link.server).links) return { status: "expired" };
-    return link.uses !== null && link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, null);
+    return link.uses !== null && link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, link.note, null);
   };
 
   const readInvite = (token: string): Invite => {
@@ -399,7 +402,7 @@ export function createSample(changed = () => {}) {
     if (invite.used) return { status: "used" };
     if (!takesRequests(discord.read(), discord.of(server.id))) return { status: "expired" };
     invite.until ||= Date.now() + INVITE;
-    return invite.until > Date.now() ? opened(server, invite.discord, false, invite.until) : { status: "expired" };
+    return invite.until > Date.now() ? opened(server, invite.discord, false, invite.note ?? joinPage(server.id).note, invite.until) : { status: "expired" };
   };
 
   const setup = createSampleSetup();
@@ -889,6 +892,7 @@ export function createSample(changed = () => {}) {
       banned: [],
       requests: [],
       links: [],
+      joinNote: "optional",
       reports: null,
       discordBans: null,
       backups: [],
@@ -1314,7 +1318,7 @@ export function createSample(changed = () => {}) {
       // A link belongs to someone in the Discord server it came from.
       if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
-      change(id, { ...now, ...(checked.join && { links: linksOf(id) }), ...(checked.report && { reports: reportsOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      change(id, { ...now, ...(checked.join && { links: linksOf(id), joinNote: checked.join.note }), ...(checked.report && { reports: reportsOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
@@ -1578,6 +1582,9 @@ export function createSample(changed = () => {}) {
       await wait(500);
       const invite = readInvite(token);
       if (invite.status !== "open") return invite.status;
+      const needs = invite.page.note;
+      const written = needs === "off" ? "" : tidyNote(note);
+      if (needs === "required" && !written) return "note";
       const link = links.find(token);
       const id = link?.server ?? invites.get(token)!.server;
       const server = get(id);
@@ -1590,7 +1597,7 @@ export function createSample(changed = () => {}) {
         activity.add("server", { kind: "joinedByLink", player: name, account: link.by }, get(id));
         return { answer };
       }
-      const request = { id: `r${++lastRequest}`, name, discord: invite.discord, at: Date.now(), note: (joinPage(id).askNote && plainLines(note, MAX_NOTE)) || undefined };
+      const request = { id: `r${++lastRequest}`, name, discord: invite.discord, at: Date.now(), note: written || undefined };
       const requests = withRequest(server.requests, request);
       if (requests.length > MAX_REQUESTS) return "later";
       if (link) {
@@ -1675,6 +1682,10 @@ export function createSample(changed = () => {}) {
       pages.save(id, { join: { ...joinPage(id), links: on } }, pages.files(id));
       showLinks(id);
     },
+    askNote(id: string, note: JoinNote) {
+      pages.save(id, { join: { ...joinPage(id), note } }, pages.files(id));
+      change(id, { joinNote: note });
+    },
     /** As if someone else ended the newest one. */
     endLink(id: string) {
       const [newest] = links.of(id);
@@ -1712,6 +1723,7 @@ export function createSample(changed = () => {}) {
     showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look" | "links">) {
       const { links, look: { background } } = joinPage(id);
       pages.save(id, { join: { ...page, links, look: { background, form } } }, pages.files(id));
+      change(id, { joinNote: page.note });
     },
     showBot: discord.show,
     allowReports: discord.allowReports,

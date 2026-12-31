@@ -25,6 +25,7 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   banned: [],
   requests: [],
   links: null,
+  joinNote: "optional",
   reports: null,
   discordBans: null,
   discordNames: [],
