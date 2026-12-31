@@ -1,19 +1,20 @@
 import { readFileSync } from "node:fs";
-import { expect, onTestFinished, test } from "vitest";
-import { folder, lastEntry, runCommand, withAccounts } from "./testCommand.ts";
+import { expect, test } from "vitest";
+import { folder, lastEntry, runCommand, withAccounts, type Test } from "./testCommand.ts";
 
 type Typed = Parameters<typeof runCommand>[2]["typed"];
 
-function open() {
-  const { path, file } = folder();
+function open(it: Test) {
+  const { path, file } = folder(it);
   const db = withAccounts(file);
-  onTestFinished(() => void db.close());
+  it.onTestFinished(() => void db.close());
   const read = () => ({ owner: db.prepare("SELECT account FROM owner").pluck().get(), admins: db.prepare("SELECT id FROM accounts WHERE admin = 1 ORDER BY id").pluck().all(), others: db.prepare("SELECT id FROM accounts WHERE coOwner = 1").pluck().all() });
   return { file, db, read, setOwner: (typed: Typed, ...args: string[]) => runCommand("set-owner", args, { DATA_DIR: path, typed }) };
 }
 
-test("with a yes the admin is the main owner, the old one another owner, and sessions stay", async () => {
-  const { db, read, setOwner } = open();
+// Several at the same moment: most of the time is the start of the command.
+test.concurrent("with a yes the admin is the main owner, the old one another owner, and sessions stay", async (it) => {
+  const { db, read, setOwner } = open(it);
   db.exec("INSERT INTO sessions VALUES ('1', zeroblob(32), 'o', 0, 0, 0, '192.0.2.1', NULL, NULL)");
   for (const answer of ["no", "", null]) {
     expect(await setOwner(answer, "adam")).toEqual({ code: 1, output: expect.stringMatching(/adam the main owner in place of olivia, who stays an owner, but not the main one\..*Nothing was changed\./s) });
@@ -32,8 +33,8 @@ test("with a yes the admin is the main owner, the old one another owner, and ses
   expect(read()).toEqual({ owner: "o", admins: ["a", "o"], others: ["a"] });
 }, 30_000);
 
-test("nobody but an overall admin or another owner can become it, and only after the setup", async () => {
-  const { file, db, setOwner } = open();
+test.concurrent("nobody but an overall admin or another owner can become it, and only after the setup", async (it) => {
+  const { file, db, setOwner } = open(it);
   db.pragma("wal_checkpoint(TRUNCATE)");
   const before = readFileSync(file);
   for (const [args, text] of [
@@ -54,8 +55,8 @@ test("nobody but an overall admin or another owner can become it, and only after
   expect(db.prepare("SELECT count(*) FROM owner").pluck().get()).toBe(0);
 }, 30_000);
 
-test("what changed while the question was open counts", async () => {
-  const { db, read, setOwner } = open();
+test.concurrent("what changed while the question was open counts", async (it) => {
+  const { db, read, setOwner } = open(it);
   const meanwhile = (sql: string) => () => (db.exec(sql), "yes");
   expect(await setOwner(meanwhile("UPDATE accounts SET ownPassword = 0 WHERE id = 'a'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("changed meanwhile") });
   expect(await setOwner(meanwhile("UPDATE owner SET account = 'm'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("changed meanwhile") });

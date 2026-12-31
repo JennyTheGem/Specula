@@ -3,10 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { onTestFinished } from "vitest";
+import type { TestContext } from "vitest";
 import { openDb } from "../db.ts";
 
-export function folder() {
+/** What a test clears up with. Its own, since several run at the same moment. */
+export type Test = Pick<TestContext, "onTestFinished">;
+
+export function folder({ onTestFinished }: Test) {
   const path = mkdtempSync(join(tmpdir(), "specula-cli-"));
   onTestFinished(() => rmSync(path, { recursive: true, force: true }));
   return { path, file: join(path, "specula.db") };

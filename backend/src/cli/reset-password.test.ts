@@ -1,19 +1,19 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import Database from "better-sqlite3";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { createPasswords } from "../auth/passwords.ts";
 import { createSessions } from "../auth/sessions.ts";
 import { openDb } from "../db.ts";
-import { folder, lastEntry, runCommand, withAccounts } from "./testCommand.ts";
+import { folder, lastEntry, runCommand, withAccounts, type Test } from "./testCommand.ts";
 
 const passwordIn = (output: string) => /^The new password of \S+ is ([A-HJ-NP-Z2-9]{20})\n/.exec(output)?.[1] ?? "";
 const passwords = createPasswords();
 
-function open() {
-  const { path, file } = folder();
+function open(it: Test) {
+  const { path, file } = folder(it);
   const db = withAccounts(file);
-  onTestFinished(() => void db.close());
+  it.onTestFinished(() => void db.close());
   const sessions = createSessions(db, Date.now);
   const signIn = (account: string) => sessions.change(({ open, remember }) => [open(account, { address: "192.0.2.1", userAgent: "" }), remember(account, null)]);
   const account = (id: string) => db.prepare<[string], { hash: string; ownPassword: number }>("SELECT hash, ownPassword FROM accounts WHERE id = ?").get(id)!;
@@ -21,8 +21,9 @@ function open() {
   return { path, file, db, signIn, account, signedIn, reset: (...args: string[]) => runCommand("reset-password", args, { DATA_DIR: path }) };
 }
 
-test("gives a random password once, ends every session of that account and says so in the log", async () => {
-  const { path, db, signIn, account, signedIn, reset } = open();
+// Several at the same moment: most of the time is the start of the command.
+test.concurrent("gives a random password once, ends every session of that account and says so in the log", async (it) => {
+  const { path, db, signIn, account, signedIn, reset } = open(it);
   for (const id of ["m", "m", "o"]) signIn(id);
   const { code, output } = await reset("mira.k-1_X");
   const password = passwordIn(output);
@@ -48,8 +49,8 @@ test("gives a random password once, ends every session of that account and says 
   for (const file of readdirSync(path)) for (const each of [password, again]) expect(readFileSync(`${path}/${file}`).includes(each), file).toBe(false);
 }, 30_000);
 
-test("two-factor goes with the password, for that account only, and it says so", async () => {
-  const { db, reset } = open();
+test.concurrent("two-factor goes with the password, for that account only, and it says so", async (it) => {
+  const { db, reset } = open(it);
   db.exec("INSERT INTO twoFactor VALUES ('o', 0), ('m', 0); INSERT INTO recoveryCodes VALUES ('o', zeroblob(32)); INSERT INTO secrets VALUES ('twoFactor o', x'00'), ('twoFactor m', x'00')");
   expect((await reset("adam")).output).not.toContain("wo-factor");
   const { code, output } = await reset("olivia");
@@ -58,8 +59,8 @@ test("two-factor goes with the password, for that account only, and it says so",
   expect(lastEntry(db)).toEqual({ kind: "twoFactorReset", account: null, name: "script", details: '{"account":"olivia"}' });
 }, 30_000);
 
-test("wrong uses change nothing and print no codes for the terminal", async () => {
-  const { file, db, reset } = open();
+test.concurrent("wrong uses change nothing and print no codes for the terminal", async (it) => {
+  const { file, db, reset } = open(it);
   db.close();
   const before = readFileSync(file);
   for (const args of [[], [""], ["olivia", "my-own-password"], ["--force"]]) expect(await reset(...args), String(args)).toEqual({ code: 1, output: expect.stringMatching(/^Usage: npm run reset-password <name>.*\n$/) });
@@ -71,8 +72,8 @@ test("wrong uses change nothing and print no codes for the terminal", async () =
   expect(passwordIn((await reset("--help")).output)).not.toBe("");
 }, 60_000);
 
-test("without a database of this version it creates and changes nothing", async () => {
-  const { path, file } = folder();
+test.concurrent("without a database of this version it creates and changes nothing", async (it) => {
+  const { path, file } = folder(it);
   const reset = () => runCommand("reset-password", ["olivia"], { DATA_DIR: path });
   expect(await reset()).toEqual({ code: 1, output: expect.stringMatching(/^There is no database at [^\n]+DATA_DIR[^\n]+\n$/) });
   for (const args of [[], ["olivia", "adam"]]) expect(await runCommand("reset-password", args, { DATA_DIR: path }), String(args)).toEqual({ code: 1, output: expect.stringMatching(/^Usage: /) });
@@ -94,11 +95,12 @@ test("without a database of this version it creates and changes nothing", async 
   expect(await reset()).toEqual({ code: 1, output: expect.stringMatching(/^The database cannot be used right now[^\n]+\n$/) });
 }, 30_000);
 
-test("an account that goes while the password is hashed gets none", async () => {
-  const { file, signIn, reset } = open();
+// Alone, so that its fixed wait is long enough.
+test("an account that goes while the password is hashed gets none", async (it) => {
+  const { file, signIn, reset } = open(it);
   signIn("o");
   const other = openDb(file);
-  onTestFinished(() => void other.close());
+  it.onTestFinished(() => void other.close());
   // The command reads, hashes, and then waits for this.
   other.exec("BEGIN IMMEDIATE; DELETE FROM accounts WHERE id = 'm'");
   const running = reset("mira.k-1_x");

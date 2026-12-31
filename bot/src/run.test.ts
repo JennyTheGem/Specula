@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test, type TestContext } from "vitest";
 import { testDiscord, testGuild } from "./testDiscord.ts";
 
 const BOT_SECRET = Buffer.alloc(32, "door").toString("base64");
@@ -14,7 +14,7 @@ const start = (env: Record<string, string>) => {
 const marked = (name: string) => ({ [name]: "a-mark" });
 
 /** A process that calls run and then does more. A message to it is a signal, since Windows has none. */
-function running(url: string, options: object, more = "") {
+function running({ onTestFinished }: Pick<TestContext, "onTestFinished">, url: string, options: object, more = "") {
   const code = `import { run } from ${JSON.stringify(pathToFileURL("bot/src/run.ts").href)}; process.once("message", (signal) => process.emit(signal)); run(process.env, ${JSON.stringify(options)}); ${more}`;
   const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: { SYSTEMROOT: process.env.SYSTEMROOT, BOT_SECRET, BACKEND_URL: url }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   onTestFinished(() => void child.kill());
@@ -23,28 +23,29 @@ function running(url: string, options: object, more = "") {
   return it;
 }
 
-test("what nobody caught ends the whole bot, without a word of it", async () => {
-  const it = running("http://127.0.0.1:1", {}, 'setTimeout(() => Promise.reject(new Error("a-mark")), 1000);');
+// Several at the same moment: most of the time is the start of the process, or its waiting.
+test.concurrent("what nobody caught ends the whole bot, without a word of it", async (own) => {
+  const it = running(own, "http://127.0.0.1:1", {}, 'setTimeout(() => Promise.reject(new Error("a-mark")), 1000);');
   expect([(await it.ended)[0], it.text.trim().split("\n")]).toEqual([1, ["The backend cannot be reached, the bot goes on trying (TypeError).", "The bot stops because of an error nobody expected (Error)."]]);
 });
 
-test.each([
+test.concurrent.for<[string, boolean]>([
   ["SIGINT", false],
   ["SIGTERM", false],
   ["SIGTERM", true],
-])("on %s it leaves Discord and ends in time, also when Discord does not answer: %s", async (signal, deaf) => {
+])("on %s it leaves Discord and ends in time, also when Discord does not answer: %s", async ([signal, deaf], own) => {
   const token = "made-up-one.of-the.bot-token";
   const discord = await testDiscord();
   discord.bots.set(token, [testGuild(1)]);
   const backend = createServer((request, response) => void (request.url === "/stream" ? response.write(`${JSON.stringify({ token, tokenSetAt: 1, channels: [], remove: [], own: [] })}\n`) : response.writeHead(204).end())).listen(0, "127.0.0.1");
   await once(backend, "listening");
-  onTestFinished(() => {
+  own.onTestFinished(() => {
     discord.close();
     backend.closeAllConnections();
     backend.close();
   });
-  const it = running(`http://127.0.0.1:${(backend.address() as AddressInfo).port}`, discord.options);
-  await expect.poll(() => it.text, { timeout: 20_000 }).toContain("Online in Discord");
+  const it = running(own, `http://127.0.0.1:${(backend.address() as AddressInfo).port}`, discord.options);
+  await own.expect.poll(() => it.text, { timeout: 20_000 }).toContain("Online in Discord");
   expect(discord.online()).toEqual([token]);
   discord.deaf = deaf;
   const start = performance.now();
