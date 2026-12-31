@@ -1,8 +1,6 @@
-export type Media = { url: string; kind: "image" | "video"; name: string };
-/** How a public page looks. Without a background it keeps Specula's light. */
-export type PageLook = { background: Media | null; form: "center" | "side" };
+import type { Media, PageLook } from "../../../shared/pageLook.ts";
 
-export const DEFAULT_PAGE_LOOK: PageLook = { background: null, form: "side" };
+export { checkPageLook, DEFAULT_PAGE_LOOK, type Media, type PageLook } from "../../../shared/pageLook.ts";
 
 /** No svg, it can carry scripts. */
 export const MEDIA_ACCEPT = ".png,.jpg,.jpeg,.webp,.avif,.gif,.mp4,.webm";
@@ -25,11 +23,3 @@ export const publicLook = ({ background, form }: PageLook): PageLook => ({
   background: background && { ...background, name: `background${/\.\w+$/.exec(background.name)?.[0] ?? ""}` },
   form,
 });
-
-/** Only a background that was uploaded for this page, never another address. */
-export function checkPageLook({ background, form }: PageLook, uploaded: Media[]): PageLook {
-  if (form !== "center" && form !== "side") throw new Error("The form is centred or at the side");
-  const own = background && uploaded.find((media) => media.url === background.url);
-  if (background && !own) throw new Error("Upload the background first");
-  return { background: own ?? null, form };
-}
