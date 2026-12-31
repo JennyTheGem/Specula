@@ -31,21 +31,41 @@ export default function SaveBar({ changed, busy, onDiscard, form, base, holds }:
 
   // Where the person is. Plus and minus of a number never take the focus, so a press counts too.
   const at = useRef<Element | null>(null);
+  // The bar came up under a finger that is still down: lifting it must not press Save or Discard.
+  const finger = useRef({ down: false, ghost: false });
   useEffect(() => {
+    const off = new AbortController();
+    const on = <Name extends keyof DocumentEventMap>(name: Name, run: (event: DocumentEventMap[Name]) => void) => document.addEventListener(name, run, { capture: true, signal: off.signal });
     const note = ({ target }: Event) => {
       if (target instanceof Element) at.current = target.closest("button") ?? target;
     };
-    const events = ["pointerdown", "focusin", "keydown"];
-    for (const event of events) document.addEventListener(event, note, true);
-    return () => {
-      for (const event of events) document.removeEventListener(event, note, true);
+    const lift = () => {
+      finger.current.down = false;
     };
+    on("focusin", note);
+    on("keydown", note);
+    on("pointerdown", (event) => {
+      note(event);
+      finger.current = { down: true, ghost: false };
+    });
+    on("pointerup", lift);
+    on("pointercancel", lift);
+    on("click", (event) => {
+      // Enter in a field presses Save too, with detail 0.
+      if (finger.current.ghost && event.detail && (event.target as Element).closest(".saveBar")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      finger.current.ghost = false;
+    });
+    return () => off.abort();
   }, []);
 
   useEffect(() => {
     if (!changed) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
+    finger.current.ghost = finger.current.down;
     // Where the person was before they went to the bar.
     let last = document.activeElement as HTMLElement | null;
     // The bar may have come up right over it. Out of sight it stays there.

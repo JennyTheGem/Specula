@@ -21,9 +21,9 @@ const place = (one: Element, top: number, bottom: number) => {
   one.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
 };
 
+const real = Element.prototype.getBoundingClientRect;
 /** Two fields and the bar, which is at 800 to 900. */
 function show() {
-  const real = Element.prototype.getBoundingClientRect;
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return this.classList.contains("saveBar") ? ({ top: 800, bottom: 900 } as DOMRect) : real.call(this);
   });
@@ -61,6 +61,31 @@ test("a button that was pressed without getting the focus counts, not the field 
   fireEvent.pointerDown(screen.getByText("Plus"));
   change();
   expect(scrolled.mock.contexts).toEqual([plus]);
+});
+
+test("the finger that brought the bar up does not press its buttons, the next one does", () => {
+  const { change, plus } = show();
+  const save = (detail = 1) => fireEvent.click(screen.getByRole("button", { name: "Save" }), { detail });
+  fireEvent.pointerDown(plus);
+  change();
+  fireEvent.pointerUp(plus);
+  // False: it was stopped.
+  expect(save()).toBe(false);
+  expect(save()).toBe(true);
+  cleanup();
+
+  const again = show();
+  fireEvent.pointerDown(again.plus);
+  fireEvent.pointerUp(again.plus);
+  again.change();
+  expect(save()).toBe(true);
+  cleanup();
+
+  // Enter in a field, which presses Save by itself.
+  const held = show();
+  fireEvent.pointerDown(held.plus);
+  held.change();
+  expect(save(0)).toBe(true);
 });
 
 test("the page stays where it is when nothing is under the bar", () => {
