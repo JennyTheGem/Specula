@@ -17,9 +17,9 @@ export const USUAL_LINK = { name: "", lasts: 7 * DAY, uses: 1, direct: false, no
 /** What the page of someone who used a link says first. */
 export const ANSWER_TITLES = { waiting: "join.sent", accepted: "join.joined", declined: "join.declined", gone: "join.gone" } as const;
 
-/** What someone typed as a link's name, without what turns the text around it. Empty when nothing of it can be seen. */
+/** What someone typed as a link's name. Empty when nothing of it can be seen. */
 export function linkName(typed: string) {
-  const name = plain(typed.replace(/[\u202a-\u202e\u2066-\u2069]/g, ""), MAX_LINK_NAME);
+  const name = plain(typed, MAX_LINK_NAME);
   return canBeSeen(name) ? name : "";
 }
 export const isLinkPlan = ({ name, lasts, uses, direct, note }: LinkPlan) =>

@@ -27,3 +27,13 @@ test("typed text is one line without control characters, and never longer than a
   expect(plain("🐝🐝🐝", 2)).toBe("🐝🐝");
   expect(plainLines("a\r\nb\u0007c", 50)).toBe("a\nb c");
 });
+
+test("what turns the reading direction goes, Arabic and Hebrew stay as they are", () => {
+  for (const turn of "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069") {
+    expect(plain(`${turn}a${turn}\n${turn}b${turn}`, 50), escape(turn)).toBe("a b");
+    expect(plainLines(`${turn}a${turn}\r${turn}\nb${turn}`, 50), escape(turn)).toBe("a\nb");
+    expect(plain(`${turn}${"x".repeat(50)}`, 50)).toHaveLength(50);
+  }
+  // With their own marks U+200E, U+200F and U+061C, and U+200C as Persian has it.
+  for (const text of ["\u0645\u0631\u062d\u0628\u0627 Mossfox\u200f!", "\u05e9\u05dc\u05d5\u05dd (1.21)\u200e", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u061c5"]) expect([plain(text, 50), plainLines(text, 50)]).toEqual([text, text]);
+});

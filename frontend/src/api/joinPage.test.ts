@@ -191,6 +191,7 @@ test("what nobody can see is no note, the rest stays as it was typed", () => {
   for (const nothing of ["", "   ", "\n\r\n \u2028", "\u0007\u0000\t", "\u200b\u2060\ufeff", "\u3164\u2800\u00ad"]) expect(tidyNote(nothing)).toBe("");
   expect(tidyNote(" Hi\r\n\u05d0 \ud83d\udc69\u200d\ud83c\udf3e ")).toBe("Hi\n\u05d0 \ud83d\udc69\u200d\ud83c\udf3e");
   expect(tidyNote("x".repeat(300))).toHaveLength(200);
+  expect(tidyNote("Let me \u202enwod\u202c in")).toBe("Let me nwod in");
 });
 
 test("/whitelist follows the server's value: a missing note uses nothing up, off drops one", async () => {

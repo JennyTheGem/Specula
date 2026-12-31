@@ -5,10 +5,12 @@ const cut = (text: string, max: number) =>
     .slice(0, max)
     .join("")
     .trimEnd();
-/** One line of plain text. */
-export const plain = (text: string, max: number) => cut(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "), max);
+/** Without what turns the text around it. Arabic and Hebrew need none of these, and keep their own marks. */
+const unturned = (text: string) => text.replace(/[\u202a-\u202e\u2066-\u2069]/g, "");
+/** One line of plain text, at most max characters. An emoji can be two UTF-16 units. */
+export const plain = (text: string, max: number) => cut(unturned(text).replace(/[\p{Cc}\u2028\u2029]+/gu, " "), max);
 /** The same, but line breaks stay. */
-export const plainLines = (text: string, max: number) => cut(text.replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/(?:(?!\n)\p{Cc})+/gu, " "), max);
+export const plainLines = (text: string, max: number) => cut(unturned(text).replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/(?:(?!\n)\p{Cc})+/gu, " "), max);
 
 /** False for text that only has spaces, control and invisible characters. */
 export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
