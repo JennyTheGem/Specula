@@ -80,13 +80,15 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   // Until the bot is there nothing says it is missing.
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
+  // No switch of theirs brings /whitelist back, only an overall admin does.
+  const forOverall = !overall && !takesRequests(bot, { ...saved.discord, whitelist: true });
   const byLink = saved.join.links;
   // One that is only switched off in the draft still shows them.
   const shows = saved.game?.showPlayers || valuesOf("game").showPlayers;
   // Which setting waits for the restart is not known here.
   const waits = server.restartNeeded && !isStopped(server);
   const listed = !canBeOff("showPlayers", server.version) ? "always" : shows ? "yes" : waits ? "untilRestart" : "no";
-  const joinNote = whitelist ? (byLink ? "hintBoth" : "hint") : byLink ? "hintLinks" : bot ? "unused" : "noBot";
+  const joinNote = whitelist ? (byLink ? "hintBoth" : "hint") : byLink ? "hintLinks" : forOverall ? "onlyLinks" : bot ? "unused" : "noBot";
 
   const { name, address } = changes.general ?? {};
   const next = valuesOf("general");
@@ -242,7 +244,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
             <JoinPageSection {...part("join")} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status?.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} reportPage={part("report").values.public} listed={listed} />
+            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} unused={forOverall ? "joinAsk" : bot ? "joinUnused" : "joinNoBot"} reportPage={part("report").values.public} listed={listed} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map?.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />

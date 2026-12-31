@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
 import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, roleIn, roleProblem } from "../../api/discord";
+import { useCan } from "../../store";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
 import Select from "../beyond/primitives/select";
 import type { SectionProps } from "../GeneralSettings";
 import { SwitchField } from "./fields";
+import TiedGuild from "./TiedGuild";
 
 // No Discord server, channel or role has this id.
 const NONE = "none";
@@ -17,6 +19,8 @@ const PICKS = ["channel", "role"] as const;
 type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
   /** Null without a token. */
   bot: DiscordBot | null;
+  /** While it saves. */
+  busy?: boolean;
   /** Leads to the bot's part of the page. */
   onBot: () => void;
 };
@@ -50,8 +54,10 @@ function MissingRight({ text, link, href }: { text: string; link: string; href: 
 }
 
 /** Which Discord server a server belongs to, and what the bot does there. */
-export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
+export default function DiscordSection({ saved, values, onChange, bot, busy = false, onBot }: Props) {
   const { t } = useTranslation();
+  // Only they pick a Discord server and have the bot's part of the page.
+  const overall = useCan()("manage");
   const { guild, whitelist, report, ban, giveRole, events, status } = values;
   const found = { channel: channelIn(bot, values), role: roleIn(bot, values) };
   // Picked here and not saved, and the shown Discord server has no such channel or role, or roles are off: Save would hold a change nobody sees.
@@ -76,7 +82,8 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     </p>
   );
 
-  const toDiscord = (text: string, link: string) => <MissingRight text={text} link={link} href={inviteUrl(bot!.applicationId!, extraRights(here!, values))} />;
+  const line = (text: string) => <p className="settings__row settings__more">{text}</p>;
+  const toDiscord = (text: string, link: string) => (overall ? <MissingRight text={text} link={link} href={inviteUrl(bot!.applicationId!, extraRights(here!, values))} /> : line(`${text} ${t("discord.server.askRight")}`));
 
   const roles = () => {
     // The saved one stays to pick, also while another is.
@@ -93,13 +100,12 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     ];
   };
 
-  const content = () => {
-    if (bot === null) return <p className="settings__row settings__more">{t("discord.server.noBot")}</p>;
+  const picker = () => {
+    if (bot === null) return line(t("discord.server.noBot"));
     if (bot.applicationId === null) return toBot(t("discord.server.neverOnline"), t("discord.server.toBot"));
     // The saved one stays to pick, also while another is.
     const gone = [guild, saved.guild].find((id) => id !== null && !isIn(bot, id));
     if (!bot.guilds.length && !gone) return toBot(t("discord.server.noGuilds"), t("discord.server.addBot"));
-    const there = isIn(bot, guild);
     const options = [{ value: NONE, label: t("discord.server.none") }, ...bot.guilds.map(({ id, name }) => ({ value: id, label: name })), ...(gone ? [{ value: gone, label: t("discord.server.left") }] : [])];
     return (
       <>
@@ -107,29 +113,43 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
           <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next, channel: next === saved.guild ? saved.channel : null, role: next === saved.guild ? saved.role : null })} />
         </Field>
         {guild === null && toBot(t("discord.server.pick"), t("discord.server.addBot"))}
-        {guild !== null && !there && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
-        {there && (
-          <>
-            <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
-            <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
-            <SwitchField label={t("discord.server.ban")} hint={t("discord.server.banHint")} value={ban} onChange={(on) => onChange({ ban: on })} />
-            {ban && !here!.mayBan && toDiscord(t("discord.server.mayNotBan"), t("discord.server.giveBan"))}
-            <SwitchField label={t("discord.server.giveRole")} hint={t("discord.server.giveRoleHint")} value={giveRole} onChange={(on) => onChange({ giveRole: on })} />
-            {giveRole && (
-              <>
-                {!here!.mayGiveRoles && toDiscord(t("discord.server.mayNotGiveRoles"), t("discord.server.allowRoles"))}
-                <Field ref={handsBack} label={t("discord.server.role")} hint={t(role === null ? "discord.server.ownRoleHint" : "discord.server.roleHint")} layout="inline">
-                  <Select value={role ?? NONE} options={roles()} onValueChange={(next) => onChange({ role: next === NONE ? null : next })} />
-                </Field>
-                {problem && <Alert tone="warning">{t(`discord.server.roleProblem.${problem}`)}</Alert>}
-              </>
-            )}
-            <SwitchField label={t("discord.server.status")} hint={t("discord.server.statusHint")} value={status} onChange={(on) => onChange({ status: on })} />
-          </>
-        )}
+        {guild !== null && !here && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
       </>
     );
   };
+
+  /** The same for who manages only some servers. */
+  const tie = () => {
+    if (bot === null) return line(t("discord.server.askBot"));
+    if (bot.applicationId === null) return line(t("discord.server.askOnline"));
+    if (saved.guild === null) return line(t("discord.server.askTie"));
+    return (
+      <>
+        <TiedGuild bot={bot} saved={saved} values={values} busy={busy} onChange={onChange} />
+        {guild !== null && !here && line(t("discord.server.askLeft"))}
+      </>
+    );
+  };
+
+  const switches = here && (
+    <>
+      <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
+      <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
+      <SwitchField label={t("discord.server.ban")} hint={t("discord.server.banHint")} value={ban} onChange={(on) => onChange({ ban: on })} />
+      {ban && !here.mayBan && toDiscord(t("discord.server.mayNotBan"), t("discord.server.giveBan"))}
+      <SwitchField label={t("discord.server.giveRole")} hint={t("discord.server.giveRoleHint")} value={giveRole} onChange={(on) => onChange({ giveRole: on })} />
+      {giveRole && (
+        <>
+          {!here.mayGiveRoles && toDiscord(t("discord.server.mayNotGiveRoles"), t("discord.server.allowRoles"))}
+          <Field ref={handsBack} label={t("discord.server.role")} hint={t(role === null ? "discord.server.ownRoleHint" : "discord.server.roleHint")} layout="inline">
+            <Select value={role ?? NONE} options={roles()} onValueChange={(next) => onChange({ role: next === NONE ? null : next })} />
+          </Field>
+          {problem && <Alert tone="warning">{t(`discord.server.roleProblem.${problem}`)}</Alert>}
+        </>
+      )}
+      <SwitchField label={t("discord.server.status")} hint={t("discord.server.statusHint")} value={status} onChange={(on) => onChange({ status: on })} />
+    </>
+  );
 
   const picked = channelIn(bot, { guild, channel });
   const channels = () => {
@@ -148,13 +168,14 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     <>
       <div className="settings">
         {bot?.applicationId && (bot.state === "offline" || bot.state === "refused") && (
-          <Alert tone="warning" action={<Button size="sm" tone="secondary" onClick={onBot}>{t("discord.server.toBot")}</Button>}>
+          <Alert tone="warning" action={overall && <Button size="sm" tone="secondary" onClick={onBot}>{t("discord.server.toBot")}</Button>}>
             {t("discord.server.down")}
           </Alert>
         )}
-        {content()}
+        {overall ? picker() : tie()}
+        {switches}
       </div>
-      {isIn(bot, guild) && (
+      {here && (
         <section className="settings" aria-labelledby="settings-discord-events">
           <h3 id="settings-discord-events">{t("discord.server.events")}</h3>
           <Field label={t("discord.server.channel")} hint={t(channel === null ? "discord.server.ownChannelHint" : "discord.server.channelHint")} layout="inline">

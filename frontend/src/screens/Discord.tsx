@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { DiscordBot, Server, ServerSettings } from "../api";
 import BotDetails from "../components/discord/BotDetails";
 import BotSetup from "../components/discord/BotSetup";
+import BotState from "../components/discord/BotState";
 import Guilds from "../components/discord/Guilds";
 import { useDiscord } from "../components/discord/useDiscord";
 import Failed from "../components/Failed";
@@ -12,7 +13,7 @@ import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import DiscordSection from "../components/settings/DiscordSection";
 import { useSavedSettings, useSettingsDraft } from "../settingsDraft";
-import { useStore } from "../store";
+import { useCan, useStore } from "../store";
 import { useTitle } from "../useTitle";
 import "../components/discord/discord.css";
 
@@ -25,6 +26,7 @@ type PartsProps = { server: Server; bot: DiscordBot | null; saved: ServerSetting
 
 function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
   const { t } = useTranslation();
+  const overall = useCan()("manage");
   const formId = useId();
   const serverTitle = useRef<HTMLHeadingElement>(null);
   const botTitle = useRef<HTMLHeadingElement>(null);
@@ -34,9 +36,9 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
   const set = bot !== null;
   const before = useRef(set);
   useLayoutEffect(() => {
-    if (before.current !== set && document.activeElement === document.body) show(botTitle);
+    if (before.current !== set && document.activeElement === document.body) show(overall ? botTitle : serverTitle);
     before.current = set;
-  }, [set]);
+  }, [set, overall]);
 
   const save = (event: SubmitEvent) => {
     event.preventDefault();
@@ -49,9 +51,17 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
         {t("discord.forOne", { name })}
       </h2>
       <form id={formId} className="settingsForm" onSubmit={save} noValidate>
-        <DiscordSection saved={saved.discord} values={valuesOf("discord")} onChange={(patch) => edit("discord", patch)} bot={bot} onBot={() => show(botTitle)} />
+        <DiscordSection saved={saved.discord} values={valuesOf("discord")} onChange={(patch) => edit("discord", patch)} bot={bot} busy={busy} onBot={() => show(botTitle)} />
       </form>
     </section>
+  );
+  // All that who manages only some servers sees of the bot.
+  const state = bot && (
+    <div key="bot" className="discordPart">
+      <div className="settings">
+        <BotState bot={bot} />
+      </div>
+    </div>
   );
   const forAll = (
     <section key="bot" className="discordPart" aria-labelledby={`${formId}-bot`}>
@@ -74,7 +84,7 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
   return (
     <>
       {/* Without a token nothing else works, so it comes first. */}
-      <div>{bot ? [forServer, forAll] : [forAll, forServer]}</div>
+      <div>{!overall ? [forServer, state] : bot ? [forServer, forAll] : [forAll, forServer]}</div>
       {/* What cannot be seen is not asked about. It comes back with a bot that was online. */}
       <SaveBar changed={changed && Boolean(bot?.applicationId)} busy={busy} onDiscard={discard} form={formId} base={`/servers/${id}/discord`} holds={holds} />
     </>
@@ -129,7 +139,7 @@ function View({ server }: { server: Server }) {
   );
 }
 
-/** What the bot does for the open server, then the bot itself, one for the whole install. */
+/** What the bot does for the open server, then the bot itself, one for the whole install. Only overall admins change that one. */
 export default function Discord() {
   return <ServerPage loading={<LoadingPage />}>{(server) => <View key={server.id} server={server} />}</ServerPage>;
 }

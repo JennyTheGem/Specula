@@ -135,3 +135,23 @@
     padding-inline: var(--padding-lg);
   }
 }
+
+/* A Discord server's name can be one long word. */
+.tiedGuild > div {
+  flex: 1 1 13rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.tiedGuild [role="status"] {
+  padding-block: var(--padding-2xs);
+}
+
+.tiedGuild .selectable {
+  color: var(--color-foreground);
+}
+
+/* The bot's state alone, without a heading. */
+.discordPart > .settings:first-child > .settings__row {
+  padding-block-start: 0;
+}

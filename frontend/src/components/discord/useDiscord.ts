@@ -29,9 +29,9 @@ function remember(none: boolean) {
 }
 
 /** The one answer about the bot, kept current by the shell for every page. Only who manages a server may ask. */
-export function useBot(admin: boolean) {
+export function useBot(asks: boolean) {
   const changed = useStore((s) => s.discordChanged);
-  const { data: bot, failed, again, trying } = useLive(admin ? ask : nobody, String(changed), EVERY);
+  const { data: bot, failed, again, trying } = useLive(asks ? ask : nobody, String(changed), EVERY);
   useEffect(() => {
     if (bot !== undefined) remember(bot === null);
   }, [bot]);

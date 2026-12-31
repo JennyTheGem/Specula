@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 
 import { attempt } from "../actions";
+import { managesAny } from "../access";
 import { accountPageAt } from "../accountPages";
 import { isSample } from "../api";
 import DrawnIcon, { type DrawnIconProps } from "../components/beyond/icons/DrawnIcon";
@@ -24,7 +25,7 @@ import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
 import { modKind } from "../mods";
 import { waitingIn } from "../reports";
-import { reconnect, signOut, useCan, useServer, useStore } from "../store";
+import { reconnect, signOut, useAccount, useCan, useServer, useStore } from "../store";
 import { useHandOn } from "../useHandOn";
 
 const NAV_SERVERS = 5;
@@ -66,10 +67,10 @@ export default function Shell() {
   // Before the first data the pages say it themselves.
   const lost = useStore((s) => s.lost && s.loaded);
   const connecting = useStore((s) => s.connecting);
-  const overall = useCan()("manage");
+  const account = useAccount();
   const manage = useCan(server?.id)("manage");
   const base = `/servers/${server?.id}`;
-  const discord = useBot(overall);
+  const discord = useBot(account !== null && managesAny(account));
   // Without a bot its page is reached from the settings.
   const inSettings = pathname.startsWith(`${base}/settings`) || (!discord.hasBot && pathname === `${base}/discord`);
   const waits = waitingIn(server ?? { requests: [], reports: null });
@@ -205,7 +206,7 @@ export default function Shell() {
                   {modKind(server)}
                 </PassingEntry>
               )}
-              {overall && discord.hasBot && (
+              {discord.hasBot && (
                 <PassingEntry to={`${base}/discord`} current={pathname === `${base}/discord`} icon={robot}>
                   {t("discord.title")}
                 </PassingEntry>

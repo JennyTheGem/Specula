@@ -111,7 +111,7 @@ function Pages() {
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/map" element={<ServerMap />} />
         <Route path="/servers/:id/mods" element={<Managed><Mods /></Managed>} />
-        <Route path="/servers/:id/discord" element={manage ? <Discord /> : <Navigate to=".." relative="path" replace />} />
+        <Route path="/servers/:id/discord" element={<Managed><Discord /></Managed>} />
         <Route path="/servers/:id/settings/:tab?" element={<Managed><ServerSettings /></Managed>} />
         <Route element={<AccountArea />}>
           <Route path="/account" element={<Account />} />

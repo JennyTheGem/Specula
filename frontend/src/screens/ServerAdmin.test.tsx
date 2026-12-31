@@ -36,9 +36,9 @@ const links = async (id: string) => {
   return found();
 };
 
-test.each(["console", "mods", "settings", "settings/backups"])("an admin of a server opens its %s", async (page) => {
+test.each(["console", "mods", "discord", "settings", "settings/backups"])("an admin of a server opens its %s", async (page) => {
   const at = open(`/servers/survival/${page}`);
-  expect(await links("survival")).toEqual(["console", "players", "map", "mods", "settings"]);
+  expect(await links("survival")).toEqual(["console", "players", "map", "mods", "discord", "settings"]);
   expect(at()).toBe(`/servers/survival/${page}`);
 });
 
@@ -135,6 +135,28 @@ test("whoever wants to leave while the taken name is saved reads it beside the q
   fireEvent.click(within(question).getByRole("button", { name: "Stay" }));
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect([at(), field().getAttribute("aria-invalid")]).toEqual(["/servers/survival/settings", "true"]);
+});
+
+test("without a bot or a Discord server the pages tab sends them nowhere they cannot go", async () => {
+  open("/servers/survival/settings/pages");
+  const note = () => screen.getByRole("button", { name: /^Whitelist page/ }).querySelector(".meta")!.textContent;
+  await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord or with an invite link"), 3000);
+  fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+  fireEvent.click(screen.getByRole("switch", { name: "Invite links" }));
+  press("Save");
+  await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord"), 3000);
+  fireEvent.click(screen.getByRole("button", { name: /^Status page/ }));
+  const ask = "Until the bot works for this server, only the button to your Discord shows. An owner or an admin for all servers can see to that.";
+  for (const change of [() => act(async () => dev!.bot("none")), () => act(async () => dev!.bot("alone")), () => act(async () => dev!.bot("refused"))]) {
+    await change();
+    await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here"));
+    screen.getByText(ask);
+  }
+  await act(async () => dev!.bot("online"));
+  await act(() => api.saveSettings("survival", { discord: { whitelist: false } }));
+  // This switch is theirs.
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or /whitelist on this server's Discord page"));
+  expect(screen.queryByText(ask)).toBeNull();
 });
 
 test("the own account has no tabs and no Minecraft name", async () => {
