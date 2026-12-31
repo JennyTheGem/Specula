@@ -35,7 +35,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `no-passwords-over-plain-http` No passwords over plain HTTP (now)
 - `locked-down-containers` Locked down containers, and only a small helper talks to Docker (next, working on)
 - `security-check-before-the-first-release` Security check before the first release: eight things tried on a fresh VPS (next)
-- `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next)
+- `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next, working on)
 - `specula-runs-on-linux-and-windows` Specula runs on Linux and Windows (now)
 - `backend-checks-every-player-name-before-a` Backend checks every name and text before a command, file or log (next)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend, and gets only what it needs (next, working on)

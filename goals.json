@@ -1093,6 +1093,7 @@
       "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T22:49:35.670Z",
       "size": "S",
       "pointers": {
         "files": [
