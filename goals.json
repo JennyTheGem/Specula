@@ -2327,13 +2327,13 @@
         ],
         "how": [
           "Asked for by the owner on 2026-12-31, for server jars. Mods and plugins are not part of it.",
-          "Own jar, at the upload: a field that can stay empty takes the fingerprint from the download page. SHA-256, SHA-512 or SHA-1, told apart by their length, spaces and upper case do not matter. MD5 is refused with a sentence, it is too weak. The backend compares it once the last part is there. When it is another one, the new file is deleted, the old jar stays, and the page shows both fingerprints.",
-          "Own jar, before each start: the backend works out the SHA-256 again and compares it with the one saved at the upload. When it is another one the server does not start, also not by itself after a crash or a planned restart. The page says that the file was changed since the upload, and offers to upload it again.",
+          "Own jar, at the upload: a switch \"Compare the fingerprint\", off at first, since not everyone can find one (decided by the owner on 2026-12-31). Off, the upload asks for nothing and never says that something is missing. On, a field takes the fingerprint from the download page, with one sentence on where such pages show it. SHA-256, SHA-512 or SHA-1, told apart by their length, spaces and upper case do not matter. MD5 is refused with a sentence, it is too weak. The backend compares it once the last part is there. When it is another one, the new file is deleted, the old jar stays, and the page shows both fingerprints.",
+          "Own jar, before each start, always and without anyone looking something up: the backend works out the SHA-256 again and compares it with the one saved at the upload. When it is another one the server does not start, also not by itself after a crash or a planned restart. The page says that the file was changed since the upload, and offers to upload it again.",
           "Jars of the types in the list (Paper, Vanilla and so on): the image downloads them, not Specula. Look first what the image checks itself. What it does not check gets its SHA-256 into shared/minecraftVersions.ts, worked out by the script that makes these lines, and is compared before the start.",
           "A failed check goes into the activity log with the name of the server, and admins see it on the server's page."
         ],
         "check": [
-          "The right fingerprint in each of the three kinds is taken, with one letter changed it is refused and the old jar still runs. Empty works as before.",
+          "The right fingerprint in each of the three kinds is taken, with one letter changed it is refused and the old jar still runs. With the switch off the upload works as before and asks for nothing. On with an empty field: the page asks for it before a byte is sent.",
           "One byte of specula-server.jar is changed while the server is stopped: Start, a planned restart and the restart after a crash all refuse. After a new upload it starts.",
           "The jar is replaced by a link to another file: refused, and nothing outside is read.",
           "A pretend download server hands out another file for a type in the list: the server does not start, and the page says why.",
