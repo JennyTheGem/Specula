@@ -188,12 +188,12 @@ test("making someone an admin asks, and a cancel leaves the form as it was", asy
   const admin = form.getByRole("switch", { name: /Admin/ });
   fireEvent.click(admin);
   press("Save", form);
-  press("Cancel", await question("Make mira an admin?"));
+  press("Cancel", await question("Make mira an admin for all servers?"));
   await closed();
   expect(admin.getAttribute("aria-checked")).toBe("true");
   expect((await api.accounts()).find((a) => a.name === "mira")?.admin).toBe(false);
   press("Save", form);
-  const ask = await question("Make mira an admin?");
+  const ask = await question("Make mira an admin for all servers?");
   ask.type("long enough");
   press("Save", ask);
   await screen.findByText("mira's account was changed");

@@ -6,7 +6,7 @@ import { isPassword, isUserName, roleOn } from "../access";
 import { attempt } from "../actions";
 import { api, ApiError, ConfirmError, type Access, type AccessChanges, type Account, type Role, type Server } from "../api";
 import i18n from "../i18n";
-import { operatorOn, sayStillOperator, takeOperator } from "../operators";
+import { namesOf, operatorOn, sayStillOperator, takeOperator } from "../operators";
 import { passwordProblem } from "../problem";
 import { accountId, useStore } from "../store";
 import type { Question } from "../sure";
@@ -29,16 +29,36 @@ type Shared = {
 
 type Changes = AccessChanges & { password?: string };
 
+const OTHERS = ["moderator", "helper"] as const;
+const ROLES = ["admin", ...OTHERS] as const;
+
 /** What stands above the password. Without `before` it is a new account. */
 function questionFor(name: string, before: Account | null, { admin: given, servers = {}, password }: Changes): Question {
   const wasAdmin = before?.admin ?? false;
   const admin = given ?? wasAdmin;
   const roles = !password || Object.entries(servers).some(([id, role]) => role !== roleOn(before?.servers ?? {}, id));
-  const about = admin && !wasAdmin ? "makeAdmin" : wasAdmin && !admin ? "takeAdmin" : !before ? "addAccount" : !roles ? "setPassword" : admin ? "changeAdminRoles" : "changeRoles";
+  const list = (parts: string[]) => new Intl.ListFormat(i18n.resolvedLanguage).format(parts);
+  // As an overall admin none of the roles counts, so one that ends brings back the saved ones too.
+  const had = (id: string) => (wasAdmin ? null : roleOn(before?.servers ?? {}, id));
+  const gets = (id: string) => (Object.hasOwn(servers, id) ? servers[id] : roleOn(before?.servers ?? {}, id));
+  const changed = admin ? [] : useStore.getState().servers.filter(({ id }) => gets(id) !== had(id));
+  const named = (role: Role | null) => namesOf(changed.filter(({ id }) => gets(id) === role));
+  const makes = !wasAdmin && named("admin");
+  const lost = named(null);
+  // The title says it already.
+  const others = (makes ? OTHERS : ROLES).flatMap((role) => (named(role) ? [i18n.t(`accounts.on.${role}`, { servers: named(role) })] : []));
+  const about = admin && !wasAdmin ? "makeAdmin" : wasAdmin && !admin ? "takeAdmin" : makes ? "makeServerAdmin" : !before ? "addAccount" : !roles ? "setPassword" : admin ? "changeAdminRoles" : "changeRoles";
   const too = before && password && about !== "setPassword";
   return {
-    title: i18n.t(`accounts.${about}`, { name }),
-    description: [i18n.t(`accounts.${about}Hint`, { name }), too && i18n.t("accounts.passwordToo")].filter(Boolean).join(" "),
+    title: i18n.t(`accounts.${about}`, { name, servers: makes }),
+    description: [
+      i18n.t(`accounts.${about}Hint`, { name }),
+      others.length > 0 && i18n.t("accounts.gets", { name, roles: list(others) }),
+      lost && i18n.t("accounts.loses", { name, servers: lost }),
+      too && i18n.t("accounts.passwordToo"),
+    ]
+      .filter(Boolean)
+      .join(" "),
     confirmLabel: i18n.t(before ? "accounts.save" : "accounts.add"),
   };
 }
@@ -174,18 +194,19 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
           setErrors((now) => ({ ...now, password: undefined }));
         }}
       />
-      <Field label={t("accounts.admin")} hint={t("accounts.adminHint")} layout="inline">
+      <Field label={t("accounts.allServers")} hint={t("accounts.adminHint")} layout="inline">
         <Switch ref={adminSwitch} checked={isAdmin} readOnly={account?.coOwner} onCheckedChange={(on) => setAdmin(on === wasAdmin ? undefined : on)} />
       </Field>
       {player && <DeopBox key={player} player={player} on={deop} onChange={setDeop} readOnly={busy} />}
       {!isAdmin && servers.length > 0 && (
         <div className="stack" role="group" aria-label={t("servers.title")}>
           <p>{t("accounts.rolesHint")}</p>
+          <p>{t("accounts.serverAdminHint")}</p>
           {servers.map((server) => (
             <Field key={server.id} label={server.name} layout="inline">
               <Select
                 value={(Object.hasOwn(roles, server.id) ? roles[server.id] : roleOf(server.id)) ?? "none"}
-                options={(["none", "helper", "moderator"] as const).map((value) => ({ value, label: t(`accounts.role.${value}`) }))}
+                options={(["none", "helper", "moderator", "admin"] as const).map((value) => ({ value, label: t(`accounts.role.${value}`) }))}
                 onValueChange={(role) => give(server.id, role === "none" ? null : (role as Role))}
               />
             </Field>

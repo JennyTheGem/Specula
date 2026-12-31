@@ -237,10 +237,10 @@ test("taking the role from an admin or removing one asks for the password, for o
   fireEvent.click(within(plain).getByRole("button", { name: "Cancel" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Edit admin" }));
-  fireEvent.click(await screen.findByRole("switch", { name: "Admin" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Admin for all servers" }));
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another long one" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  const take = await screen.findByRole("alertdialog", { name: "Take the admin role from admin?" });
+  const take = await screen.findByRole("alertdialog", { name: "Take the admin role for all servers from admin?" });
   within(take).getByText(/The password changes too/);
   expect(roles()).toContain("admin: Admin");
   await type(take, "Save");

@@ -9,6 +9,7 @@ import { getToasts } from "./beyond/primitives/toast/toastQueue";
 import i18n from "../i18n";
 import { startSession, useStore } from "../store";
 
+const ALL = "Admin for all servers";
 const as = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", JSON.stringify({ name, admin: true, typedAt }));
 
 beforeEach(async () => {
@@ -39,7 +40,7 @@ async function form(name?: string) {
   return {
     ...dialog,
     type: (label: string, value: string) => fireEvent.change(dialog.getByLabelText(label), { target: { value } }),
-    admin: () => fireEvent.click(dialog.getByRole("switch", { name: "Admin" })),
+    admin: () => fireEvent.click(dialog.getByRole("switch", { name: ALL })),
     role(server: string, role: string) {
       fireEvent.click(dialog.getByRole("combobox", { name: server }));
       // The last one's list can still be closing.
@@ -62,20 +63,28 @@ async function question() {
 
 const NEXT = "another long one";
 const AGAIN = "They are signed out. After signing in with the new password they have to choose their own.";
-const ADMINS = "Admins can do everything on every server and manage the accounts.";
+const ADMINS = "They can do everything on every server and manage the accounts.";
+const THERE = "They can do everything there, such as stopping the server, using the console and deleting backups.";
 const cases: [string, string | undefined, (form: Form) => void, string, string][] = [
-  ["a new account", undefined, (f) => f.role("Survival", "Helper"), "Add an account for nils?", "They can sign in right away with the password you typed."],
-  ["a new admin", undefined, (f) => f.admin(), "Make nils an admin?", ADMINS],
+  ["a new account", undefined, (f) => f.role("Survival", "Helper"), "Add an account for nils?", "They can sign in right away with the password you typed. nils becomes helper on Survival."],
+  ["a new admin", undefined, (f) => f.admin(), "Make nils an admin for all servers?", ADMINS],
   ["the password of a moderator", "mira", (f) => f.type("New password", NEXT), "Change mira's password?", AGAIN],
   ["the password of an admin", "admin", (f) => f.type("New password", NEXT), "Change admin's password?", AGAIN],
-  ["a new role", "jonas", (f) => f.role("Creative", "Helper"), "Change jonas's roles?", "They are signed out and get the roles you picked."],
-  ["a raised role with a password", "jonas", (f) => (f.role("Survival", "Moderator"), f.type("New password", NEXT)), "Change jonas's roles?", "They are signed out and get the roles you picked. The password changes too."],
-  ["a taken role with a password", "jonas", (f) => (f.role("Survival", "No access"), f.type("New password", NEXT)), "Change jonas's roles?", "They are signed out and get the roles you picked. The password changes too."],
-  ["the admin role", "mira", (f) => f.admin(), "Make mira an admin?", ADMINS],
-  ["the admin role with a password", "mira", (f) => (f.admin(), f.type("New password", NEXT)), "Make mira an admin?", `${ADMINS} The password changes too.`],
-  ["the admin role is taken", "admin", (f) => (f.admin(), f.role("Survival", "Helper")), "Take the admin role from admin?", "They are signed out and keep only the roles you picked."],
-  ["the admin role is taken, with a password", "admin", (f) => (f.admin(), f.type("New password", NEXT)), "Take the admin role from admin?", "They are signed out and keep only the roles you picked. The password changes too."],
-  ["roles that wait behind the admin role", "admin", (f) => (f.admin(), f.role("Survival", "Helper"), f.admin()), "Change admin's roles?", "As long as admin is an admin, the roles you picked do not count."],
+  ["a new role", "jonas", (f) => f.role("Creative", "Helper"), "Change jonas's roles?", "They are signed out and get the roles you picked. jonas becomes helper on Creative."],
+  ["a raised role with a password", "jonas", (f) => (f.role("Survival", "Moderator"), f.type("New password", NEXT)), "Change jonas's roles?", "They are signed out and get the roles you picked. jonas becomes moderator on Survival. The password changes too."],
+  ["a taken role with a password", "jonas", (f) => (f.role("Survival", "No access"), f.type("New password", NEXT)), "Change jonas's roles?", "They are signed out and get the roles you picked. jonas loses access to Survival. The password changes too."],
+  ["a new admin on a server", undefined, (f) => (f.role("Survival", "Admin"), f.role("Creative", "Helper")), "Make nils an admin on Survival?", `${THERE} nils becomes helper on Creative.`],
+  ["a moderator who becomes an admin on two servers", "mira", (f) => (f.role("Survival", "Admin"), f.role("Creative", "Admin")), "Make mira an admin on Survival and Creative?", THERE],
+  ["one server raised to admin and one taken, with a password", "mira", (f) => (f.role("Survival", "Admin"), f.role("Creative", "No access"), f.type("New password", NEXT)), "Make mira an admin on Survival?", `${THERE} mira loses access to Creative. The password changes too.`],
+  ["two roles at once", "jonas", (f) => (f.role("Creative", "Moderator"), f.role("Modded", "Helper")), "Change jonas's roles?", "They are signed out and get the roles you picked. jonas becomes moderator on Creative and helper on Modded."],
+  ["an admin on a server who is lowered, with a password", "nora", (f) => (f.role("Survival", "Moderator"), f.type("New password", NEXT)), "Change nora's roles?", "They are signed out and get the roles you picked. nora becomes moderator on Survival. The password changes too."],
+  ["the password of an admin on a server", "nora", (f) => f.type("New password", NEXT), "Change nora's password?", AGAIN],
+  ["the admin role is taken, one server stays", "admin", (f) => (f.admin(), f.role("Survival", "Admin")), "Take the admin role for all servers from admin?", "They are signed out and keep only the roles you picked. admin becomes admin on Survival."],
+  ["the admin role", "mira", (f) => f.admin(), "Make mira an admin for all servers?", ADMINS],
+  ["the admin role with a password", "mira", (f) => (f.admin(), f.type("New password", NEXT)), "Make mira an admin for all servers?", `${ADMINS} The password changes too.`],
+  ["the admin role is taken", "admin", (f) => (f.admin(), f.role("Survival", "Helper")), "Take the admin role for all servers from admin?", "They are signed out and keep only the roles you picked. admin becomes helper on Survival."],
+  ["the admin role is taken, with a password", "admin", (f) => (f.admin(), f.type("New password", NEXT)), "Take the admin role for all servers from admin?", "They are signed out and keep only the roles you picked. The password changes too."],
+  ["roles that wait behind the admin role", "admin", (f) => (f.admin(), f.role("Survival", "Helper"), f.admin()), "Change admin's roles?", "As long as admin is an admin for all servers, the roles you picked do not count."],
 ];
 
 test("the password question says what it is about", async () => {
@@ -101,7 +110,7 @@ test("the password question says what it is about", async () => {
 });
 
 const picked = (edit: Form, server: string) => edit.getByRole("combobox", { name: server }).textContent;
-const isAdmin = (edit: Form) => edit.getByRole("switch", { name: "Admin" }).getAttribute("aria-checked") === "true";
+const isAdmin = (edit: Form) => edit.getByRole("switch", { name: ALL }).getAttribute("aria-checked") === "true";
 /** What another admin does meanwhile, and the page hears of it. */
 const other = async (id: string, values: Parameters<typeof api.changeAccount>[1]) => {
   await act(() => api.changeAccount(id, values));
@@ -232,6 +241,81 @@ test("with an old sign in giving asks and a cancel changes nothing, taking works
   expect((await api.accounts())[6]).toMatchObject({ name: "nils", admin: false, servers: { creative: "helper" } });
 });
 
+test("each server offers its own admin role, apart from the switch for all servers", async () => {
+  await open();
+  const edit = await form("nora");
+  expect([isAdmin(edit), picked(edit, "Survival"), picked(edit, "Creative"), picked(edit, "Modded")]).toEqual([false, "Admin", "Helper", "No access"]);
+  edit.getByText("Can do everything on every server. Also manages accounts, the Discord bot and new servers.");
+  edit.getByText("Admins of one server can do everything there. They cannot change its memory and CPU, pick its Discord server, remove it or manage accounts.");
+  fireEvent.click(edit.getByRole("combobox", { name: "Creative" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["No access", "Helper", "Moderator", "Admin"]);
+});
+
+test("with an old sign in a moderator becomes an admin on a server only with the password, and lowering one asks nothing", async () => {
+  as("owner", 0);
+  await open();
+  const nora = await form("nora");
+  nora.role("Survival", "Moderator");
+  nora.save();
+  await closed();
+  expect(await one("a6")).toMatchObject({ admin: false, servers: { survival: "moderator", creative: "helper" } });
+  const mira = await form("mira");
+  mira.role("Survival", "Admin");
+  mira.save();
+  const { says, dialog } = await question();
+  expect([says[0], (await one("a2")).servers.survival]).toEqual(["Make mira an admin on Survival?", "moderator"]);
+  fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await closed();
+  expect(await one("a2")).toMatchObject({ admin: false, servers: { survival: "admin", creative: "moderator" } });
+});
+
+test("while roles are saved the button waits, and when it fails they stay picked", async () => {
+  await open();
+  const edit = await form("jonas");
+  edit.role("Creative", "Admin");
+  let fail = () => {};
+  const send = vi.spyOn(api, "changeAccount").mockReturnValue(new Promise((_, reject) => (fail = () => reject(new Error("no")))));
+  edit.save();
+  edit.save();
+  await vi.waitFor(() => expect(edit.getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true));
+  await act(async () => fail());
+  await vi.waitFor(() => expect(edit.getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(false));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(said()).toEqual(["The changes were not saved. Try again."]);
+  expect([picked(edit, "Survival"), picked(edit, "Creative")]).toEqual(["Helper", "Admin"]);
+  send.mockRestore();
+  edit.save();
+  await closed();
+  expect((await one("a3")).servers).toEqual({ survival: "helper", creative: "admin" });
+});
+
+test("the roles saved behind the admin role are named when it is taken", async () => {
+  await other("a2", { admin: true });
+  await open();
+  const edit = await form("mira");
+  edit.admin();
+  edit.role("Creative", "Admin");
+  vi.spyOn(api, "changeAccount").mockRejectedValue(new ConfirmError());
+  edit.save();
+  expect((await question()).says[1]).toBe("They are signed out and keep only the roles you picked. mira becomes admin on Creative and moderator on Survival.");
+});
+
+test("in German the question names the servers too", async () => {
+  await open();
+  const edit = await form("mira");
+  edit.role("Survival", "Admin");
+  edit.role("Creative", "No access");
+  edit.role("Modded", "Helper");
+  vi.spyOn(api, "changeAccount").mockRejectedValue(new ConfirmError());
+  await act(() => i18n.changeLanguage("de"));
+  fireEvent.click(edit.getByRole("button", { name: "Speichern" }));
+  expect((await question()).says).toEqual([
+    "mira zum Admin auf Survival machen?",
+    "Das Konto darf dort dann alles, zum Beispiel den Server stoppen, die Konsole benutzen und Backups löschen. mira wird Helfer auf Modded. mira verliert den Zugriff auf Creative.",
+  ]);
+});
+
 test("roles picked for someone who is an admin by now are asked about as that", async () => {
   await open();
   const edit = await form("mira");
@@ -240,7 +324,7 @@ test("roles picked for someone who is an admin by now are asked about as that", 
   await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
   dev!.expirePassword();
   edit.save();
-  expect((await question()).says).toEqual(["Change mira's roles?", "As long as mira is an admin, the roles you picked do not count."]);
+  expect((await question()).says).toEqual(["Change mira's roles?", "As long as mira is an admin for all servers, the roles you picked do not count."]);
 });
 
 test("the focus goes to the switch when the role in use leaves, because another admin made them one", async () => {
@@ -249,7 +333,7 @@ test("the focus goes to the switch when the role in use leaves, because another 
   edit.getByRole("combobox", { name: "Creative" }).focus();
   await other("a2", { admin: true });
   await vi.waitFor(() => expect(edit.queryByRole("combobox")).toBeNull());
-  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: ALL }));
 });
 
 test.each(["switch", "combobox"] as const)("an admin role switched off before they became an owner counts no more, the rest is saved, and the focus on a %s stays in the form", async (used) => {
@@ -405,7 +489,7 @@ test("the focus goes to the switch when the box in use leaves, because another a
   edit.getByRole("checkbox", { name: BOX }).focus();
   await other("a4", { admin: false });
   await vi.waitFor(() => expect(edit.queryByRole("checkbox")).toBeNull());
-  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: ALL }));
 });
 
 test("someone who becomes an operator only while it is saved keeps it: there was no box", async () => {
@@ -472,7 +556,7 @@ test("another Minecraft name takes its box along, and the focus goes to the swit
     as("owner");
   });
   await vi.waitFor(() => expect(edit.queryByRole("checkbox")).toBeNull());
-  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: ALL }));
 });
 
 test("another admin who signs in while it is saved takes operator from nobody", async () => {
