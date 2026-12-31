@@ -198,11 +198,14 @@ export const setSession = (session: Session) => useStore.setState(entered(sessio
 /** Another session, without anything the last one saw. */
 export const startSession = (session: Session) => useStore.setState({ ...entered(session), ...EMPTY, running: {}, turns: new Map(), lost: false, connecting: false });
 
+/** This tab is signing out itself. */
+let leaving = false;
 function sessionEnded() {
   // Signed out here a moment before: that needs no line.
   if (accountId() === undefined) return;
   startSession({ status: "signedOut" });
-  useStore.setState({ ended: true });
+  // The event can come before the answer to the own sign out.
+  useStore.setState({ ended: !leaving });
 }
 
 /** One that was signed in a moment ago was ended meanwhile, or someone else signed in in another tab. */
@@ -274,7 +277,8 @@ export async function signIn(name: string, password: string) {
 }
 
 export async function signOut() {
-  await api.signOut();
+  leaving = true;
+  await api.signOut().finally(() => (leaving = false));
   startSession({ status: "signedOut" });
   tellTabs();
 }

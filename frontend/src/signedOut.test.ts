@@ -69,6 +69,26 @@ test("a sign out and a sign in tell the other tabs of this browser, a wrong pass
   other.close();
 });
 
+test("an ended session that comes before the answer to the own sign out is not told as one, a later one is", async () => {
+  const told: boolean[] = [];
+  const stop = useStore.subscribe((s) => void told.push(s.ended));
+  const real = api.signOut;
+  vi.spyOn(api, "signOut").mockImplementationOnce(async () => {
+    applyEvent({ type: "ended" });
+    await real();
+  });
+  await signOut();
+  stop();
+  expect(useStore.getState().session?.status).toBe("signedOut");
+  expect(told).not.toContain(true);
+  // One that failed leaves nothing behind.
+  setSession(await as("owner"));
+  vi.spyOn(api, "signOut").mockRejectedValueOnce(new Error("no connection"));
+  await expect(signOut()).rejects.toThrow();
+  applyEvent({ type: "ended" });
+  expect(useStore.getState().ended).toBe(true);
+});
+
 test("live data is not taken up again when someone else is signed in by then", async () => {
   const live = vi.spyOn(api, "connect");
   connect()();
