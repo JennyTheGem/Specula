@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { testIcon } from "../../../shared/testIcon.ts";
-import { isGameValue, readGame } from "./game";
+import { testIcon } from "./testIcon.ts";
+import { isGameValue, readGame } from "./game.ts";
 
 test("world rules: a percent, the rest is on or off, and no field of another section", () => {
   for (const [key, value] of [["sleepPercent", 0], ["sleepPercent", 100], ["keepInventory", true]] as const) expect([key, value, isGameValue("rules", key, value)]).toEqual([key, value, true]);
