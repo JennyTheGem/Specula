@@ -54,6 +54,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
 - `own-server-jar` Own server jar: upload any Minecraft server (next)
+- `fingerprint-check-for-server-jars` Fingerprint check for server jars (next)
 - `ops-management` See who is an operator in the game, and take it away (next, working on)
 - `admin-action-audit-log` Backend: the activity log (now)
 - `github-settings-that-are-still-open` GitHub settings that are still open (now)
@@ -65,7 +66,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
 - `forms-say-which-account-they-are-for` A form says which account it is for, so nobody changes the next person's password (next)
 - `a-server-s-icon-in-specula-is-its-minecraft-icon` A server's icon in Specula is its Minecraft icon (now, working on)
-- `admins-for-single-servers` Admins for single servers (now)
+- `admins-for-single-servers` Admins for single servers (now, working on)
 - `several-owners` Several owners under one main owner (now)
 
 ## 2. Phase 2: Hosting panel expansion
