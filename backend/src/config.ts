@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { isIP } from "node:net";
+import { isAbsolute } from "node:path";
 import { addressForm } from "./auth/limits.ts";
 
 /** Stops the start. Its text is one plain sentence for whoever runs Specula. */
@@ -20,7 +21,7 @@ export type Config = {
   publicUrl: string | null;
   /** Whether publicUrl is https: decides cookie names, Secure and HSTS. */
   https: boolean;
-  /** The one address that may connect and whose forwarded address counts, in the form of addressForm. */
+  /** The one address that may connect, in the form of addressForm. With a publicUrl the address it forwards counts. */
   trustedProxy: string | null;
   allowPlainHttp: boolean;
   /** As it was typed, empty when it is missing. Only secretBox.ts checks it. */
@@ -30,6 +31,8 @@ export type Config = {
   botHost: string;
   /** As it was typed, empty when it is missing. Only bot/door.ts checks it. */
   botSecret: string;
+  /** Where the Docker helper listens. Null: there is none, such as in development. */
+  helperSocket: string | null;
 };
 
 /** Whether only this computer reaches it. An address without the brackets of a URL. */
@@ -83,7 +86,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   // Windows would let both listen there.
   if (botSecret && botPort === port && port !== 0) throw new StartError("BOT_PORT has to be another port than PORT.");
 
-  return { port, host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "", botPort, botHost, botSecret };
+  const helperSocket = read("HELPER_SOCKET");
+  // Longer ones the system cuts off.
+  if (helperSocket && (!isAbsolute(helperSocket) || Buffer.byteLength(helperSocket) > 107)) throw new StartError("HELPER_SOCKET has to be the full path of the Docker helper's socket, such as /run/specula/helper.sock.");
+
+  return { port, host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "", botPort, botHost, botSecret, helperSocket: helperSocket || null };
 }
 
 function readUrl(value: string): URL | null {

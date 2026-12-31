@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
+import { testSocket } from "./docker/testDocker.ts";
 import { BOT_SECRET, SECRET_KEY } from "./testParts.ts";
 
 /** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. */
@@ -15,7 +16,7 @@ async function run(env: Record<string, string> = {}, given?: string) {
   const folder = given ?? mkdtempSync(join(tmpdir(), "specula-main-"));
   const signal = 'data:text/javascript,process.once("message", (name) => { process.disconnect(); process.emit(name); }); process.channel.unref();';
   const child = spawn(process.execPath, ["--import", signal, fileURLToPath(new URL("main.ts", import.meta.url))], {
-    env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", ...env },
+    env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", HELPER_SOCKET: "", ...env },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
   let output = "";
@@ -149,6 +150,7 @@ test("without a secret for the bot nothing opens for it, and one line says so", 
   const { output } = await run();
   await expect.poll(() => codesIn(output())).toHaveLength(1);
   expect(output().match(/listening at/g)).toHaveLength(1);
+  expect(output()).not.toContain("Docker helper");
   expect(output().match(/^BOT_SECRET is empty, .+\.$/gm)).toHaveLength(1);
 }, 30_000);
 
@@ -161,6 +163,13 @@ test("a data folder it cannot use stops the start with one sentence, before a da
   expect(output().trim()).toMatch(/^Specula cannot write into its data folder [^\n]+\.$/);
   expect(existsSync(join(folder, "specula.db"))).toBe(false);
 }, 30_000);
+
+test("a helper that is not there gets one line, and the page answers meanwhile", async () => {
+  const { port, output } = await run({ HELPER_SOCKET: testSocket().path });
+  expect((await fetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+  await expect.poll(output, { timeout: 20_000 }).toMatch(/^Docker helper: not reached/m);
+  expect(output().match(/Docker helper/g)).toHaveLength(1);
+}, 40_000);
 
 test.each([
   ["a broken secret for the bot", { ["BOT_SECRET"]: BOT_SECRET.slice(1) }, /^BOT_SECRET is not 32 bytes in base64: .+\.$/],

@@ -9,8 +9,8 @@ const inNet = (start: string) => `${start}${start.endsWith(":") ? ":" : "."}7`;
 
 test("without settings it stays on this computer, an empty one counts as not set", () => {
   const plain = readConfig({});
-  expect(plain).toMatchObject({ port: 8080, host: "127.0.0.1", publishedOn: "127.0.0.1", publicUrl: null, https: false, trustedProxy: null, botPort: 8081, botHost: "127.0.0.1", botSecret: "" });
-  expect(readConfig({ PORT: "", HOST: "", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: "", SECRET_KEY: "", BOT_PORT: "", BOT_HOST: "", BOT_SECRET: "" })).toEqual(plain);
+  expect(plain).toMatchObject({ port: 8080, host: "127.0.0.1", publishedOn: "127.0.0.1", publicUrl: null, https: false, trustedProxy: null, botPort: 8081, botHost: "127.0.0.1", botSecret: "", helperSocket: null });
+  expect(readConfig({ PORT: "", HOST: "", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: "", SECRET_KEY: "", BOT_PORT: "", BOT_HOST: "", BOT_SECRET: "", HELPER_SOCKET: "" })).toEqual(plain);
 });
 
 test.each(["-1", "65536", "80.5", "http", "0x50", "1e3"])("%s is no port", (port) => {
@@ -35,6 +35,7 @@ test.each<[string, Record<string, string>, string]>([
   ...["specula.example.org", "ftp://specula.example.org", `${URL_}/panel`, `${URL_}/?a`, `${URL_}/#a`, "https://me:pw@example.org", "https://"].map((PUBLIC_URL) => [`${PUBLIC_URL} as address`, { PUBLIC_URL, TRUSTED_PROXY: PROXY }, "only scheme, name and port"] as [string, Record<string, string>, string]),
   ["a name to listen on", { HOST: "example.org" }, "HOST has to be"],
   ...["0.0.0.0", "::", "0:0:0:0:0:0:0:0", "::ffff:0.0.0.0", "0", "localhost", "backend", "127.0.0.1:8081", "127.0.0.1, 127.0.0.2", "127.0.0.1%x", "127.0.0.1%.example.org", "203.0.113.7", "::ffff:203.0.113.7", "2001:db8::7", "::10", "fc::1", ...["1.0.0", "100.64.0", "172.15.0", "172.32.0", "192.169.0", "fe80:", "ff02:"].map(inNet)].map((BOT_HOST) => [`${BOT_HOST} for the bot`, { BOT_HOST }, "BOT_HOST has to be the one IP address"] as [string, Record<string, string>, string]),
+  ...["helper.sock", "./helper.sock", `/${"a".repeat(107)}`].map((HELPER_SOCKET) => [`${HELPER_SOCKET.slice(0, 20)} as the helper's socket`, { HELPER_SOCKET }, "HELPER_SOCKET has to be the full path"] as [string, Record<string, string>, string]),
   ["one port for people and the bot", { PORT: "8081", ["BOT_SECRET"]: "x" }, "another port than PORT"],
 ])("%s stops the start with one sentence", (_, env, text) => {
   const run = () => readConfig(env);
@@ -52,6 +53,7 @@ test.each([
   ["the port of the bot, without a secret for it", { PORT: "8081" }, { port: 8081 }],
   ["the bot in a network of its own", { BOT_HOST: ` ${inNet("172.20.0")} `, BOT_PORT: "9000", ["BOT_SECRET"]: " as typed " }, { botHost: inNet("172.20.0"), botPort: 9000, botSecret: " as typed " }],
   ...["127.0.0.2", "::1", ...["10.0.0", "172.16.0", "172.31.0", "192.168.0", "fc00:", "fd12:"].map(inNet)].map((BOT_HOST) => [`the bot at ${BOT_HOST}`, { BOT_HOST }, { botHost: BOT_HOST }] as [string, Record<string, string>, object]),
+  ["with a Docker helper", { HELPER_SOCKET: " /run/specula/helper.sock " }, { helperSocket: "/run/specula/helper.sock" }],
   ["IPv6 of this computer", { HOST: "::1" }, { host: "::1", publishedOn: "::1" }],
 ])("%s runs", (_, env, config) => expect(readConfig(env)).toMatchObject(config));
 
@@ -59,6 +61,6 @@ test(".env.example has every name that is read", () => {
   const read = new Set<string>();
   readConfig(new Proxy({}, { get: (_, name) => void read.add(String(name)) }));
   const example = readFileSync(new URL("../../.env.example", import.meta.url), "utf8").split(/\r?\n/);
-  expect(read.size).toBe(11);
+  expect(read.size).toBe(12);
   expect([...read].filter((name) => !example.some((line) => line.startsWith(`${name}=`)))).toEqual([]);
 });
