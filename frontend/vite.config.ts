@@ -15,7 +15,9 @@ const stop = (text: string) => {
 const guard: Plugin = {
   name: "specula-guard",
   apply: "build",
-  configResolved({ mode, root, build }) {
+  configResolved({ mode, root, build, isProduction }) {
+    // import.meta.env.DEV would be true in it.
+    if (!isProduction) stop(`A build needs NODE_ENV to be production or not set, but it is ${process.env.NODE_ENV}.`);
     if (mode === "sample" && resolve(root, build.outDir) !== join(root, SAMPLE_OUT)) stop(`A build with sample data only goes into frontend/${SAMPLE_OUT}.`);
   },
 };
