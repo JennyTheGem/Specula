@@ -1,0 +1,133 @@
+# Specula in Docker, see docs/docker.md. "npm run docker" starts it. Own changes go into compose.override.yaml.
+name: specula
+
+x-locked: &locked
+  # Built here, by the backend for all of them. Nobody else's image with this name.
+  image: specula:local
+  pull_policy: never
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
+  pids_limit: 200
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  backend:
+    <<: *locked
+    build: .
+    user: "10001:10001"
+    mem_limit: 1g
+    depends_on: [docker-helper]
+    environment:
+      # Its own address, never 0.0.0.0: a mod shares a network with it.
+      HOST: ${FRONT_NET:-172.30.77}.3
+      PORT: "8080"
+      PUBLISHED_ON: 127.0.0.1
+      TRUSTED_PROXY: ${FRONT_NET:-172.30.77}.4
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ALLOW_PLAIN_HTTP: ${ALLOW_PLAIN_HTTP:-}
+      SECRET_KEY: ${SECRET_KEY:?run "npm run docker", it makes one}
+      BOT_HOST: ${BOT_NET:-172.30.78}.3
+      BOT_PORT: "8081"
+      BOT_SECRET: ${BOT_SECRET:?run "npm run docker", it makes one}
+      HELPER_SOCKET: /run/specula/helper.sock
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/data
+      - helper:/run/specula:ro
+    networks:
+      front:
+        ipv4_address: ${FRONT_NET:-172.30.77}.3
+        # Its way out, and never through the network of a Minecraft server.
+        gw_priority: 1
+      bot:
+        ipv4_address: ${BOT_NET:-172.30.78}.3
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://' + process.env.HOST + ':8080/api/health').then((answer) => process.exit(answer.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  # The only way in. Everything on this computer, an SSH tunnel too, comes from the network's gateway. The backend cannot have the port itself, see entrance.ts.
+  entrance:
+    <<: *locked
+    command: ["node", "backend/src/entrance.ts"]
+    user: "10001:10001"
+    mem_limit: 128m
+    depends_on: [backend]
+    environment:
+      HOST: ${FRONT_NET:-172.30.77}.4
+      FROM: ${FRONT_NET:-172.30.77}.1
+      BACKEND: ${FRONT_NET:-172.30.77}.3
+    ports: ["127.0.0.1:${PORT:-8080}:8080"]
+    networks:
+      front:
+        ipv4_address: ${FRONT_NET:-172.30.77}.4
+
+  # The only one with Docker's socket, which makes it root on this machine anyway. So it has no network and takes a few checked calls only.
+  docker-helper:
+    <<: *locked
+    command: ["node", "backend/src/docker/main.ts"]
+    user: "0:10001"
+    mem_limit: 256m
+    network_mode: none
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME}
+      SERVER_PORTS: ${SERVER_PORTS:-25565-25599}
+      HELPER_SOCKET: /run/specula/helper.sock
+      TZ: ${TZ:-UTC}
+    volumes:
+      - helper:/run/specula
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind: { create_host_path: false }
+
+  bot:
+    <<: *locked
+    profiles: [bot]
+    command: ["node", "bot/src/main.ts"]
+    user: "10001:10001"
+    mem_limit: 256m
+    depends_on: [backend]
+    environment:
+      BACKEND_URL: http://${BOT_NET:-172.30.78}.3:8081
+      BOT_SECRET: ${BOT_SECRET:?run "npm run docker", it makes one}
+    networks: [bot]
+
+networks:
+  # .2 is kept for Caddy, others get an address from .128 on.
+  front:
+    ipam:
+      config:
+        - subnet: ${FRONT_NET:-172.30.77}.0/24
+          gateway: ${FRONT_NET:-172.30.77}.1
+          ip_range: ${FRONT_NET:-172.30.77}.128/25
+  bot:
+    ipam:
+      config:
+        - subnet: ${BOT_NET:-172.30.78}.0/24
+          gateway: ${BOT_NET:-172.30.78}.1
+          ip_range: ${BOT_NET:-172.30.78}.128/25
+
+volumes:
+  # Everything that has to stay. The Docker helper finds it by its real name, <project>_data. All three empty: it stays inside Docker.
+  data:
+    # Only with this Compose makes a full path out of ./data.
+    driver: local
+    driver_opts:
+      type: ${DATA_FOLDER:+none}
+      o: ${DATA_FOLDER:+bind}
+      device: ${DATA_FOLDER:-}
+  # In memory, only for the helper's socket.
+  helper:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=64k,mode=0710,uid=0,gid=10001
