@@ -15,10 +15,11 @@ async function filled(given: { limits?: Limits } = {}) {
   const lines: Parameters<ActivityLog["add"]>[] = [];
   const late = { act: () => {}, hash: () => {}, check: () => {}, hashed: 0 };
   const real = createPasswords({ N: 16, r: 1, p: 1 });
-  // Long enough that calls of the same moment overlap.
+  // Long enough that calls of the same moment overlap. Not for the accounts that are there at the start.
+  let pause = 0;
   const slow = async <T>(work: Promise<T>) => {
     const result = await work;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
     return result;
   };
   const passwords: Passwords = {
@@ -36,6 +37,7 @@ async function filled(given: { limits?: Limits } = {}) {
     },
   };
   const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) }, ...given });
+  pause = 5;
   all.app.addHook("preHandler", async () => late.act());
   /** A page where someone is signed in. Their sign in is not in lines. */
   const as = async (name: string) => {
