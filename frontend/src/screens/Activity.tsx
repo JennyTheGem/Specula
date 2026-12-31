@@ -35,7 +35,7 @@ function useWords() {
   const list = (parts: string[]) => new Intl.ListFormat(language).format(parts);
   const when = (at: number) => new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
   const roleText = (role: RoleNow) => {
-    if (role === "admin") return t("activity.role.admin");
+    if (role === "coOwner" || role === "admin") return t(`activity.role.${role}`);
     const on = (["admin", "moderator", "helper"] as const).flatMap((one) => (role[one] ? [t(`activity.role.${one}`, { count: role[one] })] : []));
     return on.length ? list(on) : t("activity.role.none");
   };
@@ -53,8 +53,12 @@ function useWords() {
         return { text: t("activity.did.accountAdded", { account: entry.account }), more: entry.role && roleText(entry.role) };
       case "accountRemoved":
       case "handedOver":
+      case "ownerGiven":
+      case "ownerTaken":
       case "twoFactorReset":
         return { text: t(`activity.did.${entry.kind}`, { account: entry.account }) };
+      case "ownerGivenUp":
+        return { text: t("activity.did.ownerGivenUp") };
       case "accountChanged": {
         const parts = list(entry.parts.map((part) => t(`activity.part.${part}`)));
         return { text: t("activity.did.accountChanged", { account: entry.account }), more: entry.role ? t("activity.partsNow", { parts, role: roleText(entry.role) }) : parts };

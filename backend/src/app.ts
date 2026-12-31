@@ -10,6 +10,7 @@ import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
 import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
+import { owners } from "./owners.ts";
 import type { Parts } from "./parts.ts";
 import { setup } from "./setup.ts";
 
@@ -36,6 +37,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   ownSessions(app, parts);
   minecraftName(app, parts);
   accounts(app, parts);
+  owners(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

@@ -34,7 +34,12 @@ test("gives a random password once, ends every session of that account and says 
   expect(lastEntry(db)).toEqual({ kind: "accountChanged", account: null, name: "script", details: '{"account":"Mira.K-1_x","parts":["password"]}' });
   expect(db.prepare("SELECT role FROM roles WHERE account = 'm'").pluck().get()).toBe("moderator");
 
-  // The owner too, and stays it.
+  // Another owner stays one.
+  db.exec("UPDATE accounts SET coOwner = 1 WHERE id = 'a'");
+  expect(await passwords.check(passwordIn((await reset("adam")).output), account("a").hash, "known")).toBe(true);
+  expect(db.prepare("SELECT admin, coOwner, ownPassword FROM accounts WHERE id = 'a'").raw().get()).toEqual([1, 1, 0]);
+
+  // The main owner too, and stays it.
   const again = passwordIn((await reset("olivia")).output);
   expect(await passwords.check(again, account("o").hash, "known")).toBe(true);
   expect(again).not.toBe(password);

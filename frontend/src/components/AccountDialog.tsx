@@ -59,6 +59,11 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
   // Kept once Save is pressed: the name goes with the role, the box must not.
   const [sent, setSent] = useState<string>();
   const player = sent ?? (wasAdmin && !isAdmin ? account?.minecraftName : undefined);
+  // An owner stays an admin. Dropped, or it would count again once someone takes that role.
+  if (account?.coOwner && admin !== undefined) {
+    setAdmin(undefined);
+    setRoles({});
+  }
   const adminSwitch = useRef<HTMLButtonElement>(null);
   const before = useRef({ isAdmin, player });
   useLayoutEffect(() => {
@@ -170,7 +175,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
         }}
       />
       <Field label={t("accounts.admin")} hint={t("accounts.adminHint")} layout="inline">
-        <Switch ref={adminSwitch} checked={isAdmin} onCheckedChange={(on) => setAdmin(on === wasAdmin ? undefined : on)} />
+        <Switch ref={adminSwitch} checked={isAdmin} readOnly={account?.coOwner} onCheckedChange={(on) => setAdmin(on === wasAdmin ? undefined : on)} />
       </Field>
       {player && <DeopBox key={player} player={player} on={deop} onChange={setDeop} readOnly={busy} />}
       {!isAdmin && servers.length > 0 && (

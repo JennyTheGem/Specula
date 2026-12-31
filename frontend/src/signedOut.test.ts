@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "./api";
-import { accountNow, applyEvent, askWho, connect, readAgain, setSession, signIn, signOut, useStore } from "./store";
+import { accountNow, applyEvent, askWho, connect, giveUpOwner, readAgain, setSession, signIn, signOut, useStore } from "./store";
 
 beforeEach(async () => {
   localStorage.setItem("specula-sample-session", "owner");
@@ -67,6 +67,28 @@ test("a sign out and a sign in tell the other tabs of this browser, a wrong pass
   expect(accountNow()?.name).toBe("jonas");
   await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
   other.close();
+});
+
+test("giving up the owner role is seen here and told to the other tabs, a wrong password does neither", async () => {
+  await api.giveOwner("a4", "long enough");
+  setSession(await as("admin"));
+  const roles = () => [accountNow()?.name, accountNow()?.admin, accountNow()?.coOwner];
+  const other = new BroadcastChannel("specula-session");
+  const heard = vi.fn();
+  other.onmessage = heard;
+  expect(await giveUpOwner("wrong")).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect([roles(), heard.mock.calls.length]).toEqual([["admin", true, true], 0]);
+  expect(await giveUpOwner("long enough")).toBeGreaterThan(0);
+  expect(roles()).toEqual(["admin", true, undefined]);
+  await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
+  other.close();
+});
+
+test("a role that was given up counts as that, also when nobody can be asked who is signed in", async () => {
+  vi.spyOn(api, "giveUpOwner").mockResolvedValue(600_000);
+  vi.spyOn(api, "session").mockRejectedValue(new Error("no connection"));
+  expect(await giveUpOwner("long enough")).toBe(600_000);
 });
 
 test("an ended session that comes before the answer to the own sign out is not told as one, a later one is", async () => {
@@ -246,4 +268,24 @@ test("the sign in page does not ask when another tab tells something, and nothin
   tell();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(waits).toHaveLength(0);
+});
+
+test("a hand over leaves the last main owner as another owner, and makes whoever got it the only thing they are", async () => {
+  const roles = () => [accountNow()?.admin, accountNow()?.owner, accountNow()?.coOwner];
+  // Every start of the live data says who it is.
+  applyEvent({ type: "owner", id: "a1" });
+  expect(roles()).toEqual([true, true, undefined]);
+  applyEvent({ type: "owner", id: "a4" });
+  expect(roles()).toEqual([true, undefined, true]);
+  // One between others changes nothing here, and then it comes back.
+  applyEvent({ type: "owner", id: "a5" });
+  expect(roles()).toEqual([true, undefined, true]);
+  applyEvent({ type: "owner", id: "a1" });
+  expect(roles()).toEqual([true, true, undefined]);
+  // An overall admin stays one, and is the main owner when it is them.
+  setSession(await as("admin"));
+  applyEvent({ type: "owner", id: "a5" });
+  expect(roles()).toEqual([true, undefined, undefined]);
+  applyEvent({ type: "owner", id: "a4" });
+  expect(roles()).toEqual([true, true, undefined]);
 });

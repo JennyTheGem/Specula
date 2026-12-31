@@ -7,7 +7,7 @@ export type Db = Database.Database;
 
 // Append only: a shipped entry never changes, its position is the schema version. Times are ms since 1970.
 export const migrations = [
-  // Accounts and what hangs on them. The owner is one row and never a flag, so two are impossible, and its account cannot be removed.
+  // Accounts and what hangs on them. The main owner is one row and never a flag, so two are impossible, and its account cannot be removed.
   // servers.id is never used again, so a removed server keeps its row. hash holds the scrypt settings too. ownPassword: nobody else knows it.
   // octet_length: length and GLOB stop at a zero byte.
   `
@@ -199,6 +199,8 @@ export const migrations = [
   ALTER TABLE newRoles RENAME TO roles;
   CREATE INDEX rolesByServer ON roles (server);
   `,
+  // Other owners below the main one. In the row of the account, so that the check can see admin: an owner without it is impossible, and taking admin away alone fails.
+  "ALTER TABLE accounts ADD COLUMN coOwner INTEGER NOT NULL DEFAULT 0 CHECK (coOwner = 0 OR (coOwner = 1 AND admin = 1))",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

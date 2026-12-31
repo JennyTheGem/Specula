@@ -131,7 +131,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Accounts keep their letters. A server shows its Minecraft icon wherever it is listed (`ServerTile`), on a ground without colour and with a hairline inside its edge, so a see-through, a very dark and a very light one keep the shape of the tile. Without one, or when it does not load, it has its letters, on its accent if it has one.
 
-**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The owner's account stands first, for everyone else without actions. An admin who cannot become the owner yet keeps the crown, disabled and dashed, with the reason as a line in the row and in the menu.
+**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The main owner's account stands first, for everyone else without actions. Another owner's has actions only for the main owner. Whoever cannot become the main owner yet keeps the crown, disabled and dashed, with the reason as a line in the row and in the menu.
 
 **Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address, where a server and a person are their ids. A removed one stays in the list and says so under its name. New entries come in on top and leave the rows in sight where they are.
 

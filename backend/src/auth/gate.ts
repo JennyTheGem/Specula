@@ -20,10 +20,12 @@ export type RouteAccess =
   | "account"
   /** Only for GET /api/events, which answers without a session too. */
   | "stream"
-  /** Overall admins. For what is about the whole install, and for the little about one server that its own admins may not do. Such a route has :id in its address: :server takes only a { right }, and manage would let them in. */
+  /** Overall admins and owners. For what is about the whole install, and for the little about one server that its own admins may not do. Such a route has :id in its address: :server takes only a { right }, and manage would let them in. */
   | "admin"
-  /** Only for handing over. */
+  /** Only the main owner: handing over, giving and taking the role of an owner, and the token of the Discord bot. */
   | "owner"
+  /** Only owners who are not the main one: giving that up. */
+  | "coOwner"
   /** For a route with :server. */
   | { right: Right };
 
@@ -43,16 +45,17 @@ declare module "fastify" {
 
 /** An account with its rights as they are now. */
 export function accountOf(db: Db, id: string): Account | null {
-  const row = db.prepare<[string], { id: string; name: string; admin: number; ownPassword: number; minecraftName: string | null; twoFactor: number; owner: number }>("SELECT id, name, admin, ownPassword, minecraftName, EXISTS (SELECT 1 FROM twoFactor WHERE account = accounts.id) AS twoFactor, EXISTS (SELECT 1 FROM owner WHERE account = accounts.id) AS owner FROM accounts WHERE id = ?").get(id);
+  const row = db.prepare<[string], { id: string; name: string; admin: number; ownPassword: number; minecraftName: string | null; twoFactor: number; coOwner: number; owner: number }>("SELECT id, name, admin, ownPassword, minecraftName, coOwner, EXISTS (SELECT 1 FROM twoFactor WHERE account = accounts.id) AS twoFactor, EXISTS (SELECT 1 FROM owner WHERE account = accounts.id) AS owner FROM accounts WHERE id = ?").get(id);
   if (!row) return null;
   const roles = db.prepare<[string], { server: string; role: Role }>("SELECT server, role FROM roles JOIN servers ON servers.id = server WHERE account = ? AND removedAt IS NULL").all(id);
   const account = { id: row.id, name: row.name, ownPassword: row.ownPassword === 1, ...(row.twoFactor && { twoFactor: true as const }), servers: Object.fromEntries(roles.map(({ server, role }) => [server, role])) };
   const player = row.minecraftName === null ? {} : { minecraftName: row.minecraftName };
   if (row.owner) return { ...account, ...player, admin: true, owner: true };
+  if (row.coOwner) return { ...account, ...player, admin: true, coOwner: true };
   return row.admin ? { ...account, ...player, admin: true } : { ...account, admin: false };
 }
 
-/** Whether there is an owner. */
+/** Whether there is a main owner. */
 export const isSetUp = ({ db }: Parts) => db.prepare("SELECT 1 FROM owner").get() !== undefined;
 
 function whoAsks({ db, cookies, sessions }: Parts, request: FastifyRequest): Me | null {
@@ -105,13 +108,16 @@ function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess,
     case "owner":
       if (!signedIn(me).account.owner) throw new Refusal("forbidden");
       return;
+    case "coOwner":
+      if (!signedIn(me).account.coOwner) throw new Refusal("forbidden");
+      return;
     default:
       access satisfies never;
       throw new Refusal("forbidden");
   }
 }
 
-const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrManager", "account", "stream", "admin", "owner"]);
+const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrManager", "account", "stream", "admin", "owner", "coOwner"]);
 const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
 /** What is only for one address. */
 const ONLY = new Map<unknown, string>([
@@ -147,7 +153,7 @@ export function gate(app: FastifyInstance, parts: Parts) {
   });
 }
 
-/** The same for the end of the setup, where nobody is signed in yet: there is still no owner, and this browser typed the code. */
+/** The same for the end of the setup, where nobody is signed in yet: there is still no main owner, and this browser typed the code. */
 export function askSetupAgain(parts: Parts, request: FastifyRequest) {
   if (!parts.db.inTransaction) throw new Error("askSetupAgain belongs into sessions.change");
   checkAccess(parts, request, "setup", null);

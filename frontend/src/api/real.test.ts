@@ -54,6 +54,9 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["changeAccount", () => api.changeAccount("a?1", { servers: { one: null } }), "PATCH", "/api/accounts/a%3F1", { servers: { one: null } }],
   ["removeAccount", () => api.removeAccount("a1"), "DELETE", "/api/accounts/a1"],
   ["handOver", () => api.handOver("a1", "pw"), "POST", "/api/owner", { id: "a1", password: "pw" }],
+  ["giveOwner", () => api.giveOwner("a1", "pw"), "POST", "/api/owners", { id: "a1", password: "pw" }],
+  ["takeOwner", () => api.takeOwner("a1", "pw"), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
+  ["giveUpOwner", () => api.giveUpOwner("pw"), "POST", "/api/owners/giveUp", { password: "pw" }],
   ["activity", () => api.activity({}), "GET", "/api/activity?"],
   ["activity", () => api.activity({ server: "a&b", person: "p1", groups: ["accounts", "server"] }, "7"), "GET", "/api/activity?server=a%26b&person=p1&groups=accounts%2Cserver&before=7"],
 ];

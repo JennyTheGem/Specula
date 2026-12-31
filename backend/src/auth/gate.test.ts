@@ -6,43 +6,48 @@ import { browser, filledApp, openLimits } from "../testAccounts.ts";
 import { testParts } from "../testParts.ts";
 import { askAgain, type RouteAccess } from "./gate.ts";
 
-// What each route answers a stranger, helper, moderator, someone who is admin of survival and helper of creative, overall admin and owner, then a stranger before the setup. "in" is let in, whatever it says then.
+// What each route answers a stranger, helper, moderator, someone who is admin of survival and helper of creative, overall admin, another owner and the main owner, then a stranger before the setup. "in" is let in, whatever it says then.
 // Every route needs its line. :server is survival, where the first three have their role. HEAD is the same as GET.
 const LINES: Record<string, string> = {
-  "GET /api/health": "in in in in in in - in",
-  "GET /api/session": "in in in in in in - in",
-  "POST /api/session": "in in in in in in - in",
-  "POST /api/session/code": "in in in in in in - in",
-  "DELETE /api/session": "in in in in in in - in",
-  "POST /api/session/confirm": "signedOut in in in in in - signedOut",
-  "POST /api/session/password": "signedOut in in in in in - signedOut",
-  "GET /api/session/two-factor": "signedOut in in in in in - signedOut",
-  "POST /api/session/two-factor": "signedOut in in in in in - signedOut",
-  "POST /api/session/two-factor/finish": "signedOut in in in in in - signedOut",
-  "POST /api/session/two-factor/off": "signedOut in in in in in - signedOut",
-  "POST /api/session/two-factor/codes": "signedOut in in in in in - signedOut",
-  "GET /api/sessions": "signedOut in in in in in - signedOut",
-  "DELETE /api/sessions": "signedOut in in in in in - signedOut",
-  "DELETE /api/sessions/:id": "signedOut unknown unknown unknown unknown unknown - signedOut",
-  "PUT /api/session/minecraftName": "signedOut forbidden forbidden forbidden in in - signedOut",
-  "GET /api/accounts": "signedOut forbidden forbidden forbidden in in - signedOut",
-  "POST /api/accounts": "signedOut forbidden forbidden forbidden in in - signedOut",
-  "PATCH /api/accounts/:id": "signedOut forbidden forbidden forbidden unknown unknown - signedOut",
-  "DELETE /api/accounts/:id": "signedOut forbidden forbidden forbidden unknown unknown - signedOut",
-  "DELETE /api/accounts/:id/two-factor": "signedOut forbidden forbidden forbidden unknown unknown - signedOut",
-  "POST /api/owner": "signedOut forbidden forbidden forbidden forbidden in - signedOut",
-  "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden - in",
-  "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden - forbidden",
-  "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden - in",
-  "GET /api/setup/info": "signedOut forbidden forbidden in in in - forbidden",
-  "GET /api/events": "in in in in in in - in",
-  "GET /api/activity": "signedOut forbidden forbidden forbidden in in - signedOut",
-  "GET /*": existsSync(BUILT) ? "in in in in in in - in" : "unknown unknown unknown unknown unknown unknown - unknown",
-  "GET /api": "unknown unknown unknown unknown unknown unknown - unknown",
-  "GET /api/*": "unknown unknown unknown unknown unknown unknown - unknown",
+  "GET /api/health": "in in in in in in in - in",
+  "GET /api/session": "in in in in in in in - in",
+  "POST /api/session": "in in in in in in in - in",
+  "POST /api/session/code": "in in in in in in in - in",
+  "DELETE /api/session": "in in in in in in in - in",
+  "POST /api/session/confirm": "signedOut in in in in in in - signedOut",
+  "POST /api/session/password": "signedOut in in in in in in - signedOut",
+  "GET /api/session/two-factor": "signedOut in in in in in in - signedOut",
+  "POST /api/session/two-factor": "signedOut in in in in in in - signedOut",
+  "POST /api/session/two-factor/finish": "signedOut in in in in in in - signedOut",
+  "POST /api/session/two-factor/off": "signedOut in in in in in in - signedOut",
+  "POST /api/session/two-factor/codes": "signedOut in in in in in in - signedOut",
+  "GET /api/sessions": "signedOut in in in in in in - signedOut",
+  "DELETE /api/sessions": "signedOut in in in in in in - signedOut",
+  "DELETE /api/sessions/:id": "signedOut unknown unknown unknown unknown unknown unknown - signedOut",
+  "PUT /api/session/minecraftName": "signedOut forbidden forbidden forbidden in in in - signedOut",
+  "GET /api/accounts": "signedOut forbidden forbidden forbidden in in in - signedOut",
+  "POST /api/accounts": "signedOut forbidden forbidden forbidden in in in - signedOut",
+  "PATCH /api/accounts/:id": "signedOut forbidden forbidden forbidden unknown unknown unknown - signedOut",
+  "DELETE /api/accounts/:id": "signedOut forbidden forbidden forbidden unknown unknown unknown - signedOut",
+  "DELETE /api/accounts/:id/two-factor": "signedOut forbidden forbidden forbidden unknown unknown unknown - signedOut",
+  "POST /api/owner": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
+  "POST /api/owners": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
+  "POST /api/owners/take": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
+  "POST /api/owners/giveUp": "signedOut forbidden forbidden forbidden forbidden in forbidden - signedOut",
+  "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
+  "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - forbidden",
+  "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
+  "GET /api/setup/info": "signedOut forbidden forbidden in in in in - forbidden",
+  "GET /api/events": "in in in in in in in - in",
+  "GET /api/activity": "signedOut forbidden forbidden forbidden in in in - signedOut",
+  "GET /*": existsSync(BUILT) ? "in in in in in in in - in" : "unknown unknown unknown unknown unknown unknown unknown - unknown",
+  "GET /api": "unknown unknown unknown unknown unknown unknown unknown - unknown",
+  "GET /api/*": "unknown unknown unknown unknown unknown unknown unknown - unknown",
 };
 /** Admin of one server and helper of another. */
 const addNora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.account("nora", { roles: { survival: "admin", creative: "helper" } });
+/** An owner who is not the main one. */
+const addCora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.account("cora", { coOwner: true });
 const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
 const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
@@ -51,12 +56,13 @@ test("every route lets in exactly who its line says", async () => {
   const all = await filledApp();
   const { app, open } = all;
   await addNora(all);
+  await addCora(all);
   const fresh = browser(buildApp(testParts({ limits: openLimits().limits })));
   const routes = routesOf(app);
   expect(routes.length).toBeGreaterThanOrEqual(6);
   for (const [method, url] of routes) {
     const answers: string[] = [];
-    for (const who of ["", "jonas", "mira", "nora", "adam", "olivia"]) {
+    for (const who of ["", "jonas", "mira", "nora", "adam", "cora", "olivia"]) {
       const page = open();
       if (who) await page.signIn(who);
       answers.push(await answerOf(page, method, url));
@@ -105,7 +111,8 @@ async function answerOf(page: ReturnType<typeof browser>, method: string, url: s
 async function withRoutes() {
   const all = await filledApp();
   await addNora(all);
-  for (const access of ["account", "admin", "owner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
+  await addCora(all);
+  for (const access of ["account", "admin", "owner", "coOwner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
 }
@@ -119,14 +126,15 @@ const answers = async (page: ReturnType<typeof browser>, urls: string[]) =>
 
 test("each access lets in who it names", async () => {
   const { open } = await withRoutes();
-  const urls = ["try/account", "try/admin", "try/owner", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage", "try/creative/answer", "try/creative/players", "try/creative/manage"].map((url) => `/api/${url}`);
+  const urls = ["try/account", "try/admin", "try/owner", "try/coOwner", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage", "try/creative/answer", "try/creative/players", "try/creative/manage"].map((url) => `/api/${url}`);
   const table = {
-    "": "signedOut signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut signedOut signedOut signedOut",
-    jonas: "in forbidden forbidden forbidden forbidden forbidden in forbidden forbidden unknown unknown unknown",
-    mira: "in forbidden forbidden forbidden forbidden forbidden in in forbidden unknown unknown unknown",
-    nora: "in forbidden forbidden forbidden forbidden in in in in in forbidden forbidden",
-    adam: "in in forbidden forbidden forbidden in in in in in in in",
-    olivia: "in in in forbidden forbidden in in in in in in in",
+    "": "signedOut signedOut signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut signedOut signedOut signedOut",
+    jonas: "in forbidden forbidden forbidden forbidden forbidden forbidden in forbidden forbidden unknown unknown unknown",
+    mira: "in forbidden forbidden forbidden forbidden forbidden forbidden in in forbidden unknown unknown unknown",
+    nora: "in forbidden forbidden forbidden forbidden forbidden in in in in in forbidden forbidden",
+    adam: "in in forbidden forbidden forbidden forbidden in in in in in in in",
+    cora: "in in forbidden in forbidden forbidden in in in in in in in",
+    olivia: "in in in forbidden forbidden forbidden in in in in in in in",
   };
   for (const [who, line] of Object.entries(table)) {
     const page = open();
@@ -142,12 +150,12 @@ test("with a password that someone else set only the public routes and the chang
   expect(routes.map(([, , route]) => route)).toEqual(expect.arrayContaining(OPEN));
   for (const [method, url, route] of routes) {
     const answers: string[] = [];
-    for (const who of ["jonas", "mira", "nora", "adam", "olivia"]) {
+    for (const who of ["jonas", "mira", "nora", "adam", "cora", "olivia"]) {
       const page = open();
       await page.signIn(who);
       answers.push(await answerOf(page, method, url));
     }
-    const expected = OPEN.includes(route) ? LINES[route].split(" ").slice(1, 6) : Array(5).fill("mustChangePassword");
+    const expected = OPEN.includes(route) ? LINES[route].split(" ").slice(1, 7) : Array(6).fill("mustChangePassword");
     expect([route, ...answers]).toEqual([route, ...expected]);
   }
 });
@@ -286,4 +294,22 @@ test("an admin of a server who loses that role during a slow hash writes nothing
   };
   expect([(await attempt("admin"))[0], written]).toEqual([200, ["nora"]]);
   expect([await attempt("moderator"), await attempt("helper"), await attempt(null), written]).toEqual([[403, '{"error":"forbidden"}'], [403, '{"error":"forbidden"}'], [404, '{"error":"unknown"}'], ["nora"]]);
+});
+
+test("no route gives the token of the bot back, not to the main owner either", async () => {
+  const all = await filledApp();
+  await addCora(all);
+  const { app, parts, open } = all;
+  const token = "never-to-be.read.again";
+  parts.sessions.change(() => parts.bot.setToken(token));
+  const read = routesOf(app).filter(([method]) => method === "GET");
+  for (const who of ["olivia", "cora", "adam"]) {
+    const page = open();
+    await page.signIn(who);
+    for (const [, url] of read) {
+      const text = url === "/api/events" ? (await page.listen()).text() : (await page.send("GET", url.replace(/:\w+|\*/g, "x"))).body;
+      expect(text, url).not.toMatch(/never-to-be|botToken/);
+    }
+  }
+  parts.live.close();
 });

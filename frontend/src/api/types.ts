@@ -113,24 +113,30 @@ export type Api = {
   sendSetupCode(code: string): Promise<SetupAccess>;
   /** For the setup, once its code was accepted. Afterwards for everyone who manages the install or a server, whose settings need the types, the versions and the time zone. */
   setupInfo(): Promise<SetupInfo>;
-  /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
+  /** Creates the main owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
   /** Overall admins only, as the next three. */
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Always asks. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change sends only what changes, on servers that are gone it changes nothing. It asks when it sets a password, gives a role on a server or raises it (isRaise), and for everything about someone who is an overall admin before or after it. Taking or lowering a role on a server does not ask, also that of an admin there. Removing asks when it is an overall admin. */
+  /** These two never work on your own account or the main owner's, and on another owner's only for the main owner (mayChange in shared/access.ts). An owner stays an overall admin: admin false fails for one, takeOwner comes first. They end its sessions and live data, a change of nothing does nothing. A change sends only what changes, on servers that are gone it changes nothing. It asks when it sets a password, gives a role on a server or raises it (isRaise), and for everything about someone who is an overall admin before or after it. Taking or lowering a role on a server does not ask, also that of an admin there. Removing asks when it is an overall admin. */
   changeAccount(id: string, values: AccessChanges & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
-  /** Makes an overall admin the owner and the owner an overall admin, in one step. Only the owner can. Fails with a NotOwnPasswordError when someone else set the admin's password, whatever password came with it. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
+  /** Makes an overall admin or another owner the main owner, and the main owner another owner, in one step. Only the main owner can. Fails with a NotOwnPasswordError when someone else set that person's password, whatever password came with it. Needs the main owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
   handOver(id: string, password: string): Promise<number | null>;
+  /** Makes an overall admin another owner (Account.coOwner). Who can do it, to whom, how it fails and what it returns is as for handOver. Ends their sessions and live data, on someone who is one already it changes nothing. */
+  giveOwner(id: string, password: string): Promise<number | null>;
+  /** Takes that away, they stay an overall admin. As giveOwner, but it does not matter who set their password. */
+  takeOwner(id: string, password: string): Promise<number | null>;
+  /** Gives up being another owner, and stays an overall admin. Never for the main owner, who hands over. Password and answer as for handOver. This session goes on, the others of the account end. No event tells the pages of this session: call giveUpOwner in store.ts, which asks again for all of them. */
+  giveUpOwner(password: string): Promise<number | null>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Overall admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
-  /** The one bot of the install, null without a token. For everyone who manages a server, with what botFor in shared/visible.ts leaves of it. The next two need the right to manage without a server. */
+  /** The one bot of the install, null without a token. For everyone who manages a server, with what botFor in shared/visible.ts leaves of it. The next two are only for the main owner, the route access for them is "owner". */
   discord(): Promise<DiscordBot | null>;
-  /** The bot starts with it. The token never comes back from here. Asks when it replaces one. */
+  /** The bot starts with it. Only the main owner. The token never comes back from here, for nobody. Asks when it replaces one. */
   setDiscordToken(token: string): Promise<void>;
-  /** The bot goes offline. What the servers have set for it stays. Asks. */
+  /** The bot goes offline. Only the main owner. What the servers have set for it stays. Asks. */
   removeDiscordToken(): Promise<void>;
   /** The address of a player's face, or null to draw one. It can answer 404. */
   face(name: string): string | null;

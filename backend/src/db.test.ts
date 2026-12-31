@@ -111,6 +111,25 @@ test("the table of roles is built new for admins of a server, with every row, th
   expect(db.prepare("SELECT DISTINCT account FROM roles ORDER BY account").pluck().all()).toEqual(["a", "c"]);
 });
 
+test("the column for other owners leaves every account of before as it is, and refuses one without admin", () => {
+  const db = empty();
+  const at = migrations.findIndex((sql) => sql.includes("ADD COLUMN coOwner"));
+  migrate(db, migrations.slice(0, at));
+  for (const [id, name] of [["a", "olivia"], ["b", "adam"], ["c", "mira"]]) addAccount(db, id, name, `hash-${id}`);
+  // The main owner's own admin can be 0, an old one of someone else too.
+  db.exec("INSERT INTO owner VALUES (1, 'a'); UPDATE accounts SET admin = 1, ownPassword = 1, minecraftName = 'Mossfox', minecraftUuid = '" + "1".repeat(36) + "' WHERE id = 'b'; INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('survival', 'Survival', 'Vanilla', '1.21.11', 4, 0); INSERT INTO roles VALUES ('c', 'survival', 'admin')");
+  addSession(db, "s", "b");
+  const before = db.prepare<[], object>("SELECT * FROM accounts ORDER BY rowid").all();
+  migrate(db, migrations.slice(0, at + 1));
+  expect(db.prepare("SELECT * FROM accounts ORDER BY rowid").all()).toEqual(before.map((row) => ({ ...row, coOwner: 0 })));
+  expect(["owner", "roles", "sessions"].map((table) => all(db, table))).toEqual([1, 1, 1]);
+  for (const sql of ["UPDATE accounts SET coOwner = 1 WHERE id = 'c'", "UPDATE accounts SET coOwner = 1 WHERE id = 'a'", "UPDATE accounts SET coOwner = 2 WHERE id = 'b'", "UPDATE accounts SET coOwner = NULL"]) expect(() => db.exec(sql), sql).toThrow(/constraint/);
+  db.exec("UPDATE accounts SET coOwner = 1 WHERE id = 'b'");
+  // Neither the right alone nor another row for the main owner.
+  expect(() => db.exec("UPDATE accounts SET admin = 0 WHERE id = 'b'")).toThrow(/constraint/);
+  db.exec("UPDATE accounts SET admin = 0, coOwner = 0 WHERE id = 'b'");
+});
+
 test("refuses a database from a newer Specula", () => {
   const db = empty();
   db.pragma("user_version = 5");

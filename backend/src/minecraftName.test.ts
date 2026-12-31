@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { OutsideError } from "./outside.ts";
-import { browser, filledApp } from "./testAccounts.ts";
+import { browser, filledApp, PASSWORD } from "./testAccounts.ts";
 
 const URL = "/api/session/minecraftName";
 const PLAYERS = { Mossfox: "1", Birkenrinde: "2" };
@@ -227,4 +227,15 @@ test("the entry in the log and the name are written together or not at all", asy
   parts.db.exec("CREATE TRIGGER full BEFORE INSERT ON activity WHEN NEW.kind LIKE 'minecraft%' BEGIN SELECT RAISE(ABORT, 'full'); END");
   expect((await set(page, "Mossfox"))[0]).toBe(500);
   expect(saved("adam")).toEqual(NOTHING);
+});
+
+test("another owner has a name as an admin has, and keeps it when that role comes and goes", async () => {
+  const { as, saved, fill } = await filled();
+  const id = await fill.account("cora", { coOwner: true });
+  const [cora, olivia] = [await as("cora"), await as("olivia")];
+  expect(await set(cora, "Mossfox")).toEqual([200, true]);
+  const listed = async () => ((await olivia.send("GET", "/api/accounts")).json() as { name: string }[]).find(({ name }) => name === "cora");
+  expect(await listed()).toMatchObject({ coOwner: true, minecraftName: "Mossfox" });
+  for (const url of ["/api/owners/take", "/api/owners"]) expect(await olivia.call("POST", url, { id, password: PASSWORD })).toEqual([200, expect.any(Number)]);
+  expect([saved("cora"), await listed()]).toEqual([["Mossfox", uuid("1")], expect.objectContaining({ coOwner: true, minecraftName: "Mossfox" })]);
 });

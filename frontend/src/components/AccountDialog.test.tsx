@@ -252,6 +252,41 @@ test("the focus goes to the switch when the role in use leaves, because another 
   expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
 });
 
+test.each(["switch", "combobox"] as const)("an admin role switched off before they became an owner counts no more, the rest is saved, and the focus on a %s stays in the form", async (used) => {
+  await open();
+  const edit = await form("admin");
+  edit.admin();
+  edit.type("New password", NEXT);
+  const role = edit.getByRole("switch");
+  (used === "switch" ? role : edit.getByRole("combobox", { name: "Creative" })).focus();
+  await act(() => api.giveOwner("a4", "long enough"));
+  await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
+  expect(edit.queryByRole("combobox")).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(role));
+  const sent = vi.spyOn(api, "changeAccount");
+  edit.save();
+  await closed();
+  expect(sent.mock.calls).toEqual([["a4", { password: NEXT }]]);
+  expect(await one("a4")).toMatchObject({ admin: true, coOwner: true, ownPassword: false });
+});
+
+test("what was picked before they became an owner does not come back once that role is taken again, and none of it is sent", async () => {
+  await open();
+  const edit = await form("admin");
+  edit.admin();
+  edit.role("Creative", "Helper");
+  await act(() => api.giveOwner("a4", "long enough"));
+  await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
+  await act(() => api.takeOwner("a4", "long enough"));
+  await vi.waitFor(() => expect(edit.getByRole("switch").getAttribute("aria-readonly")).toBeNull());
+  expect(isAdmin(edit)).toBe(true);
+  const sent = vi.spyOn(api, "changeAccount");
+  edit.save();
+  await closed();
+  expect(sent).not.toHaveBeenCalled();
+  expect(await one("a4")).toMatchObject({ admin: true, servers: {} });
+});
+
 test("the question is about what the account is when it is asked", async () => {
   await open();
   const edit = await form("mira");

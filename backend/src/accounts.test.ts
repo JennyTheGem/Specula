@@ -3,7 +3,7 @@ import type { Account } from "../../shared/contract.ts";
 import type { ActivityLog } from "./activity.ts";
 import { createLimits, type Limits } from "./auth/limits.ts";
 import { createPasswords, type Passwords } from "./auth/passwords.ts";
-import { browser, filledApp, PASSWORD } from "./testAccounts.ts";
+import { browser, filledApp, PASSWORD, withTwoFactor } from "./testAccounts.ts";
 
 const MINUTE = 60_000;
 
@@ -200,6 +200,7 @@ test("a new account that may not be is refused before any work, the reasons in t
     [{ servers: { survival: "helper" } }, 403, "confirm"],
     [{ admin: true }, 403, "confirm"],
     [{ owner: true }, 400, "invalid"],
+    [{ admin: true, coOwner: true }, 400, "invalid"],
     [{ id: "x" }, 400, "invalid"],
     [{ role: "owner" }, 400, "invalid"],
     [{ admin: "true" }, 400, "invalid"],
@@ -573,6 +574,8 @@ test("what may not be changed stays, the reasons in their order", async () => {
     [ids.jonas, { servers: { survival: "moderator" } }, 403, "confirm"],
     [ids.jonas, { servers: { survival: "admin" } }, 403, "confirm"],
     [ids.mira, { owner: true }, 400, "invalid"],
+    [second, { coOwner: true }, 400, "invalid"],
+    [second, { coOwner: false }, 400, "invalid"],
     [ids.mira, { id: ids.olivia }, 400, "invalid"],
     [ids.mira, { role: "admin" }, 400, "invalid"],
     [ids.mira, { name: "other" }, 400, "invalid"],
@@ -674,6 +677,9 @@ test("nobody removes the owner or themselves, and an admin only right after the 
 });
 
 const handOver = (page: Page, id: string, password = PASSWORD) => page.call("POST", "/api/owner", { id, password });
+/** Gives the role of another owner, or takes it. */
+const ownersCall = (page: Page, what: "" | "/take", id: string, password = PASSWORD) => page.call("POST", `/api/owners${what}`, { id, password });
+const giveUp = (page: Page, password = PASSWORD) => page.call("POST", "/api/owners/giveUp", { password });
 /** The filled app and who the owners are. */
 async function handing() {
   const all = await filled();
@@ -682,10 +688,10 @@ async function handing() {
   return { ...all, sql, owners };
 }
 
-test("the owner makes an admin the owner and stays an admin, both go on without signing in again", async () => {
+test("the main owner makes an admin the main owner and stays an owner, both go on without signing in again", async () => {
   const { as, ids, lines, tries, owners, parts, time } = await handing();
   const marks = () => parts.db.prepare("SELECT name, admin FROM accounts WHERE id IN (?, ?) ORDER BY name").raw().all(ids.adam, ids.olivia);
-  // Whatever the owner's was before.
+  // Whatever the main owner's was before.
   expect(marks()).toEqual([["adam", 1], ["olivia", 0]]);
   const [adam, olivia] = [await as("adam"), await as("olivia")];
   time.now += 11 * MINUTE;
@@ -694,16 +700,17 @@ test("the owner makes an admin the owner and stays an admin, both go on without 
   expect([owners(), marks()]).toEqual([[ids.adam], [["adam", 1], ["olivia", 1]]]);
   expect([await one(adam, "adam"), await one(olivia, "olivia")]).toEqual([
     { id: ids.adam, name: "adam", admin: true, owner: true, ownPassword: true, servers: {} },
-    { id: ids.olivia, name: "olivia", admin: true, ownPassword: true, servers: {} },
+    { id: ids.olivia, name: "olivia", admin: true, coOwner: true, ownPassword: true, servers: {} },
   ]);
   expect(lines).toEqual([[expect.objectContaining({ id: ids.olivia }), { kind: "handedOver", account: "adam" }]]);
   expect(tries).toEqual([{ who: { session: expect.any(String), account: ids.olivia }, outcome: "finished" }]);
-  // The last owner is an admin like any other now.
+  // The last one is an owner below them now.
   expect(await handOver(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
   expect(await remove(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
   await adam.call("POST", "/api/session/confirm", { password: PASSWORD });
+  expect(await patch(adam, ids.olivia, { admin: false })).toEqual([403, { error: "forbidden" }]);
+  expect([await status(olivia), await ownersCall(adam, "/take", ids.olivia), await status(olivia)]).toEqual(["signedIn", [200, 10 * MINUTE], "signedOut"]);
   expect(await patch(adam, ids.olivia, { admin: false })).toEqual([204, ""]);
-  expect(await status(olivia)).toBe("signedOut");
 });
 
 test("only the owner hands over, to an admin with an own password, and with the right one", async () => {
@@ -773,4 +780,222 @@ test("two hand overs at once leave one owner", async () => {
   const answers = await Promise.all([handOver(page, ids.adam), handOver(other, second), handOver(page, ids.adam)]);
   expect(answers.map(([code]) => code)).toEqual([200, 403, 403]);
   expect([owners(), lines.length]).toEqual([[ids.adam], 1]);
+});
+
+/** The filled app with cora, another owner, and second, an overall admin. */
+async function withOwners() {
+  const all = await handing();
+  const cora = await all.fill.account("cora", { coOwner: true });
+  const second = await all.fill.account("second", { admin: true });
+  /** Everything a refused call has to leave alone. */
+  const everything = () => ["accounts", "owner", "roles", "twoFactor", "sessions"].map((table) => all.parts.db.prepare(`SELECT * FROM ${table}`).raw().all());
+  const others = () => all.parts.db.prepare("SELECT name FROM accounts WHERE coOwner = 1 ORDER BY name").pluck().all();
+  return { ...all, ids: { ...all.ids, cora, second }, everything, others };
+}
+
+test("who may do what to whom: every call on accounts by a main owner, another owner, an overall admin and an admin of a server", async () => {
+  const calls: Record<string, (page: Page, id: string) => Promise<[number, never]>> = {
+    password: (page, id) => patch(page, id, { password: NEXT }),
+    role: (page, id) => patch(page, id, { servers: { creative: "helper" } }),
+    makeAdmin: (page, id) => patch(page, id, { admin: true, servers: { creative: "helper" } }),
+    takeAdmin: (page, id) => patch(page, id, { admin: false }),
+    remove,
+    twoFactor: (page, id) => page.call("DELETE", `/api/accounts/${id}/two-factor`),
+    handOver,
+    give: (page, id) => ownersCall(page, "", id),
+    take: (page, id) => ownersCall(page, "/take", id),
+  };
+  const manage = ["password", "role", "makeAdmin", "takeAdmin", "remove", "twoFactor"];
+  /** What works, everything else is forbidden. */
+  const works: Record<string, Record<string, string[]>> = {
+    olivia: { olivia: [], carl: Object.keys(calls).filter((name) => name !== "takeAdmin"), second: Object.keys(calls), self: [] },
+    cora: { olivia: [], carl: [], second: manage, self: [] },
+    adam: { olivia: [], carl: [], second: manage, self: [] },
+    nora: { olivia: [], carl: [], second: [], self: [] },
+  };
+  for (const [who, targets] of Object.entries(works)) {
+    const all = await withOwners();
+    const { as, fill, parts, everything, sql } = all;
+    await fill.account("nora", { roles: { survival: "admin" } });
+    const ids: Record<string, string> = { ...all.ids, carl: await fill.account("carl", { coOwner: true }) };
+    ids.self = parts.db.prepare<[string], string>("SELECT id FROM accounts WHERE name = ?").pluck().get(who)!;
+    const page = await as(who);
+    for (const [target, allowed] of Object.entries(targets)) {
+      for (const [name, call] of Object.entries(calls)) {
+        // After the sign in, or it would need the code.
+        if (ids[target] !== ids.self) sql("INSERT INTO twoFactor VALUES (?, 0)", ids[target]);
+        const before = JSON.stringify(everything());
+        const [status, answer] = await call(page, ids[target]);
+        const ok = allowed.includes(name);
+        expect([who, name, target, status < 300]).toEqual([who, name, target, ok]);
+        if (!ok) expect([answer, JSON.stringify(everything())]).toEqual([{ error: "forbidden" }, before]);
+        await back(all, ids, who);
+      }
+    }
+  }
+});
+
+/** Puts the accounts back as they were made. who keeps their password. */
+async function back({ sql, parts }: Awaited<ReturnType<typeof withOwners>>, ids: Record<string, string>, who: string) {
+  const hash = parts.db.prepare("SELECT hash FROM accounts WHERE id = ?").pluck().get(ids[who] ?? ids.self);
+  sql("UPDATE owner SET account = ?", ids.olivia);
+  sql("DELETE FROM twoFactor");
+  sql("DELETE FROM roles WHERE server = 'creative'");
+  for (const [name, coOwner] of [["second", 0], ["carl", 1], ["cora", 1], ["olivia", 0]] as const) {
+    if (ids[name]) sql("INSERT INTO accounts (id, name, hash, admin, coOwner, ownPassword, createdAt) VALUES (?, ?, ?, 1, ?, 1, 0) ON CONFLICT (id) DO UPDATE SET hash = excluded.hash, admin = 1, coOwner = excluded.coOwner, ownPassword = 1", ids[name], name, hash, coOwner);
+  }
+}
+
+test("the main owner makes an admin another owner and takes it again, each time they are signed out and it is in the log", async () => {
+  const { as, open, ids, lines, time, others, owners } = await withOwners();
+  const [olivia, second] = [await as("olivia"), await as("second")];
+  const admins = await (await as("adam")).listen();
+  const stream = await second.listen();
+  const before = admins.heard().length;
+  // The password comes with the call, however long ago the last one was typed.
+  time.now += 11 * MINUTE;
+  expect(await ownersCall(olivia, "", ids.second)).toEqual([200, 10 * MINUTE]);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect([others(), owners(), await status(second), stream.heard().at(-1), stream.over()]).toEqual([["cora", "second"], [ids.olivia], "signedOut", { type: "ended" }, true]);
+  expect(admins.heard().slice(before)).toEqual([{ type: "accounts" }]);
+  expect((await open().signIn("second")).json().account).toEqual({ id: ids.second, name: "second", admin: true, coOwner: true, ownPassword: true, servers: {} });
+  // Someone who is one already: nothing happens, nobody is signed out.
+  const again = await as("second");
+  expect([await ownersCall(olivia, "", ids.second), await status(again), lines]).toEqual([[200, 10 * MINUTE], "signedIn", []]);
+  expect(await ownersCall(olivia, "/take", ids.second)).toEqual([200, 10 * MINUTE]);
+  expect([others(), await status(again), await one(olivia, "second")]).toEqual([["cora"], "signedOut", { id: ids.second, name: "second", admin: true, ownPassword: true, servers: {} }]);
+  expect(await ownersCall(olivia, "/take", ids.second)).toEqual([200, 10 * MINUTE]);
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.olivia }), { kind: "ownerTaken", account: "second" }]]);
+  await ownersCall(olivia, "", ids.second);
+  expect(lines.at(-1)).toEqual([expect.objectContaining({ id: ids.olivia }), { kind: "ownerGiven", account: "second" }]);
+  // Whoever set their password: it can be taken, but not given.
+  await patch(olivia, ids.second, { password: NEXT });
+  expect([await ownersCall(olivia, "/take", ids.second), await ownersCall(olivia, "", ids.second)]).toEqual([[200, 10 * MINUTE], [409, { error: "notOwnPassword" }]]);
+});
+
+test("giving, taking and giving up need the right password and a real target, and take no other field", async () => {
+  const { as, ids, lines, tries, everything } = await withOwners();
+  const [cora, olivia] = [await as("cora"), await as("olivia")];
+  const before = everything();
+  tries.length = 0;
+  for (const [what, id, password, status, answer] of [
+    ["", ids.second, "wrong", 200, null],
+    ["/take", ids.cora, "", 200, null],
+    ["", ids.mira, PASSWORD, 403, { error: "forbidden" }],
+    ["", ids.olivia, PASSWORD, 403, { error: "forbidden" }],
+    ["/take", ids.olivia, PASSWORD, 403, { error: "forbidden" }],
+    ["", "__proto__", PASSWORD, 404, { error: "unknown" }],
+    ["/take", "nobody", PASSWORD, 404, { error: "unknown" }],
+  ] as const) expect([what, id, ...(await ownersCall(olivia, what, id, password))]).toEqual([what, id, status, answer]);
+  expect(await giveUp(cora, "wrong")).toEqual([200, null]);
+  expect(await giveUp(olivia)).toEqual([403, { error: "forbidden" }]);
+  for (const url of ["/api/owners", "/api/owners/take"]) for (const body of [{ id: ids.second }, { password: PASSWORD }, { id: [ids.second], password: PASSWORD }, { id: ids.second, password: PASSWORD, owner: true }]) expect([body, ...(await olivia.call("POST", url, body))]).toEqual([body, 400, { error: "invalid" }]);
+  for (const body of [{}, { password: null }, { password: PASSWORD, id: ids.second }]) expect([body, ...(await cora.call("POST", "/api/owners/giveUp", body))]).toEqual([body, 400, { error: "invalid" }]);
+  expect([everything(), lines, tries.map(({ outcome }) => outcome)]).toEqual([before, Array(3).fill([expect.anything(), { kind: "passwordWrong" }]), ["wrong", "wrong", "wrong"]]);
+});
+
+test("with two-factor on a code is needed too", async () => {
+  const { as, ids, parts, others } = await withOwners();
+  const [cora, olivia] = [await as("cora"), await as("olivia")];
+  const codes = [withTwoFactor(parts, ids.cora), withTwoFactor(parts, ids.olivia)];
+  expect([await giveUp(cora), await ownersCall(olivia, "", ids.second), others()]).toEqual([[200, null], [200, null], ["cora"]]);
+  expect(await olivia.call("POST", "/api/owners", { id: ids.second, password: PASSWORD, code: codes[1].code() })).toEqual([200, 10 * MINUTE]);
+  expect(await cora.call("POST", "/api/owners/giveUp", { password: PASSWORD, code: codes[0].code() })).toEqual([200, 10 * MINUTE]);
+  expect(others()).toEqual(["second"]);
+});
+
+test("another owner gives it up, stays an admin and signed in here, and is out everywhere else", async () => {
+  const { as, ids, lines, others } = await withOwners();
+  const [phone, page] = [await as("cora"), await as("cora")];
+  const stream = await page.listen();
+  expect(await giveUp(page)).toEqual([200, 10 * MINUTE]);
+  expect([others(), await status(phone), await status(page), stream.over()]).toEqual([[], "signedOut", "signedIn", false]);
+  expect((await page.send("GET", "/api/session")).json().account).toEqual({ id: ids.cora, name: "cora", admin: true, ownPassword: true, servers: {} });
+  expect(lines).toEqual([[expect.objectContaining({ id: ids.cora }), { kind: "ownerGivenUp", account: "cora" }]]);
+  // Only once, and an admin can change them again.
+  expect(await giveUp(page)).toEqual([403, { error: "forbidden" }]);
+  expect(await patch(await as("adam"), ids.cora, { admin: false })).toEqual([204, ""]);
+});
+
+test("handing over to another owner leaves one main owner, who is no other one beside that", async () => {
+  const { as, ids, owners, others, lines } = await withOwners();
+  const [olivia, cora] = [await as("olivia"), await as("cora")];
+  expect(await handOver(olivia, ids.cora)).toEqual([200, 10 * MINUTE]);
+  expect([owners(), others(), await status(olivia), await status(cora)]).toEqual([[ids.cora], ["olivia"], "signedIn", "signedIn"]);
+  expect(await one(cora, "cora")).toEqual({ id: ids.cora, name: "cora", admin: true, owner: true, ownPassword: true, servers: {} });
+  expect(lines.map(([, deed]) => deed)).toEqual([{ kind: "handedOver", account: "cora" }]);
+  // And back.
+  expect([await handOver(cora, ids.olivia), owners(), others()]).toEqual([[200, 10 * MINUTE], [ids.olivia], ["cora"]]);
+});
+
+test("a main owner who changes the roles of another owner is told so in the log, and their admin stays", async () => {
+  const { as, ids, lines, others } = await withOwners();
+  const olivia = await as("olivia");
+  expect(await patch(olivia, ids.cora, { servers: { survival: "helper" } })).toEqual([204, ""]);
+  expect(lines.map(([, deed]) => deed)).toEqual([{ kind: "accountChanged", account: "cora", parts: ["servers"], role: "coOwner" }]);
+  expect(await patch(olivia, ids.cora, { admin: false, password: "short" })).toEqual([403, { error: "forbidden" }]);
+  expect(others()).toEqual(["cora"]);
+});
+
+test("what happens while scrypt runs counts for giving, taking, giving up and for what an owner does", async () => {
+  const all = await withOwners();
+  const { as, ids, sql, late, lines, parts, everything } = all;
+  const no = [403, { error: "forbidden" }];
+  const moved = () => (sql("UPDATE accounts SET coOwner = 0 WHERE id = ?", ids.cora), sql("UPDATE owner SET account = ?", ids.cora));
+  const during: [string, "check" | "hash", () => unknown, (page: Page) => Promise<[number, never]>, unknown[]][] = [
+    ["olivia", "check", moved, (page) => ownersCall(page, "", ids.second), no],
+    ["olivia", "check", moved, (page) => ownersCall(page, "/take", ids.cora), no],
+    ["olivia", "check", () => sql("DELETE FROM accounts WHERE id = ?", ids.cora), (page) => ownersCall(page, "/take", ids.cora), [404, { error: "unknown" }]],
+    ["olivia", "check", () => sql("UPDATE accounts SET admin = 0 WHERE id = ?", ids.second), (page) => ownersCall(page, "", ids.second), no],
+    ["olivia", "check", () => sql("UPDATE accounts SET ownPassword = 0 WHERE id = ?", ids.second), (page) => ownersCall(page, "", ids.second), [409, { error: "notOwnPassword" }]],
+    ["olivia", "check", () => sql("DELETE FROM accounts WHERE id = ?", ids.second), (page) => ownersCall(page, "", ids.second), [404, { error: "unknown" }]],
+    ["olivia", "check", () => parts.sessions.change(({ end }) => end({ account: ids.olivia })), (page) => ownersCall(page, "", ids.second), [401, { error: "signedOut" }]],
+    ["cora", "check", () => sql("UPDATE accounts SET coOwner = 0 WHERE id = ?", ids.cora), giveUp, no],
+    ["cora", "check", moved, giveUp, no],
+    // They set a password, and it is not their right any more, or the other one became an owner.
+    ["cora", "hash", () => sql("UPDATE accounts SET coOwner = 0, admin = 0 WHERE id = ?", ids.cora), (page) => patch(page, ids.second, { password: NEXT }), no],
+    ["cora", "hash", () => sql("UPDATE accounts SET coOwner = 1 WHERE id = ?", ids.second), (page) => patch(page, ids.second, { password: NEXT }), no],
+    ["adam", "hash", () => sql("UPDATE accounts SET coOwner = 1 WHERE id = ?", ids.second), (page) => patch(page, ids.second, { password: NEXT }), no],
+    ["olivia", "hash", moved, (page) => patch(page, ids.cora, { password: NEXT }), no],
+  ];
+  for (const [who, when, happens, call, answer] of during) {
+    await back(all, ids, who);
+    const page = await as(who);
+    let after: unknown;
+    late[when] = () => {
+      happens();
+      after = everything();
+    };
+    const got = await call(page);
+    late[when] = () => {};
+    expect([who, String(happens), String(call), got, everything(), lines]).toEqual([who, String(happens), String(call), answer, after, []]);
+  }
+});
+
+test("a hand over, giving, taking and giving up at the same moment leave one main owner, whichever is first", async () => {
+  const all = await withOwners();
+  const { as, ids, parts, owners, others } = all;
+  const pairs: ((main: Page, cora: Page) => Promise<[number, never]>)[][] = [
+    [(main) => handOver(main, ids.cora), (main) => ownersCall(main, "/take", ids.cora)],
+    [(main) => handOver(main, ids.cora), (_, cora) => giveUp(cora)],
+    [(main) => handOver(main, ids.second), (main) => ownersCall(main, "", ids.second)],
+    [(main) => handOver(main, ids.cora), (main) => handOver(main, ids.second)],
+    [(main) => ownersCall(main, "", ids.second), (main) => ownersCall(main, "/take", ids.second)],
+    [(main) => ownersCall(main, "/take", ids.cora), (_, cora) => giveUp(cora)],
+    [(main) => ownersCall(main, "/take", ids.cora), (_, cora) => patch(cora, ids.second, { password: NEXT })],
+  ];
+  const ends = new Set<string>();
+  for (const pair of pairs) for (const order of [pair, pair.toReversed()]) {
+    await back(all, ids, "olivia");
+    const [main, cora] = [await as("olivia"), await as("cora")];
+    const answers = await Promise.all(order.map((call) => call(main, cora)));
+    for (const [status] of answers) expect([200, 204, 401, 403]).toContain(status);
+    expect(answers.some(([status]) => status < 300)).toBe(true);
+    const [owner] = owners();
+    expect([owners().length, parts.db.prepare("SELECT count(*) FROM accounts JOIN owner ON account = accounts.id WHERE coOwner = 1").pluck().get()]).toEqual([1, 0]);
+    // The last main owner is another one now, and nobody lost that without a call for it.
+    if (owner !== ids.olivia) expect(others()).toContain("olivia");
+    ends.add(JSON.stringify([owner === ids.olivia, others()]));
+  }
+  expect(ends.size).toBeGreaterThan(3);
 });

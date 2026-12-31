@@ -222,7 +222,7 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
   ]);
 }
 
-/** Who the owner is stands beside the accounts, so there can never be two. */
+/** Who the main owner is stands beside the accounts, so there can never be two. */
 type Kept = Access & Pick<Account, "id" | "name" | "ownPassword" | "minecraftName">;
 const OWNER = "a1";
 const people = (): Kept[] => [
@@ -316,6 +316,8 @@ export function createSample(changed = () => {}) {
   const folders = new Set(servers.map((s) => s.id));
   let accounts = people();
   let owner = OWNER;
+  /** The ids of the other owners. */
+  const coOwners = new Set<string>();
   let nextAccount = accounts.length + 1;
   const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
@@ -589,13 +591,24 @@ export function createSample(changed = () => {}) {
     const other = accounts.find((a) => a.id === id);
     if (!other) throw new Error("This account does not exist");
     if (other.id === owner) throw new Error("Not the owner's account");
+    if (coOwners.has(id) && own.id !== owner) throw new Error("Not an owner's account");
     return { own, other };
   };
   const giveTo = (next: Kept, by: Kept) => {
     owner = next.id;
+    coOwners.delete(next.id);
+    coOwners.add(by.id);
     typedAgain(saved().typedAt);
     send({ type: "owner", id: owner });
     activity.add(by, { kind: "handedOver", account: next.name });
+  };
+  /** For the main owner and an account of someone else, after the time a call takes. */
+  const asOwner = async (id: string) => {
+    const before = own();
+    await wait(400);
+    const by = me();
+    if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
+    return { by, other: someoneElse(id).other };
   };
   const realRoles = (roles: Account["servers"]) => Object.fromEntries(Object.entries(roles).filter(([id, role]) => servers.some((s) => s.id === id) && ["moderator", "helper"].includes(role)));
 
@@ -982,7 +995,7 @@ export function createSample(changed = () => {}) {
     }
   };
 
-  const shown = (account: Kept): Account => (account.id === owner ? { ...account, admin: true, owner: true } : account);
+  const shown = (account: Kept): Account => (account.id === owner ? { ...account, admin: true, owner: true } : coOwners.has(account.id) ? { ...account, admin: true, coOwner: true } : account);
   const enter = (account: Kept): SignedIn => ({ status: "signedIn", account: shown(account), confirmedFor: confirmedFor() });
   const readSession = (): Session => {
     if (savedName() === null) return { status: "setup" };
@@ -1159,6 +1172,7 @@ export function createSample(changed = () => {}) {
     async changeAccount(id, { password, admin, servers: roles = {} }) {
       await wait(400);
       const { own, other } = someoneElse(id);
+      if (coOwners.has(id) && admin === false) throw new Error("The owner role goes first");
       if (password !== undefined) realPassword(password, other.name);
       // Roles on servers that are gone do not count.
       const given = Object.entries(roles).filter(([server, role]) => servers.some((s) => s.id === server) && roleOn(other.servers, server) !== role);
@@ -1173,7 +1187,7 @@ export function createSample(changed = () => {}) {
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       send({ type: "accounts" });
       if (other.minecraftName && !after.admin) namesChanged();
-      activity.add(own, accountChanged(other.name, parts, changed));
+      activity.add(own, accountChanged(other.name, parts, shown(changed)));
     },
     async removeAccount(id) {
       await wait(400);
@@ -1187,17 +1201,51 @@ export function createSample(changed = () => {}) {
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
     async handOver(id, password) {
-      const before = own();
-      await wait(400);
-      const by = me();
-      if (by.id !== before || by.id !== owner) throw new Error("Not allowed");
-      const { other } = someoneElse(id);
+      const { by, other } = await asOwner(id);
       if (!other.admin) throw new Error("Only an admin can become the owner");
       // Before the password: the owner sees it in the list anyway, and nobody else gets here.
       if (!other.ownPassword) throw new NotOwnPasswordError();
       if (!isRightPassword(password)) return wrongPassword(by);
       typedAgain();
       giveTo(other, by);
+      return confirmedFor();
+    },
+    async giveOwner(id, password) {
+      const { by, other } = await asOwner(id);
+      if (!other.admin) throw new Error("Only an admin can become an owner");
+      if (!other.ownPassword) throw new NotOwnPasswordError();
+      if (!isRightPassword(password)) return wrongPassword(by);
+      typedAgain();
+      if (coOwners.has(id)) return confirmedFor();
+      endSessions(id);
+      coOwners.add(id);
+      send({ type: "accounts" });
+      activity.add(by, { kind: "ownerGiven", account: other.name });
+      return confirmedFor();
+    },
+    async takeOwner(id, password) {
+      const { by, other } = await asOwner(id);
+      if (!isRightPassword(password)) return wrongPassword(by);
+      typedAgain();
+      if (!coOwners.has(id)) return confirmedFor();
+      endSessions(id);
+      coOwners.delete(id);
+      send({ type: "accounts" });
+      activity.add(by, { kind: "ownerTaken", account: other.name });
+      return confirmedFor();
+    },
+    async giveUpOwner(password) {
+      const before = own();
+      await wait(400);
+      const by = me();
+      if (by.id !== before || !coOwners.has(by.id)) throw new Error("Not allowed");
+      if (!isRightPassword(password)) return wrongPassword(by);
+      typedAgain();
+      sessions.endOthers(by.id);
+      coOwners.delete(by.id);
+      tellAccount(by.id, { type: "sessions" });
+      send({ type: "accounts" });
+      activity.add(by, { kind: "ownerGivenUp", account: by.name });
       return confirmedFor();
     },
     async discord() {
@@ -1718,6 +1766,7 @@ export function createSample(changed = () => {}) {
       names.forEach((one) => removedNames.delete(one));
       accounts = [...accounts.filter((a) => !names.some((one) => same(one)(a.name))), ...people().filter((a) => names.includes(a.name))];
       if (names.includes(first)) owner = OWNER;
+      for (const { id, name } of accounts) if (names.includes(name)) coOwners.delete(id);
       oneNameEach(names);
       endLostLinks();
       saveSession(name);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { mayChange } from "../access";
 import { useAccessText } from "../accessText";
 import { holdFocus, run } from "../actions";
 import { api, ConfirmError, NotOwnPasswordError, type Account, type Server } from "../api";
@@ -18,27 +19,27 @@ import DeopBox from "../components/DeopBox";
 import Failed from "../components/Failed";
 import Loading, { LoadingRows } from "../components/Loading";
 import { operatorOn, sayStillOperator, takeOperator } from "../operators";
-import { accountId, reconnect, useAccount, useRunning, useStore } from "../store";
+import { accountId, accountNow, reconnect, useAccount, useRunning, useStore } from "../store";
 import { askPassword, askSure } from "../sure";
 
 const keyOf = (id: string) => `accounts/${id}`;
 
 type RowProps = { account: Account; access: string; onEdit: () => void; onRemove: (from: Element) => void; onHandOver: () => void };
 
-function AccountRow({ account: { id, name, admin, owner, ownPassword }, access, onEdit, onRemove, onHandOver }: RowProps) {
+function AccountRow({ account, access, onEdit, onRemove, onHandOver }: RowProps) {
   const { t } = useTranslation();
   const me = useAccount();
+  const { id, name, admin, ownPassword } = account;
   const own = me?.id === id;
   const removing = useRunning()(keyOf(id)) !== undefined;
   const canTake = Boolean(me?.owner && admin);
-  // Whoever set it could sign in as the owner. The entry stays, or the owner would look for it.
+  // Whoever set it could sign in as the main owner. The entry stays, or the main owner would look for it.
   const blocked = canTake && !ownPassword;
   const whyId = useId();
   const why = blocked && t("accounts.notOwnPassword", { name });
   const row = { title: name, description: why ? <>{access}<span id={whyId} className="serverList__why">{why}</span></> : access, leading: <Avatar name={name} shape="rounded" decorative /> };
-  // Nobody can change or remove their own account here, or the owner's.
   if (own) return <ListRow {...row} meta={<Badge variant="outline">{t("accounts.you")}</Badge>} />;
-  if (owner) return <ListRow {...row} />;
+  if (!me || !mayChange(me, account)) return <ListRow {...row} />;
   return (
     <ContextMenu
       label={name}
@@ -94,8 +95,8 @@ export default function Accounts() {
         setFailed(false);
         setDialog((now) => {
           const account = all.find((a) => a.id === now.account?.id);
-          // Nobody can save it for the owner.
-          return account ? { open: now.open && !account.owner, account } : now;
+          const me = accountNow();
+          return account ? { open: now.open && me !== null && mayChange(me, account), account } : now;
         });
         return all;
       },

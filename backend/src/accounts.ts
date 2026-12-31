@@ -4,10 +4,11 @@ import { isRaise, isUserName, roleOn } from "../../shared/access.ts";
 import { accountAdded, accountChanged, changedParts } from "../../shared/activity.ts";
 import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
-import { questionOf, tryOnce, TYPED, withPassword, type Typed } from "./auth/signIn.ts";
+import { tryOnce, TYPED } from "./auth/signIn.ts";
 import { turnOff } from "./auth/twoFactor.ts";
 import { Refusal } from "./http/errors.ts";
 import { namesChanged } from "./minecraftName.ts";
+import { someoneElse } from "./owners.ts";
 import type { Parts } from "./parts.ts";
 
 /** Where the own account is signed in. */
@@ -61,13 +62,6 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   const realRoles = <R extends Role | null>(roles: Record<string, R>) => Object.entries(roles).filter(([server]) => isServer.get(server));
   /** One at a time for the admin who asks. */
   const hashFor = (request: FastifyRequest, password: string) => tryOnce(parts, { account: request.me!.account.id }, () => passwords.hash(password, "known"));
-  /** Nobody changes their own account or the owner's here. */
-  const someoneElse = (me: Account, id: string) => {
-    const other = accountOf(db, id);
-    if (!other) throw new Refusal("unknown");
-    if (other.id === me.id || other.owner) throw new Refusal("forbidden");
-    return other;
-  };
 
   app.get("/api/accounts", { config: { access: "admin" } }, async (): Promise<Account[]> => ids.all().map((id) => accountOf(db, id)!));
 
@@ -102,7 +96,9 @@ export function accounts(app: FastifyInstance, parts: Parts) {
     /** What there is to do, null when it is all like that already. */
     const allowed = () => {
       const { account: me } = askAgain(parts, request);
-      const before = someoneElse(me, request.params.id);
+      const before = someoneElse(db, me, request.params.id);
+      // The role of an owner goes first, with a call and a password of its own.
+      if (before.coOwner && admin === false) throw new Refusal("forbidden");
       const problem = password === undefined ? null : passwords.problem(password, before.name);
       if (problem) throw new Refusal(problem);
       const roles = realRoles(servers ?? {}).filter(([server, role]) => roleOn(before.servers, server) !== role);
@@ -141,7 +137,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       end({ account: id });
       live.send({ type: "accounts" });
       if (before.minecraftName !== undefined && !after.admin) namesChanged(parts);
-      log.add(me, accountChanged(name, changed, after));
+      log.add(me, accountChanged(name, changed, { ...after, coOwner: before.coOwner }));
     });
     return reply.code(204).send();
   });
@@ -149,7 +145,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   app.delete<{ Params: { id: string } }>("/api/accounts/:id", { config: { access: "admin" } }, async (request, reply) => {
     sessions.change(({ end }) => {
       const { account: me } = askAgain(parts, request);
-      const { id, name, admin, minecraftName } = someoneElse(me, request.params.id);
+      const { id, name, admin, minecraftName } = someoneElse(db, me, request.params.id);
       if (admin) askAgain(parts, request, { confirmed: true });
       // Before the account takes them along, or nobody hears of it.
       end({ account: id });
@@ -165,7 +161,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   app.delete<{ Params: { id: string } }>("/api/accounts/:id/two-factor", { config: { access: "admin" } }, async (request, reply) => {
     sessions.change(({ end, forget }) => {
       const { account: me } = askAgain(parts, request);
-      const { id, name, twoFactor } = someoneElse(me, request.params.id);
+      const { id, name, twoFactor } = someoneElse(db, me, request.params.id);
       if (!twoFactor) return;
       askAgain(parts, request, { confirmed: true });
       turnOff(db, id);
@@ -175,27 +171,5 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       log.add(me, { kind: "twoFactorReset", account: name });
     });
     return reply.code(204).send();
-  });
-
-  app.post<{ Body: Typed & { id: string } }>("/api/owner", { config: { access: "owner" }, schema: questionOf("id", "password") }, async (request) => {
-    const { id } = request.body;
-    const allowed = () => {
-      const { account: me } = askAgain(parts, request);
-      const next = someoneElse(me, id);
-      if (!next.admin) throw new Refusal("forbidden");
-      // Someone else knows it and would be the owner too.
-      if (!next.ownPassword) throw new Refusal("notOwnPassword");
-      return { me, next };
-    };
-    // The owner sees all of this in the list, so no password is needed to tell.
-    sessions.change(allowed);
-    return withPassword(parts, request, request.body, () => {
-      const { me, next } = allowed();
-      db.prepare("UPDATE owner SET account = ? WHERE id = 1").run(next.id);
-      // While they were the owner it counted for nothing, so it can be 0.
-      db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(me.id);
-      live.send({ type: "owner", id: next.id });
-      log.add(me, { kind: "handedOver", account: next.name });
-    });
   });
 }

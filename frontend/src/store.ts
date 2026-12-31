@@ -34,7 +34,7 @@ type State = {
   activityChanged: number;
   /** The same for the Discord bot. */
   discordChanged: number;
-  /** The same for who the owner is. */
+  /** The same for who the main owner is. */
   ownerChanged: number;
   /** The same for the accounts. */
   accountsChanged: number;
@@ -179,8 +179,10 @@ function listen() {
 
 const withOwner = (session: Session | null, id: string): Session | null => {
   if (session?.status !== "signedIn") return session;
-  const { owner: _, ...account } = session.account;
-  return { ...session, account: account.id === id ? { ...account, admin: true, owner: true } : account };
+  const { owner, coOwner, ...account } = session.account;
+  if (account.id === id) return { ...session, account: { ...account, admin: true, owner: true } };
+  // Whoever hands over stays an owner.
+  return { ...session, account: owner || coOwner ? { ...account, admin: true, coOwner: true } : account };
 };
 
 const withMinecraftName = (session: Session | null, name: string | null): Session | null => (session?.status === "signedIn" ? { ...session, account: { ...session.account, minecraftName: name ?? undefined } } : session);
@@ -281,4 +283,14 @@ export async function signOut() {
   await api.signOut().finally(() => (leaving = false));
   startSession({ status: "signedOut" });
   tellTabs();
+}
+
+/** Null when the password is wrong. This page and the other tabs of the session stay signed in, and no event tells them the new role. */
+export async function giveUpOwner(password: string) {
+  const left = await api.giveUpOwner(password);
+  if (left === null) return null;
+  tellTabs();
+  // It is given up, also when nobody answers this.
+  await askWho().catch(() => {});
+  return left;
 }

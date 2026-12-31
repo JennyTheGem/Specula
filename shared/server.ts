@@ -105,7 +105,7 @@ export type ServerEvent =
   | { type: "activity" }
   /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. For everyone who manages a server, each gets their own answer. */
   | { type: "discord" }
-  /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Overall admins only. */
+  /** This account is the main owner now, the last one became another owner. Sessions go on. Also sent at the start, so a reconnect never misses it. Overall admins only. */
   | { type: "owner"; id: string }
   /** An account was added, changed or removed, load them again. Overall admins only. */
   | { type: "accounts" }

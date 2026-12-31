@@ -20,3 +20,10 @@ test("another role on a server is a change of the role, one more or less a chang
   expect(parts(is({ survival: "admin" }), is({ survival: "admin" }, true))).toEqual(["role"]);
   expect(parts(is({ survival: "helper" }, true), is({ survival: "admin" }))).toEqual(["role"]);
 });
+
+test("an entry about another owner says owner, not admin", () => {
+  const owner = { ...is({ survival: "helper" }, true), coOwner: true } as const;
+  expect(accountChanged("cora", ["servers"], owner)).toEqual({ kind: "accountChanged", account: "cora", parts: ["servers"], role: "coOwner" });
+  expect(accountChanged("cora", ["password"], owner)).toEqual({ kind: "accountChanged", account: "cora", parts: ["password"] });
+  expect(accountChanged("adam", ["servers"], is({}, true))).toMatchObject({ role: "admin" });
+});

@@ -11,7 +11,7 @@ import type { Db } from "./db.ts";
 import type { Parts } from "./parts.ts";
 import { allServers } from "./servers.ts";
 
-/** How often session, account and owner of every open stream are read again. */
+/** How often session, account and main owner of every open stream are read again. */
 export const LOOK = 5000;
 /** Every so many looks a comment keeps the connection open. */
 export const BEATS = 4;

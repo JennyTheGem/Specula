@@ -26,7 +26,7 @@ const DEEDS: Deed[] = [
   ...(["setUp", "signIn", "signOut", "signInFailed", "passwordWrong", "triedTooOften", "otherSessionsEnded", "passwordChanged", "minecraftNameRemoved", "playerForgotten", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "crashed", "maintenanceOff", "backupMade", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const).map((kind) => ({ kind })),
   ...(["codeMissing", "twoFactorOn", "twoFactorAgain", "twoFactorOff", "recoveryCodesMade", "recoveryCodeUsed"] as const).map((kind) => ({ kind })),
   { kind: "sessionEnded", browser: "Edge", system: null },
-  ...(["accountRemoved", "handedOver", "twoFactorReset"] as const).map((kind) => ({ kind, account: "jonas" })),
+  ...(["accountRemoved", "handedOver", "ownerGiven", "ownerTaken", "ownerGivenUp", "twoFactorReset"] as const).map((kind) => ({ kind, account: "jonas" })),
   { kind: "accountAdded", account: "jonas", role: { admin: 1, moderator: 1, helper: 0 } },
   { kind: "accountChanged", account: "jonas", parts: ["role", "password"], role: "admin" },
   { kind: "countdownPlanned", action: "stop", seconds: 60 },

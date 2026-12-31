@@ -1,4 +1,4 @@
-// For when a password is lost, also the owner's: gives the account a random one, turns its two-factor off and signs it out everywhere. Specula can keep running.
+// For when a password is lost, also the main owner's: gives the account a random one, turns its two-factor off and signs it out everywhere. Specula can keep running.
 // Usage: npm run reset-password <name>
 import { randomInt } from "node:crypto";
 import { accountChanged } from "../../../shared/activity.ts";

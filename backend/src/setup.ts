@@ -41,7 +41,7 @@ function addServer({ db, clock, config }: Parts, { name, type, version, memory }
   return id;
 }
 
-/** For every start: the new code, or null when there is an owner. Then nothing of the setup is left. */
+/** For every start: the new code, or null when there is a main owner. Then nothing of the setup is left. */
 export function startSetup(parts: Parts): string | null {
   return parts.sessions.change(() => {
     if (!isSetUp(parts)) return makeCode(parts.db);
@@ -50,7 +50,7 @@ export function startSetup(parts: Parts): string | null {
   });
 }
 
-/** The first setup. Once there is an owner the gate refuses all of it, for good. */
+/** The first setup. Once there is a main owner the gate refuses all of it, for good. */
 export function setup(app: FastifyInstance, parts: Parts) {
   const { db, cookies, sessions, steady, clock, passwords, bot, log } = parts;
   const tries = createTries(steady);

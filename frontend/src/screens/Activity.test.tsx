@@ -388,3 +388,17 @@ test("the name of a file shows what it hides, as text", async () => {
   expect(texts().join()).toContain("Deleted the file <b>evil\uFFFDgpj.jar");
   expect(texts().join()).toContain("Switched off <b>evil\uFFFDgpj.jar");
 });
+
+test("the log says who became, was made or stopped being an owner, in both languages", async () => {
+  const real = api.activity;
+  const deeds = [{ kind: "handedOver" }, { kind: "ownerGiven" }, { kind: "ownerTaken" }, { kind: "ownerGivenUp" }, { kind: "accountChanged", parts: ["servers"], role: "coOwner" }] as const;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => ({
+    ...(await real(...args)),
+    entries: deeds.map((deed, i) => ({ ...deed, parts: ["servers"], id: String(999 - i), at: Date.now(), by: { id: "a4", name: "admin" }, server: null, account: "cora" })),
+  }));
+  const { texts } = await open("?kind=accounts");
+  const said = () => texts().map((text) => text.slice(text.indexOf("admin") + "admin".length));
+  expect(said()).toEqual(["Handed the main owner role to cora", "Made cora an owner", "Took the owner role from cora", "Gave up their owner role", expect.stringMatching(/now owner$/)]);
+  await act(() => i18n.changeLanguage("de"));
+  expect(said()).toEqual(["Haupt-Owner-Rolle an cora übergeben", "cora zum Owner gemacht", "cora die Owner-Rolle genommen", "Eigene Owner-Rolle abgegeben", expect.stringMatching(/jetzt Owner$/)]);
+});

@@ -36,6 +36,9 @@ export const createRealApi = (): Api => ({
   changeAccount: async (id, values) => call("PATCH", path`/api/accounts/${id}`, values),
   removeAccount: async (id) => call("DELETE", path`/api/accounts/${id}`),
   handOver: (id, password) => call("POST", "/api/owner", { id, password }),
+  giveOwner: (id, password) => call("POST", "/api/owners", { id, password }),
+  takeOwner: (id, password) => call("POST", "/api/owners/take", { id, password }),
+  giveUpOwner: (password) => call("POST", "/api/owners/giveUp", { password }),
   activity({ server, person, groups }, before) {
     const asked = Object.entries({ server, person, groups: groups?.join(), before }).filter((one): one is [string, string] => one[1] !== undefined);
     return call("GET", `/api/activity?${new URLSearchParams(asked)}`);

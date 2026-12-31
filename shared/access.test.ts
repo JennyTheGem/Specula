@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn } from "./access.ts";
+import { can, isPassword, isRaise, isUserName, managesAny, mayChange, maySave, roleOn } from "./access.ts";
+import type { Account } from "./contract.ts";
 
 test("a name has exactly the plain letters, digits, dot, dash and underscore", () => {
   const fine = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code)).filter((letter) => isUserName(`a${letter}b`));
@@ -85,4 +86,17 @@ test("an admin of a server saves everything but memory and cpu, and one of those
   expect(mine.map((changes) => maySave(nora, "survival", changes))).toEqual(mine.map(() => true));
   expect(overall.map((changes) => maySave(nora, "survival", changes))).toEqual(overall.map(() => false));
   for (const changes of [...mine, ...overall]) expect([maySave(adam, "survival", changes), maySave(nora, "creative", changes), maySave(nora, "skyblock", changes)]).toEqual([true, false, false]);
+});
+
+test("an account is changed by those who manage accounts, another owner's only by the main owner, and the main owner's and the own one by nobody", () => {
+  const one = (id: string, more: object = {}) => ({ id, name: id, ownPassword: true, admin: false, servers: {}, ...more }) as Account;
+  const main = one("main", { admin: true, owner: true });
+  const [other, second] = ["other", "second"].map((id) => one(id, { admin: true, coOwner: true }));
+  const [admin, colleague] = ["admin", "colleague"].map((id) => one(id, { admin: true }));
+  const serverAdmin = one("nora", { servers: { survival: "admin" } });
+  const everyone = [main, other, second, admin, colleague, serverAdmin];
+  const may = (who: Account) => everyone.filter((account) => mayChange(who, account)).map(({ id }) => id);
+  expect(everyone.map(may)).toEqual([["other", "second", "admin", "colleague", "nora"], ["admin", "colleague", "nora"], ["admin", "colleague", "nora"], ["colleague", "nora"], ["admin", "nora"], []]);
+  // As an overall admin everywhere else.
+  for (const right of ["answer", "players", "manage"] as const) expect([can(other, undefined, right), can(other, "survival", right)]).toEqual([true, true]);
 });

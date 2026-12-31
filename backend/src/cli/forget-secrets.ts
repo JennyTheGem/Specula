@@ -17,6 +17,6 @@ await command(async (db, { secretKey }) => {
     lockWith(db, box);
     if (forgotten.includes("botToken")) createActivityLog(db, Date.now).add("script", { kind: "discordTokenRemoved" });
   }).immediate();
-  const after = hit() && "\nTwo-factor sign in stays on. Whoever has it on signs in with the password and a recovery code, then sets it up again in the account, which takes a second recovery code. Without them an admin resets it on the accounts page, for the owner \"npm run reset-password <name>\" does.";
+  const after = hit() && "\nTwo-factor sign in stays on. Whoever has it on signs in with the password and a recovery code, then sets it up again in the account, which takes a second recovery code. Without them an admin resets it on the accounts page, for an owner only the main owner can. For the main owner \"npm run reset-password <name>\" does.";
   return `Done. Start Specula and enter the bot token again.${after || ""}`;
 });

@@ -18,7 +18,7 @@ export function openLimits() {
   return { limits, tries, endNext: () => (over = true) };
 }
 
-export type Access = { owner?: boolean; admin?: boolean; roles?: Record<string, Role>; password?: string; ownPassword?: boolean };
+export type Access = { owner?: boolean; coOwner?: boolean; admin?: boolean; roles?: Record<string, Role>; password?: string; ownPassword?: boolean };
 
 /** An authenticator app: the code of now, or of so many steps away. */
 export const appOf = ({ clock }: Parts, secret: Buffer) => (off = 0) => codeAt(secret, stepAt(clock()) + off);
@@ -36,9 +36,10 @@ export function withTwoFactor(parts: Parts, account: string) {
 /** Writes accounts and servers into the database, past the routes. */
 export function filler({ db, clock, passwords }: Parts) {
   return {
-    async account(name: string, { owner = false, admin = false, roles = {}, password = PASSWORD, ownPassword = true }: Access = {}) {
+    async account(name: string, { owner = false, coOwner = false, admin = false, roles = {}, password = PASSWORD, ownPassword = true }: Access = {}) {
       const id = randomUUID();
-      db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name, await passwords.hash(password, "known"), Number(admin), Number(ownPassword), clock());
+      db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name, await passwords.hash(password, "known"), Number(admin || coOwner), Number(ownPassword), clock());
+      if (coOwner) db.prepare("UPDATE accounts SET coOwner = 1 WHERE id = ?").run(id);
       if (owner) db.prepare("INSERT INTO owner VALUES (1, ?)").run(id);
       for (const [server, role] of Object.entries(roles)) db.prepare("INSERT INTO roles VALUES (?, ?, ?)").run(id, server, role);
       return id;
@@ -100,7 +101,7 @@ export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<stri
   };
 }
 
-/** An app with an owner, an admin, a moderator and a helper of survival. creative has nobody, old was removed. Whatever is given takes the place of a part. */
+/** An app with a main owner, an admin, a moderator and a helper of survival. creative has nobody, old was removed. Whatever is given takes the place of a part. */
 export async function filledApp(given: Parameters<typeof testParts>[0] = {}) {
   const { limits, tries, endNext } = openLimits();
   const parts = testParts({ limits, ...given });

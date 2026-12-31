@@ -270,11 +270,13 @@ test("an event that comes before the next look goes only to those who may still 
 });
 
 test("every change tells the open pages of those it is for, once", async () => {
-  const { as, open, ids, parts } = await filled({ outside: async () => Buffer.from(JSON.stringify({ name: "Mossfox", id: "0".repeat(32) })) });
+  const { as, open, ids, fill, parts } = await filled({ outside: async () => Buffer.from(JSON.stringify({ name: "Mossfox", id: "0".repeat(32) })) });
   const pages = { olivia: await as("olivia"), adam: await as("adam"), mira: await as("mira") };
   const { olivia, adam, mira } = pages;
   const streams = await Promise.all(Object.values(pages).map((page) => page.listen()));
   const phone = open();
+  const second = await fill.account("second", { admin: true });
+  await fill.account("cora", { coOwner: true });
   const [accounts, activity, sessions] = [{ type: "accounts" }, { type: "activity" }, { type: "sessions" }];
   const settings = ["survival", "creative"].map((serverId) => ({ type: "settings", serverId }));
   const lotte = () => parts.db.prepare<[], string>("SELECT id FROM accounts WHERE name = 'lotte'").pluck().get();
@@ -297,6 +299,11 @@ test("every change tells the open pages of those it is for, once", async () => {
     ["a Minecraft name", () => adam.send("PUT", "/api/session/minecraftName", { name: "Mossfox" }), [both, [{ type: "minecraftName", name: "Mossfox" }, ...both], []]],
     ["the same again", () => adam.send("PUT", "/api/session/minecraftName", { name: "Mossfox" }), [[], [], []]],
     ["none any more", () => adam.send("PUT", "/api/session/minecraftName", { name: null }), [both, [{ type: "minecraftName", name: null }, ...both], []]],
+    ["another owner", () => olivia.send("POST", "/api/owners", { id: second, password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
+    ["the same one again", () => olivia.send("POST", "/api/owners", { id: second, password: PASSWORD }), [[], [], []]],
+    ["one owner less", () => olivia.send("POST", "/api/owners/take", { id: second, password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
+    ["an owner signs in", () => phone.signIn("cora"), [[activity], [activity], []]],
+    ["and gives it up", () => phone.send("POST", "/api/owners/giveUp", { password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
     ["a hand over", () => olivia.send("POST", "/api/owner", { id: ids.adam, password: PASSWORD }), Array(2).fill([{ type: "owner", id: ids.adam }, activity]).concat([[]])],
   ];
   const refused = new Set(["the same name again"]);

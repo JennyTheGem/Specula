@@ -16,7 +16,7 @@ type Stream = { out: Readable; response: ServerResponse; sent: string; timer?: N
 export type SeenBot = Omit<DiscordBot, "guilds"> & { guilds: BotGuild[] };
 
 export type Bot = {
-  /** Stores the token and forgets the bot of the old one. Only inside sessions.change. */
+  /** Stores the token and forgets the bot of the old one. Only inside sessions.change. Only the main owner sets it: a route for it has the access "owner", and none gives the token back. */
   setToken(token: string): void;
   /** Something the bot has to do may be different now. Inside a change it goes out once that is written. */
   changed(): void;

@@ -1,6 +1,6 @@
 import type { Account, Role } from "./contract.ts";
 
-/** answer: join requests. players: kick, ban, whitelist. manage: everything else on a server. Without a server it is about the whole install, and only overall admins have it. */
+/** answer: join requests. players: kick, ban, whitelist. manage: everything else on a server. Without a server it is about the whole install, and only overall admins and owners have it. */
 export type Right = "answer" | "players" | "manage";
 
 const RIGHTS = new Map<Role, Right[]>([
@@ -21,6 +21,9 @@ export function can(account: Account | null | undefined, serverId: string | unde
   if (account.admin) return true;
   return serverId !== undefined && rightsOf(roleOn(account.servers, serverId)).includes(right);
 }
+
+/** Whether they may change this account, set its password, reset its two-factor or remove it. Never the own one or the main owner's, and that of another owner only as the main owner. */
+export const mayChange = (account: Account, other: Account) => can(account, undefined, "manage") && other.id !== account.id && !other.owner && (!other.coOwner || account.owner === true);
 
 /** Whether they manage the install or at least one server. */
 export const managesAny = (account: Account) => can(account, undefined, "manage") || Object.keys(account.servers).some((id) => can(account, id, "manage"));

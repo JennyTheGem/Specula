@@ -1,4 +1,4 @@
-import type { Access, Role } from "./contract.ts";
+import type { Access, Account, Role } from "./contract.ts";
 
 export const ACTIONS = ["restart", "stop", "backup"] as const;
 /** What a countdown can end with. */
@@ -23,15 +23,17 @@ export function changedParts(before: Access, after: Access, password: boolean): 
   return ACCOUNT_PARTS.filter((part) => ({ role, servers, password })[part]);
 }
 
-/** What an account may do now: "admin" for an overall one, or on how many servers it is what. No names of servers: there can be many, and they change. An entry from before servers had admins has no number for them. */
-export type RoleNow = "admin" | { admin?: number; moderator: number; helper: number };
-const roleNow = ({ admin, servers }: Access): RoleNow => {
+/** What an account may do now: "coOwner" for an owner who is not the main one, "admin" for an overall one, or on how many servers it is what. No names of servers: there can be many, and they change. An entry from before servers had admins has no number for them. */
+export type RoleNow = "coOwner" | "admin" | { admin?: number; moderator: number; helper: number };
+type Now = Access & Pick<Account, "coOwner">;
+const roleNow = ({ admin, servers, coOwner }: Now): RoleNow => {
+  if (coOwner) return "coOwner";
   const on = (role: Role) => Object.values(servers).filter((one) => one === role).length;
   return admin ? "admin" : { admin: on("admin"), moderator: on("moderator"), helper: on("helper") };
 };
 export const accountAdded = (account: string, access: Access): Deed => ({ kind: "accountAdded", account, role: roleNow(access) });
 /** A password alone says nothing about the role. */
-export const accountChanged = (account: string, parts: AccountPart[], now: Access): Deed => ({ kind: "accountChanged", account, parts, ...(parts.some((part) => part !== "password") && { role: roleNow(now) }) });
+export const accountChanged = (account: string, parts: AccountPart[], now: Now): Deed => ({ kind: "accountChanged", account, parts, ...(parts.some((part) => part !== "password") && { role: roleNow(now) }) });
 
 /** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
@@ -39,7 +41,9 @@ export type Deed =
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
-  | { kind: "accountRemoved" | "handedOver" | "twoFactorReset"; account: string }
+  | { kind: "accountRemoved" | "twoFactorReset"; account: string }
+  /** handedOver: the main owner made them the main owner. The next two are about another owner, and with ownerGivenUp it is who did it. */
+  | { kind: "handedOver" | "ownerGiven" | "ownerTaken" | "ownerGivenUp"; account: string }
   /** An older entry has no role. */
   | { kind: "accountAdded"; account: string; role?: RoleNow }
   | { kind: "accountChanged"; account: string; parts: AccountPart[]; role?: RoleNow }
@@ -97,6 +101,9 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   accountChanged: "accounts",
   accountRemoved: "accounts",
   handedOver: "accounts",
+  ownerGiven: "accounts",
+  ownerTaken: "accounts",
+  ownerGivenUp: "accounts",
   serverAdded: "server",
   serverRemoved: "server",
   started: "server",

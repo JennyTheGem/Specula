@@ -103,7 +103,7 @@ test("an owner field from the page is dropped, in a new account and in a change"
   expect(await api.session()).not.toHaveProperty("account.owner");
 });
 
-test("handing over makes one the owner and the other an admin, in every open page of both", async () => {
+test("handing over makes one the main owner and the other another owner, in every open page of both", async () => {
   const { api, settle, owners } = setup();
   const listen = (name: string) => {
     as(name);
@@ -123,8 +123,8 @@ test("handing over makes one the owner and the other an admin, in every open pag
   as("owner");
   expect(mira).toEqual([]);
   expect(await owners()).toEqual([["admin", true]]);
-  // Still signed in, as an admin.
-  expect(await api.session()).toMatchObject({ status: "signedIn", account: { id: "a1", admin: true } });
+  // Still signed in, as another owner.
+  expect(await api.session()).toMatchObject({ status: "signedIn", account: { id: "a1", admin: true, coOwner: true } });
   expect(await api.session()).not.toHaveProperty("account.owner");
   expect((await api.activity({})).entries[0]).toMatchObject({ kind: "handedOver", by: { name: "owner" }, account: "admin" });
 
@@ -253,4 +253,27 @@ test("the dev tools show every role again after the owner changed", async () => 
   expect(lookOf(dev.session())).toBe("admin");
   expect((await api.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["admin"]);
   await check();
+});
+
+test("the main owner gives and takes the role of another owner, whom no admin can change, and they can give it up", async () => {
+  const { api, hands, settle } = setup();
+  const role = async (id: string) => (await api.accounts()).filter((a) => a.id === id).map((a) => [a.admin, a.coOwner])[0];
+  const no = (message: string) => expect.objectContaining({ message });
+  expect(await settle(api.giveOwner("a4", "wrong"))).toBeNull();
+  expect([await settle(api.giveOwner("a2", "long enough")), await settle(api.giveOwner("a5", "long enough"))]).toEqual([no("Only an admin can become an owner"), expect.any(Error)]);
+  expect([await settle(api.giveOwner("a4", "long enough")), await role("a4")]).toEqual([10 * MINUTE, [true, true]]);
+  expect(await settle(api.changeAccount("a4", { admin: false }))).toEqual(no("The owner role goes first"));
+  as("nils");
+  await api.session();
+  for (const work of [() => api.changeAccount("a4", { password: "another long one" }), () => api.removeAccount("a4")]) expect(await settle(work())).toEqual(no("Not an owner's account"));
+  for (const work of [() => api.giveOwner("a4", "long enough"), () => api.takeOwner("a4", "long enough"), () => api.giveUpOwner("long enough")]) expect(await settle(work())).toEqual(no("Not allowed"));
+  as("owner");
+  expect([await settle(api.takeOwner("a4", "long enough")), await role("a4")]).toEqual([10 * MINUTE, [true, undefined]]);
+  await settle(api.giveOwner("a4", "long enough"));
+  // Their Minecraft name counts for maintenance as before.
+  expect(await api.maintenance("survival")).toMatchObject({ admins: ["Kupferkessel", "Nachtfalter"] });
+  as("admin");
+  expect(await settle(api.giveUpOwner("wrong"))).toBeNull();
+  expect([await settle(api.giveUpOwner("long enough")), await role("a4"), hands.session()]).toMatchObject([10 * MINUTE, [true, undefined], { status: "signedIn" }]);
+  expect((await api.activity({ groups: ["accounts"] })).entries.map((e) => e.kind).filter((kind) => kind.startsWith("owner"))).toEqual(["ownerGivenUp", "ownerGiven", "ownerTaken", "ownerGiven"]);
 });
