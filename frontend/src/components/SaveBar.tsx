@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "react-router";
 
@@ -29,12 +29,28 @@ export default function SaveBar({ changed, busy, onDiscard, form, base, holds }:
     if (blocker.state === "blocked" && !changed) blocker.proceed();
   }, [blocker, changed]);
 
+  // Where the person is. Plus and minus of a number never take the focus, so a press counts too.
+  const at = useRef<Element | null>(null);
+  useEffect(() => {
+    const note = ({ target }: Event) => {
+      if (target instanceof Element) at.current = target.closest("button") ?? target;
+    };
+    const events = ["pointerdown", "focusin", "keydown"];
+    for (const event of events) document.addEventListener(event, note, true);
+    return () => {
+      for (const event of events) document.removeEventListener(event, note, true);
+    };
+  }, []);
+
   useEffect(() => {
     if (!changed) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     // Where the person was before they went to the bar.
     let last = document.activeElement as HTMLElement | null;
+    // The bar may have come up right over it. Out of sight it stays there.
+    const [bar, here] = [document.querySelector(".saveBar"), at.current].map((one) => one?.getBoundingClientRect());
+    if (bar && here && here.bottom > bar.top && here.top < bar.bottom) at.current!.scrollIntoView({ block: "nearest" });
     const keep = ({ target }: FocusEvent) => {
       if (!(target as Element).closest(".saveBar")) last = target as HTMLElement;
     };
