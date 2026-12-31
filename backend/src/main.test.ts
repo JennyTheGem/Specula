@@ -11,6 +11,9 @@ import { expect, test, type TestContext } from "vitest";
 import { testSocket } from "./docker/testDocker.ts";
 import { BOT_SECRET, SECRET_KEY } from "./testParts.ts";
 
+/** For what a process has to do first: a busy computer needs more than the usual second. */
+const LONG = { timeout: 15_000 };
+
 /** Of the test itself, since several run at the same moment. */
 type Test = Pick<TestContext, "onTestFinished" | "expect">;
 
@@ -32,7 +35,7 @@ async function run({ onTestFinished }: Test, env: Record<string, string> = {}, g
     if (!given) rmSync(folder, { recursive: true, force: true });
   });
   const port = () => Number(/listening at http:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1]);
-  await Promise.race([expect.poll(port, { timeout: 15_000 }).toBeGreaterThan(0).catch(() => {}), ended]);
+  await Promise.race([expect.poll(port, LONG).toBeGreaterThan(0).catch(() => {}), ended]);
   return { port: port(), child, ended, folder, output: () => output };
 }
 
@@ -74,7 +77,7 @@ test("an open stream does not keep it from ending", async (it) => {
 async function runWithDoor(it: Test) {
   const all = await run(it, { BOT_SECRET });
   const doorPort = () => Number(all.output().match(/listening at http:\/\/127\.0\.0\.1:(\d+)/g)?.[1]?.split(":").at(-1));
-  await it.expect.poll(doorPort).toBeGreaterThan(0);
+  await it.expect.poll(doorPort, LONG).toBeGreaterThan(0);
   return { ...all, doorPort: doorPort() };
 }
 const asBot = { headers: { authorization: `Bearer ${BOT_SECRET}` } };
@@ -108,7 +111,7 @@ test.concurrent("the log has a line only for what failed, with the route and nev
   db.close();
   const { status } = await fetch(`http://127.0.0.1:${port}/api/session?a-mark`, { headers: { cookie: `specula=${"a".repeat(43)}` } });
   expect(status).toBe(500);
-  await it.expect.poll(output).toContain('"req":{"method":"GET","address":"127.0.0.1","route":"/api/session"}');
+  await it.expect.poll(output, LONG).toContain('"req":{"method":"GET","address":"127.0.0.1","route":"/api/session"}');
   expect(output().match(/"level":/g)).toHaveLength(2);
   expect(output()).not.toMatch(/a-mark|aaaa/);
 }, 30_000);
@@ -118,7 +121,7 @@ const codesIn = (output: string) => [...output.matchAll(CODE)].map(([, code]) =>
 
 test.concurrent("each start says one new code in a line of its own, a failed one ends no code, and with an owner there is none", async (it) => {
   const first = await run(it);
-  await it.expect.poll(() => codesIn(first.output())).toHaveLength(1);
+  await it.expect.poll(() => codesIn(first.output()), LONG).toHaveLength(1);
   const db = new Database(join(first.folder, "specula.db"));
   it.onTestFinished(() => void db.close());
   const hash = () => db.prepare("SELECT hash FROM setupCode").pluck().get();
@@ -128,13 +131,13 @@ test.concurrent("each start says one new code in a line of its own, a failed one
   expect([codesIn(second.output()), hash()]).toEqual([[], before]);
 
   const third = await run(it, {}, first.folder);
-  await it.expect.poll(() => codesIn(third.output())).toHaveLength(1);
+  await it.expect.poll(() => codesIn(third.output()), LONG).toHaveLength(1);
   expect(codesIn(third.output())).not.toEqual(codesIn(first.output()));
   expect(hash()).not.toEqual(before);
 
   db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a')");
   const fourth = await run(it, {}, first.folder);
-  await it.expect.poll(hash).toBeUndefined();
+  await it.expect.poll(hash, LONG).toBeUndefined();
   expect(fourth.output()).not.toContain("Setup code");
 }, 60_000);
 
@@ -160,7 +163,7 @@ test.concurrent("a taken port for the bot stops the start, and no code is made",
 
 test.concurrent("without a secret for the bot nothing opens for it, and one line says so", async (it) => {
   const { output } = await run(it);
-  await it.expect.poll(() => codesIn(output())).toHaveLength(1);
+  await it.expect.poll(() => codesIn(output()), LONG).toHaveLength(1);
   expect(output().match(/listening at/g)).toHaveLength(1);
   expect(output()).not.toContain("Docker helper");
   expect(output().match(/^BOT_SECRET is empty, .+\.$/gm)).toHaveLength(1);
