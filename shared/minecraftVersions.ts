@@ -160,7 +160,7 @@ export function compareVersions(a: string, b: string) {
   return 0;
 }
 
-const PLAIN = /^\d+(\.\d+)*$/;
+export const PLAIN = /^\d+(\.\d+)*$/;
 type Runs = { type: string; version: string };
 /** Whether a world that ran on `from` (Server.world) may go on with `to`: never on an older version, and with a question on a newer one, another type or when nobody knows `from`. Without a world everything goes. Whether `to` exists is up to versionRow. Asked when it is saved and again at every start. */
 export function versionChange(from: Runs | "unknown" | null, to: Runs): "same" | "ask" | "older" {
