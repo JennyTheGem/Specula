@@ -1,4 +1,4 @@
-import { api, ConfirmError, NotBuiltError, TooOldError, type Server } from "./api";
+import { api, ApiError, ConfirmError, NotBuiltError, TooOldError, type Server } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
@@ -162,6 +162,15 @@ export const isHeld = ({ backingUp, restoring }: Server) => backingUp || restori
 
 export const removeKey = ({ id }: Pick<Server, "id">) => `${id}/remove`;
 
+/** Why it stays, for what the page could not know before. */
+const NOT_REMOVED = new Map<unknown, "removeRunning" | "removeBusy" | "removeNoDocker" | "notFound">([
+  ["running", "removeRunning"],
+  ["busy", "removeBusy"],
+  ["noDocker", "removeNoDocker"],
+  ["unknown", "notFound"],
+]);
+const notRemoved = (name: string) => (error: unknown) => i18n.t(`servers.${NOT_REMOVED.get(error instanceof ApiError && error.code) ?? "removeFailed"}`, { name });
+
 export async function removeServer(from: Element, { id, name }: Server) {
   const question = {
     title: i18n.t("servers.removeTitle", { name }),
@@ -169,5 +178,5 @@ export async function removeServer(from: Element, { id, name }: Server) {
     confirmLabel: i18n.t("servers.remove"),
     destructive: true,
   };
-  return (await askSure(question)) && run(removeKey({ id }), "remove", () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: i18n.t("servers.removeFailed", { name }), question }, from);
+  return (await askSure(question)) && run(removeKey({ id }), "remove", () => api.removeServer(id), { done: i18n.t("servers.removed", { name }), failed: notRemoved(name), question }, from);
 }

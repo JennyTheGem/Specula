@@ -5,8 +5,8 @@ import { createRealApi } from "./real";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "addServer", "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
-  "removeServer", "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "setDiscordToken", "setRestartAfterCrash", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
+  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
+  "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "setDiscordToken", "setRestartAfterCrash", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -59,6 +59,8 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["giveUpOwner", () => api.giveUpOwner("pw"), "POST", "/api/owners/giveUp", { password: "pw" }],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
+  ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
+  ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["activity", () => api.activity({}), "GET", "/api/activity?"],
   ["activity", () => api.activity({ server: "a&b", person: "p1", groups: ["accounts", "server"] }, "7"), "GET", "/api/activity?server=a%26b&person=p1&groups=accounts%2Cserver&before=7"],
 ];

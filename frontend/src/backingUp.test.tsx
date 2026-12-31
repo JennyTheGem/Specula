@@ -57,7 +57,7 @@ test("a stopped server cannot be removed while it is backed up, and a failed bac
     if (e.type === "server" && e.server.id === "modded" && e.server.backups.length) throw new Error("disk full");
   });
   const done = api.createBackup("modded").catch((error: Error) => error.message);
-  await expect(api.removeServer("modded")).rejects.toThrow("not stopped");
+  await expect(api.removeServer("modded")).rejects.toThrow("busy");
   await vi.advanceTimersByTimeAsync(20_000);
   expect(await done).toBe("disk full");
   vi.spyOn(Math, "random").mockReturnValue(0.99);

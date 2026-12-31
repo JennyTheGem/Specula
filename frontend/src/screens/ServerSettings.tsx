@@ -219,7 +219,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
           </div>
         )}
         {saved.maintenance && <MaintenanceSection {...part("maintenance")} />}
-        {saved.general && overall && <RemoveSection server={server} />}
+        <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>
         {saved.game && <GameSection {...part("game")} version={next.version ?? server.version} discards={discards} />}

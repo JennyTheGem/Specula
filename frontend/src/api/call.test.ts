@@ -49,7 +49,7 @@ test("a refusal becomes the error the pages know", async () => {
     answer(403, { error });
     expect(await failure(call("GET", "/api/accounts"))).toBeInstanceOf(type);
   }
-  for (const code of ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "busy", "mojangDown"]) {
+  for (const code of ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "portsFull", "running", "busy", "mojangDown", "noDocker"]) {
     answer(400, { error: code });
     const error = await failure(call("GET", "/api/accounts"));
     expect(error).toBeInstanceOf(ApiError);

@@ -6,7 +6,7 @@ Run your Minecraft servers from one page on your own VPS. Start and stop them, a
 
 ![The dashboard of a server: power switch, players, join requests, whitelist, backups, console and map side by side](docs/images/dashboard.webp)
 
-> **Early, and not ready to run a server yet.** Everything in the pictures works, but on made-up sample data. The backend has sign-in and accounts so far. The part that controls real servers and the Discord bot come next. [What works and what doesn't](#what-works-today) has the list.
+> **Early, and not ready to run a server yet.** Everything in the pictures works, but on made-up sample data. So far the backend has sign-in and accounts, and it adds and removes servers. Starting real ones and the Discord bot come next. [What works and what doesn't](#what-works-today) has the list.
 
 ## One page per server
 
@@ -88,7 +88,7 @@ The app speaks English and German.
 | Part | State |
 | --- | --- |
 | Web app | With `npm run dev` everything works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings. A build runs on the backend and says so where that cannot do something yet |
-| Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. It does not control servers yet |
+| Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. It adds and removes servers, but cannot start them yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | `npm run docker` starts the page and the backend in locked-down containers, [docs/docker.md](docs/docker.md) says how. It has no HTTPS of its own yet |
 

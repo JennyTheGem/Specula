@@ -1313,8 +1313,8 @@ export function createSample(changed = () => {}) {
     async removeServer(id) {
       const by = need("manage");
       const server = get(id);
-      const { name, state, restoring } = server;
-      if ((state !== "offline" && state !== "crashed") || writing.has(id) || restoring) throw new Error(`${name} is not stopped`);
+      if (server.state !== "offline" && server.state !== "crashed") throw new ApiError("running");
+      if (writing.has(id) || server.restoring) throw new ApiError("busy");
       needPassword();
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);

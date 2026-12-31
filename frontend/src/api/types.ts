@@ -142,9 +142,9 @@ export type Api = {
   face(name: string): string | null;
   /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. While Account.ownPassword is false only `password` comes, and nothing after it. Returns the way to stop. */
   connect(onEvent: (event: ServerEvent) => void): () => void;
-  /** The new server is stopped. Overall admins only. */
+  /** The new server is stopped. Overall admins only. Fails with `taken` for a name another server has, and with `portsFull` when every port of the install has a server. */
   addServer(values: NewServer): Promise<void>;
-  /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Needs the right to manage without a server: its own admins cannot. Asks. */
+  /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Needs the right to manage without a server: its own admins cannot. Asks. Fails with `running`, with `busy` while something else happens to it, and with `noDocker` when nobody can tell whether it runs. */
   removeServer(id: string): Promise<void>;
   /** These three settle once the server got there. A start fails with a TooOldError while the version is older than Server.world: a restore can end like that, also one that failed. */
   start(id: string): Promise<void>;

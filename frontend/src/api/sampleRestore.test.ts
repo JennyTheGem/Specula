@@ -116,7 +116,7 @@ test("while it runs nothing else touches the server's files, also not from the d
   expect(await no(api.restart("creative"))).toBe(busy);
   expect(await no(api.createBackup("creative"))).toBe(busy);
   expect(await no(api.deleteBackup("creative", second.id))).toBe(busy);
-  expect(await no(api.removeServer("creative"))).toBe("Creative is not stopped");
+  expect(await no(api.removeServer("creative"))).toBe("busy");
   expect(get()).toMatchObject({ state: "offline", backups: [first, second] });
   await pass(5000);
   expect(await no(api.deleteBackup("creative", second.id))).toBe("worked");

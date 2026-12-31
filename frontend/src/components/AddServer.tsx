@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
-import { api, type NewServer } from "../api";
+import { api, ApiError, type NewServer } from "../api";
 import { firstValues } from "../newServer";
 import { nameProblem } from "../serverRules";
 import { useRunning, useStore } from "../store";
@@ -37,7 +37,13 @@ function Form({ busy, onClose }: { busy: boolean; onClose: () => void }) {
     const wanted = values.name.trim();
     const problem = nameProblem(wanted, servers);
     if (problem) return setError(t(problem));
-    const added = await run(KEY, "add", () => api.addServer({ ...values, name: wanted }), { done: t("servers.added", { name: wanted }), failed: t("servers.addFailed") });
+    const failed = (error: unknown) => {
+      const code = error instanceof ApiError && error.code;
+      // Someone else was faster. It stands at the field.
+      if (code === "taken") return void setError(t("servers.nameTaken"));
+      return t(code === "portsFull" ? "servers.addPortsFull" : "servers.addFailed");
+    };
+    const added = await run(KEY, "add", () => api.addServer({ ...values, name: wanted }), { done: t("servers.added", { name: wanted }), failed });
     if (added) onClose();
   };
 

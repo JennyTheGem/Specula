@@ -4,11 +4,12 @@ import { useNavigate } from "react-router";
 
 import { isHeld, isStopped, removeKey, removeServer } from "../../actions";
 import type { Server } from "../../api";
-import { useRunning, useStore } from "../../store";
+import { useCan, useRunning, useStore } from "../../store";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
 import { trash } from "../beyond/icons/plain";
 import Button from "../beyond/primitives/button";
 
+/** Only for overall admins. */
 export default function RemoveSection({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function RemoveSection({ server }: { server: Server }) {
   const stopped = isStopped(server);
   const removing = useRunning()(removeKey(server)) !== undefined;
   const removable = stopped && !isHeld(server);
+  const removes = useCan()("manage");
 
   // Gone from the page while the server is still there: someone went elsewhere.
   const left = useRef(false);
@@ -31,6 +33,7 @@ export default function RemoveSection({ server }: { server: Server }) {
     if ((await removeServer(from, server)) && !left.current) await navigate("/servers", { state: { toTitle: true } });
   };
 
+  if (!removes) return null;
   return (
     <section className="settings" aria-labelledby="settings-remove">
       <h2 id="settings-remove">{t("servers.remove")}</h2>

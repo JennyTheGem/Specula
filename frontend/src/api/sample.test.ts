@@ -162,7 +162,7 @@ test("a backup stops a running server, and a start waits for the copy", async ()
   const started = api.start("survival");
   await vi.advanceTimersByTimeAsync(1000);
   expect(get("survival").state).toBe("offline");
-  await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
+  await expect(api.removeServer("survival")).rejects.toThrow("busy");
   await vi.advanceTimersByTimeAsync(10_000);
   await Promise.all([saved, started]);
   expect(get("survival").state).toBe("online");
@@ -189,7 +189,7 @@ test("a new server gets its own id, and only a stopped one can be removed", asyn
   expect(get("sud-pol").state).toBe("offline");
   expect(get("sud-pol-2").name).toBe("Süd-Pol!");
   await expect(Promise.all([api.addServer({ name: "Small", type: "Fabric", version: "26.4.1", memory: 1 }), vi.advanceTimersByTimeAsync(1000)])).rejects.toThrow("memory");
-  await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
+  await expect(api.removeServer("survival")).rejects.toThrow("running");
   await api.removeServer("sud-pol");
   expect(get("sud-pol")).toBeUndefined();
   // Its old folder is still there.
