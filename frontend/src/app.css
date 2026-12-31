@@ -625,7 +625,7 @@ dt {
   padding: var(--padding-md);
 }
 
-/* Join requests on top of the whitelist take at most half of the column. */
+/* Join requests or reports take at most half of a column they share. */
 .column > .pane--requests:not(:only-child) {
   flex: 0 1 auto;
   max-block-size: 50%;

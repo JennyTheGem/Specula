@@ -113,7 +113,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 **Where a new page belongs.** Something of one server goes to that server's links in the nav, such as Discord once there is a bot. Accounts and people go to Account, as a tab. How this browser looks goes to Settings. The bottom of the nav gets a new entry only for what is none of these: it stays Account, Settings and Sign out.
 
-**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups, console over map. `board--even` for equal lists, as many as there are, with `board--map` the dashboard for moderators and helpers: controls and players, requests and whitelist, map. `board--one` for one thing that fills the window: the console, or the map with `fullMap`.
+**Board** (`.board`). Columns of panes. The dashboard: controls and players, requests and whitelist, backups over open reports, console over map. `board--even` for equal lists, as many as there are (the players page has reports over banned), with `board--map` the dashboard for moderators and helpers: controls and players, requests, open reports and whitelist, map. `board--one` for one thing that fills the window: the console, or the map with `fullMap`.
 
 **World map** (`ServerMap.tsx`). The map from the nav and the top bar to the edges, without a head of its own: the nav says where you are, the heading is there for screen readers. Without a map one plain line stands in the middle.
 

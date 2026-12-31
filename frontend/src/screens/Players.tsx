@@ -3,24 +3,27 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 
 import type { Server } from "../api";
-import Loading from "../components/Loading";
+import Skeleton from "../components/beyond/primitives/skeleton";
+import Loading, { LoadingPane } from "../components/Loading";
 import PlayHoursPane, { LoadingPlayHours } from "../components/PlayHoursPane";
 import { BannedPane, LoadingPlayers, OnlinePane, ReportsPane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerPage from "../components/ServerPage";
 import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
-const AskingPane = ({ server }: { server: Server }) => (
+const AskingPane = ({ server }: { server: Server }) => <RequestsPane server={server} links />;
+
+const ReportedPanes = ({ server }: { server: Server }) => (
   <>
-    <RequestsPane server={server} links />
     {server.reports && <ReportsPane server={server} />}
+    <BannedPane server={server} />
   </>
 );
 
 function Lists({ server }: { server: Server }) {
   const { t } = useTranslation();
   const players = useCan(server.id)("players");
-  const lists = players ? [AskingPane, OnlinePane, WhitelistPane, BannedPane] : [AskingPane, OnlinePane];
+  const lists = players ? [AskingPane, OnlinePane, WhitelistPane, ReportedPanes] : [AskingPane, OnlinePane];
   useTitle(t("players.title"), server.name);
   return (
     <>
@@ -56,6 +59,12 @@ function LoadingLists() {
               <LoadingPlayers title={t("players.whitelist")} lines={1} foot />
             </div>
             <div className="column">
+              {/* As high as with no open report. */}
+              <LoadingPane className="pane--requests" title={t("reports.title")}>
+                <p className="pane__empty">
+                  <Skeleton shape="text" className="loadingNote" />
+                </p>
+              </LoadingPane>
               <LoadingPlayers title={t("players.banned")} />
             </div>
           </>

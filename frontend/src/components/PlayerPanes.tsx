@@ -176,8 +176,8 @@ export function RequestsPane({ server, links }: { server: Server; links?: boolea
   );
 }
 
-/** What players wrote with /report or on the report page. half: as RequestsPane, it leaves room for the list below. */
-export function ReportsPane({ server, half }: { server: Server; half?: boolean }) {
+/** What players wrote with /report or on the report page. */
+export function ReportsPane({ server }: { server: Server }) {
   const { id } = server;
   const { t } = useTranslation();
   const { acts, menu, discordOf } = usePlayer(server);
@@ -195,7 +195,7 @@ export function ReportsPane({ server, half }: { server: Server; half?: boolean }
   return (
     <PlayersPane
       serverId={id}
-      className={half ? "pane--requests" : undefined}
+      className="pane--requests"
       extra={<span ref={pane} hidden />}
       title={t("reports.title")}
       note={t("reports.open", { count: reports.length })}

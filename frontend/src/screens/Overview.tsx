@@ -24,6 +24,7 @@ function Board({ server }: { server: Server }) {
   const manage = may("manage");
   const players = may("players");
   useTitle(server.name);
+  const reports = server.reports && server.reports.length > 0 && <ReportsPane server={server} />;
   const open = (
     <Button asChild shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={expand} />} label={t("console.open")}>
       <Link to={`/servers/${server.id}/console`} />
@@ -38,13 +39,14 @@ function Board({ server }: { server: Server }) {
       </div>
       <div className="column">
         {(server.requests.length > 0 || !players) && <RequestsPane server={server} />}
-        {server.reports && server.reports.length > 0 && <ReportsPane server={server} half />}
+        {!manage && reports}
         {players && <WhitelistPane server={server} />}
       </div>
       {manage ? (
         <>
           <div className="column">
             <BackupsPane server={server} />
+            {reports}
           </div>
           <div className="column column--console">
             <Pane className="pane--console" title={t("console.title")} note={t("console.live")} action={open} foot={<CommandLine server={server} />}>

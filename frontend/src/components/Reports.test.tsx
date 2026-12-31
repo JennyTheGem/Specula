@@ -27,12 +27,23 @@ afterEach(() => {
 
 const open = async (as: string, path = "/servers/survival/players") => {
   localStorage.setItem("specula-sample-session", as);
+  // Else a second account in one test keeps the rights of the first.
+  useStore.setState({ session: null, servers: [], loaded: false });
   render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
   await screen.findByRole("heading", { name: "Playing now" }).catch(() => {});
 };
 const pane = () => screen.queryByRole("heading", { name: "Reports" })?.closest("section");
 const rows = () => within(pane()!).queryAllByRole("listitem").length;
 const closer = (name: string) => within(pane()!).getByRole("button", { name: `Close the report about ${name}` });
+/** The panes of the column with this heading, from the top. */
+const column = (name: string) => [...screen.getByRole("heading", { name }).closest(".column")!.querySelectorAll("h2")].map((h) => h.textContent);
+/** Switched off, and the last open one closed. */
+const noReports = () => {
+  act(() => dev!.triggers.reportsOff.run(dev!.servers()[0]));
+  act(() => {
+    for (const { id } of dev!.servers()[0].reports!) void api.closeReport("survival", id);
+  });
+};
 
 test("a moderator sees and closes reports, and a failed close brings it back", async () => {
   await open("mira");
@@ -126,6 +137,27 @@ test("badge, server list and dashboard count what waits, each account its own", 
   await screen.findByRole("button", { name: "3 requests" });
 });
 
+test("on the dashboard the reports stand under the backups, for a moderator over the whitelist", async () => {
+  await open("admin", "/servers/survival");
+  expect(column("Backups")).toEqual(["Backups", "Reports"]);
+  expect(column("Whitelist")).toEqual(["Wants to join", "Whitelist"]);
+  noReports();
+  await waitFor(() => expect(column("Backups")).toEqual(["Backups"]));
+  cleanup();
+  dev!.reset();
+  await open("mira", "/servers/survival");
+  expect(column("Whitelist")).toEqual(["Wants to join", "Reports", "Whitelist"]);
+  expect(screen.queryByRole("heading", { name: "Backups" })).toBeNull();
+});
+
+test.each(["admin", "mira"])("on the players page the reports stand above the banned, for %s", async (as) => {
+  await open(as);
+  expect(column("Banned")).toEqual(["Reports", "Banned"]);
+  expect(column("Wants to join")).toEqual(["Wants to join"]);
+  noReports();
+  await waitFor(() => expect(column("Banned")).toEqual(["Banned"]));
+});
+
 test("the focus stays on the page when the pane leaves with its last report", async () => {
   await open("mira");
   act(() => dev!.triggers.reportsOff.run(dev!.servers()[0]));
@@ -140,7 +172,7 @@ test("the focus stays on the page when the pane leaves with its last report", as
   await waitFor(() => expect(document.activeElement?.textContent).toBe("Reports"));
   await act(async () => pass());
   await waitFor(() => expect(pane()).toBeFalsy());
-  await waitFor(() => expect(document.activeElement?.textContent).toBe("Wants to join"));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Banned"));
 });
 
 test("a report from the page never looks proven: no @, no link and no face for who wrote it", async () => {
