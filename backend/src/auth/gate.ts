@@ -14,12 +14,13 @@ export type RouteAccess =
   | "setupOpen"
   /** Only before the setup is done, with the code accepted. */
   | "setup"
-  /** As setup before it is done, afterwards admins. */
+  /** As setup before it is done, afterwards as admin. */
   | "setupOrAdmin"
   /** Any account that is signed in. */
   | "account"
   /** Only for GET /api/events, which answers without a session too. */
   | "stream"
+  /** Overall admins. For what is about the whole install, and for the little about one server that its own admins may not do. Such a route has :id in its address: :server takes only a { right }, and manage would let them in. */
   | "admin"
   /** Only for handing over. */
   | "owner"

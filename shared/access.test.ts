@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { can, isPassword, isRaise, isUserName, roleOn } from "./access.ts";
+import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn } from "./access.ts";
 
 test("a name has exactly the plain letters, digits, dot, dash and underscore", () => {
   const fine = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code)).filter((letter) => isUserName(`a${letter}b`));
@@ -30,17 +30,24 @@ test.each([
 ])("%s", (_, password, ok, name = "max") => expect(isPassword(password, name)).toBe(ok));
 
 test("only giving a role or raising it is a raise", () => {
-  const all = [null, "helper", "moderator"] as const;
+  const all = [null, "helper", "moderator", "admin"] as const;
   expect(all.flatMap((before) => all.map((after) => [before, after, isRaise(before, after)]))).toEqual([
     [null, null, false],
     [null, "helper", true],
     [null, "moderator", true],
+    [null, "admin", true],
     ["helper", null, false],
     ["helper", "helper", false],
     ["helper", "moderator", true],
+    ["helper", "admin", true],
     ["moderator", null, false],
     ["moderator", "helper", false],
     ["moderator", "moderator", false],
+    ["moderator", "admin", true],
+    ["admin", null, false],
+    ["admin", "helper", false],
+    ["admin", "moderator", false],
+    ["admin", "admin", false],
   ]);
 });
 
@@ -52,4 +59,30 @@ test("rights come only from the own roles", () => {
   expect(can(helper, undefined, "answer")).toBe(false);
   expect(can({ ...helper, admin: true }, undefined, "manage")).toBe(true);
   expect(can(null, "survival", "answer")).toBe(false);
+});
+
+/** Admin of survival, helper of creative. */
+const nora = { id: "2", name: "nora", admin: false, servers: { survival: "admin" as const, creative: "helper" as const }, ownPassword: true };
+const adam = { ...nora, admin: true, servers: {} };
+
+test("an admin of a server has every right there, on others only that of the role, and never one for the install", () => {
+  const rights = (server: string | undefined, who: typeof nora = nora) => (["answer", "players", "manage"] as const).filter((right) => can(who, server, right));
+  expect(rights("survival")).toEqual(["answer", "players", "manage"]);
+  expect(rights("creative")).toEqual(["answer"]);
+  expect([rights("skyblock"), rights("constructor"), rights(undefined)]).toEqual([[], [], []]);
+  // Not even as admin of everything there is, or of a server with an odd id.
+  expect(rights(undefined, { ...nora, servers: { survival: "admin", creative: "admin", undefined: "admin", "": "admin" } as never })).toEqual([]);
+});
+
+test("whoever manages one server or the install manages any", () => {
+  const { creative } = nora.servers;
+  expect([nora, adam, { ...nora, servers: { creative } }, { ...nora, servers: { creative: "moderator" as const } }, { ...nora, servers: {} }].map(managesAny)).toEqual([true, true, false, false, false]);
+});
+
+test("an admin of a server saves everything but memory and cpu, and one of those refuses all of it", () => {
+  const mine = [{}, { general: { name: "Survival" } }, { general: { name: "Survival", type: "Paper" }, backups: { keep: 3 } }, { backups: { memory: 1 } }, { general: undefined }, { general: null }, { general: "memory" }];
+  const overall = [{ general: { memory: 8 } }, { general: { cpu: null } }, { general: { name: "Survival", cpu: 2 }, backups: { keep: 3 } }, { general: { memory: undefined } }];
+  expect(mine.map((changes) => maySave(nora, "survival", changes))).toEqual(mine.map(() => true));
+  expect(overall.map((changes) => maySave(nora, "survival", changes))).toEqual(overall.map(() => false));
+  for (const changes of [...mine, ...overall]) expect([maySave(adam, "survival", changes), maySave(nora, "creative", changes), maySave(nora, "skyblock", changes)]).toEqual([true, false, false]);
 });

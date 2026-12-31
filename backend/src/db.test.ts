@@ -79,6 +79,38 @@ test("servers from before get the loader of their version, and one without a lin
   expect(() => db.exec("UPDATE servers SET loader = ''")).toThrow(/constraint/);
 });
 
+test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {
+  const db = empty();
+  const at = migrations.findIndex((sql) => sql.includes("newRoles"));
+  migrate(db, migrations.slice(0, at));
+  for (const [id, name] of [["a", "mira"], ["b", "jonas"], ["c", "adam"]]) addAccount(db, id, name);
+  for (const id of ["survival", "creative", "old"]) db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES (?, ?, 'Vanilla', '1.21.11', 4, 0, ?)").run(id, id, id === "old" ? 1 : null);
+  for (const row of [["b", "survival", "helper"], ["a", "survival", "moderator"], ["a", "creative", "helper"], ["c", "old", "moderator"]]) db.prepare("INSERT INTO roles VALUES (?, ?, ?)").run(...row);
+  addSession(db, "s", "a");
+  const give = (role: string) => () => db.prepare("INSERT INTO roles VALUES ('b', 'creative', ?)").run(role);
+  expect(give("admin")).toThrow(/constraint/);
+  const parts = () => [
+    db.prepare("SELECT * FROM roles ORDER BY rowid").raw().all(),
+    db.prepare("SELECT name FROM sqlite_master WHERE tbl_name = 'roles' ORDER BY name").pluck().all(),
+    db.pragma("index_info(rolesByServer)"),
+    db.pragma("foreign_key_list(roles)"),
+    db.pragma("table_info(roles)"),
+    db.pragma("table_list(roles)"),
+    ["accounts", "servers", "sessions"].map((table) => all(db, table)),
+  ];
+  const before = parts();
+  expect(before[0]).toHaveLength(4);
+  migrate(db, migrations.slice(0, at + 1));
+  expect(parts()).toEqual(before);
+  give("admin")();
+  for (const role of ["owner", "Admin", "", null]) expect(() => db.prepare("UPDATE roles SET role = ?").run(role), String(role)).toThrow(/constraint/);
+  expect(give("helper")).toThrow(/constraint/);
+  expect(() => db.exec("INSERT INTO roles VALUES ('nobody', 'survival', 'admin')")).toThrow(/constraint/);
+  // They go with the account still.
+  db.exec("DELETE FROM accounts WHERE id = 'b'");
+  expect(db.prepare("SELECT DISTINCT account FROM roles ORDER BY account").pluck().all()).toEqual(["a", "c"]);
+});
+
 test("refuses a database from a newer Specula", () => {
   const db = empty();
   db.pragma("user_version = 5");

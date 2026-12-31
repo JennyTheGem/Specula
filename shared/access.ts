@@ -1,9 +1,10 @@
 import type { Account, Role } from "./contract.ts";
 
-/** answer: join requests. players: kick, ban, whitelist. manage: everything else, admins only. */
+/** answer: join requests. players: kick, ban, whitelist. manage: everything else on a server. Without a server it is about the whole install, and only overall admins have it. */
 export type Right = "answer" | "players" | "manage";
 
 const RIGHTS = new Map<Role, Right[]>([
+  ["admin", ["answer", "players", "manage"]],
   ["moderator", ["answer", "players"]],
   ["helper", ["answer"]],
 ]);
@@ -14,11 +15,24 @@ export const isRaise = (before: Role | null, after: Role | null) => rightsOf(aft
 
 export const roleOn = (servers: Account["servers"], serverId: string) => (Object.hasOwn(servers, serverId) ? servers[serverId] : null);
 
-/** Without a server it asks for the whole install. The backend enforces the same rules, the pages only hide. */
+/** Without a server it asks for the whole install, and no role on a server ever gives that. The backend enforces the same rules, the pages only hide. */
 export function can(account: Account | null | undefined, serverId: string | undefined, right: Right): boolean {
   if (!account) return false;
   if (account.admin) return true;
   return serverId !== undefined && rightsOf(roleOn(account.servers, serverId)).includes(right);
+}
+
+/** Whether they manage the install or at least one server. */
+export const managesAny = (account: Account) => can(account, undefined, "manage") || Object.keys(account.servers).some((id) => can(account, id, "manage"));
+
+/** Settings of a server that only overall admins change, since all servers share the machine. */
+const OVERALL_SETTINGS = ["general.memory", "general.cpu"];
+/** Whether they may save these changes to a server's settings. One field that is not theirs refuses all of it. */
+export function maySave(account: Account, serverId: string, changes: object) {
+  if (can(account, undefined, "manage")) return true;
+  const has = (from: unknown, key: string) => typeof from === "object" && from !== null && Object.hasOwn(from, key);
+  const overall = OVERALL_SETTINGS.map((name) => name.split(".")).some(([section, field]) => has(changes, section) && has(changes[section as keyof object], field));
+  return can(account, serverId, "manage") && !overall;
 }
 
 /** Plain letters only, so no name looks like another one. */

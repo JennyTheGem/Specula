@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
+import type { DiscordBot } from "./bot.ts";
 import type { Account } from "./contract.ts";
 import type { Server, ServerEvent } from "./server.ts";
-import { eventFor, serverFor } from "./visible.ts";
+import { botFor, eventFor, mayTie, serverFor } from "./visible.ts";
 
 const account = (access: Partial<Pick<Account, "admin" | "servers">>): Account => ({ id: "a", name: "someone", ownPassword: true, admin: false, servers: {}, ...access }) as Account;
 const helper = account({ servers: { survival: "helper" } });
 const moderator = account({ servers: { survival: "moderator" } });
 const admin = account({ admin: true });
+const serverAdmin = account({ servers: { survival: "admin", creative: "helper" } });
 const stranger = account({ servers: { creative: "moderator" } });
 
 /** Nothing in it is what stands there without the right. */
@@ -60,34 +62,71 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
   expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], joinNote: null, reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();
+  // Exactly what an overall admin gets of the own server, of another one what the role there gives.
+  expect(serverFor(serverAdmin, SERVER)).toEqual(serverFor(admin, SERVER));
+  expect(serverFor(serverAdmin, { ...SERVER, id: "creative" })).toEqual({ ...serverFor(helper, SERVER), id: "creative" });
+  expect(serverFor(serverAdmin, { ...SERVER, id: "modded" })).toBeNull();
 });
 
 test("a field that is not in the table reaches nobody", () => {
   const more = { ...SERVER, rconPassword: "secret" };
-  for (const who of [helper, moderator, admin]) expect(Object.keys(serverFor(who, more)!).sort()).toEqual(Object.keys(SERVER).sort());
+  for (const who of [helper, moderator, serverAdmin, admin]) expect(Object.keys(serverFor(who, more)!).sort()).toEqual(Object.keys(SERVER).sort());
 });
 
 test("each event reaches only who may hear it, and an unknown one nobody", () => {
   const about = { serverId: "survival" };
   const events: [ServerEvent, string][] = [
-    [{ type: "server", server: SERVER }, "helper moderator admin"],
-    [{ type: "removed", ...about }, "helper moderator admin"],
-    [{ type: "log", ...about, lines: [] }, "admin"],
-    [{ type: "settings", ...about }, "admin"],
+    [{ type: "server", server: SERVER }, "helper moderator serverAdmin admin"],
+    [{ type: "removed", ...about }, "helper moderator serverAdmin admin"],
+    [{ type: "log", ...about, lines: [] }, "serverAdmin admin"],
+    [{ type: "settings", ...about }, "serverAdmin admin"],
+    [{ type: "server", server: { ...SERVER, id: "creative" } }, "stranger serverAdmin admin"],
+    [{ type: "removed", serverId: "creative" }, "stranger serverAdmin admin"],
+    [{ type: "log", serverId: "creative", lines: [] }, "admin"],
+    [{ type: "settings", serverId: "creative" }, "admin"],
+    [{ type: "removed", serverId: "modded" }, "admin"],
+    [{ type: "settings", serverId: "modded" }, "admin"],
     [{ type: "activity" }, "admin"],
-    [{ type: "discord" }, "admin"],
+    [{ type: "discord" }, "serverAdmin admin"],
     [{ type: "owner", id: "a" }, "admin"],
     [{ type: "accounts" }, "admin"],
     [{ type: "minecraftName", name: null }, "admin"],
-    [{ type: "sessions" }, "stranger helper moderator admin"],
-    [{ type: "password", own: true }, "stranger helper moderator admin"],
-    [{ type: "ended" }, "stranger helper moderator admin"],
-    [{ type: "ready" }, "stranger helper moderator admin"],
-    [{ type: "lost" }, "stranger helper moderator admin"],
+    [{ type: "sessions" }, "stranger helper moderator serverAdmin admin"],
+    [{ type: "password", own: true }, "stranger helper moderator serverAdmin admin"],
+    [{ type: "ended" }, "stranger helper moderator serverAdmin admin"],
+    [{ type: "ready" }, "stranger helper moderator serverAdmin admin"],
+    [{ type: "lost" }, "stranger helper moderator serverAdmin admin"],
     ...["secret", "constructor", "__proto__"].map((type): [ServerEvent, string] => [{ type } as never, ""]),
   ];
-  const people = Object.entries({ stranger, helper, moderator, admin });
+  const people = Object.entries({ stranger, helper, moderator, serverAdmin, admin });
   for (const [event, who] of events) expect([event.type, people.filter(([, one]) => eventFor(one, event)).map(([name]) => name).join(" ")]).toEqual([event.type, who]);
   // Cut down on the way too.
   expect(eventFor(helper, { type: "server", server: SERVER })).toEqual({ type: "server", server: serverFor(helper, SERVER) });
+});
+
+const guild = (id: string, servers: string[]) => ({ id, name: `Discord ${id}`, servers, mayBan: true, mayGiveRoles: false, channels: [{ id: "1", name: "general", category: null, open: true }], roles: [{ id: "2", name: "Player", canGive: true, power: false }] });
+const BOT: DiscordBot = { tokenSetAt: 5, state: "online", name: "Specula", applicationId: "9", guilds: [guild("shared", ["creative", "survival", "modded"]), guild("other", ["creative"]), guild("empty", [])] };
+
+test("an overall admin gets the whole bot, who manages a server only the Discord servers of that, everyone else nothing", () => {
+  expect(botFor(admin, BOT)).toEqual(BOT);
+  expect(botFor(serverAdmin, BOT)).toEqual({ ...BOT, guilds: [guild("shared", ["survival"])] });
+  // Admin of a server that is in none.
+  expect(botFor(account({ servers: { skyblock: "admin" } }), BOT)).toEqual({ ...BOT, guilds: [] });
+  for (const who of [helper, moderator, stranger, account({})]) expect(botFor(who, BOT)).toBeNull();
+  for (const who of [admin, serverAdmin, helper]) expect(botFor(who, null)).toBeNull();
+});
+
+test("nothing in that answer tells of another Minecraft server, nor what a later field may hold", () => {
+  const more = { ...BOT, servers: 3, guilds: BOT.guilds.map((one) => ({ ...one, others: ["modded"] })) };
+  const answer = JSON.stringify(botFor(serverAdmin, more));
+  for (const word of ["creative", "modded", "other", '"servers":3', "empty"]) expect([word, answer.includes(word)]).toEqual([word, false]);
+});
+
+test("who manages only the server keeps its Discord server or unties it, and an overall admin picks any", () => {
+  const all = [["a", "a"], [null, "a"], [null, null], ["b", "a"], ["a", null]] as const;
+  const may = (who: Account, server = "survival") => all.map(([next, before]) => mayTie(who, server, next, before));
+  expect(may(admin)).toEqual([true, true, true, true, true]);
+  expect(may(serverAdmin)).toEqual([true, true, true, false, false]);
+  for (const who of [moderator, helper, stranger]) expect(may(who)).toEqual(all.map(() => false));
+  expect(may(serverAdmin, "creative")).toEqual(all.map(() => false));
 });

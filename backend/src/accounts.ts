@@ -45,11 +45,11 @@ export function ownSessions(app: FastifyInstance, parts: Parts) {
 }
 
 const access = (...roles: (Role | null)[]) => ({ admin: { type: "boolean" }, servers: { type: "object", additionalProperties: { enum: roles } } });
-const NEW = { body: { type: "object", additionalProperties: false, required: ["name", "password", "admin", "servers"], properties: { name: TYPED, password: TYPED, ...access("moderator", "helper") } } };
+const NEW = { body: { type: "object", additionalProperties: false, required: ["name", "password", "admin", "servers"], properties: { name: TYPED, password: TYPED, ...access("admin", "moderator", "helper") } } };
 /** Only what changes, the rest stays: an old form must not give back a right that someone just took. */
-const CHANGES = { body: { type: "object", additionalProperties: false, properties: { password: TYPED, ...access("moderator", "helper", null) } } };
+const CHANGES = { body: { type: "object", additionalProperties: false, properties: { password: TYPED, ...access("admin", "moderator", "helper", null) } } };
 
-/** The accounts of everyone, for admins. */
+/** The accounts of everyone, for overall admins. */
 export function accounts(app: FastifyInstance, parts: Parts) {
   const { db, passwords, sessions, log, live, clock } = parts;
   const ids = db.prepare<[], string>("SELECT id FROM accounts ORDER BY rowid").pluck();
@@ -113,7 +113,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       }
       const after = { admin: admin ?? before.admin, servers: Object.fromEntries(has) };
       const changed = changedParts(before, after, password !== undefined);
-      // An admin's roles count again once that right is gone.
+      // An overall admin's roles count again once that right is gone.
       if (before.admin && after.admin && roles.length) changed.unshift("servers");
       if (!changed.length) return null;
       const raises = roles.some(([server, role]) => isRaise(roleOn(before.servers, server), role));

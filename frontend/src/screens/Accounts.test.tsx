@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import { api, dev } from "../api";
+import { api, dev, type Account } from "../api";
 import i18n from "../i18n";
 import { startSession, useStore } from "../store";
 import { askPassword } from "../sure";
@@ -57,6 +57,23 @@ test("an admin sees the owner first, without any action", async () => {
   expect(screen.queryByRole("menu")).toBeNull();
   fireEvent.contextMenu(row("mira").querySelector(".beyListRow__title")!);
   expect(within(await screen.findByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit", "Remove account"]);
+});
+
+test("the list says on which servers someone is what, admins of a server too", async () => {
+  const real = api.accounts;
+  const someone = (id: string, servers: Account["servers"]) => ({ id, name: id, admin: false as const, servers, ownPassword: true });
+  vi.spyOn(api, "accounts").mockImplementation(async () => [
+    ...(await real()),
+    someone("nora", { survival: "admin", creative: "helper" }),
+    someone("nils", { survival: "admin", creative: "admin" }),
+    someone("nico", { survival: "helper", creative: "admin", modded: "moderator" }),
+    someone("nobody", {}),
+  ]);
+  as("admin");
+  await open();
+  await vi.waitFor(() => expect(roles()).toEqual(expect.arrayContaining(["mira: Moderator on Survival and Creative", "nora: Admin on Survival, helper on Creative", "nils: Admin on Survival and Creative", "nico: Admin on Creative, moderator on Modded, helper on Survival", "nobody: No servers yet", "admin: Admin"])));
+  await act(() => i18n.changeLanguage("de"));
+  expect(roles()).toEqual(expect.arrayContaining(["mira: Moderator auf Survival und Creative", "nora: Admin auf Survival, Helfer auf Creative", "nico: Admin auf Creative, Moderator auf Modded, Helfer auf Survival", "nobody: Noch keine Server"]));
 });
 
 test("the owner can hand over to an admin only, a cancel changes nothing, and the page follows", async () => {

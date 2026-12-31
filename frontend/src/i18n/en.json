@@ -48,9 +48,11 @@
       "moderator": "Moderator"
     },
     "rolesHint": "Helpers answer join requests. Moderators also read reports, kick, ban and edit the whitelist.",
-    "moderatorOn": "Moderator on {{servers}}",
-    "helperOn": "Helper on {{servers}}",
-    "both": "Moderator on {{moderator}}, helper on {{helper}}",
+    "on": {
+      "admin": "admin on {{servers}}",
+      "moderator": "moderator on {{servers}}",
+      "helper": "helper on {{servers}}"
+    },
     "none": "No servers yet",
     "add": "Add account",
     "added": "{{name}} can sign in now",
@@ -1541,6 +1543,8 @@
     "partsNow": "{{parts}}, now {{role}}",
     "role": {
       "admin": "admin",
+      "admin_one": "admin on {{count}} server",
+      "admin_other": "admin on {{count}} servers",
       "moderator_one": "moderator on {{count}} server",
       "moderator_other": "moderator on {{count}} servers",
       "helper_one": "helper on {{count}} server",

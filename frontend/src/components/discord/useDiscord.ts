@@ -28,7 +28,7 @@ function remember(none: boolean) {
   }
 }
 
-/** The one answer about the bot, kept current by the shell for every page. Only admins may ask. */
+/** The one answer about the bot, kept current by the shell for every page. Only who manages a server may ask. */
 export function useBot(admin: boolean) {
   const changed = useStore((s) => s.discordChanged);
   const { data: bot, failed, again, trying } = useLive(admin ? ask : nobody, String(changed), EVERY);

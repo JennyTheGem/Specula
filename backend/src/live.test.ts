@@ -4,8 +4,10 @@ import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import type { Server } from "../../shared/server.ts";
+import type { Server, ServerEvent } from "../../shared/server.ts";
+import { serverFor } from "../../shared/visible.ts";
 import { UNUSED } from "./auth/sessions.ts";
+import { accountOf } from "./auth/gate.ts";
 import { openDb, openExisting } from "./db.ts";
 import { LOOK, MAX_STREAMS, MAX_WAITING } from "./live.ts";
 import { filledApp, PASSWORD } from "./testAccounts.ts";
@@ -361,6 +363,59 @@ test("a change is told once it is written, and never when it threw", async () =>
   expect(written).toEqual([true]);
   expect(told()).toEqual([{ type: "accounts" }, { type: "activity" }]);
   expect(() => db.transaction(() => live.send({ type: "accounts" }))()).toThrow("sessions.change");
+});
+
+test("an admin of one server hears all of that, of another what the role there gives, and of the install only that the bot changed", async () => {
+  const { hear, fill, ids, parts } = await filled();
+  const id = await fill.account("nora", { roles: { survival: "admin", creative: "helper" } });
+  fill.server("modded");
+  const [nora, adam, jonas] = [await hear("nora"), await hear("adam"), await hear("jonas")];
+  const start = (server: string) => ({ type: "server", server: expect.objectContaining({ id: server }) });
+  expect(nora.heard()).toEqual([start("survival"), start("creative"), { type: "password", own: true }, { type: "ready" }]);
+  // Each field that not everyone gets has something in it.
+  const full: Server = { ...SURVIVAL, world: "unknown", whitelist: ["Mossfox"], banned: [{ player: "Finn", until: null, reason: "" }], links: [], reports: [], discordBans: "Our server", discordNames: [{ player: "Mossfox", discord: "mossfox" }], backups: [{ id: "b", at: 1, size: 1, automatic: true, ran: null }], backingUp: true, restoring: { id: "b", at: 1 }, restored: { of: 1, worked: true }, commands: [{ id: "c", name: "day", command: "time set day" }], nextJob: { action: "backup", at: 9, timeZone: "Europe/Berlin" }, mods: [] };
+  const about = (serverId: string): ServerEvent[] => [{ type: "server", server: { ...full, id: serverId } }, { type: "log", serverId, lines: [] }, { type: "settings", serverId }, { type: "removed", serverId }];
+  const told = async (events: ServerEvent[]) => {
+    const before = [nora, adam, jonas].map(({ heard }) => heard().length);
+    parts.sessions.change(() => events.forEach((event) => parts.live.send(event)));
+    await settle();
+    return [nora, adam, jonas].map(({ heard }, i) => heard().slice(before[i]));
+  };
+  const [own, all, helper] = await told(about("survival"));
+  expect([own, all]).toEqual([about("survival"), about("survival")]);
+  expect((await told(about("creative")))[0]).toEqual(helper.map((event) => JSON.parse(JSON.stringify(event).replaceAll("survival", "creative").replaceAll('"name":"creative"', '"name":"survival"'))));
+  expect(helper.map(({ type }) => type)).toEqual(["server", "removed"]);
+  expect(helper[0]).toEqual({ type: "server", server: serverFor(accountOf(parts.db, ids.jonas)!, full) });
+  expect((await told(about("modded")))[0]).toEqual([]);
+  const install: ServerEvent[] = [{ type: "discord" }, { type: "owner", id }, { type: "accounts" }, { type: "activity" }, { type: "minecraftName", name: "Mossfox" }];
+  expect(await told(install)).toEqual([[{ type: "discord" }], install, []]);
+});
+
+test("an admin role on a server that is taken while the stream is open counts at once", async () => {
+  const { as, hear, fill, parts } = await filled();
+  const id = await fill.account("nora", { roles: { survival: "admin", creative: "helper" } });
+  const adam = await as("adam");
+  for (const role of ["moderator", null]) {
+    parts.db.prepare("INSERT OR REPLACE INTO roles VALUES (?, 'survival', 'admin')").run(id);
+    const { heard, over } = await hear("nora");
+    const before = heard().length;
+    expect((await adam.send("PATCH", `/api/accounts/${id}`, { servers: { survival: role } })).statusCode).toBe(204);
+    await settle();
+    expect([role, heard().slice(before), over()]).toEqual([role, ENDED, true]);
+  }
+  // Also without the end of the session: the right is read for each event.
+  parts.db.prepare("INSERT OR REPLACE INTO roles VALUES (?, 'survival', 'admin')").run(id);
+  const { heard, over } = await hear("nora");
+  const events: ServerEvent[] = [{ type: "log", serverId: "survival", lines: [] }, { type: "discord" }];
+  const told = async () => {
+    const before = heard().length;
+    parts.sessions.change(() => events.forEach((event) => parts.live.send(event)));
+    await settle();
+    return heard().slice(before);
+  };
+  expect(await told()).toEqual(events);
+  parts.db.prepare("UPDATE roles SET role = 'helper' WHERE account = ?").run(id);
+  expect([await told(), over()]).toEqual([[], false]);
 });
 
 test("someone who loses their rights while the stream opens gets only ended", async () => {

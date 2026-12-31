@@ -186,6 +186,19 @@ export const migrations = [
     ) AS known
     WHERE servers.type = known.type AND servers.version = known.version;
   `,
+  // A server can have admins of its own. SQLite cannot change a CHECK, so the table is built new.
+  `
+  CREATE TABLE newRoles (
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'moderator', 'helper')),
+    PRIMARY KEY (account, server)
+  ) STRICT;
+  INSERT INTO newRoles (account, server, role) SELECT account, server, role FROM roles ORDER BY rowid;
+  DROP TABLE roles;
+  ALTER TABLE newRoles RENAME TO roles;
+  CREATE INDEX rolesByServer ON roles (server);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

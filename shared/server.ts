@@ -5,7 +5,7 @@ import type { ModFile } from "./mods.ts";
 
 /** The message is the admin's own line, empty when there is none. */
 export type Countdown = { action: PlannedAction; until: number; message: string };
-/** Who gets in without being picked: the operators of the Minecraft server, and the admins of Specula by the Minecraft name in their account. */
+/** Who gets in without being picked: the operators of the Minecraft server, and the overall admins of Specula by the Minecraft name in their account. */
 export type AlwaysJoin = { operators: boolean; admins: boolean };
 export type JobAction = "backup" | "restart";
 export type NextJob = { action: JobAction; at: number; timeZone: string };
@@ -65,7 +65,7 @@ export type Server = {
   reports: Report[] | null;
   /** The name of the Discord server where a ban can count too. Null while that is off or the bot cannot do it, and always without the right for players. */
   discordBans: string | null;
-  /** Who joined through a Discord link. Stays when they leave the whitelist, until an admin has them forgotten. */
+  /** Who joined through a Discord link. Stays when they leave the whitelist, until an overall admin has them forgotten. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
   backups: Backup[];
@@ -95,21 +95,21 @@ export type ServerEvent =
   | { type: "server"; server: Server }
   | { type: "log"; serverId: string; lines: LogLine[] }
   | { type: "removed"; serverId: string }
-  /** Its settings changed, load them again. Admins only. */
+  /** Its settings changed, load them again. Only for who manages it. */
   | { type: "settings"; serverId: string }
   /** Where this account is signed in changed, load it again. */
   | { type: "sessions" }
-  /** The activity log has a new entry, load its newest again. Admins only. */
+  /** The activity log has a new entry, load its newest again. Overall admins only. */
   | { type: "activity" }
-  /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. Admins only. */
+  /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. For everyone who manages a server, each gets their own answer. */
   | { type: "discord" }
-  /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Admins only. */
+  /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Overall admins only. */
   | { type: "owner"; id: string }
-  /** An account was added, changed or removed, load them again. Admins only. */
+  /** An account was added, changed or removed, load them again. Overall admins only. */
   | { type: "accounts" }
   /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */
   | { type: "password"; own: boolean }
-  /** The Minecraft name of this account changed. Also sent at the start, as owner. Admins only. */
+  /** The Minecraft name of this account changed. Also sent at the start, as owner. Overall admins only. */
   | { type: "minecraftName"; name: string | null }
   /** This session is over: ended on another device, by a new password, by turning two-factor on or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }

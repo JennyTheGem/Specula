@@ -1,4 +1,4 @@
-import type { Access } from "./contract.ts";
+import type { Access, Role } from "./contract.ts";
 
 export const ACTIONS = ["restart", "stop", "backup"] as const;
 /** What a countdown can end with. */
@@ -14,7 +14,7 @@ export const ACTIVITY_PAGE = 50;
 export const ACCOUNT_PARTS = ["role", "servers", "password"] as const;
 export type AccountPart = (typeof ACCOUNT_PARTS)[number];
 
-/** What a change of an account was about. An admin has every server, so then only the role counts. */
+/** What a change of an account was about. An overall admin has every server, so then only the role counts. */
 export function changedParts(before: Access, after: Access, password: boolean): AccountPart[] {
   const both = !before.admin && !after.admin;
   const ids = (from: Access, without: Access) => Object.keys(from.servers).filter((id) => !Object.hasOwn(without.servers, id));
@@ -23,11 +23,11 @@ export function changedParts(before: Access, after: Access, password: boolean): 
   return ACCOUNT_PARTS.filter((part) => ({ role, servers, password })[part]);
 }
 
-/** What an account may do now: admin, or on how many servers it is what. No names of servers: there can be many, and they change. */
-export type RoleNow = "admin" | { moderator: number; helper: number };
+/** What an account may do now: "admin" for an overall one, or on how many servers it is what. No names of servers: there can be many, and they change. An entry from before servers had admins has no number for them. */
+export type RoleNow = "admin" | { admin?: number; moderator: number; helper: number };
 const roleNow = ({ admin, servers }: Access): RoleNow => {
-  const on = (role: string) => Object.values(servers).filter((one) => one === role).length;
-  return admin ? "admin" : { moderator: on("moderator"), helper: on("helper") };
+  const on = (role: Role) => Object.values(servers).filter((one) => one === role).length;
+  return admin ? "admin" : { admin: on("admin"), moderator: on("moderator"), helper: on("helper") };
 };
 export const accountAdded = (account: string, access: Access): Deed => ({ kind: "accountAdded", account, role: roleNow(access) });
 /** A password alone says nothing about the role. */

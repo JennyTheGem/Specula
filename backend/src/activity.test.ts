@@ -27,7 +27,7 @@ const DEEDS: Deed[] = [
   ...(["codeMissing", "twoFactorOn", "twoFactorAgain", "twoFactorOff", "recoveryCodesMade", "recoveryCodeUsed"] as const).map((kind) => ({ kind })),
   { kind: "sessionEnded", browser: "Edge", system: null },
   ...(["accountRemoved", "handedOver", "twoFactorReset"] as const).map((kind) => ({ kind, account: "jonas" })),
-  { kind: "accountAdded", account: "jonas", role: { moderator: 1, helper: 0 } },
+  { kind: "accountAdded", account: "jonas", role: { admin: 1, moderator: 1, helper: 0 } },
   { kind: "accountChanged", account: "jonas", parts: ["role", "password"], role: "admin" },
   { kind: "countdownPlanned", action: "stop", seconds: 60 },
   { kind: "countdownCancelled", action: "stop" },

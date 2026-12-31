@@ -1,5 +1,6 @@
 // What each account gets of a server and of the live data, for the backend and the sample.
-import { can, type Right } from "./access.ts";
+import { can, managesAny, type Right } from "./access.ts";
+import type { DiscordBot } from "./bot.ts";
 import type { Account } from "./contract.ts";
 import type { Server, ServerEvent } from "./server.ts";
 
@@ -51,15 +52,16 @@ export function serverFor(account: Account, server: Server): Server | null {
   return Object.fromEntries(visible) as Server;
 }
 
-/** all: every account it is sent to. Else the right it needs, on its server when it is about one. */
-const EVENTS: Record<ServerEvent["type"], "all" | Right> = {
+/** all: every account it is sent to. managers: who manages any server. Else the right it needs, on its server when it is about one, for the whole install when not. */
+const EVENTS: Record<ServerEvent["type"], "all" | "managers" | Right> = {
   server: "answer",
   log: "manage",
   removed: "answer",
   settings: "manage",
   sessions: "all",
   activity: "manage",
-  discord: "manage",
+  // It has no content: what they get is up to botFor.
+  discord: "managers",
   owner: "manage",
   accounts: "manage",
   password: "all",
@@ -77,5 +79,23 @@ export function eventFor(account: Account, event: ServerEvent): ServerEvent | nu
     const server = serverFor(account, event.server);
     return server && { type: "server", server };
   }
+  if (needs === "managers") return managesAny(account) ? event : null;
   return needs === "all" || can(account, "serverId" in event ? event.serverId : undefined, needs) ? event : null;
 }
+
+/** The bot as this account sees it, null without a token or when they manage nothing. Who manages only some servers gets the Discord servers of those, and nothing there tells of other ones. servers of each Guild has to be filled. */
+export function botFor(account: Account, bot: DiscordBot | null): DiscordBot | null {
+  if (!bot || !managesAny(account)) return null;
+  if (can(account, undefined, "manage")) return bot;
+  const { tokenSetAt, state, name, applicationId } = bot;
+  // Field by field, so a new one reaches nobody by itself.
+  const guilds = bot.guilds.flatMap(({ id, name, servers, mayBan, mayGiveRoles, channels, roles }) => {
+    const theirs = servers.filter((server) => can(account, server, "manage"));
+    return theirs.length ? [{ id, name, servers: theirs, mayBan, mayGiveRoles, channels, roles }] : [];
+  });
+  return { tokenSetAt, state, name, applicationId, guilds };
+}
+
+/** Whether they may save this Discord server for a server that has `before` now. Only overall admins pick another one, who manages just the server keeps it or unties it. */
+export const mayTie = (account: Account, serverId: string, guild: string | null, before: string | null) =>
+  can(account, undefined, "manage") || (can(account, serverId, "manage") && (guild === null || guild === before));

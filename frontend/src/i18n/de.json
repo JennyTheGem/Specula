@@ -48,9 +48,11 @@
       "moderator": "Moderator"
     },
     "rolesHint": "Helfer beantworten Beitrittsanfragen. Moderatoren lesen außerdem Meldungen, kicken, bannen und pflegen die Whitelist.",
-    "moderatorOn": "Moderator auf {{servers}}",
-    "helperOn": "Helfer auf {{servers}}",
-    "both": "Moderator auf {{moderator}}, Helfer auf {{helper}}",
+    "on": {
+      "admin": "Admin auf {{servers}}",
+      "moderator": "Moderator auf {{servers}}",
+      "helper": "Helfer auf {{servers}}"
+    },
     "none": "Noch keine Server",
     "add": "Konto hinzufügen",
     "added": "{{name}} kann sich jetzt anmelden",
@@ -1541,6 +1543,8 @@
     "partsNow": "{{parts}}, jetzt {{role}}",
     "role": {
       "admin": "Admin",
+      "admin_one": "Admin auf {{count}} Server",
+      "admin_other": "Admin auf {{count}} Servern",
       "moderator_one": "Moderator auf {{count}} Server",
       "moderator_other": "Moderator auf {{count}} Servern",
       "helper_one": "Helfer auf {{count}} Server",

@@ -40,7 +40,7 @@ test("nobody but another admin can become it, and only after the setup", async (
     [["adam", "yes"], /^Usage: /],
     [["--yes"], /^Usage: /],
     [["nobody"], /^There is no account with the name nobody\.\n$/],
-    [["mira.k-1_x"], /^Mira\.K-1_x is no admin/],
+    [["mira.k-1_x"], /^Mira\.K-1_x is no overall admin/],
     [["olivia"], /^olivia is the owner already\.\n$/],
   ] as const) expect(await setOwner("yes", ...args), String(args)).toEqual({ code: 1, output: expect.stringMatching(text) });
   db.pragma("wal_checkpoint(TRUNCATE)");
@@ -58,6 +58,6 @@ test("what changed while the question was open counts", async () => {
   const meanwhile = (sql: string) => () => (db.exec(sql), "yes");
   expect(await setOwner(meanwhile("UPDATE accounts SET ownPassword = 0 WHERE id = 'a'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("changed meanwhile") });
   expect(await setOwner(meanwhile("UPDATE owner SET account = 'm'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("changed meanwhile") });
-  expect(await setOwner(meanwhile("UPDATE accounts SET admin = 0 WHERE id = 'a'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("adam is no admin") });
+  expect(await setOwner(meanwhile("UPDATE accounts SET admin = 0 WHERE id = 'a'"), "adam")).toEqual({ code: 1, output: expect.stringContaining("adam is no overall admin") });
   expect([read(), lastEntry(db)]).toEqual([{ owner: "m", admins: [] }, undefined]);
 }, 30_000);

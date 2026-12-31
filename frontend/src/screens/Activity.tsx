@@ -36,7 +36,7 @@ function useWords() {
   const when = (at: number) => new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
   const roleText = (role: RoleNow) => {
     if (role === "admin") return t("activity.role.admin");
-    const on = (["moderator", "helper"] as const).filter((one) => role[one] > 0).map((one) => t(`activity.role.${one}`, { count: role[one] }));
+    const on = (["admin", "moderator", "helper"] as const).flatMap((one) => (role[one] ? [t(`activity.role.${one}`, { count: role[one] })] : []));
     return on.length ? list(on) : t("activity.role.none");
   };
   return (entry: Entry): { text: string; more?: ReactNode } => {

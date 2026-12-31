@@ -11,7 +11,7 @@ export function namesChanged({ db, live }: Parts) {
   for (const serverId of db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck().all()) live.send({ type: "settings", serverId });
 }
 
-/** An admin's own name in Minecraft. */
+/** An overall admin's own name in Minecraft. */
 export function minecraftName(app: FastifyInstance, parts: Parts) {
   const { db, sessions, log, live, mojang } = parts;
   const isTaken = db.prepare<[string, string | null, string]>("SELECT 1 FROM accounts WHERE (minecraftName = ? OR minecraftUuid = ?) AND id <> ?");

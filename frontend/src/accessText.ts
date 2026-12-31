@@ -12,10 +12,7 @@ export function useAccessText() {
     if (owner) return t("accounts.owner");
     if (admin) return t("accounts.admin");
     const on = (role: Role) => new Intl.ListFormat(i18n.resolvedLanguage).format(servers.filter((s) => roleOn(roles, s.id) === role).map((s) => s.name));
-    const moderator = on("moderator");
-    const helper = on("helper");
-    if (moderator && helper) return t("accounts.both", { moderator, helper });
-    if (moderator) return t("accounts.moderatorOn", { servers: moderator });
-    return helper ? t("accounts.helperOn", { servers: helper }) : t("accounts.none");
+    const text = (["admin", "moderator", "helper"] as const).flatMap((role) => (on(role) ? [t(`accounts.on.${role}`, { servers: on(role) })] : [])).join(", ");
+    return text ? text[0].toUpperCase() + text.slice(1) : t("accounts.none");
   };
 }

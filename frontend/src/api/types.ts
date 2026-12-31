@@ -48,14 +48,14 @@ export type PlayerInfo = {
   listed?: { at: number; by: string; link?: true } | null;
   /** Newest first. */
   marks?: PlayerMark[];
-  /** Nothing but a running ban is kept about them, on any server. Only admins get it. */
+  /** Nothing but a running ban is kept about them, on any server. Only overall admins get it, it tells of other servers. */
   onlyBan?: true;
 };
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
 /** lasts is one of LINK_TIMES. uses is null for any number of players, always so when lasts is null. isLinkPlan has the rules. */
 export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct" | "note"> & { lasts: number | null };
-/** Only admins load and change them. One key per section of the page. */
+/** Only who manages the server loads and changes them. One key per section of the page. */
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
   general: Pick<Server, "name" | "accent" | "address" | "type" | "version" | "restartAfterCrash"> & { memory: number; cpu: number | null };
@@ -105,27 +105,28 @@ export type Api = {
   endOtherSessions(): Promise<void>;
   /** Ends all other sessions, and the password is the person's own from then on. Fails with a SamePasswordError when it is the current one again. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
   changePassword(current: string, next: string): Promise<number | null>;
-  /** The own Minecraft name, null removes it. Admins only, who loses that role loses the name. False when another account has it, ignoring case. isPlayerName has the rule. */
+  /** The own Minecraft name, null removes it. Overall admins only, who loses that role loses the name. False when another account has it, ignoring case. isPlayerName has the rule. */
   setMinecraftName(name: string | null): Promise<boolean>;
   /** These two and finishSetup fail once there is an admin. */
   setupAccess(): Promise<SetupAccess>;
   /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones from this address none from it counts until the wait is over. */
   sendSetupCode(code: string): Promise<SetupAccess>;
-  /** For the setup, once its code was accepted, and for the form that adds a server. */
+  /** For the setup, once its code was accepted. Afterwards overall admins only. */
   setupInfo(): Promise<SetupInfo>;
   /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
+  /** Overall admins only, as the next three. */
   accounts(): Promise<Account[]>;
   /** The name is unique, ignoring case, and stays. isUserName and isPassword have the rules, for the first admin too. Always asks. */
   addAccount(values: Access & { name: string; password: string }): Promise<void>;
-  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change sends only what changes, on servers that are gone it changes nothing. It asks when it sets a password, gives a role on a server or raises it (isRaise), and for everything about someone who is an admin before or after it. Taking or lowering a role does not ask. Removing asks when it is an admin. */
+  /** These two never work on your own account or the owner's. They end its sessions and live data, a change of nothing does nothing. A change sends only what changes, on servers that are gone it changes nothing. It asks when it sets a password, gives a role on a server or raises it (isRaise), and for everything about someone who is an overall admin before or after it. Taking or lowering a role on a server does not ask, also that of an admin there. Removing asks when it is an overall admin. */
   changeAccount(id: string, values: AccessChanges & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
-  /** Makes an admin the owner and the owner an admin, in one step. Only the owner can. Fails with a NotOwnPasswordError when someone else set the admin's password, whatever password came with it. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
+  /** Makes an overall admin the owner and the owner an overall admin, in one step. Only the owner can. Fails with a NotOwnPasswordError when someone else set the admin's password, whatever password came with it. Needs the owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
   handOver(id: string, password: string): Promise<number | null>;
-  /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Admins only. Nothing in it can be changed or removed. */
+  /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Overall admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
-  /** The one bot of the install, null without a token. Admins only, as the next two. */
+  /** The one bot of the install, null without a token. For everyone who manages a server, with what botFor in shared/visible.ts leaves of it. The next two need the right to manage without a server. */
   discord(): Promise<DiscordBot | null>;
   /** The bot starts with it. The token never comes back from here. Asks when it replaces one. */
   setDiscordToken(token: string): Promise<void>;
@@ -135,9 +136,9 @@ export type Api = {
   face(name: string): string | null;
   /** Sends every server the account may see and its log once, then ready, then each change. What it may not see is left out. While Account.ownPassword is false only `password` comes, and nothing after it. Returns the way to stop. */
   connect(onEvent: (event: ServerEvent) => void): () => void;
-  /** The new server is stopped. */
+  /** The new server is stopped. Overall admins only. */
   addServer(values: NewServer): Promise<void>;
-  /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Asks. */
+  /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Needs the right to manage without a server: its own admins cannot. Asks. */
   removeServer(id: string): Promise<void>;
   /** These three settle once the server got there. A start fails with a TooOldError while the version is older than Server.world: a restore can end like that, also one that failed. */
   start(id: string): Promise<void>;
@@ -156,16 +157,16 @@ export type Api = {
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So is another Discord server, see mayTie in shared/visible.ts. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   /** Tidied by tidyCommand. lineProblem has the limits. */
   command(id: string, text: string): Promise<void>;
   /** With an id it changes that one, else it is new. commandProblem has the limits. */
   saveCommand(id: string, values: CommandValues): Promise<void>;
   removeCommand(id: string, commandId: string): Promise<void>;
-  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Whose Discord name is still kept has a page too, and for admins everyone else forgetPlayer would find on this server. Without the right for players that is also the answer for everyone who is not online and has no open request. */
+  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Whose Discord name is still kept has a page too, and for overall admins everyone else forgetPlayer would find on this server. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
-  /** Deletes what Specula keeps about them on all servers: whitelist entry, Discord name, visits, past kicks and bans, open requests, reports about them, those they wrote in Discord and those with their name from the report page, their place among the picked players of maintenance and the pages of their answers. A running ban stays until it ends, with its ban in Discord, so do the activity log and an admin's own Minecraft name. Only admins. Fails while they play on any server, and with `unknown` for a name nobody knows. Asks. */
+  /** Deletes what Specula keeps about them on all servers: whitelist entry, Discord name, visits, past kicks and bans, open requests, reports about them, those they wrote in Discord and those with their name from the report page, their place among the picked players of maintenance and the pages of their answers. A running ban stays until it ends, with its ban in Discord, so do the activity log and an admin's own Minecraft name. Needs the right to manage without a server, since it is about all of them. Fails while they play on any server, and with `unknown` for a name nobody knows. Asks. */
   forgetPlayer(name: string): Promise<void>;
   /** For the chart of when people play. Needs the right for players. */
   playHours(id: string): Promise<PlayHours>;

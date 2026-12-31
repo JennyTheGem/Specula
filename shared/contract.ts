@@ -2,13 +2,14 @@
 
 export type ServerType = "Fabric" | "Quilt" | "NeoForge" | "Forge" | "Paper" | "Purpur" | "Vanilla";
 
-export type Role = "moderator" | "helper";
-/** admin: may do everything on every server, servers is ignored then. True for the owner too. For everyone else a server without a role does not exist. */
+/** What someone is on one server. admin: everything there that an overall admin can do, and nothing about the whole install. */
+export type Role = "admin" | "moderator" | "helper";
+/** admin: an overall admin, who may do everything on every server and with the install. servers is ignored then. True for the owner too. servers: the role on each one. For everyone but overall admins a server without a role does not exist. */
 export type Access = { admin: boolean; servers: Record<string, Role> };
 /** Only what changes, the rest stays as it is by then. In servers too: null takes the role away, a server left out keeps its own. */
 export type AccessChanges = { admin?: boolean; servers?: Record<string, Role | null> };
 /** ownPassword: false when someone else set the password last, so they know it: until the person chose their own, only session, changePassword and signOut work. Only the person and those who manage accounts get that.
- * minecraftName: only an admin has one, missing while it is not set.
+ * minecraftName: only an overall admin has one, missing while it is not set.
  * twoFactor: signing in and every question for the password ask for a code too. Missing while it is off, only the person and those who manage accounts get it.
  * Exactly one account is the owner, a role of its own above admin: nobody else can change that account. No call takes this field, only handOver moves it. */
 export type Account = { id: string; name: string; ownPassword: boolean; minecraftName?: string; twoFactor?: true } & Access & ({ owner?: never } | { admin: true; owner: true });

@@ -332,6 +332,20 @@ test("a new and a changed account say what they may do now, a password alone and
   ]);
 });
 
+test("an entry names admins of a server apart from overall ones, and one from before there were any reads as it did", async () => {
+  const real = api.activity;
+  const roles = [{ admin: 1, moderator: 0, helper: 1 }, { admin: 2, moderator: 1, helper: 0 }, { admin: 0, moderator: 0, helper: 0 }, { moderator: 2, helper: 0 }, "admin"] as const;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => ({
+    ...(await real(...args)),
+    entries: roles.map((role, i) => ({ id: String(999 - i), at: Date.now(), by: { id: "a4", name: "admin" }, server: null, account: "nora", kind: "accountChanged", parts: ["role"], role })),
+  }));
+  const { texts } = await open("?kind=accounts");
+  const said = () => texts().map((text) => text.slice(text.indexOf(", ") + 2));
+  expect(said()).toEqual(["now admin on 1 server and helper on 1 server", "now admin on 2 servers and moderator on 1 server", "now without access", "now moderator on 2 servers", "now admin"]);
+  await act(() => i18n.changeLanguage("de"));
+  expect(said()).toEqual(["jetzt Admin auf 1 Server und Helfer auf 1 Server", "jetzt Admin auf 2 Servern und Moderator auf 1 Server", "jetzt ohne Zugriff", "jetzt Moderator auf 2 Servern", "jetzt Admin"]);
+});
+
 test("a command on the machine has its own words", async () => {
   const { texts } = await open("?kind=accounts");
   expect(texts().join()).toContain("By command lineChanged the account jonas: password");

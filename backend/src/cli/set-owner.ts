@@ -11,7 +11,7 @@ await accountCommand("set-owner", async (db, find) => {
     if (id === undefined) throw new StartError("Specula has no owner yet: open it in a browser and finish the setup.");
     const next = find();
     if (next.owner) throw new StartError(`${next.name} is the owner already.`);
-    if (!next.admin) throw new StartError(`${next.name} is no admin, and only an admin can become the owner.`);
+    if (!next.admin) throw new StartError(`${next.name} is no overall admin, and only one of those can become the owner.`);
     return { next, old: accountOf(db, id)! };
   };
   const { next, old } = read();
