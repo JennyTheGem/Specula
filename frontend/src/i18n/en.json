@@ -487,6 +487,7 @@
     "restoreTitle": "Restore this backup?",
     "restoreWorld": "{{name}} gets back the world from {{when}}. Everything built or collected since then is gone from the server.",
     "restoreStays": "The whitelist, bans, operators and Minecraft settings stay as they are now. Permissions that mods keep themselves go back to how they were then.",
+    "restoreMods": "{{kind}} go back to the ones from then, too.",
     "restoreVersion": "Back then it ran {{then}}. It runs {{now}} now and stays on it.",
     "restoreKept": "The world you replace is kept until the next backup is done or another one is restored.",
     "restoreStopFirst": "To restore a backup, stop {{name}} first.",
@@ -512,6 +513,40 @@
     "off": "Shows once the server runs",
     "open": "Open the full map",
     "frame": "Map of {{name}}"
+  },
+  "mods": {
+    "kind": {
+      "mods": "Mods",
+      "plugins": "Plugins"
+    },
+    "count_one": "{{count}} file",
+    "count_other": "{{count}} files",
+    "countOff_one": "{{count}} off",
+    "countOff_other": "{{count}} off",
+    "none": "No {{kind}} yet.",
+    "noMatch": "No file matches \"{{query}}\"",
+    "found_one": "{{count}} file found",
+    "found_other": "{{count}} files found",
+    "size": "{{size}} MB",
+    "sizeOff": "{{size}} MB, off",
+    "ours": "{{size}} MB, from Specula for the world map",
+    "use": "Use {{name}}",
+    "turnOn": "Switch on",
+    "turnOff": "Switch off",
+    "onFailed": "{{name}} was not switched on",
+    "offFailed": "{{name}} was not switched off",
+    "deleteName": "Delete {{name}}",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "The file is gone for good. Blocks and items that came from it can disappear from the world.",
+    "deleted": "{{name}} is deleted",
+    "deleteFailed": "{{name}} was not deleted",
+    "locked": {
+      "online": "{{name}} is running. {{kind}} can only be changed while it is stopped.",
+      "starting": "{{name}} is starting. {{kind}} can only be changed while it is stopped.",
+      "stopping": "{{name}} is stopping. {{kind}} can be changed once it is stopped.",
+      "backingUp": "{{name}} is being backed up. {{kind}} can be changed after that, while it is stopped.",
+      "restoring": "A backup of {{name}} is being restored. {{kind}} can be changed once that is done."
+    }
   },
   "menu": {
     "copyName": "Copy name",
@@ -723,7 +758,8 @@
       "discordBansOff": "Bot may ban or not",
       "channelGone": "Channel is gone",
       "roleStep": "Next role problem",
-      "rolesOff": "May give roles?"
+      "rolesOff": "May give roles?",
+      "modsMany": "200 mods"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1483,7 +1519,10 @@
       "linkMade": "Made an invite link",
       "linkEnded": "Ended an invite link from {{account}}",
       "joinedByLink": "{{player}} got on the whitelist with an invite link from {{account}}",
-      "reportClosed": "Closed a report about {{player}}"
+      "reportClosed": "Closed a report about {{player}}",
+      "modRemoved": "Deleted the file {{file}}",
+      "modOn": "Switched on {{file}}",
+      "modOff": "Switched off {{file}}"
     },
     "linkAsks_one": "{{count}} player, asks first, {{time}}",
     "linkAsks_other": "{{count}} players, ask first, {{time}}",

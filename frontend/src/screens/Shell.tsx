@@ -4,8 +4,8 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import { accountPageAt } from "../accountPages";
-import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { chevronDown, chevronUp, grid, logout, mapPin, robot, server as serverIcon, settings, sliders, terminal, user, users } from "../components/beyond/icons/plain";
+import DrawnIcon, { type DrawnIconProps } from "../components/beyond/icons/DrawnIcon";
+import { chevronDown, chevronUp, grid, logout, mapPin, puzzle, robot, server as serverIcon, settings, sliders, terminal, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import AppShell from "../components/beyond/primitives/appShell";
 import Badge from "../components/beyond/primitives/badge";
@@ -21,6 +21,7 @@ import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
 import { DevNavItem } from "../dev/DevParts";
+import { modKind } from "../mods";
 import { waitingIn } from "../reports";
 import { reconnect, signOut, useCan, useServer, useStore } from "../store";
 import { useHandOn } from "../useHandOn";
@@ -33,13 +34,14 @@ const ROOMY = 71.5;
 
 const nextEntry = (link: HTMLElement) => link.closest("li")?.nextElementSibling?.querySelector("a");
 
-function DiscordEntry({ to, current }: { to: string; current: boolean }) {
+/** One that can leave the nav while it has the focus. */
+function PassingEntry({ to, current, icon, children }: { to: string; current: boolean; icon: DrawnIconProps["icon"]; children: string }) {
   const link = useRef<HTMLAnchorElement>(null);
   useHandOn(link, nextEntry);
   return (
-    <Sidebar.Item value={to} icon={<DrawnIcon icon={robot} filled={current} />} asChild>
+    <Sidebar.Item value={to} icon={<DrawnIcon icon={icon} filled={current} />} asChild>
       <Link ref={link} to={to}>
-        {useTranslation().t("discord.title")}
+        {children}
       </Link>
     </Sidebar.Item>
   );
@@ -196,7 +198,16 @@ export default function Shell() {
           </Sidebar.Item>
           {manage && (
             <>
-              {discord.hasBot && <DiscordEntry to={`${base}/discord`} current={pathname === `${base}/discord`} />}
+              {server.mods && (
+                <PassingEntry to={`${base}/mods`} current={pathname === `${base}/mods`} icon={puzzle}>
+                  {modKind(server)}
+                </PassingEntry>
+              )}
+              {discord.hasBot && (
+                <PassingEntry to={`${base}/discord`} current={pathname === `${base}/discord`} icon={robot}>
+                  {t("discord.title")}
+                </PassingEntry>
+              )}
               <Sidebar.Item value={`${base}/settings`} icon={<DrawnIcon icon={sliders} filled={inSettings} />} asChild>
                 <Link to={`${base}/settings`}>{t("settings.server.title")}</Link>
               </Sidebar.Item>

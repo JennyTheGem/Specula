@@ -20,6 +20,7 @@ import Join from "./screens/Join";
 import JoinAnswer from "./screens/JoinAnswer";
 import Login from "./screens/Login";
 import MapPage from "./screens/MapPage";
+import Mods from "./screens/Mods";
 import OwnPassword from "./screens/OwnPassword";
 import Overview from "./screens/Overview";
 import Player from "./screens/Player";
@@ -103,6 +104,7 @@ function Pages() {
         <Route path="/servers/:id/players" element={<Players />} />
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/map" element={<ServerMap />} />
+        <Route path="/servers/:id/mods" element={manage ? <Mods /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/discord" element={manage ? <Discord /> : <Navigate to=".." relative="path" replace />} />
         <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
         <Route element={<AccountArea />}>

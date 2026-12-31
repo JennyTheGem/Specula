@@ -173,9 +173,13 @@ export type Api = {
   /** Closes the open requests of that name. */
   allow(id: string, player: string): Promise<void>;
   disallow(id: string, player: string): Promise<void>;
+  /** These work only on a stopped or crashed server without a backup or restore running, and never on a file of Specula. name as in Server.mods. The new state counts from the next start. */
+  switchMod(id: string, name: string, on: boolean): Promise<void>;
+  /** Asks. */
+  removeMod(id: string, name: string): Promise<void>;
   /** A running server stops for it and starts again. Settles once the backup is written. */
   createBackup(id: string): Promise<void>;
-  /** Only on a stopped or crashed server without a backup or restore running, and it stays stopped. Answers once it has begun, the end comes with Server.restored. Until then no start, backup, deleted backup, removal or second restore. Asks. */
+  /** Only on a stopped or crashed server without a backup or restore running, and it stays stopped. Answers once it has begun, the end comes with Server.restored. Until then no start, backup, deleted backup, change to its mods, removal or second restore. Asks. */
   restoreBackup(id: string, backupId: string): Promise<void>;
   /** Asks. */
   deleteBackup(id: string, backupId: string): Promise<void>;

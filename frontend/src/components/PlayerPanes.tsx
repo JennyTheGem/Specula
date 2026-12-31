@@ -7,7 +7,7 @@ import { api, type Server } from "../api";
 import { isPlayerName, playerPath, samePlayer } from "../playerName";
 import { useCan, useRealServer, useWaiting } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { block, check, close, search as searchIcon, userRemove } from "./beyond/icons/plain";
+import { block, check, close, userRemove } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import ContextMenu from "./beyond/primitives/contextMenu";
 import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
@@ -20,6 +20,7 @@ import Skeleton from "./beyond/primitives/skeleton";
 import InviteLinks from "./InviteLinks";
 import { LoadingRows } from "./Loading";
 import Pane from "./Pane";
+import PaneSearch from "./PaneSearch";
 import { onlyOnce, usePlayer, useReport, useRequest, type Act } from "./playerActions";
 import PlayerFace from "./PlayerFace";
 import TimeLeft from "./TimeLeft";
@@ -58,24 +59,7 @@ function PlayersPane({ serverId, rows, empty, extra, ...pane }: { serverId: stri
           {extra}
           {/* With text in it the field stays, also when the last player of the list leaves. */}
           {(rows.length > 0 || query !== "") && (
-            <Input
-              className="paneSearch"
-              data-filled={query !== "" || undefined}
-              label={t("players.search", { list: pane.title })}
-              placeholder={t("players.searchHint")}
-              icon={<DrawnIcon icon={searchIcon} play="off" size="1em" />}
-              clearable
-              clearLabel={t("players.searchClear")}
-              value={query}
-              maxLength={40}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              enterKeyHint="search"
-              onChange={(e) => setQuery(e.target.value)}
-              // With text in it, Escape empties it first.
-              onKeyDown={(e) => e.key === "Escape" && query === "" && e.currentTarget.blur()}
-            />
+            <PaneSearch list={pane.title} value={query} onChange={setQuery} />
           )}
         </>
       }

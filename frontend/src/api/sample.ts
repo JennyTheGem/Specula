@@ -27,6 +27,7 @@ import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
 import { createLinks } from "./sampleLinks";
 import { createMaintenances } from "./sampleMaintenance";
+import { createMods } from "./sampleMods";
 import { createSamplePages, type Pages } from "./samplePages";
 import { createPlayers } from "./samplePlayers";
 import { publicStatus } from "./statusPage";
@@ -76,7 +77,7 @@ export const crashLines = (at = Date.now()) =>
   ["Encountered an unexpected exception", "java.lang.OutOfMemoryError: Java heap space", "This crash report has been saved to: /data/crash-reports"].map((message) => line(message, "error", "Server thread", at));
 const mapOf = (id: string) => `/sample-map.html?${id}&players`;
 
-function samples(now: number): Server[] {
+function samples(now: number): Omit<Server, "mods">[] {
   return [
     {
       id: "survival",
@@ -288,7 +289,8 @@ const firstGames = () =>
 
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
 export function createSample(changed = () => {}) {
-  let servers = samples(Date.now());
+  const mods = createMods();
+  let servers: Server[] = samples(Date.now()).map((server) => ({ ...server, mods: mods.of(server) }));
   const logs = firstLogs(servers, Date.now());
   // Ids that have a folder. A removed server keeps its own.
   const folders = new Set(servers.map((s) => s.id));
@@ -559,8 +561,15 @@ export function createSample(changed = () => {}) {
     if (!server) throw new Error(`No server called ${id}`);
     return server;
   };
+  /** Its mods change only while nothing reads them. */
+  const needStill = (id: string) => {
+    const { name, state } = get(id);
+    notRestoring(id);
+    if ((state !== "offline" && state !== "crashed") || writing.has(id) || moves.has(id)) throw new Error(`${name} is not stopped`);
+  };
   const change = (id: string, patch: Partial<Server>) => {
     const server = { ...get(id), ...patch };
+    server.mods = mods.of(server);
     const interrupted = server.state !== "online" && server.countdown !== null;
     if (interrupted) {
       countdowns.end(id);
@@ -845,6 +854,7 @@ export function createSample(changed = () => {}) {
       maintenance: null,
       nextJob: null,
       commands: [],
+      mods: mods.of({ id, type }),
     };
     servers = [...servers, server];
     hours.follow(server);
@@ -872,6 +882,7 @@ export function createSample(changed = () => {}) {
       hours.forget(id);
       discord.forget(id);
       maintenances.forget(id);
+      mods.forget(id);
       removed(id);
     }
   };
@@ -1162,6 +1173,7 @@ export function createSample(changed = () => {}) {
       hours.forget(id);
       discord.forget(id);
       maintenances.forget(id);
+      mods.forget(id);
       removed(id);
       activity.add(by, { kind: "serverRemoved" }, server);
     },
@@ -1358,6 +1370,23 @@ export function createSample(changed = () => {}) {
       if (player === undefined) return;
       change(id, { whitelist: without(whitelist, player) });
       activity.add(by, { kind: "unlisted", player }, get(id));
+    },
+    async switchMod(id, name, on) {
+      const by = need("manage", id);
+      needStill(id);
+      if (typeof on !== "boolean") throw new Error("On or off");
+      if (!mods.turn(get(id), name, on)) return;
+      change(id, {});
+      activity.add(by, { kind: "modSwitched", file: name, on }, get(id));
+    },
+    async removeMod(id, name) {
+      const by = need("manage", id);
+      needStill(id);
+      mods.theirs(get(id), name);
+      needPassword();
+      mods.remove(get(id), name);
+      change(id, {});
+      activity.add(by, { kind: "modRemoved", file: name }, get(id));
     },
     async createBackup(id) {
       await backUp(id, need("manage", id));
@@ -1592,6 +1621,10 @@ export function createSample(changed = () => {}) {
     plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message, () => run(id, action, "schedule")),
     cancelPlan,
     hurry: schedules.hurry,
+    fillMods(id: string) {
+      mods.fill(get(id));
+      change(id, {});
+    },
     /** A whitelist page as if an admin had saved it, with the background it has. */
     showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look" | "links">) {
       const { links, look: { background } } = joinPage(id);

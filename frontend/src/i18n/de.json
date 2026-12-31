@@ -487,6 +487,7 @@
     "restoreTitle": "Dieses Backup wiederherstellen?",
     "restoreWorld": "{{name}} bekommt die Welt vom {{when}} zurück. Alles, was seitdem gebaut oder gesammelt wurde, ist dann vom Server weg.",
     "restoreStays": "Whitelist, Banns, Operatoren und Minecraft-Einstellungen bleiben, wie sie jetzt sind. Rechte, die Mods selbst speichern, sind wieder wie damals.",
+    "restoreMods": "Auch die {{kind}} sind wieder die von damals.",
     "restoreVersion": "Damals lief {{then}}. Jetzt läuft {{now}}, und dabei bleibt es.",
     "restoreKept": "Die ersetzte Welt bleibt erhalten, bis das nächste Backup fertig ist oder ein weiteres wiederhergestellt wird.",
     "restoreStopFirst": "Stoppe {{name}}, um ein Backup wiederherzustellen.",
@@ -512,6 +513,40 @@
     "off": "Erscheint, sobald der Server läuft",
     "open": "Karte groß öffnen",
     "frame": "Karte von {{name}}"
+  },
+  "mods": {
+    "kind": {
+      "mods": "Mods",
+      "plugins": "Plugins"
+    },
+    "count_one": "{{count}} Datei",
+    "count_other": "{{count}} Dateien",
+    "countOff_one": "{{count}} aus",
+    "countOff_other": "{{count}} aus",
+    "none": "Noch keine {{kind}}.",
+    "noMatch": "Keine Datei passt zu „{{query}}“",
+    "found_one": "{{count}} Datei gefunden",
+    "found_other": "{{count}} Dateien gefunden",
+    "size": "{{size}} MB",
+    "sizeOff": "{{size}} MB, aus",
+    "ours": "{{size}} MB, von Specula für die Weltkarte",
+    "use": "{{name}} benutzen",
+    "turnOn": "Einschalten",
+    "turnOff": "Ausschalten",
+    "onFailed": "{{name}} wurde nicht eingeschaltet",
+    "offFailed": "{{name}} wurde nicht ausgeschaltet",
+    "deleteName": "{{name}} löschen",
+    "deleteTitle": "{{name}} löschen?",
+    "deleteHint": "Die Datei ist dann endgültig weg. Blöcke und Gegenstände daraus können aus der Welt verschwinden.",
+    "deleted": "{{name}} ist gelöscht",
+    "deleteFailed": "{{name}} wurde nicht gelöscht",
+    "locked": {
+      "online": "{{name}} läuft. {{kind}} kannst du nur ändern, solange er gestoppt ist.",
+      "starting": "{{name}} startet gerade. {{kind}} kannst du nur ändern, solange er gestoppt ist.",
+      "stopping": "{{name}} stoppt gerade. {{kind}} kannst du ändern, sobald er gestoppt ist.",
+      "backingUp": "Von {{name}} läuft gerade ein Backup. {{kind}} kannst du danach ändern, solange er gestoppt ist.",
+      "restoring": "Von {{name}} wird gerade ein Backup wiederhergestellt. {{kind}} kannst du danach wieder ändern."
+    }
   },
   "menu": {
     "copyName": "Namen kopieren",
@@ -723,7 +758,8 @@
       "discordBansOff": "Bot darf bannen",
       "channelGone": "Kanal ist weg",
       "roleStep": "Rolle: Problem",
-      "rolesOff": "Bot darf Rollen"
+      "rolesOff": "Bot darf Rollen",
+      "modsMany": "200 Mods"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1483,7 +1519,10 @@
       "linkMade": "Einladungslink erstellt",
       "linkEnded": "Einladungslink von {{account}} beendet",
       "joinedByLink": "{{player}} kam über einen Einladungslink von {{account}} auf die Whitelist",
-      "reportClosed": "Meldung über {{player}} geschlossen"
+      "reportClosed": "Meldung über {{player}} geschlossen",
+      "modRemoved": "Datei {{file}} gelöscht",
+      "modOn": "{{file}} eingeschaltet",
+      "modOff": "{{file}} ausgeschaltet"
     },
     "linkAsks_one": "{{count}} Person, fragt erst an, {{time}}",
     "linkAsks_other": "{{count}} Leute, fragen erst an, {{time}}",

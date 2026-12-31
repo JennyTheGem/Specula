@@ -139,6 +139,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Saved commands** (`SavedCommands.tsx`). Small secondary buttons in their own row above the command line, wrapping, scrolling inside past three rows, with one ghost button at the end that opens the list to add, edit and remove. With none saved there is no row, only a ghost plus beside Send.
 
+**Mods** (`screens/Mods.tsx`). The files of a server as rows: the name as it is on disk, breaking where it has to, its size under it, then the switch and the bin. No icon and no guess at what it is. A file of Specula has no controls and says where it is from. While the server runs one line above the page says why everything is disabled, with Stop at its end.
+
 **Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit and Add open the fields in a popover at their button (`JobPopover.tsx`), a sheet on a phone. An edit shows in the row at once, as long as it makes a whole job, a new job joins the list with Add. Why a run was skipped is a quiet line with a warning sign.
 
 **Right-click menu** (`ContextMenu`). On every row that has actions, with the same menu wherever the same thing is listed. A server has `ServerMenu`, in the list and in the nav. It only repeats and adds shortcuts: whatever matters also has a visible button. The log keeps the browser's own menu.

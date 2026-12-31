@@ -63,6 +63,9 @@ export type Deed =
   /** account is who made the link. joinedByLink: a player used a direct one, so it is by the server. */
   | { kind: "linkEnded"; account: string }
   | { kind: "joinedByLink"; player: string; account: string }
+  /** file is its name, never what is in it. */
+  | { kind: "modRemoved"; file: string }
+  | { kind: "modSwitched"; file: string; on: boolean }
   /** `of` is when the backup was made. */
   | { kind: "backupDeleted" | "backupDownloaded" | "backupRestored" | "restoreFailed"; of: number };
 export type ActivityKind = Deed["kind"];
@@ -128,6 +131,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   maintenanceOn: "server",
   maintenanceChanged: "server",
   maintenanceOff: "server",
+  modRemoved: "server",
+  modSwitched: "server",
   discordTokenSet: "settings",
   discordTokenReplaced: "settings",
   discordTokenRemoved: "settings",

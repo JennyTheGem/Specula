@@ -38,6 +38,7 @@ const FIELDS: Fields = {
   maintenance: "all",
   commands: ["manage", []],
   nextJob: ["manage", null],
+  mods: ["manage", null],
 };
 
 /** The server as this account sees it, null when it does not exist for them. */

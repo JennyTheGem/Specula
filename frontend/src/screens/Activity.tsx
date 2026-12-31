@@ -94,6 +94,10 @@ function useWords() {
         return { text: t("activity.did.linkEnded", { account: entry.account }) };
       case "joinedByLink":
         return { text: t("activity.did.joinedByLink", { player: SLOT, account: entry.account }) };
+      case "modRemoved":
+        return { text: t("activity.did.modRemoved", { file: entry.file }) };
+      case "modSwitched":
+        return { text: t(entry.on ? "activity.did.modOn" : "activity.did.modOff", { file: entry.file }) };
       case "backupDeleted":
       case "backupDownloaded":
       case "backupRestored":

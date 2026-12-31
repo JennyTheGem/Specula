@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isHeld, isStopped, run } from "../actions";
 import { api, type Backup, type Server } from "../api";
 import { backupTime } from "../backups";
+import { modKind } from "../mods";
 import { useRunning, useStore } from "../store";
 import { askSure } from "../sure";
 import BackingUp from "./BackingUp";
@@ -40,6 +41,7 @@ export default function BackupsPane({ server }: { server: Server }) {
         <span className="restoreQuestion">
           <span>{t("backups.restoreWorld", { name, when: when(at) })}</span>
           <span>{t("backups.restoreStays")}</span>
+          {server.mods && <span>{t("backups.restoreMods", { kind: modKind(server) })}</span>}
           {ran && ranText(ran) !== ranText(server) && <span>{t("backups.restoreVersion", { then: ranText(ran), now: ranText(server) })}</span>}
           <span>{t("backups.restoreKept")}</span>
         </span>

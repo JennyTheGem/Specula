@@ -37,6 +37,7 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   maintenance: null,
   commands: [],
   nextJob: null,
+  mods: null,
 });
 
 /** Every server that was not removed, the oldest first. */

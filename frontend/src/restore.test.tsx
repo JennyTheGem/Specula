@@ -55,6 +55,22 @@ test("it asks with the time, what goes and stays, and both versions only when th
   await waitFor(() => expect(send).toHaveBeenCalledWith("creative", real().backups[1].id));
 });
 
+test("it says that the mods go back too, and nothing of them for Vanilla", async () => {
+  open("/servers/creative");
+  const ask = async () => {
+    fireEvent.click((await buttons())[0]);
+    const { textContent } = await screen.findByRole("alertdialog");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    return textContent;
+  };
+  expect(await ask()).toContain("Mods go back to the ones from then, too.");
+  tell({ type: "Paper" as Server["type"] });
+  expect(await ask()).toContain("Plugins go back to the ones from then, too.");
+  tell({ type: "Vanilla", mods: null });
+  expect(await ask()).not.toMatch(/(Mods|Plugins) go back/);
+});
+
 test("after 10 minutes the same question takes the password", async () => {
   open("/servers/creative", Date.now() - 11 * 60_000);
   const [newest] = await buttons();

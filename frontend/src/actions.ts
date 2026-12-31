@@ -9,7 +9,7 @@ import type { Apply } from "./waiting";
 import { askWhen } from "./when";
 
 /** The question goes above the password, when the backend wants it, a function makes it only then. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. */
-type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string; question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown };
+type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string | (() => string); question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown };
 
 /** Runs it and says how it went. False when it failed. A dangerous action asks for the password first if it has to, a cancel is silent. */
 export async function attempt(work: () => Promise<unknown>, messages: Messages = {}): Promise<boolean> {
@@ -28,7 +28,7 @@ export async function attempt(work: () => Promise<unknown>, messages: Messages =
   } catch (error) {
     if (!same() || isHeldBack(error)) return false;
     if (error instanceof ConfirmError) return (await askPassword(typeof question === "function" ? question() : question)) && attempt(work, messages);
-    toast.error(failed, button(i18n.t("load.again"), again));
+    toast.error(typeof failed === "function" ? failed() : failed, button(i18n.t("load.again"), again));
     return false;
   }
 }

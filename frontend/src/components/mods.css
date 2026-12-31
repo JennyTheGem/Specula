@@ -1,0 +1,21 @@
+/* The mods or plugins of a server. */
+:root .modsLock {
+  flex: none;
+  inline-size: auto;
+  margin: var(--padding-md) var(--padding-lg);
+}
+
+/* A file name is all there is to know, so it breaks instead of ending in dots. */
+.modRow .beyListRow__title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.modRow .beyListRow__actions {
+  gap: var(--gap-sm);
+}
+
+.modRow[data-off] .beyListRow__title {
+  color: var(--color-fg-secondary);
+}

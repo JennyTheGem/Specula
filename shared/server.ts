@@ -1,6 +1,7 @@
 // A server and the live data about it, for the pages and the backend.
 import type { PlannedAction } from "./activity.ts";
 import type { ServerType } from "./contract.ts";
+import type { ModFile } from "./mods.ts";
 
 /** The message is the admin's own line, empty when there is none. */
 export type Countdown = { action: PlannedAction; until: number; message: string };
@@ -76,6 +77,8 @@ export type Server = {
   commands: SavedCommand[];
   /** The first of the planned jobs. Always null without the right to manage. */
   nextJob: NextJob | null;
+  /** The .jar files in its folder for mods or plugins, by name. Null for a type that loads none, and always without the right to manage. */
+  mods: ModFile[] | null;
 };
 
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };

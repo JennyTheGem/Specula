@@ -78,6 +78,7 @@ const SURVIVAL: Server = {
   maintenance: null,
   commands: [],
   nextJob: null,
+  mods: null,
 };
 const ENDED = [{ type: "ended" }];
 

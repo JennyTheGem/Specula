@@ -39,6 +39,8 @@ const DEEDS: Deed[] = [
   { kind: "linkMade", direct: false, uses: 1, lasts: 3_600_000 },
   { kind: "linkEnded", account: "mira" },
   { kind: "joinedByLink", player: "Mossfox", account: "mira" },
+  { kind: "modRemoved", file: "quiet-minecarts-1.4.2.jar" },
+  { kind: "modSwitched", file: "quiet-minecarts-1.4.2.jar", on: false },
   { kind: "backupDeleted", of: 5 },
   { kind: "backupDownloaded", of: 5 },
   { kind: "backupRestored", of: 5 },
