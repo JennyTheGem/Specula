@@ -20,6 +20,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   dev!.setAnswers({ fail: false, slow: false });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -172,11 +173,15 @@ test("restart: its own button spins at once, the switch only when it takes a whi
   });
   const { calls, waiting } = hold("restart");
   const [first, second] = screen.getAllByRole("button", { name: "Restart" });
+  // Held back, so that a slow machine cannot bring the late loading look early.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   fireEvent.click(first);
-  expect([isBusy(first), isBusy(second), isBusy(toggle)]).toEqual([true, true, false]);
   fireEvent.click(second);
-  await later(200);
+  await act(() => vi.advanceTimersByTimeAsync(149));
+  expect([isBusy(first), isBusy(second), isBusy(toggle)]).toEqual([true, true, false]);
+  await act(() => vi.advanceTimersByTimeAsync(1));
   expect([isBusy(toggle), calls.length]).toEqual([true, 1]);
+  vi.useRealTimers();
   await waiting[0].quiet();
   expect([isBusy(first), isBusy(second), isBusy(toggle)]).toEqual([false, false, false]);
 });

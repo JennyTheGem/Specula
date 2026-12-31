@@ -21,6 +21,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   dev!.setAnswers({ fail: false, slow: false });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -190,7 +191,9 @@ function hold(key: "answerRequest" | "allow" | "disallow" | "unban" | "kick" | "
   return { spy, pass: () => next(false), fail: () => next(true) };
 }
 const names = (box: { queryAllByRole: typeof screen.queryAllByRole }) => box.queryAllByRole("listitem").map((row) => row.querySelector(".playerLink")!.textContent);
-const later = () => act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+/** Holds back every timeout, so that only pass() brings the late loading look, however slow the machine is. */
+const holdClock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const again = (label: string) => act(async () => getToasts().find((one) => one.actionLabel === label)!.action!());
 
 test("accepting shows everywhere before the answer, and only the answer says that it worked", async () => {
@@ -321,11 +324,14 @@ test("a kick shows on its button, cannot be pressed twice, and keeps the reason 
   fireEvent.click(button("Kick"));
   const dialog = within(await screen.findByRole("dialog", { name: "Kick Mossfox?" }));
   fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Idle" } });
+  holdClock();
   await act(async () => void fireEvent.submit(dialog.getByRole("textbox").closest("form")!));
   expect(button("Kick").getAttribute("aria-busy")).toBe("true");
+  await pass(149);
   expect(button("Ban").getAttribute("aria-disabled")).toBeNull();
-  await later();
+  await pass(1);
   expect(button("Ban").getAttribute("aria-disabled")).toBe("true");
+  vi.useRealTimers();
   fireEvent.click(button("Kick"));
   fireEvent.click(button("Ban"));
   expect([call.spy.mock.calls.length, screen.queryByRole("alertdialog"), said()]).toEqual([1, null, []]);
@@ -347,10 +353,13 @@ test("a ban from the menu shows over the face in a list without that button", as
   fireEvent.contextMenu(white.getByRole("link", { name: "Kupferkessel" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Ban" }));
   const dialog = within(await screen.findByRole("alertdialog"));
+  holdClock();
   await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Ban" })));
+  await pass(149);
   expect(row().dataset.beyStatus).toBeUndefined();
-  await later();
+  await pass(1);
   expect(row().dataset.beyStatus).toBe("loading");
+  vi.useRealTimers();
   expect(white.getByRole("button", { name: "Remove Kupferkessel" }).getAttribute("aria-disabled")).toBe("true");
   // The list with the button has it there.
   const online = await pane("Playing now");
