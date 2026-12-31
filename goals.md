@@ -66,6 +66,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
+- `invite-links-without-an-end` Invite links with a name, and ones that never expire (now, working on)
+- `note-of-a-request-can-be-required` The note of a join request: required, optional or not asked, for each link too (now)
 
 ## 2. Phase 2: Hosting panel expansion
 

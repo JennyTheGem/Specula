@@ -626,7 +626,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "On main since 2026-12-31 (0.19.9): setup, sign in, accounts, own account, activity log and the live data run on the backend, a build has no sample data, the dev tools switch between both. What the backend cannot do yet is notBuilt in frontend/src/api/real.ts. Left: an answer that comes late when two questions about the session overlap (store.ts, readAgain), and trying it on Linux. Each server feature takes its calls off the list with its own goal."
     },
     {
       "id": "redesign-panel-layout",
@@ -2533,7 +2534,10 @@
       "pointers": {
         "how": [
           "CLAUDE.md, Invite links under Discord bot, has every rule. The sample is frontend/src/api/sampleLinks.ts, its tests are the list of cases.",
-          "Links end in the same transaction as the change of an account: right lost, removed, or a password set by an admin or the reset script."
+          "Links end in the same transaction as the change of an account: right lost, removed, or a password set by an admin or the reset script.",
+          "A link can be permanent (decided 2026-12-31): until and uses are null together. The limits of names an hour for each link and address and the 100 open requests stay, they are the only brake then.",
+          "A link can have a name (at most 40 characters, one line): stored with the link, gone with it, never in an answer to someone without the right for players and never in the log.",
+          "Each link keeps whether a note is off, optional or required, and requestJoin checks it in its transaction (goal note-of-a-request-can-be-required)."
         ],
         "check": [
           "Two sends for the last use at the same moment make one entry.",
@@ -2546,7 +2550,7 @@
         "specula:whitelist-flow"
       ],
       "created": "2026-12-29",
-      "updated": "2026-12-29"
+      "updated": "2026-12-31"
     },
     {
       "id": "choose-the-message-channel",
@@ -2678,6 +2682,65 @@
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "note": "useLive remembers a signal that comes during a question and asks once more (0.18.18)."
+    },
+    {
+      "id": "invite-links-without-an-end",
+      "section": 1,
+      "title": "Invite links with a name, and ones that never expire",
+      "body": "Asked for by the owner on 2026-12-31: beside 1 hour to 30 days a link can be permanent. It then has no limit of players either, or it would end by itself.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-31T14:19:36.123Z",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "until and uses are null together, never only one of them. isLinkPlan checks it.",
+          "A permanent link that lets people join at once gets a clear warning in the form. The row says how many used it.",
+          "It still ends when its maker may not make links there any more or gets a new password from an admin, like every link.",
+          "Asked for by the owner too: it must be easy to see where the open links are and how to end one. After making one, Done leads to the list with it.",
+          "A link can have a name (asked for by the owner on 2026-12-31), so the team knows what it is for: optional, one line, at most 40 characters. Only those with the right for players see it, never the player with the link, and it is not in the activity log."
+        ],
+        "check": [
+          "A permanent link still works after 30 days and after more than 50 players, and stops at once when it is ended.",
+          "The page of a link and its answer to a stranger never hold the name."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "note-of-a-request-can-be-required",
+      "section": 1,
+      "title": "The note of a join request: required, optional or not asked, for each link too",
+      "body": "Asked for by the owner on 2026-12-31. Today a server only asks for a note or does not, and it can always be left empty. The team wants to decide per link too whether someone has to write something.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "files": [
+          "frontend/src/api/joinPage.ts",
+          "frontend/src/components/JoinForm.tsx",
+          "frontend/src/components/settings/JoinPageSection.tsx",
+          "frontend/src/components/InviteLinks.tsx",
+          "frontend/src/joinLinks.ts"
+        ],
+        "depends": [
+          "invite-links-without-an-end"
+        ],
+        "how": [
+          "One value with three words in place of askNote: off, optional, required. Saved pages keep their meaning: askNote true is optional, false is off. New servers start with optional as today.",
+          "The server's value counts for /whitelist in Discord and is what the form for a new link starts with. Each link keeps its own, a later change of the server's leaves the links that are open alone.",
+          "A link that lets people join at once asks for no note, so its form does not show the choice.",
+          "Required is checked again when it is sent, after the text was tidied: only spaces or line breaks are no note. The page says so at the field, what was typed stays, and neither the link nor a try is used up.",
+          "The page says required or optional in words, also beside the server's own question."
+        ],
+        "check": [
+          "Empty, spaces and control characters are refused where a note is required, with the page and with a call of its own, and the link still works after it.",
+          "The server's value changes while a page is open: the answer to Send says what is missing, nothing is lost."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
     },
     {
       "id": "server-properties-editor",
