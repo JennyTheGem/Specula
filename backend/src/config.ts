@@ -21,6 +21,11 @@ export type Config = {
   allowPlainHttp: boolean;
   /** As it was typed, empty when it is missing. Only secretBox.ts checks it. */
   secretKey: string;
+  /** Where the Discord bot connects, see bot/door.ts. */
+  botPort: number;
+  botHost: string;
+  /** As it was typed, empty when it is missing. Only bot/door.ts checks it. */
+  botSecret: string;
 };
 
 /** Whether only this computer reaches it. An address without the brackets of a URL. */
@@ -29,12 +34,19 @@ const staysHere = (host: string) => host === "localhost" || /^(127\..*|::1)$/.te
 /** Whether it is every address of this machine. */
 const isAnywhere = (host: string) => ["0.0.0.0", "::"].includes(addressForm(host));
 
+/** Whether it belongs to this machine or a private network, those of Docker too. */
+const isPrivate = (host: string) => /^((127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|::1$|f[cd][\da-f]{2}:)/.test(addressForm(host));
+
 /** Reads and checks the environment once. Throws a StartError. */
 export function readConfig(env: Record<string, string | undefined>): Config {
   const read = (name: string) => env[name]?.trim() ?? "";
 
-  const port = read("PORT") || "8080";
-  if (!/^\d{1,5}$/.test(port) || Number(port) > 65535) throw new StartError("PORT has to be a number from 0 to 65535.");
+  const portOf = (name: string, otherwise: string) => {
+    const value = read(name) || otherwise;
+    if (!/^\d{1,5}$/.test(value) || Number(value) > 65535) throw new StartError(`${name} has to be a number from 0 to 65535.`);
+    return Number(value);
+  };
+  const port = portOf("PORT", "8080");
   const listensOn = (name: string, otherwise: string) => {
     const value = read(name) || otherwise;
     if (value !== "localhost" && !isIP(value)) throw new StartError(`${name} has to be an IP address of this machine, such as 127.0.0.1.`);
@@ -60,7 +72,14 @@ export function readConfig(env: Record<string, string | undefined>): Config {
 
   if (https && isAnywhere(publishedOn)) throw new StartError("Strangers could go around your proxy: set PUBLISHED_ON (or HOST) to the one address of this machine that the proxy calls, such as 127.0.0.1.");
 
-  return { port: Number(port), host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "" };
+  const botPort = portOf("BOT_PORT", "8081");
+  const botHost = read("BOT_HOST") || "127.0.0.1";
+  if (!isIP(botHost) || !isPrivate(botHost)) throw new StartError("BOT_HOST has to be the one IP address of this machine that the Discord bot calls: 127.0.0.1 or one of a private network, because nothing is encrypted there.");
+  const botSecret = env.BOT_SECRET || "";
+  // Windows would let both listen there.
+  if (botSecret && botPort === port && port !== 0) throw new StartError("BOT_PORT has to be another port than PORT.");
+
+  return { port, host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "", botPort, botHost, botSecret };
 }
 
 function readUrl(value: string): URL | null {
