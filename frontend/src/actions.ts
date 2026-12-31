@@ -155,7 +155,7 @@ export const restart = (server: Server) => askWhen(server, "restart", () => run(
 
 export const copy = (text: string) => void attempt(() => copyText(text), { done: i18n.t("menu.copied"), failed: i18n.t("menu.copyFailed") });
 
-export const isStopped = ({ state }: Server) => state === "offline" || state === "crashed";
+export const isStopped = ({ state }: Pick<Server, "state">) => state === "offline" || state === "crashed";
 
 /** Its files are being copied: no start, no removal and no other copy. */
 export const isHeld = ({ backingUp, restoring }: Server) => backingUp || restoring !== null;

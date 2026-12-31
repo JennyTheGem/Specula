@@ -1,3 +1,4 @@
+import { ruleTime, UNTIL_RULES } from "../../../shared/gameRules.ts";
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
 import { LEAST_MEMORY, newServerId } from "../../../shared/newServer.ts";
 import { botFor, eventFor, mayTie } from "../../../shared/visible.ts";
@@ -1406,12 +1407,15 @@ export function createSample(changed = () => {}) {
       const { keep } = settingsOf(id).backups;
       if ((backups.keep !== undefined && backups.keep < keep) || (schedule.jobs && plansBackups(schedule.jobs, schedules.of(id).jobs))) needPassword();
       const now = { ...(name !== undefined && { name: name.trim() }), ...(accent !== undefined && { accent }), ...(address !== undefined && { address }), ...(restartAfterCrash !== undefined && { restartAfterCrash }) };
+      // Newer versions have these as world rules, which wait for nothing.
+      const { version } = get(id);
+      const atOnce = Object.fromEntries(UNTIL_RULES.filter((key) => game[key] !== undefined && ruleTime(key, version, version) === "now").map((key) => [key, game[key]]));
+      games.set(id, { game: { ...gameOf(id).game, ...atOnce }, rules: { ...gameOf(id).rules, ...rules } });
       // Back at what runs is nothing to wait for.
       const runs = running(id);
       const held = waiting.get(id);
       const later = { general: differing({ ...held?.general, ...rest }, runs.general), game: differing({ ...held?.game, ...game }, runs.game) };
       waiting.set(id, later);
-      games.set(id, { ...gameOf(id), rules: { ...gameOf(id).rules, ...rules } });
       if (backups.keep !== undefined && backups.keep < keep) fewer.add(id);
       // Chosen back before any backup ran.
       if (backups.keep !== undefined && backups.keep > keep && get(id).backups.length <= backups.keep + 1) fewer.delete(id);

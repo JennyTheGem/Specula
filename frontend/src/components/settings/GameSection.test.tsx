@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { testIcon } from "../../../../shared/testIcon.ts";
-import type { GameSettings } from "../../api";
+import type { GameSettings, Server } from "../../api";
 import { createSampleApi } from "../../api/sample";
 import { drawIcon } from "../../drawIcon";
 import i18n from "../../i18n";
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(id: string, version = "26.4.1") {
+async function open(id: string, version = "26.4.1", runs = version, state: Server["state"] = "online") {
   const { game } = await createSampleApi().settings(id);
   const sent = vi.fn<(patch: Partial<GameSettings>) => void>();
   function Page() {
@@ -32,7 +32,7 @@ async function open(id: string, version = "26.4.1") {
       sent(patch);
       setDraft((now) => ({ ...now, ...patch }));
     };
-    return <GameSection server={{ name: "Survival", online: [] }} version={version} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
+    return <GameSection server={{ name: "Survival", online: [], version: runs, state }} version={version} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
   }
   render(<Page />);
   return sent;
@@ -120,7 +120,7 @@ test("a picture that takes long to draw loses to a remove and goes into the page
   vi.mocked(drawIcon).mockImplementation(() => new Promise((resolve) => draws.push(resolve)));
   const { game } = await createSampleApi().settings("survival");
   const [first, second] = [vi.fn(), vi.fn()];
-  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [] }} version="26.4.1" values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
+  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [], version: "26.4.1", state: "online" }} version="26.4.1" values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
   const { rerender, unmount } = render(page(first));
   const said = () => document.body.textContent;
 
@@ -188,4 +188,43 @@ test("a version that cannot turn names or addresses off says so instead of a swi
   expect(checked(NAMES)).toBe("false");
   expect(screen.queryByRole("switch", { name: ADDRESSES })).toBeNull();
   expect(fact(ADDRESSES)).toContain("Always on");
+});
+
+const RULE_ROWS = ["Players can hurt each other", "Monsters", "Nether", "Command blocks"];
+const row = (name: string) => screen.getByRole("switch", { name }).closest(".beyField")!.textContent!;
+const atOnce = () => RULE_ROWS.map((name) => row(name).includes("Works at once."));
+const NOTE = "Minecraft settings apply after the next restart. Only the world rules work at once.";
+const NOTE_SOME = "Minecraft settings apply after the next restart. The world rules work at once, and so does every setting that says so.";
+const ALL = [true, true, true, true];
+const NONE = [false, false, false, false];
+
+test("PvP, monsters, Nether and command blocks say that they work at once where they are world rules", async () => {
+  await open("survival", "1.21.9");
+  expect(atOnce()).toEqual(ALL);
+  expect(row("Monsters")).toBe("MonstersOn peaceful there are none either way. Works at once.");
+  expect(row("Players can hurt each other")).toBe("Players can hurt each otherWorks at once.");
+  expect(screen.getByText(NOTE_SOME)).toBeTruthy();
+  expect(screen.queryByText(NOTE)).toBeNull();
+  // No other row of the page claims it.
+  expect(document.body.textContent!.split("Works at once.")).toHaveLength(RULE_ROWS.length + 1);
+  cleanup();
+  await open("survival", "1.21.8");
+  expect(atOnce()).toEqual(NONE);
+  expect(row("Players can hurt each other")).toBe("Players can hurt each other");
+  expect(screen.getByText(NOTE)).toBeTruthy();
+  expect(screen.queryByText(NOTE_SOME)).toBeNull();
+});
+
+test("while the server runs its version says when they count, on a stopped one the draft's", async () => {
+  await open("survival", "1.21.11", "1.21.8");
+  expect(atOnce()).toEqual(NONE);
+  expect(screen.getByText(NOTE)).toBeTruthy();
+  for (const state of ["offline", "crashed"] as const) {
+    cleanup();
+    await open("survival", "1.21.11", "1.21.8", state);
+    expect(atOnce()).toEqual(ALL);
+    cleanup();
+    await open("survival", "1.20.1", "26.4.1", state);
+    expect(atOnce()).toEqual(NONE);
+  }
 });

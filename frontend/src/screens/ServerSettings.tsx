@@ -224,7 +224,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       <div {...at("minecraft")}>
         {saved.game && <GameSection {...part("game")} version={next.version ?? server.version} discards={discards} />}
         {missing("game", "rules")}
-        {saved.rules && <RulesSection {...part("rules")} />}
+        {saved.rules && <RulesSection {...part("rules")} version={next.version ?? server.version} />}
       </div>
       <div {...at("backups")}>
         {missing("backups")}

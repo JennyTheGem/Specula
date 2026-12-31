@@ -723,20 +723,46 @@ test("world rules work at once, also on a running server, and are checked", asyn
 test("Minecraft settings of a running server wait for a restart, and taking them back does not", async () => {
   const { api, get } = setup();
   const save = saver(api);
-  await save("survival", { game: { maxPlayers: 40, pvp: false } });
+  await save("survival", { game: { maxPlayers: 40, whitelist: false } });
   expect(get("survival")).toMatchObject({ maxPlayers: 20, restartNeeded: true });
-  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, pvp: false });
+  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, whitelist: false });
   await save("survival", { game: { maxPlayers: 20 } });
   expect(get("survival").restartNeeded).toBe(true);
-  await save("survival", { game: { pvp: true } });
+  await save("survival", { game: { whitelist: true } });
   expect(get("survival").restartNeeded).toBe(false);
 
-  await save("survival", { general: { memory: 8 }, game: { maxPlayers: 40, pvp: false } });
+  await save("survival", { general: { memory: 8 }, game: { maxPlayers: 40, whitelist: false } });
   const restarted = api.restart("survival");
   await vi.advanceTimersByTimeAsync(10_000);
   await restarted;
   expect(get("survival")).toMatchObject({ maxPlayers: 40, restartNeeded: false, memory: { limit: 8 } });
-  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, pvp: false, difficulty: "normal" });
+  expect((await api.settings("survival")).game).toMatchObject({ maxPlayers: 40, whitelist: false, difficulty: "normal" });
+});
+
+test("PvP, monsters, Nether and command blocks work at once where they are world rules, and wait for a restart on older versions", async () => {
+  const { api, get } = setup();
+  const save = saver(api);
+  const four = { pvp: false, monsters: false, nether: false, commandBlocks: true };
+  await save("survival", { game: four });
+  expect(get("survival").restartNeeded).toBe(false);
+  await save("survival", { game: { pvp: true, viewDistance: 12 } });
+  expect(get("survival").restartNeeded).toBe(true);
+  await save("survival", { game: { viewDistance: 10 } });
+  expect((await api.settings("survival")).game).toMatchObject({ ...four, pvp: true });
+
+  const started = api.start("modded");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await started;
+  expect(get("modded")).toMatchObject({ state: "online", version: "1.20.1", restartNeeded: false });
+  await save("modded", { game: { pvp: false } });
+  expect(get("modded").restartNeeded).toBe(true);
+  // The version that runs counts, not the one that waits.
+  await save("modded", { general: { version: "26.4.1" }, game: { pvp: true, monsters: false } });
+  expect(get("modded")).toMatchObject({ version: "1.20.1", restartNeeded: true });
+  await save("modded", { general: { version: "1.20.1" } });
+  expect(get("modded").restartNeeded).toBe(true);
+  await save("modded", { game: { monsters: true } });
+  expect(get("modded").restartNeeded).toBe(false);
 });
 
 test("a new backup pushes out the oldest ones over the limit, saving alone and a failed one delete nothing", async () => {

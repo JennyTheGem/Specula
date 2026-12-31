@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { GameSettings, Server } from "../../api";
@@ -13,12 +13,14 @@ import FileButton from "../beyond/primitives/fileButton";
 import Input from "../beyond/primitives/input";
 import Select from "../beyond/primitives/select";
 import { announce } from "../beyond/state/announce";
-import { NumberField, SwitchField } from "./fields";
+import { Fact, NumberField, SwitchField } from "./fields";
 import { gameError } from "./gameErrors";
+import { timeOf } from "./timeOf";
 
 type Props = {
-  server: Pick<Server, "name" | "online">;
-  /** The version in the draft, since both count from the next start. An old one always shows names and writes addresses (`canBeOff`). */
+  /** Its version and state say when PvP, monsters, Nether and command blocks count (`timeOf`). */
+  server: Pick<Server, "name" | "online" | "version" | "state">;
+  /** The version in the draft, since names and addresses count from the next start. An old one always shows names and writes addresses (`canBeOff`). */
   version: string;
   values: GameSettings;
   /** Numbers say what is wrong themselves, as soon as the field is left. */
@@ -28,18 +30,6 @@ type Props = {
   discards?: number;
 };
 type KeysOf<Value> = { [Key in keyof GameSettings]: GameSettings[Key] extends Value ? Key : never }[keyof GameSettings];
-
-function Fact({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
-  return (
-    <dl className="settings__row settings__fact">
-      <dt>
-        {label}
-        <p>{hint}</p>
-      </dt>
-      <dd>{children}</dd>
-    </dl>
-  );
-}
 
 // Minecraft's own colour codes, such as §a. The preview leaves them out.
 const plain = (message: string) => message.replace(/§./gu, "");
@@ -148,6 +138,9 @@ export default function GameSection({ server, version, values, errors = {}, onCh
   const toggle = (key: Exclude<KeysOf<boolean>, "hardcore">, hint?: string, disabled?: boolean) => (
     <SwitchField label={t(`game.${key}`)} hint={hint} value={values[key]} disabled={disabled} onChange={(on) => onChange({ [key]: on })} />
   );
+  // All four became world rules in the same version, so one answers for all.
+  const rulesNow = timeOf("pvp", server, version) === "now";
+  const worldRule = (key: "pvp" | "monsters" | "nether" | "commandBlocks", hint?: string) => toggle(key, rulesNow ? [hint, t("game.atOnce")].filter(Boolean).join(" ") : hint);
   // Where the version cannot turn it off, a switch would promise what does not happen.
   const hideable = (key: keyof typeof OFF_FROM) =>
     canBeOff(key, version) ? (
@@ -167,7 +160,7 @@ export default function GameSection({ server, version, values, errors = {}, onCh
     <>
       <section className="settings" aria-labelledby="settings-join">
         <h2 id="settings-join">{t("game.join")}</h2>
-        <p className="settings__note">{t("game.restart")}</p>
+        <p className="settings__note">{t(rulesNow ? "game.restartSome" : "game.restart")}</p>
         {number("maxPlayers")}
         {toggle("whitelist", t("game.whitelistHint"))}
         <Fact label={t("game.accounts")} hint={t("game.accountsHint")}>
@@ -199,10 +192,10 @@ export default function GameSection({ server, version, values, errors = {}, onCh
           <Select value={values.gameMode} options={GAME_MODES.map((value) => ({ value, label: t(`game.gameModes.${value}`) }))} onValueChange={(value) => onChange({ gameMode: value as GameSettings["gameMode"] })} />
         </Field>
         {toggle("forceGameMode", t("game.forceGameModeHint"))}
-        {toggle("pvp")}
-        {toggle("monsters", t("game.monstersHint"))}
-        {toggle("nether", t("game.netherHint"))}
-        {toggle("commandBlocks", t("game.commandBlocksHint"))}
+        {worldRule("pvp")}
+        {worldRule("monsters", t("game.monstersHint"))}
+        {worldRule("nether", t("game.netherHint"))}
+        {worldRule("commandBlocks", t("game.commandBlocksHint"))}
         {number("spawnProtection")}
         {number("worldBorder")}
         <Fact label={t("game.hardcore")} hint={t("game.hardcoreHint")}>

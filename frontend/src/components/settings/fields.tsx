@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Switch } from "../beyond/primitives/button";
@@ -5,6 +6,19 @@ import Field from "../beyond/primitives/field";
 import NumberInput from "../beyond/primitives/numberInput";
 
 type Props<Value> = { label: string; hint?: string; value: Value; disabled?: boolean; onChange: (value: Value) => void };
+
+/** What nobody can change here, in the place of a control. */
+export function Fact({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <dl className="settings__row settings__fact">
+      <dt>
+        {label}
+        <p>{hint}</p>
+      </dt>
+      <dd>{children}</dd>
+    </dl>
+  );
+}
 
 export function SwitchField({ label, hint, value, disabled, onChange }: Props<boolean>) {
   return (
