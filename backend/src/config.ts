@@ -1,8 +1,12 @@
+import { existsSync } from "node:fs";
 import { isIP } from "node:net";
 import { addressForm } from "./auth/limits.ts";
 
 /** Stops the start. Its text is one plain sentence for whoever runs Specula. */
 export class StartError extends Error {}
+
+/** There a command that repairs something is another one. */
+export const isInDocker = () => existsSync("/.dockerenv");
 
 /** The environment, checked. An empty value counts as not set. */
 export type Config = {

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -150,6 +150,16 @@ test("without a secret for the bot nothing opens for it, and one line says so", 
   await expect.poll(() => codesIn(output())).toHaveLength(1);
   expect(output().match(/listening at/g)).toHaveLength(1);
   expect(output().match(/^BOT_SECRET is empty, .+\.$/gm)).toHaveLength(1);
+}, 30_000);
+
+test("a data folder it cannot use stops the start with one sentence, before a database is made", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "specula-main-"));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "servers"), "");
+  const { ended, output } = await run({}, folder);
+  expect(await ended).toBe(1);
+  expect(output().trim()).toMatch(/^Specula cannot write into its data folder [^\n]+\.$/);
+  expect(existsSync(join(folder, "specula.db"))).toBe(false);
 }, 30_000);
 
 test.each([

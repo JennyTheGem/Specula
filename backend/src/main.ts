@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
 import { readConfig, StartError } from "./config.ts";
+import { openDataFolder } from "./dataFolder.ts";
 import { openDb } from "./db.ts";
 import { LOGGER } from "./http/shield.ts";
 import { createParts } from "./parts.ts";
@@ -12,6 +13,7 @@ const LONGEST_END = 4500;
 
 function start() {
   const config = readConfig(process.env);
+  openDataFolder(config.dataDir);
   const db = openDb(join(config.dataDir, "specula.db"));
   const parts = createParts({ config, db });
   return { config, db, parts, app: buildApp(parts, { logger: LOGGER }), door: buildDoor(parts, { logger: LOGGER }) };
