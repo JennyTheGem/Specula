@@ -7,13 +7,16 @@ on:
     paths-ignore: ["**/*.md", "docs/**", goals.json]
   pull_request:
     paths-ignore: ["**/*.md", "docs/**", goals.json]
+  # test-branch.yml
+  workflow_call:
 
 # It only reads the code, no secrets.
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  # On test per commit, so no run cancels or waits for another.
+  group: check-${{ github.ref == 'refs/heads/test' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

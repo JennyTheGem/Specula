@@ -1,0 +1,13 @@
+name: test branch
+
+# A commit is checked here before it reaches main. No paths-ignore: every commit needs a result.
+on:
+  push:
+    branches: [test]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
