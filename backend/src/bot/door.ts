@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
+import type { BotReport } from "../../../shared/bot.ts";
 import { STRICT } from "../app.ts";
 import { StartError } from "../config.ts";
 import { errors, Refusal, STATUS } from "../http/errors.ts";
@@ -7,6 +9,7 @@ import { notFound } from "../http/pages.ts";
 import { shieldOptions } from "../http/shield.ts";
 import type { Parts } from "../parts.ts";
 import { keyFrom } from "../secretBox.ts";
+import { REPORT } from "./state.ts";
 
 const hashOf = (text: string) => createHash("sha256").update(text).digest();
 
@@ -49,6 +52,17 @@ export function buildDoor({ config, bot }: Parts, options: FastifyServerOptions 
   // Without HEAD: it would stay open. The log has no line when it closes.
   door.get("/stream", { exposeHeadRoute: false, logLevel: "warn" }, async (_request, reply) => reply.header("content-type", "application/x-ndjson").send(bot.open(reply.raw)));
   door.addHook("preClose", async () => bot.close());
+
+  // Only one body is kept while it comes: a newer report ends the older.
+  let coming: IncomingMessage | undefined;
+  const onRequest = async ({ raw }: FastifyRequest) => {
+    if (coming && !coming.complete) coming.destroy();
+    coming = raw;
+  };
+  door.put<{ Body: BotReport }>("/state", { ...REPORT, onRequest }, async (request, reply) => {
+    bot.report(request.body);
+    return reply.code(204).send();
+  });
 
   notFound(door);
   errors(door);

@@ -1,14 +1,19 @@
 import type { ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import type { Wanted } from "../../../shared/bot.ts";
+import { BOT_LIMITS, type BotGuild, type BotReport, type DiscordBot, type Wanted } from "../../../shared/bot.ts";
+import { plain } from "../../../shared/text.ts";
 import type { Sessions } from "../auth/sessions.ts";
 import type { Db } from "../db.ts";
+import { Refusal } from "../http/errors.ts";
 import { BEATS, finish, isLost, LOOK } from "../live.ts";
 import type { Clock } from "../parts.ts";
 import type { SecretBox } from "../secretBox.ts";
+import { readGuilds } from "./state.ts";
 
-/** sent is the last line, timer looks for a new one. */
-type Stream = { out: Readable; response: ServerResponse; sent: string; timer?: NodeJS.Timeout };
+/** sent is the last line, timer looks for a new one, report what the bot said since it opened. */
+type Stream = { out: Readable; response: ServerResponse; sent: string; timer?: NodeJS.Timeout; report?: Pick<BotReport, "state" | "tokenSetAt"> };
+/** The bot as the pages may know it, before the Minecraft servers that belong to its Discord servers. */
+export type SeenBot = Omit<DiscordBot, "guilds"> & { guilds: BotGuild[] };
 
 export type Bot = {
   /** Stores the token and forgets the bot of the old one. Only inside sessions.change. */
@@ -17,6 +22,10 @@ export type Bot = {
   changed(): void;
   /** The one stream of the bot, with everything it has to do. A new one ends the older. */
   open(response: ServerResponse): Readable | string;
+  /** What the bot says about itself. Refuses what is about an older token. */
+  report(report: BotReport): void;
+  /** Null without a token. Everything but the state is as last seen. */
+  seen(): SeenBot | null;
   /** Ends it for good. */
   close(): void;
 };
@@ -24,6 +33,8 @@ export type Bot = {
 /** What the Discord bot has to do. It is built again for every look, so also what another process changed gets there. */
 export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: Sessions; secrets: SecretBox; clock: Clock }): Bot {
   const token = db.prepare<[], { sealed: Buffer; tokenSetAt: number }>("SELECT sealed, tokenSetAt FROM bot JOIN secrets ON purpose = token");
+  const saved = db.prepare<[], { tokenSetAt: number; name: string | null; applicationId: string | null; guilds: string }>("SELECT tokenSetAt, name, applicationId, guilds FROM bot");
+  const save = db.prepare("UPDATE bot SET name = ?, applicationId = ?, guilds = ? WHERE tokenSetAt = ?");
   let stream: Stream | null = null;
   let closed = false;
 
@@ -86,6 +97,19 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
         }
       }, LOOK).unref();
       return mine.out;
+    },
+    report(report) {
+      const { state, tokenSetAt } = report;
+      if (saved.get()?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
+      if (report.state === "online") save.run(plain(report.name, BOT_LIMITS.userName), report.applicationId, JSON.stringify(readGuilds(report)), tokenSetAt);
+      if (stream) stream.report = { state, tokenSetAt };
+    },
+    seen() {
+      const row = saved.get();
+      if (!row) return null;
+      const report = stream?.report;
+      const state = !stream ? "offline" : report?.tokenSetAt === row.tokenSetAt ? report.state : "starting";
+      return { ...row, state, guilds: JSON.parse(row.guilds) };
     },
     close() {
       closed = true;

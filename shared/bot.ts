@@ -13,6 +13,8 @@ export type Guild = { id: string; name: string; servers: string[]; mayBan: boole
 export type DiscordRole = { id: string; name: string; canGive: boolean; power: boolean };
 /** A text channel the bot can see and write in, never one it made itself. category: its heading in Discord. open: everyone in that Discord server can read it. */
 export type Channel = { id: string; name: string; category: string | null; open: boolean };
+/** What the bot tells of one: it knows no Minecraft servers. */
+export type BotGuild = Omit<Guild, "servers">;
 export const BOT_STATES = ["online", "starting", "offline", "refused"] as const;
 /** refused: Discord does not accept the token. */
 export type BotState = (typeof BOT_STATES)[number];
@@ -27,3 +29,9 @@ export type DiscordBot = {
   /** As last seen. */
   guilds: Guild[];
 };
+
+/** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. */
+export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[] });
+
+/** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
+export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, report: 4 * 1024 * 1024 };
