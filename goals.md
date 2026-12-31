@@ -51,7 +51,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
 - `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (now)
 - `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
-- `which-minecraft-versions-and-images` Which Minecraft versions, Java and images a server gets (next)
+- `which-minecraft-versions-and-images` Which Minecraft versions, Java and images a server gets (next, working on)
 - `put-a-backup-back` Backend: put a backup back (next)
 - `rcon-sends-one-command-at-a-time` RCON sends one command at a time and trusts no answer (next, working on)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
@@ -66,8 +66,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
-- `invite-links-without-an-end` Invite links with a name, and ones that never expire (now, working on)
 - `note-of-a-request-can-be-required` The note of a join request: required, optional or not asked, for each link too (now, working on)
+- `invite-links-without-a-player-limit` An invite link that ends can be for any number of players (now)
 
 ## 2. Phase 2: Hosting panel expansion
 

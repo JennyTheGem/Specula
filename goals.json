@@ -2080,6 +2080,7 @@
       "body": "Left alone, the image takes the newest Minecraft and the newest loader at each start. So a simple restart can bring in code nobody chose, or change a world in a way that cannot be undone. One image is also not enough: older versions need an older Java.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T15:50:31.201Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -2104,7 +2105,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "put-a-backup-back",
@@ -2691,8 +2692,7 @@
       "title": "Invite links with a name, and ones that never expire",
       "body": "Asked for by the owner on 2026-12-31: beside 1 hour to 30 days a link can be permanent. It then has no limit of players either, or it would end by itself.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T14:19:36.123Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -2708,7 +2708,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Name, permanent links and the way from a new link to the list. On main as 0.19.18, sample data until backend-invite-links."
     },
     {
       "id": "note-of-a-request-can-be-required",
@@ -2740,6 +2741,34 @@
         "check": [
           "Empty, spaces and control characters are refused where a note is required, with the page and with a call of its own, and the link still works after it.",
           "The server's value changes while a page is open: the answer to Send says what is missing, nothing is lost."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "invite-links-without-a-player-limit",
+      "section": 1,
+      "title": "An invite link that ends can be for any number of players",
+      "body": "Wished for on 2026-12-31: a link for one evening for a whole group. Today only a link without an end has no limit.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/joinLinks.ts",
+          "frontend/src/components/InviteLinks.tsx"
+        ],
+        "depends": [
+          "note-of-a-request-can-be-required"
+        ],
+        "how": [
+          "uses can be null for every length. A link without an end always has no limit, or it would end by itself.",
+          "The number of players gets a choice for no limit beside it, the number comes back when it is switched off.",
+          "With joins at once the form warns as it does for a link without an end."
+        ],
+        "check": [
+          "A 1 day link without a limit lets 60 players in and is over after a day."
         ]
       },
       "created": "2026-12-31",
