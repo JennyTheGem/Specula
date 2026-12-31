@@ -6,6 +6,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { MAX_COMMAND_BYTES, tidyCommand } from "../../shared/command.ts";
+import { settle, tick, until } from "../../shared/testTime.ts";
 import { MAX_WAITING, openRcon, RconError, type Rcon, type RconOptions } from "./rcon.ts";
 import { fakeRcon, rconPacket, type RconAsked } from "./testRcon.ts";
 
@@ -17,19 +18,8 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
-async function until(is: () => unknown) {
-  const start = performance.now();
-  while (!is()) {
-    if (performance.now() - start > 5000) throw new Error(`Never: ${is}`);
-    await tick();
-  }
-}
-/** Long enough for anything on this machine to arrive. */
-async function settle() {
-  const start = performance.now();
-  while (performance.now() - start < 20) await tick();
-}
+/** Until both ends of every line are closed, so whoever tries again has set its timer. */
+const gone = () => until(() => !process.getActiveResourcesInfo().includes("TCPSocketWrap"));
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
@@ -80,9 +70,12 @@ test("the fake server is as strict as the real one", async () => {
     let closed = false;
     socket.on("data", (piece) => (got = Buffer.concat([got, piece]))).on("close", () => (closed = true)).on("error", () => {});
     for (const bytes of writes) {
+      const before = got.length;
       socket.write(bytes);
-      await settle();
+      // Sent sooner, the next one could be in the same read.
+      await until(() => closed || got.length > before);
     }
+    await settle();
     return { got, closed };
   };
   const login = rconPacket(1, 3, "right");
@@ -179,7 +172,7 @@ test.each<[string, (socket: Socket, id: number) => unknown]>([
   const states: string[] = [];
   const rcon = open({ ...server, onState: (state) => states.push(state) });
   await until(() => server.opened && !server.lines.size);
-  await settle();
+  await gone();
   expect(await failure(rcon.send("list"))).toEqual(["offline", false]);
   await wait(1000);
   await until(() => server.opened === 2);
@@ -361,6 +354,7 @@ test("tries again after 1, 2, 4, 8, 16 and then every 30 seconds, and after a go
   const states: string[] = [];
   const rcon = open({ ...server, onState: (state) => states.push(state) });
   await until(() => server.opened === 1 && !server.lines.size);
+  await gone();
   let seen = 1;
   for (const seconds of [1, 2, 4, 8, 16, 30, 30]) {
     await settle();
@@ -371,7 +365,7 @@ test("tries again after 1, 2, 4, 8, 16 and then every 30 seconds, and after a go
     await wait(1);
     await until(() => server.opened === seen + 1);
     seen++;
-    await until(() => !closes || !server.lines.size);
+    if (closes) await gone();
   }
   await until(() => rcon.state === "connected");
   await rcon.send("list");
@@ -406,7 +400,7 @@ test("a wrong password is told once and tried only every 30 seconds", async () =
   await until(() => rcon.state === "wrongPassword");
   expect(await failure(rcon.send("list"))).toEqual(["offline", false]);
   for (const tries of [2, 3]) {
-    await settle();
+    await gone();
     await wait(29_999);
     await settle();
     expect(server.opened).toBe(tries - 1);
