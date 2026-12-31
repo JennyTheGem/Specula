@@ -9,8 +9,9 @@ export type Access = { admin: boolean; servers: Record<string, Role> };
 export type AccessChanges = { admin?: boolean; servers?: Record<string, Role | null> };
 /** ownPassword: false when someone else set the password last, so they know it: until the person chose their own, only session, changePassword and signOut work. Only the person and those who manage accounts get that.
  * minecraftName: only an admin has one, missing while it is not set.
+ * twoFactor: signing in and every question for the password ask for a code too. Missing while it is off, only the person and those who manage accounts get it.
  * Exactly one account is the owner, a role of its own above admin: nobody else can change that account. No call takes this field, only handOver moves it. */
-export type Account = { id: string; name: string; ownPassword: boolean; minecraftName?: string } & Access & ({ owner?: never } | { admin: true; owner: true });
+export type Account = { id: string; name: string; ownPassword: boolean; minecraftName?: string; twoFactor?: true } & Access & ({ owner?: never } | { admin: true; owner: true });
 /** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
 export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
 export type Session = { status: "setup" | "signedOut" } | SignedIn;

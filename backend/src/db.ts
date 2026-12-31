@@ -123,6 +123,38 @@ const migrations = [
     acceptedAt INTEGER NOT NULL
   ) STRICT;
   `,
+  // Two-factor sign in, see auth/twoFactor.ts. A row in twoFactor means on, whether or not its secret is still there. lastStep: the code that counted last.
+  // The secrets lie in secrets under a purpose with the account's id. The triggers delete them with their row, also when it goes with the account or the session.
+  `
+  CREATE TABLE twoFactor (
+    account TEXT NOT NULL PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+    lastStep INTEGER NOT NULL
+  ) STRICT;
+  CREATE TRIGGER twoFactorGone AFTER DELETE ON twoFactor BEGIN DELETE FROM secrets WHERE purpose = 'twoFactor ' || old.account; END;
+
+  CREATE TABLE recoveryCodes (
+    account TEXT NOT NULL REFERENCES twoFactor (account) ON DELETE CASCADE,
+    hash BLOB NOT NULL CHECK (length(hash) = 32),
+    PRIMARY KEY (account, hash)
+  ) STRICT;
+
+  CREATE TABLE twoFactorSetups (
+    account TEXT NOT NULL PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+    session TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    startedAt INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX twoFactorSetupsBySession ON twoFactorSetups (session);
+  CREATE TRIGGER twoFactorSetupGone AFTER DELETE ON twoFactorSetups BEGIN DELETE FROM secrets WHERE purpose = 'twoFactorSetup ' || old.account; END;
+
+  CREATE TABLE tickets (
+    tokenHash BLOB NOT NULL PRIMARY KEY CHECK (length(tokenHash) = 32),
+    account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    passwordHash TEXT NOT NULL,
+    endsAt INTEGER NOT NULL,
+    wrong INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX ticketsByAccount ON tickets (account);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

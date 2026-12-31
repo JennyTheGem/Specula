@@ -109,6 +109,15 @@ test("a file that is no database stops the start and stays as it is", () => {
 type Db = ReturnType<typeof openDb>;
 const addAccount = (db: Db, id: string, name: string, hash = "x") => db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, 0, 0, 0)").run(id, name, hash);
 const addSession = (db: Db, id: string, account: string, token = Buffer.alloc(32, id)) => db.prepare("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 0, '192.0.2.1', NULL, NULL)").run(id, token, account);
+/** Needs the session of-<account>. */
+function addTwoFactor(db: Db, account: string) {
+  db.prepare("INSERT INTO twoFactor VALUES (?, 0)").run(account);
+  db.prepare("INSERT INTO recoveryCodes VALUES (?, ?)").run(account, Buffer.alloc(32));
+  db.prepare("INSERT INTO twoFactorSetups VALUES (?, ?, 0)").run(account, `of-${account}`);
+  db.prepare("INSERT INTO tickets VALUES (?, ?, 'x', 0, 0)").run(Buffer.alloc(32, account), account);
+  for (const purpose of ["botToken", `twoFactor ${account}`, `twoFactorSetup ${account}`]) db.prepare("INSERT OR IGNORE INTO secrets VALUES (?, x'00')").run(purpose);
+}
+const purposes = (db: Db) => db.prepare("SELECT purpose FROM secrets ORDER BY purpose").pluck().all();
 const all = (db: Db, table: string) => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get();
 
 function filled() {
@@ -153,7 +162,23 @@ test("a removed account takes its roles, sessions and known browsers along, and 
     db.prepare("INSERT INTO roles VALUES (?, 'survival', 'helper')").run(account);
     addSession(db, `of-${account}`, account, Buffer.alloc(32, account));
     db.prepare("INSERT INTO knownBrowsers VALUES (?, ?, 0)").run(Buffer.alloc(32), account);
+    addTwoFactor(db, account);
   }
   db.exec("DELETE FROM accounts WHERE id = 'b'");
-  expect(["accounts", "roles", "sessions", "knownBrowsers"].map((table) => all(db, table))).toEqual([1, 1, 1, 1]);
+  expect(["accounts", "roles", "sessions", "knownBrowsers", "twoFactor", "recoveryCodes", "twoFactorSetups", "tickets"].map((table) => all(db, table))).toEqual(Array(8).fill(1));
+  expect(purposes(db)).toEqual(["botToken", "twoFactor a", "twoFactorSetup a"]);
+});
+
+test("a secret of two-factor goes with what it belongs to, and a secret that goes turns nothing off", () => {
+  const db = filled();
+  for (const account of ["a", "b"]) {
+    addSession(db, `of-${account}`, account, Buffer.alloc(32, account));
+    addTwoFactor(db, account);
+  }
+  db.exec("DELETE FROM sessions WHERE account = 'a'");
+  expect(purposes(db)).toEqual(["botToken", "twoFactor a", "twoFactor b", "twoFactorSetup b"]);
+  db.exec("DELETE FROM twoFactor WHERE account = 'b'");
+  expect(purposes(db)).toEqual(["botToken", "twoFactor a", "twoFactorSetup b"]);
+  db.exec("DELETE FROM secrets");
+  expect([all(db, "twoFactor"), all(db, "recoveryCodes")]).toEqual([1, 1]);
 });

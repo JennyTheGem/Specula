@@ -42,10 +42,10 @@ declare module "fastify" {
 
 /** An account with its rights as they are now. */
 export function accountOf(db: Db, id: string): Account | null {
-  const row = db.prepare<[string], { id: string; name: string; admin: number; ownPassword: number; minecraftName: string | null; owner: number }>("SELECT id, name, admin, ownPassword, minecraftName, EXISTS (SELECT 1 FROM owner WHERE account = accounts.id) AS owner FROM accounts WHERE id = ?").get(id);
+  const row = db.prepare<[string], { id: string; name: string; admin: number; ownPassword: number; minecraftName: string | null; twoFactor: number; owner: number }>("SELECT id, name, admin, ownPassword, minecraftName, EXISTS (SELECT 1 FROM twoFactor WHERE account = accounts.id) AS twoFactor, EXISTS (SELECT 1 FROM owner WHERE account = accounts.id) AS owner FROM accounts WHERE id = ?").get(id);
   if (!row) return null;
   const roles = db.prepare<[string], { server: string; role: Role }>("SELECT server, role FROM roles JOIN servers ON servers.id = server WHERE account = ? AND removedAt IS NULL").all(id);
-  const account = { id: row.id, name: row.name, ownPassword: row.ownPassword === 1, servers: Object.fromEntries(roles.map(({ server, role }) => [server, role])) };
+  const account = { id: row.id, name: row.name, ownPassword: row.ownPassword === 1, ...(row.twoFactor && { twoFactor: true as const }), servers: Object.fromEntries(roles.map(({ server, role }) => [server, role])) };
   const player = row.minecraftName === null ? {} : { minecraftName: row.minecraftName };
   if (row.owner) return { ...account, ...player, admin: true, owner: true };
   return row.admin ? { ...account, ...player, admin: true } : { ...account, admin: false };

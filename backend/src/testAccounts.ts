@@ -3,6 +3,8 @@ import type { Role } from "../../shared/contract.ts";
 import type { ServerEvent } from "../../shared/server.ts";
 import { buildApp } from "./app.ts";
 import type { Limits, Outcome, Who } from "./auth/limits.ts";
+import { codeAt, newSecret, stepAt } from "./auth/totp.ts";
+import { makeRecoveryCodes } from "./auth/twoFactor.ts";
 import type { Parts } from "./parts.ts";
 import { testParts } from "./testParts.ts";
 
@@ -17,6 +19,19 @@ export function openLimits() {
 }
 
 export type Access = { owner?: boolean; admin?: boolean; roles?: Record<string, Role>; password?: string; ownPassword?: boolean };
+
+/** An authenticator app: the code of now, or of so many steps away. */
+export const appOf = ({ clock }: Parts, secret: Buffer) => (off = 0) => codeAt(secret, stepAt(clock()) + off);
+
+/** Turns two-factor on past the routes. Returns the app and the recovery codes. */
+export function withTwoFactor(parts: Parts, account: string) {
+  const { db, secrets } = parts;
+  const secret = newSecret();
+  const purpose = `twoFactor ${account}`;
+  db.prepare("INSERT INTO twoFactor (account, lastStep) VALUES (?, -1)").run(account);
+  db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?)").run(purpose, secrets.seal(secret.toString("base64"), purpose));
+  return { code: appOf(parts, secret), recovery: makeRecoveryCodes(db, account) };
+}
 
 /** Writes accounts and servers into the database, past the routes. */
 export function filler({ db, clock, passwords }: Parts) {
