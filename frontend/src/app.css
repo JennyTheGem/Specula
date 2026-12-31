@@ -1127,9 +1127,14 @@ dt {
   border-radius: var(--radius-pill);
 }
 
+/* Padding, no margin on the line: it has BeyondUI's full width. */
+.settingsNotice {
+  padding-inline: var(--padding-xl);
+}
+
 .settingsNotice .beyAlert {
   max-inline-size: 44rem;
-  margin: 0 var(--padding-xl) var(--padding-lg);
+  margin-block-end: var(--padding-lg);
 }
 
 .settingsForm :is(.beyInput, .beySelect, .beySlider):not(:where(.publicPage *)) {
@@ -1137,10 +1142,14 @@ dt {
   max-inline-size: 100%;
 }
 
-/* Its buttons end where the fields end. */
+/* Its buttons end where the fields end: on the Pages tab that is the page's edge. */
+.settingsForm:has(> :not([hidden]) > .pageFolds) {
+  --save-bar-end: var(--padding-xl);
+}
+
 :root .saveBar.beySticky {
   margin-block-start: auto;
-  padding-inline: var(--padding-xl) max(var(--padding-xl), 100% - 44rem - var(--padding-xl));
+  padding-inline: var(--padding-xl) var(--save-bar-end, max(var(--padding-xl), 100% - 44rem - var(--padding-xl)));
 }
 
 .saveBar > p {
@@ -1701,8 +1710,8 @@ span.serverEntry__icon {
     inline-size: 100%;
   }
 
-  .settingsNotice .beyAlert {
-    margin-inline: var(--padding-lg);
+  .settingsNotice {
+    padding-inline: var(--padding-lg);
   }
 
   .job__row {
