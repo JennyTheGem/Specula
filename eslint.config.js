@@ -5,6 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const ONLY_LOG = "Only bot/src/log.ts writes.";
 const unused = { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" };
 
 const bothSides = { regex: "frontend/", message: "What both sides need belongs in shared." };
@@ -40,6 +41,16 @@ export default defineConfig([
           "BinaryExpression:has(Identifier[name='dataDir']) > Literal[value=/[\\/]servers([\\/]|$)/]",
         ].map((selector) => ({ selector, message: belowServers })),
       ],
+    },
+  },
+  // An error can hold the token, only log.ts knows what of it may be written.
+  {
+    files: ["bot/**/*.{js,mjs,ts}"],
+    ignores: ["bot/src/log.ts"],
+    rules: {
+      "no-console": "error",
+      "no-restricted-imports": ["error", { patterns: [bothSides, { regex: "^(node:)?(console|process)$", message: ONLY_LOG }] }],
+      "no-restricted-properties": ["error", ...[["process", "stdout"], ["process", "stderr"], ["process", "emitWarning"], ["globalThis", "console"], ["global", "console"]].map(([object, property]) => ({ object, property, message: ONLY_LOG }))],
     },
   },
   {
