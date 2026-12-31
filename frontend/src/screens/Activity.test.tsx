@@ -349,7 +349,7 @@ test("a moderator has no such page, and an admin who loses the role is sent away
 test("invite links: made, ended, and who came by one", async () => {
   const token = dev!.link("direct", "survival");
   await api.requestJoin(token, "Waldkauz", "");
-  await api.makeLink("creative", { lasts: 3_600_000, uses: 3, direct: true });
+  await api.makeLink("creative", { name: "", lasts: 3_600_000, uses: 3, direct: true });
   await api.endLink("creative", dev!.servers()[1].links![0].id);
   const { texts, rows } = await open("?kind=players");
   expect(texts().slice(0, 3).map((text) => text.replace(/^.*?[AP]M/, ""))).toEqual([

@@ -62,7 +62,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     },
     closeReport: () => api.closeReport("survival", "p1"),
     makeLink: async () => {
-      const { address } = await api.makeLink("survival", { lasts: 3_600_000, uses: 2, direct: true });
+      const { address } = await api.makeLink("survival", { name: S, lasts: 3_600_000, uses: 2, direct: true });
       addresses.push(address.split("/").at(-1)!);
       const joined = await api.requestJoin(addresses[0], "Wanderfalke", `${S} ${link}`);
       addresses.push((joined as { answer: string }).answer);

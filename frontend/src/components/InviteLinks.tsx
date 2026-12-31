@@ -2,10 +2,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject, ty
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { plain } from "../../../shared/text.ts";
 import { run } from "../actions";
 import { api, type JoinLink, type LinkPlan, type Server } from "../api";
 import { spanText } from "../banTime";
-import { LINK_TIMES, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
+import { LINK_TIMES, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { link as linkIcon } from "./beyond/icons/plain";
@@ -22,19 +23,22 @@ import "./inviteLinks.css";
 
 type Made = { id: string; address: string };
 
-function LinkRow({ serverId, link: { id, by, until, uses, used, direct } }: { serverId: string; link: JoinLink }) {
+function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct } }: { serverId: string; link: JoinLink }) {
   const { t } = useTranslation();
   const about = useId();
   const key = `${serverId}/link/${id}`;
   const running = useRunning()(key) !== undefined;
-  const title = t(direct ? "links.rowDirect" : "links.rowAsks");
-  const end = (): Promise<boolean> => run(key, "end", () => api.endLink(serverId, id), { done: t("links.ended"), failed: t("links.endFailed"), again: () => end() });
+  const kind = t(direct ? "links.rowDirect" : "links.rowAsks");
+  const title = name || kind;
+  const end = (): Promise<boolean> => run(key, "end", () => api.endLink(serverId, id), { done: name ? t("links.endedName", { name: `\u2068${name}\u2069` }) : t("links.ended"), failed: t("links.endFailed"), again: () => end() });
 
   return (
     <ListRow
-      title={title}
+      // Text in another direction must not turn the row around.
+      title={<bdi>{title}</bdi>}
       description={
         <span id={about}>
+          {name && `${kind}. `}
           <TimeLeft until={until} />, {t("links.left", { count: uses, left: uses - used })}, {t("player.by", { name: by })}
         </span>
       }
@@ -79,21 +83,22 @@ function OpenLinks({ serverId, links }: { serverId: string; links: JoinLink[] })
   );
 }
 
-type FormProps = { full: boolean; busy: boolean; first: RefObject<HTMLButtonElement | null>; make: (plan: LinkPlan) => void; close: () => void };
+type FormProps = { plan: LinkPlan; change: (patch: Partial<LinkPlan>) => void; full: boolean; busy: boolean; first: RefObject<HTMLButtonElement | null>; make: () => void; close: () => void };
 
-function NewLink({ full, busy, first, make, close }: FormProps) {
+function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
   const { t, i18n } = useTranslation();
-  const [plan, setPlan] = useState(USUAL_LINK);
-  const change = (patch: Partial<LinkPlan>) => setPlan((now) => ({ ...now, ...patch }));
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!busy && !full) make(plan);
+    if (!busy && !full) make();
   };
 
   return (
     <form className="stack linkPart" onSubmit={submit} noValidate>
       <h3>{t("links.new")}</h3>
+      <Field label={t("links.name")} hint={t("links.nameHint")}>
+        <Input value={plan.name} maxLength={MAX_LINK_NAME} autoComplete="off" onChange={(event) => change({ name: event.target.value })} />
+      </Field>
       <Field label={t("links.kind")} hint={t(plan.direct ? "links.directHint" : "links.asksHint")}>
         <Button.Group type="switcher" tone="field" value={plan.direct ? "direct" : "asks"} onValueChange={(value) => change({ direct: value === "direct" })}>
           <Button value="asks">{t("links.asks")}</Button>
@@ -174,6 +179,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const [open, setOpen] = useState(false);
   // Only here: the address is shown once and kept nowhere.
   const [made, setMade] = useState<Made | null>(null);
+  const [plan, setPlan] = useState(USUAL_LINK);
   const first = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const here = useRef(false);
@@ -184,7 +190,8 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const key = `${server.id}/link`;
   const busy = useRunning()(key) !== undefined;
 
-  const show = () => {
+  const show = (start = USUAL_LINK) => {
+    setPlan(start);
     setMade(null);
     setOpen(true);
   };
@@ -192,13 +199,13 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const make = async (plan: LinkPlan) => {
     // Try again can be pressed after the dialog or the page was left.
     if (!here.current) return;
-    show();
-    await run(key, "make", async () => setMade(await api.makeLink(server.id, plan)), { failed: t("links.makeFailed"), again: () => make(plan) });
+    show(plan);
+    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: plain(plan.name, MAX_LINK_NAME) })), { failed: t("links.makeFailed"), again: () => make(plan) });
   };
 
   return (
     <>
-      <Button ref={opener} shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={t("links.title")} onClick={show} />
+      <Button ref={opener} shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={t("links.title")} onClick={() => show()} />
       {/* Links can be switched off while it is open: the title gets the focus, the search beside the button would unfold.
           With an address in it only its own button closes it. A double click on the icon opens it, no more. */}
       <Dialog open={open} onClose={close} onBackdropClick={onlyOnce} dismissible={!busy && !made} title={t(made ? "links.madeTitle" : "links.title")} initialFocus={first} restoreFocus={() => opener.current ?? document.querySelector<HTMLElement>("h1")}>
@@ -207,7 +214,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
         ) : (
           <>
             <OpenLinks serverId={server.id} links={links} />
-            <NewLink full={links.length >= MAX_LINKS} busy={busy} first={first} make={(plan) => void make(plan)} close={close} />
+            <NewLink plan={plan} change={(patch) => setPlan((now) => ({ ...now, ...patch }))} full={links.length >= MAX_LINKS} busy={busy} first={first} make={() => void make(plan)} close={close} />
           </>
         )}
       </Dialog>

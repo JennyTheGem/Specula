@@ -23,8 +23,8 @@ export type DiscordBan = "waiting" | "done" | "failed";
 export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
 /** Someone wrote it with /report in Discord. player is who it is about, always the Minecraft name. discord: they picked this Discord person, whom discordNames ties to the player, null when they typed the name. by is the Discord name of who wrote it. from page: written on the report page, then by is only a Minecraft name someone typed, never to be shown as proven, and discord is null. Names and text come from strangers. */
 export type Report = { id: string; from: "discord" | "page"; player: string; discord: string | null; by: string; at: number; text: string };
-/** An invite link the team made, without its address: that was there once. It leaves the list when it is ended, used up or over. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
-export type JoinLink = { id: string; by: string; at: number; until: number; uses: number; used: number; direct: boolean };
+/** An invite link the team made, without its address: that was there once. name is what the team calls it, empty without one, and never goes to a player or into the log. It leaves the list when it is ended, used up or over. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
+export type JoinLink = { id: string; name: string; by: string; at: number; until: number; uses: number; used: number; direct: boolean };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };
 

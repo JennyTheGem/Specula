@@ -1,5 +1,5 @@
 import type { JoinPage } from "./joinPage";
-import { MAX_LINKS, USUAL_LINK } from "../joinLinks";
+import { MAX_LINK_NAME, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { withRequest } from "../joinRequests";
 import { countFrom, MAX_PAGE_REPORTS, MAX_REPORT, MAX_REPORTS } from "../reports";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
@@ -11,6 +11,8 @@ import type { Api, Report, Server, Session } from "./types";
 export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
+/** Some without one, one as long as it can be. */
+const LINK_NAMES = ["", "Building club", "Pinned in the forum", "Summer-camp-at-the-lake-with-everyone-2026".slice(0, MAX_LINK_NAME), ""];
 export type LinkKind = "asks" | "direct" | "usedUp";
 export type AnswerKind = "waiting" | "accepted" | "declined" | "over";
 export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember", "reportPage", "reportPageFull", "reportPageOff"] as const;
@@ -127,7 +129,7 @@ export function createSampleDev() {
       when: ({ links }: Server) => links !== null && links.length < MAX_LINKS,
       run({ id, links }: Server) {
         if (!links) return;
-        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, uses: 1 + (i % 9), direct: i % 3 === 0 });
+        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, name: LINK_NAMES[i % LINK_NAMES.length], uses: 1 + (i % 9), direct: i % 3 === 0 });
       },
     },
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },

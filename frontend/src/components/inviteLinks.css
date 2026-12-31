@@ -17,6 +17,8 @@ section.linkPart {
 
 .linkList .beyListRow__title {
   font-weight: var(--weight-heading);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .linkList .beyListRow__actions {

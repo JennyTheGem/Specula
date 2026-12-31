@@ -54,7 +54,7 @@ export type PlayerInfo = {
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
 /** lasts is one of LINK_TIMES. isLinkPlan has the rules. */
-export type LinkPlan = Pick<JoinLink, "uses" | "direct"> & { lasts: number };
+export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct"> & { lasts: number };
 /** Only admins load and change them. One key per section of the page. */
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */

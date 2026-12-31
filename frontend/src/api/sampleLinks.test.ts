@@ -75,7 +75,7 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
 
 test("every value of a link is checked, and 20 can be open", async () => {
   const { api, hands, survival, make, settle } = setup();
-  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }]) {
+  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }, { name: "n".repeat(41) }, { name: "two\nlines" }, { name: "a\u0007b" }, { name: "\u2028" }, { name: " " }, { name: "Forum " }, { name: 5 }, { name: null }, { name: undefined }, { name: ["Forum"] }]) {
     expect([wrong, await settle(api.makeLink("survival", { ...USUAL_LINK, ...wrong } as LinkPlan))]).toEqual([wrong, new Error("Not a link that can be made")]);
   }
   for (const lasts of [HOUR, DAY, 7 * DAY, 30 * DAY]) await make({ lasts, uses: 50 });
@@ -88,6 +88,34 @@ test("every value of a link is checked, and 20 can be open", async () => {
   await make({}, "creative");
   await api.endLink("survival", survival().links![0].id);
   await make();
+});
+
+test("a name is for the team: it is in the list, twice too, and never on a page of a player, in the log or for a helper", async () => {
+  const { api, hands, survival, make, ask, settle, admin } = setup();
+  const name = "\u202eForum <b>\u05d0</b> \ud83c\udf32 $t(links.end)";
+  const direct = await make({ name, direct: true, uses: 2 });
+  const asks = await make({ name });
+  const none = await make();
+  expect((await make({ name: "\ud83c\udf32".repeat(40) })).id).toBeTruthy();
+  expect(survival().links!.slice(1, 4).map((link) => [link.id, link.name])).toEqual([[none.id, ""], [asks.id, name], [direct.id, name]]);
+  stranger();
+  const seen: unknown[] = [];
+  for (const { token } of [direct, asks]) {
+    seen.push(await settle(api.invite(token)));
+    const sent = await ask(token, token === direct.token ? "Zugvogel" : "Wandervogel");
+    seen.push(sent, await settle(api.joinAnswer((sent as { answer: string }).answer)));
+  }
+  expect(seen).toMatchObject([{ status: "open" }, {}, { status: "accepted" }, { status: "open" }, {}, { status: "waiting" }]);
+  admin();
+  await api.endLink("survival", direct.id);
+  seen.push(await api.activity({ server: "survival" }));
+  as("jonas");
+  const events: ServerEvent[] = [];
+  api.connect((event) => events.push(event))();
+  expect(events.find((event) => event.type === "server")).toMatchObject({ server: { id: "survival", links: [] } });
+  seen.push(events);
+  expect(JSON.stringify(seen)).not.toContain("Forum");
+  hands.end();
 });
 
 test("a ban wins and a refused, listed or wrong name uses nothing up, for both kinds", async () => {

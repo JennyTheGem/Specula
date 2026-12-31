@@ -116,7 +116,7 @@ function samples(now: number): Omit<Server, "mods">[] {
         { id: "p2", from: "discord", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
       ],
       discordBans: "Mossfox & Friends",
-      links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
+      links: [{ id: "l1", name: "", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
       restoring: null,

@@ -28,7 +28,7 @@ const SERVER: Server = {
   whitelist: ["Mossfox"],
   banned: [{ player: "Birkenrinde", until: null, reason: "" }],
   requests: [{ id: "r", name: "Finn", discord: "finn", at: 1 }],
-  links: [{ id: "l", by: "mira", at: 1, until: 2, uses: 1, used: 0, direct: false }],
+  links: [{ id: "l", name: "Forum", by: "mira", at: 1, until: 2, uses: 1, used: 0, direct: false }],
   reports: [{ id: "p", from: "discord", player: "Mossfox", discord: null, by: "finn", at: 1, text: "took my boat" }],
   discordBans: "Our server",
   discordNames: [{ player: "Mossfox", discord: "mossfox" }],
