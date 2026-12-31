@@ -215,13 +215,28 @@ function checkSession(session: Session) {
   else startSession(session);
 }
 
-/** Asks who is signed in: when the pages open, and for what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count, then it returns false. */
-export async function readAgain() {
+let questions = 0;
+/** The newest question whose answer counted, and the session it left. */
+let counted: { question: number; session?: Session | null } = { question: 0 };
+/** The last question from before another tab told something: its answer can name who was signed in before. */
+let stale = 0;
+let newest: Promise<boolean>;
+
+/** Asks who is signed in: when the pages open, and for what another tab or an admin did meanwhile. The answer to the newest question wins, in whatever order they come. False when news came another way meanwhile, or from another tab: then the answer can be older and does not count. */
+export const readAgain = () => (newest = ask());
+async function ask() {
   const { session } = useStore.getState();
+  const question = ++questions;
   const now = await api.session();
-  const counts = useStore.getState().session === session;
-  if (counts) checkSession(now);
-  return counts;
+  // A newer one has its answer already, so there is nothing left to ask.
+  if (question < counted.question) return true;
+  // The newer one that is still open decides: asking again here would add up with many messages.
+  if (question <= stale && now.status === "signedIn") return question < questions && newest.catch(() => false);
+  const known = useStore.getState().session;
+  if (known !== session && known !== counted.session) return false;
+  checkSession(now);
+  counted = { question, session: useStore.getState().session };
+  return true;
 }
 onMustChangePassword(async () => {
   await readAgain();
@@ -229,13 +244,20 @@ onMustChangePassword(async () => {
   if (accountNow()?.ownPassword) await readAgain();
 });
 
-const askWho = async () => void ((await readAgain()) || (await readAgain()));
+/** Asks until an answer counts. */
+export async function askWho() {
+  while (!(await readAgain()));
+}
 // It asks instead of believing it: an answer that comes late can be about the session before this one.
 onSignedOut(askWho);
 
 // A tab without live data hears nothing of a session that ends, and would go on showing what it has.
 const tabs = new BroadcastChannel("specula-session");
-tabs.onmessage = () => void (accountId() && askWho().catch(() => {}));
+// A page that still asks its first question has to hear it too. The sign in page stays as it is.
+tabs.onmessage = () => {
+  stale = questions;
+  if (useStore.getState().session?.status !== "signedOut") void askWho().catch(() => {});
+};
 /** For the other tabs of this browser. */
 const tellTabs = () => tabs.postMessage(null);
 

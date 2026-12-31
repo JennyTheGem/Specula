@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isPassword } from "../../access";
 import { api, SamePasswordError } from "../../api";
 import { passwordProblem, problemText, waitOf } from "../../problem";
-import { accountId, accountNow, applyEvent, passwordConfirmed, readAgain, reconnect, useAccount } from "../../store";
+import { accountId, accountNow, applyEvent, askWho, passwordConfirmed, reconnect, useAccount } from "../../store";
 import { useWait } from "../../useWait";
 import Button from "../beyond/primitives/button";
 import Dialog from "../beyond/primitives/dialog";
@@ -19,7 +19,7 @@ type Props = { onClose: () => void };
 type FormProps = { busy: boolean; onBusy: (busy: boolean) => void; onDone?: () => void; currentHint?: string; children: (waiting: boolean) => ReactNode };
 
 /** It can also have failed because another tab changed the password, or because the session is over. */
-const meanwhile = () => readAgain().catch(() => {});
+const meanwhile = () => askWho().catch(() => {});
 
 export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children }: FormProps) {
   const { t } = useTranslation();
@@ -48,7 +48,7 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
     onBusy(true);
     try {
       // Someone else can be signed in by now, in another window: it would change their password.
-      await readAgain();
+      await askWho();
       if (!same()) return;
       const left = await api.changePassword(current, next);
       if (left === null) {

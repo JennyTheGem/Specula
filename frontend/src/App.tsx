@@ -33,7 +33,7 @@ import Settings from "./screens/Settings";
 import Setup from "./screens/Setup";
 import Shell from "./screens/Shell";
 import StatusPage from "./screens/StatusPage";
-import { connect, readAgain, reconnect, useAccount, useCan, useStore } from "./store";
+import { askWho, connect, reconnect, useAccount, useCan, useStore } from "./store";
 import { showTheme } from "./theme";
 import { useLive } from "./useLive";
 
@@ -64,7 +64,7 @@ function Pages() {
   const live = account?.ownPassword ? account.id : undefined;
   const manage = useCan()("manage");
   const connects = useStore((s) => s.connects);
-  const { failed, again, trying } = useLive(readAgain, undefined, null);
+  const { failed, again, trying } = useLive(askWho, undefined, null);
 
   const down = useStore((s) => s.lost && !s.connecting);
 

@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -226,4 +227,29 @@ test("what still waits stays over a new connection, and what was answered stays 
   await act(() => vi.advanceTimersByTimeAsync(6000));
   expect(shown().name).toBe("Survival");
   expect(useStore.getState().waiting).toEqual([]);
+});
+
+test("asked twice at the start, as React does in development, the newer answer counts and one stream stays open", async () => {
+  // Nobody whose data is still there from the test before, so the stream opens at once as on a fresh page.
+  localStorage.setItem("specula-sample-session", "owner");
+  const older = await api.session();
+  localStorage.setItem("specula-sample-session", "jonas");
+  const newer = await api.session();
+  const waits: ((session: typeof older) => void)[] = [];
+  const session = vi.spyOn(api, "session").mockImplementation(() => new Promise((resolve) => void waits.push(resolve)));
+  let open = 0;
+  vi.mocked(api.connect).mockImplementation((onEvent) => {
+    open++;
+    // As every stream starts.
+    onEvent({ type: "owner", id: "a1" });
+    return () => void open--;
+  });
+  render(<StrictMode><RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/settings"] })} useTransitions={false} /></StrictMode>);
+  expect(waits).toHaveLength(2);
+  await act(async () => waits[0](older));
+  session.mockResolvedValue(newer);
+  await act(async () => waits[1](newer));
+  await asked();
+  expect(accountNow()?.name).toBe("jonas");
+  expect(open).toBe(1);
 });

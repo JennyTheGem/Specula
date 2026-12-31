@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
-import { applyEvent, passwordNeeded, signOut, startSession, useStore } from "../store";
+import { accountNow, applyEvent, passwordNeeded, signOut, startSession, useStore } from "../store";
 import { toast } from "../components/beyond/primitives/toast";
 
 beforeEach(async () => {
@@ -182,10 +182,51 @@ test("a password change that comes through after its session does not count as t
   fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
   fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
   fireEvent.click(form.getByRole("button", { name: "Change password" }));
+  await vi.waitFor(() => expect(api.changePassword).toHaveBeenCalled());
   act(() => startSession({ status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: {}, ownPassword: true } }));
   await act(async () => done(60_000));
   expect(passwordNeeded()).toBe(true);
   expect(screen.queryByText(/Your password is changed/)).toBeNull();
+});
+
+test("nobody else's password is changed when news about the account comes while the form asks who is signed in", async () => {
+  await open();
+  const waits: (() => void)[] = [];
+  const jonas = { status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: {}, ownPassword: true } } as const;
+  vi.spyOn(api, "session").mockImplementation(() => new Promise((resolve) => void waits.push(() => resolve(jonas))));
+  const change = vi.spyOn(api, "changePassword");
+  press("Change password");
+  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  fireEvent.click(form.getByRole("button", { name: "Change password" }));
+  act(() => applyEvent({ type: "owner", id: "a1" }));
+  await act(async () => waits[0]());
+  expect(change).not.toHaveBeenCalled();
+  await act(async () => waits[1]());
+  expect(change).not.toHaveBeenCalled();
+  expect(accountNow()?.name).toBe("jonas");
+});
+
+test("a wrong password shows who is signed in now, also when news about the account comes while the form asks again", async () => {
+  await open();
+  const jonas = { status: "signedIn", confirmedFor: 0, account: { id: "a3", name: "jonas", admin: false, servers: {}, ownPassword: true } } as const;
+  let news = false;
+  vi.spyOn(api, "changePassword").mockImplementation(async () => {
+    news = true;
+    vi.spyOn(api, "session").mockImplementation(async () => {
+      if (news) applyEvent({ type: "owner", id: "a1" });
+      news = false;
+      return jonas;
+    });
+    return null;
+  });
+  press("Change password");
+  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  fireEvent.click(form.getByRole("button", { name: "Change password" }));
+  await vi.waitFor(() => expect(accountNow()?.name).toBe("jonas"));
 });
 
 const busy = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-busy") === "true";

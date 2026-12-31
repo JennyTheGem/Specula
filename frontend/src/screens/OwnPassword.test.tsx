@@ -28,6 +28,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   showDev(false);
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -340,6 +341,45 @@ test("an answer from before the change does not bring the page back", async () =
   await act(async () => late());
   stop();
   expect(seen).not.toContain(false);
+});
+
+/** nils signed in elsewhere after lotte, and each question about the session is answered when told. */
+async function twoQuestions() {
+  open("/settings");
+  await page();
+  const lotte = await api.session();
+  save({ name: "nils" });
+  const nils = await api.session();
+  const waits: ((session: typeof lotte) => void)[] = [];
+  vi.spyOn(api, "session").mockImplementation(() => new Promise((resolve) => void waits.push(resolve)));
+  return { waits, answer: (n: number, name: "lotte" | "nils") => act(async () => waits[n]({ lotte, nils }[name])), back: () => act(async () => void document.dispatchEvent(new Event("visibilitychange"))) };
+}
+
+test.each([[0, 1], [1, 0]])("who is signed in comes from the newest question when answer %i comes first", async (...order) => {
+  const { waits, answer, back } = await twoQuestions();
+  fireEvent.change(current(), { target: { value: "old password" } });
+  vi.useFakeTimers();
+  await back();
+  await back();
+  // Without an answer for so long it asks again.
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(waits).toHaveLength(2);
+  for (const n of order) await answer(n, n ? "nils" : "lotte");
+  expect(document.querySelector(".signedInAs")!.textContent).toContain("nils");
+  // Nothing that was typed goes to the next person.
+  expect(current().value).toBe("");
+});
+
+test.each(["tab", "form"])("nobody else's password is changed when the %s asked first", async (first) => {
+  const { waits, answer, back } = await twoQuestions();
+  const change = vi.spyOn(api, "changePassword");
+  if (first === "tab") await back();
+  send("old password", "long enough");
+  if (first === "form") await back();
+  expect(waits).toHaveLength(2);
+  if (first === "tab") await answer(0, "lotte");
+  await answer(first === "tab" ? 1 : 0, "nils");
+  expect(change).not.toHaveBeenCalled();
 });
 
 test("an answer from before the sign in does not end it", async () => {
