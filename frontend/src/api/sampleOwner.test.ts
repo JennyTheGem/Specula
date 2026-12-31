@@ -148,7 +148,7 @@ test("only the owner hands over, and only to another admin that is there", async
     for (const password of ["long enough", "wrong"]) await refused(api.handOver(id, password), "Not allowed");
   }
   hands.saveSession("");
-  await refused(api.handOver("a4", "long enough"), "Not signed in");
+  await refused(api.handOver("a4", "long enough"), "signedOut");
   as("owner");
   expect((await api.activity({})).entries.filter((e) => e.kind === "handedOver")).toEqual([]);
 });
@@ -186,7 +186,7 @@ test("a target that was removed or demoted meanwhile, and an owner who left mean
     await vi.advanceTimersByTimeAsync(1000);
     return work;
   };
-  expect(await late(() => hands.saveSession(""))).toBe("Not signed in");
+  expect(await late(() => hands.saveSession(""))).toBe("signedOut");
   as("owner");
   expect(await late(() => as("admin"))).toBe("Not allowed");
   // Sent as an admin, the owner signs in before it is through.

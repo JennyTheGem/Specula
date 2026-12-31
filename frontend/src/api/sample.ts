@@ -14,7 +14,7 @@ import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../sched
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
-import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
 import { isGameValue, readGame, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
@@ -507,7 +507,7 @@ export function createSample(changed = () => {}) {
   };
 
   const someone = (account: Kept | null) => {
-    if (!account) throw new Error("Not signed in");
+    if (!account) throw new ApiError("signedOut");
     return account;
   };
   const me = () => someone(withOwnPassword());
@@ -521,7 +521,7 @@ export function createSample(changed = () => {}) {
     saveSession("");
     tellAccount(account.id, { type: "ended" });
     closeStreams(account.id);
-    throw new Error("Not signed in");
+    throw new ApiError("signedOut");
   };
   /** Names end up in commands, files and the log. As a name, @a would be everyone. */
   const realName = (name: unknown) => {

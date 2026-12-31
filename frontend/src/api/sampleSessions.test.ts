@@ -38,7 +38,7 @@ test("everyone sees only the own sessions, this one first, then the last used", 
   expect([...seen.values()].map((s) => s.length)).toEqual([3, 1, 0]);
   expect(new Set([...seen.values()].flat()).size).toBe(4);
   as("");
-  await expect(api.sessions()).rejects.toThrow("Not signed in");
+  await expect(api.sessions()).rejects.toThrow("signedOut");
 });
 
 test("one of the own ends at once, anything else is an error and ends nothing", async () => {
@@ -151,5 +151,5 @@ test("a changed or removed account loses all its sessions", async () => {
   await settle(api.removeAccount("a2"));
   expect(again()).toEqual(["ended"]);
   as("mira");
-  for (const work of [() => api.sessions(), () => api.endSession("s1"), () => api.endOtherSessions(), () => api.changePassword("old password", "long enough")]) await expect(work()).rejects.toThrow("Not signed in");
+  for (const work of [() => api.sessions(), () => api.endSession("s1"), () => api.endOtherSessions(), () => api.changePassword("old password", "long enough")]) await expect(work()).rejects.toThrow("signedOut");
 });

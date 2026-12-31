@@ -1,4 +1,4 @@
-import { MustChangePasswordError } from "./confirm";
+import { ApiError, MustChangePasswordError } from "./confirm";
 import { createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -12,6 +12,9 @@ const source: Api = sample?.api ?? createSampleApi();
 let mustChange = async () => {};
 /** then: runs when any call failed with a MustChangePasswordError, before its caller hears of it. */
 export const onMustChangePassword = (then: () => Promise<void>) => void (mustChange = then);
+let signedOut = async () => {};
+/** The same for a call that found the session gone. */
+export const onSignedOut = (then: () => Promise<void>) => void (signedOut = then);
 
 const watched = (key: keyof Api) =>
   (...args: never[]) => {
@@ -19,6 +22,8 @@ const watched = (key: keyof Api) =>
     if (!(answer instanceof Promise)) return answer;
     return answer.catch(async (error: unknown) => {
       if (error instanceof MustChangePasswordError) await mustChange().catch(() => {});
+      // What it does is ask session(), which must not start it again.
+      if (error instanceof ApiError && error.code === "signedOut" && key !== "session") await signedOut().catch(() => {});
       throw error;
     });
   };
@@ -29,7 +34,7 @@ export const dev = sample?.dev ?? null;
 /** Shown only beside the note about sample data. Null with the real backend. */
 export const sampleSetupCode: string | null = SAMPLE_SETUP_CODE;
 
-export { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+export { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 export type * from "./activity";
 export type * from "./discord";
 export type * from "./game";

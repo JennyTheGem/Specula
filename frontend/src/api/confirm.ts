@@ -29,3 +29,33 @@ export class SamePasswordError extends Error {
     super("This is the current password");
   }
 }
+
+const REFUSALS = ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "wait", "busy", "mojangDown"] as const;
+/** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. The rest is what the backend refuses. */
+export type ApiErrorCode = (typeof REFUSALS)[number] | "unreachable" | "late" | "broken" | "failed";
+
+/** Every failed call that has no error of its own above. waitFor: how many ms until the next try counts, only with `wait`. */
+export class ApiError extends Error {
+  readonly code: ApiErrorCode;
+  readonly waitFor: number;
+  constructor(code: ApiErrorCode, waitFor = 0) {
+    super(code);
+    this.code = code;
+    this.waitFor = waitFor;
+  }
+}
+
+const OWN = new Map<unknown, () => Error>([
+  ["confirm", () => new ConfirmError()],
+  ["mustChangePassword", () => new MustChangePasswordError()],
+  ["notOwnPassword", () => new NotOwnPasswordError()],
+  ["same", () => new SamePasswordError()],
+]);
+
+/** The error for what the backend answered. */
+export function errorOf(answer: unknown): Error {
+  const { error, waitFor } = Object(answer) as { error?: unknown; waitFor?: unknown };
+  const own = OWN.get(error);
+  if (own) return own();
+  return new ApiError(REFUSALS.find((code) => code === error) ?? "failed", error === "wait" && typeof waitFor === "number" && waitFor > 0 ? waitFor : 0);
+}

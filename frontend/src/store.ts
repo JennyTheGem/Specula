@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { can, type Right } from "./access";
-import { api, MustChangePasswordError, onMustChangePassword, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type LogLine, type Server, type ServerEvent, type Session } from "./api";
 import { lay, type Change } from "./waiting";
 
 /** late: it takes long enough to show it where nothing was pressed. */
@@ -162,22 +162,29 @@ function sessionEnded() {
 /** One that was signed in a moment ago was ended meanwhile, or someone else signed in in another tab. */
 function checkSession(session: Session) {
   const before = accountId();
+  // Still nobody: the sign in page keeps its line about the last session.
+  if (session.status === "signedOut" && useStore.getState().session?.status === "signedOut") return;
   if (before === undefined || accountOf({ session })?.id === before) setSession(session);
   else if (session.status === "signedOut") sessionEnded();
   else startSession(session);
 }
 
-/** Asks who is signed in: when the pages open, and for what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count. */
+/** Asks who is signed in: when the pages open, and for what another tab or an admin did meanwhile. An answer that is older than what is known by now does not count, then it returns false. */
 export async function readAgain() {
   const { session } = useStore.getState();
   const now = await api.session();
-  if (useStore.getState().session === session) checkSession(now);
+  const counts = useStore.getState().session === session;
+  if (counts) checkSession(now);
+  return counts;
 }
 onMustChangePassword(async () => {
   await readAgain();
   // That answer did not count when something else about the account came meanwhile.
   if (accountNow()?.ownPassword) await readAgain();
 });
+
+// It asks instead of believing it: an answer that comes late can be about the session before this one.
+onSignedOut(async () => void ((await readAgain()) || (await readAgain())));
 
 /** The page for an own password is up instead of what was asked for: no message about that. */
 export const isHeldBack = (error: unknown) => error instanceof MustChangePasswordError && accountNow()?.ownPassword === false;
