@@ -2916,7 +2916,8 @@
           "On that server they can do what an overall admin can: start, stop, console, backups, settings, mods, players, operators.",
           "Only overall: adding and removing servers, memory and CPU limits, accounts and roles, the activity log, the token of the Discord bot, forgetting a player, what is about the whole install. The right to manage without a server never comes from a role.",
           "Every place that asks for manage is looked at once: with a server or without, in the backend, the live events, visible.ts and the pages. What asks without a server but is needed on a server's page, such as the state of the bot, gets a smaller answer for them.",
-          "Giving it asks for the password as every higher role does (isRaise). Taking it away ends their sessions."
+          "Giving it asks for the password as every higher role does (isRaise). Taking it away ends their sessions.",
+          "Backend and shared rules are done in 0.19.39. Open: the pages and the sample. The account form needs the choice admin before anyone can get the role (it shows Select an option now), the sample has to ask maySave and mayTie before it saves settings, the shell asks for the bot when someone manages any server, and the README names the role."
         ],
         "check": [
           "Admin of Survival and helper on Creative: every call and event of both servers, each as a test. Creative gives no more than a helper gets.",
