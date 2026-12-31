@@ -682,7 +682,8 @@
           "Right before each start the backend looks with lstat that servers/<id> is a real folder: Docker follows a link that stays inside the volume, and the helper cannot see it.",
           "When start says outdated (another template, or its network is gone): remove, create, start. When create says exists while state is null, half of one is left: remove first.",
           "The least memory is LEAST_MEMORY (2 GB, shared/newServer.ts), the helper refuses less. The slider, the sample and the check of the setup still take 1 GB.",
-          "Nothing is made before Mojang's terms are in the table eula: the template always sends EULA=TRUE."
+          "Nothing is made before Mojang's terms are in the table eula: the template always sends EULA=TRUE.",
+          "Not before newer-minecraft-versions-which-settings-became. Calls prepareStart (backend/src/serverProperties.ts) once at a time for each server, tells it about maintenance, and removing a server calls forgetRconPassword in its transaction. Seed and hardcore stay as the world was made."
         ],
         "check": [
           "A test compares the whole request with a saved one, so no field changes without being seen.",
@@ -1108,18 +1109,20 @@
           "After every start, once RCON answers, the backend sets all rules again from SQLite. Then an update or an old world cannot change them. It asks for a rule first and sets it only when the server knows it, because up to 1.12.2 a wrong name would make a new rule.",
           "For an own jar the server decides the range, not the typed version: it knows keep_inventory (from 1.21.11), only pvp (1.21.9 and 1.21.10) or neither.",
           "From 1.13 on each rule is sent for Overworld, Nether and End (execute in ... run gamerule). Paper and all like it keep rules for each dimension, else PvP stays on in the Nether.",
-          "The page shows the four as working at once on versions where they are rules."
+          "The page shows the four as working at once on versions where they are rules.",
+          "Has to land before or together with the goal that starts servers: seen on real servers, from 1.21.9 on PvP, monsters, Nether and command blocks stay on although the page says off."
         ],
         "check": [
           "A server on 1.21.8 with PvP, monsters and Nether off, updated to 1.21.11: `gamerule` answers false for all three.",
           "Each name in the table is known to a real server of its range.",
           "A rule changed in the game is back as saved after a restart.",
           "A rule the server does not know stands on the page as missing in this version and is never sent. An own jar of 1.21.11 with 1.20.1 typed in and PvP off: PvP is off, in the Nether too. The same on Paper.",
-          "On 1.21.11 the page says that PvP works at once, on 1.20.1 after a restart."
+          "On 1.21.11 the page says that PvP works at once, on 1.20.1 after a restart.",
+          "The rule command_blocks_work is checked too, over RCON on a real server."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "search-in-the-whitelist",
@@ -1677,7 +1680,6 @@
       "body": "The Minecraft image writes server.properties too: at the first start it turns the whitelist off, and it leaves the RCON password in two more files. A backslash at the end of the server list text swallows the next line, so the whitelist can be off without a word.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T18:48:40.138Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1692,7 +1694,8 @@
           "Always off: broadcast-rcon-to-ops, enable-query, enable-jmx-monitoring, management-server-enabled, accepts-transfers.",
           "The RCON password is new at every start: first encrypted into SQLite, then into the file.",
           "Three new switches per server on the Minecraft tab, all off at first, after the next restart: show who is playing in the server list (hide-online-players), players' addresses in the log (log-ips, only from 1.20.2 on, before that the page says so), command blocks.",
-          "The status page's switch for names says when the server list still shows them."
+          "The status page's switch for names says when the server list still shows them.",
+          "Built in 0.19.49 and tried on real servers (1.21.11 and 26.4.1). Open: nothing calls it yet, the goal that creates and starts servers does. And the two checks with a real player: a stranger is refused at the very first start, and the server list shows the number but no names."
         ],
         "check": [
           "Nasty values are written and read back the way Java does.",

@@ -42,7 +42,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)
 - `the-map-runs-shut-off-from-specula` The map runs shut off from Specula (next)
 - `a-session-that-ends-closes-everything-it-has` A session that ends closes everything it has open (next)
-- `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next, working on)
+- `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next)
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
 - `a-full-disk-takes-nobody-down` A full disk takes nobody down (next)
 - `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next)
