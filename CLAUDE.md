@@ -48,7 +48,7 @@ Frontend, backend and bot each have their own version in their `package.json`. T
 
 npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
 
-- `npm run dev`: backend on 8080 and frontend on http://localhost:5700 (proxies `/api`). `npm run dev:bot`: the bot, needs `DISCORD_TOKEN` in `.env` (see `.env.example`).
+- `npm run dev`: backend on 8080 and frontend on http://localhost:5700 (proxies `/api`). `npm run dev:bot`: the bot, it needs the backend and gets only `BOT_SECRET` and the backend's address of `.env` (`scripts/dev-bot.mjs`), never `SECRET_KEY`. Its token comes from the backend.
 - `npm run build`, `npm run lint`, `npm test` (one file: `npx vitest run backend/src/db.test.ts`).
 - Dev tools: a nav entry above Settings, on the pages before sign-in a button on top, only in development (`frontend/src/dev`, data in `src/api/sampleDev.ts`). On top the role, the server and slow or failing answers, below them three tabs: Events, Pages, Data. A new event, and a state or page the nav does not lead to, gets its button there, in the group it belongs to (`groups.ts`), with a label of at most 18 letters. Pages the nav has get none.
 
@@ -77,8 +77,16 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - A call to another host goes only through `parts.outside` (`outside.ts`), a new host gets its line in `HOSTS` there. Mojang is asked only through `parts.mojang`, which has the limit of 30 lookups a minute for the whole install.
 - The Discord bot has a door of its own (`bot/door.ts`, `BOT_PORT`): a second app, every call needs `BOT_SECRET` before its body or route is looked at. Its routes never go on the web port, none of the web ones there.
 - What the bot has to do is one line with all of it (`Wanted` in `shared/bot.ts`), built again after `bot.changed()` inside `sessions.change` and every 5 seconds. Its token is stored only through `bot.setToken` and leaves only there.
-- What the bot reports (`bot/state.ts`) is checked like anything from outside, and only counts with the `tokenSetAt` of the token that is stored now. `bot.seen()` has it for the pages: without an open stream it is offline.
+- What the bot reports (`bot/state.ts`) is checked like anything from outside, and only counts with the `tokenSetAt` of the token that is stored now. `bot.seen()` has it for the pages: without an open stream it is offline. Reading a report holds up the pages, so each one makes the next wait unread: 10 seconds after a refused one, the largest or one with an outage, else less by its size. A Discord server with an outage is only an id in `away`, and what was last seen of it stays: one that is missing in a report is one the bot has left.
 - Tests get a filled app and a browser with cookies from `testAccounts.ts`.
+
+## Bot rules
+
+- `main.ts` only calls `run` (`run.ts`). `backend.ts` keeps the connection, `discord.ts` the one login, `guilds.ts` reads what the backend gets to know. Each takes what it needs as arguments, tests run the real discord.js against `testDiscord.ts`.
+- Its environment is only BOT_SECRET and BACKEND_URL (`config.ts`), with a SECRET_KEY in it the bot stops.
+- Only `log.ts` writes, a lint rule keeps it so. Of an error it writes name, code, status and method (`writeError`), never its text: discord.js puts links and tokens there. No names of people or Discord servers either.
+- A login counts only while it is the newest one, everything it still says later is ignored. One that is ended never connects again (`makeLogin`): discord.js alone would, half a second later.
+- A right that is not in `HARMLESS` gives a role power, also one that Discord adds later. Its test names both kinds, so a new one in discord.js has to be sorted in. What channels give is read from what Discord sends (`watchChannels`), since discord.js drops a channel of a kind it does not know.
 
 ## Every action answers at once
 
