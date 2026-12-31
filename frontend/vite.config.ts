@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { loadEnv, type Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
@@ -19,10 +20,23 @@ const guard: Plugin = {
   },
 };
 
+const MAP = "sample-map.html";
+const readMap = () => readFileSync(join(import.meta.dirname, "sample", MAP));
+
+/** The map of the sample servers, for the dev server and the sample build only. */
+const sampleMap = (mode: string): Plugin => ({
+  name: "specula-sample-map",
+  configureServer: ({ middlewares }) =>
+    void middlewares.use(`/${MAP}`, (_request, response) => void response.writeHead(200, { "content-type": "text/html;charset=utf-8", "cache-control": "no-cache" }).end(readMap())),
+  generateBundle() {
+    if (mode === "sample") this.emitFile({ type: "asset", fileName: MAP, source: readMap() });
+  },
+});
+
 export default defineConfig(({ mode }) => {
   const { PORT = "8080" } = loadEnv(mode, join(import.meta.dirname, ".."), "PORT");
   return {
-    plugins: [react(), guard],
+    plugins: [react(), guard, sampleMap(mode)],
     // One chunk, served from the user's own machine.
     build: { outDir: mode === "sample" ? SAMPLE_OUT : "dist", chunkSizeWarningLimit: 1200 },
     server: {

@@ -11,7 +11,7 @@ import { notFound, pages } from "./pages.ts";
 import { shield, shieldOptions } from "./shield.ts";
 
 /** A built frontend, with secrets right beside it. */
-async function built(files: Record<string, string> = { "index.html": "the app", "theme.js": "theme", "assets/app-1a2b.js": "script", "sample-map.html": "the map" }) {
+async function built(files: Record<string, string> = { "index.html": "the app", "theme.js": "theme", "assets/app-1a2b.js": "script" }) {
   const root = mkdtempSync(join(tmpdir(), "specula-pages-"));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   for (const [name, text] of Object.entries({ ".env": "SECRET", "dist-old/index.html": "SECRET", ...Object.fromEntries(Object.entries(files).map(([name, text]) => [`dist/${name}`, text])) })) {
@@ -49,12 +49,6 @@ test("files are sent, every other address opens the app", async () => {
   expect(script.headers["content-type"]).toContain("javascript");
   const theme = await get("/theme.js");
   expect([theme.body, theme.headers["cache-control"], theme.headers["x-content-type-options"]]).toEqual(["theme", "no-cache", "nosniff"]);
-});
-
-test("the map runs shut off, in a frame of the app only", async () => {
-  const policy = (await (await built()).get("/sample-map.html")).headers["content-security-policy"];
-  expect(policy).toContain("sandbox allow-scripts;");
-  expect(policy).toContain("frame-ancestors 'self'");
 });
 
 test("inside /api an unknown address is JSON", async () => {

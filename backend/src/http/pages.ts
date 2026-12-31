@@ -5,7 +5,6 @@ import fastifyStatic from "@fastify/static";
 import type { FastifyInstance } from "fastify";
 import type { Parts } from "../parts.ts";
 import { Refusal } from "./errors.ts";
-import { FRAMED_CSP } from "./shield.ts";
 
 export const BUILT = fileURLToPath(new URL("../../../frontend/dist/", import.meta.url));
 const INDEX = "index.html";
@@ -24,7 +23,6 @@ export function pages(app: FastifyInstance, _parts: Parts, folder = BUILT) {
     // The page itself is never kept: its address can hold the token of a link.
     if (file.startsWith("assets/")) reply.header("cache-control", "public, max-age=31536000, immutable");
     else if (file !== INDEX) reply.header("cache-control", "no-cache");
-    if (file === "sample-map.html") reply.header("content-security-policy", FRAMED_CSP);
     // One that does not fit would be an error of ours.
     for (const name of ["if-match", "if-unmodified-since"]) delete request.headers[name];
     return reply.sendFile(file);
