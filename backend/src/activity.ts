@@ -17,6 +17,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["accountChanged", ["account", "parts", "role"]],
   ["accountRemoved", ["account"]],
   ["handedOver", ["account"]],
+  ["twoFactorReset", ["account"]],
   ["countdownPlanned", ["action", "seconds"]],
   ["countdownCancelled", ["action"]],
   ["crashRestart", ["on"]],

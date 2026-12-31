@@ -24,8 +24,9 @@ function filled(db = openDb(":memory:")) {
 
 const DEEDS: Deed[] = [
   ...(["setUp", "signIn", "signOut", "signInFailed", "passwordWrong", "triedTooOften", "otherSessionsEnded", "passwordChanged", "minecraftNameRemoved", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "crashed", "maintenanceOff", "backupMade", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const).map((kind) => ({ kind })),
+  ...(["codeMissing", "twoFactorOn", "twoFactorAgain", "twoFactorOff", "recoveryCodesMade", "recoveryCodeUsed"] as const).map((kind) => ({ kind })),
   { kind: "sessionEnded", browser: "Edge", system: null },
-  ...(["accountRemoved", "handedOver"] as const).map((kind) => ({ kind, account: "jonas" })),
+  ...(["accountRemoved", "handedOver", "twoFactorReset"] as const).map((kind) => ({ kind, account: "jonas" })),
   { kind: "accountAdded", account: "jonas", role: { moderator: 1, helper: 0 } },
   { kind: "accountChanged", account: "jonas", parts: ["role", "password"], role: "admin" },
   { kind: "countdownPlanned", action: "stop", seconds: 60 },
@@ -124,6 +125,12 @@ test("wrong passwords in a session count apart from the sign in", () => {
   for (const kind of ["passwordWrong", "signInFailed", "passwordWrong", "passwordWrong"] as const) log.add(mira, { kind });
   log.add(adam, { kind: "passwordWrong" });
   expect(rows().map(({ kind, name, count }) => [kind, name, count])).toEqual([["passwordWrong", "mira", 3], ["signInFailed", "mira", 1], ["passwordWrong", "adam", 1]]);
+});
+
+test("a right password without its code counts apart from a wrong one, once in ten minutes", () => {
+  const { log, rows } = filled();
+  for (let i = 0; i < 5; i++) for (const kind of ["codeMissing", "signInFailed"] as const) log.add(mira, { kind });
+  expect(rows().map(({ kind, name, count }) => [kind, name, count])).toEqual([["codeMissing", "mira", 5], ["signInFailed", "mira", 5]]);
 });
 
 test("a wrong try writes just as much for a known name, an unknown one, the first and the next, however full the file is", () => {

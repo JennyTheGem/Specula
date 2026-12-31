@@ -33,13 +33,13 @@ export const accountAdded = (account: string, access: Access): Deed => ({ kind: 
 /** A password alone says nothing about the role. */
 export const accountChanged = (account: string, parts: AccountPart[], now: Access): Deed => ({ kind: "accountChanged", account, parts, ...(parts.some((part) => part !== "password") && { role: roleNow(now) }) });
 
-/** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session. triedTooOften: the last wrong one, which ended the session. */
+/** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
-  | { kind: "signInFailed" | "passwordWrong"; count?: number }
+  | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
-  | { kind: "accountRemoved" | "handedOver"; account: string }
+  | { kind: "accountRemoved" | "handedOver" | "twoFactorReset"; account: string }
   /** An older entry has no role. */
   | { kind: "accountAdded"; account: string; role?: RoleNow }
   | { kind: "accountChanged"; account: string; parts: AccountPart[]; role?: RoleNow }
@@ -67,7 +67,7 @@ export type Deed =
   | { kind: "backupDeleted" | "backupDownloaded"; of: number };
 export type ActivityKind = Deed["kind"];
 /** These are counted. Their entry stays where the first try was: a page asks by id for what is older, so one that moved would be missing or there twice. Whoever goes on gets the next entry on top. */
-export const COUNTED = new Set<ActivityKind>(["signInFailed", "passwordWrong"]);
+export const COUNTED = new Set<ActivityKind>(["signInFailed", "passwordWrong", "codeMissing"]);
 
 export const ACTIVITY_GROUPS = ["accounts", "server", "players", "backups", "settings"] as const;
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
@@ -83,6 +83,13 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   passwordChanged: "accounts",
   minecraftNameSet: "accounts",
   minecraftNameRemoved: "accounts",
+  codeMissing: "accounts",
+  twoFactorOn: "accounts",
+  twoFactorAgain: "accounts",
+  twoFactorOff: "accounts",
+  twoFactorReset: "accounts",
+  recoveryCodesMade: "accounts",
+  recoveryCodeUsed: "accounts",
   accountAdded: "accounts",
   accountChanged: "accounts",
   accountRemoved: "accounts",

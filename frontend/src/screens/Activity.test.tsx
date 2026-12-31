@@ -287,6 +287,17 @@ test("a wrong password in a session and what the last one does have their own wo
   expect(texts().join()).toContain("jonasPasswort in offener Sitzung 3-mal falsch eingegeben");
 });
 
+test("everything about two-factor has its words in both languages", async () => {
+  const kinds = [{ kind: "twoFactorOn" }, { kind: "twoFactorAgain" }, { kind: "twoFactorOff" }, { kind: "twoFactorReset", account: "mira" }, { kind: "recoveryCodesMade" }, { kind: "recoveryCodeUsed" }, { kind: "codeMissing", count: 1 }, { kind: "codeMissing", count: 4 }] as const;
+  const real = api.activity;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => ({ ...(await real(...args)), entries: kinds.map((deed, i) => ({ ...deed, id: String(i), at: Date.now(), by: { id: "a4", name: "admin" }, server: null })) }));
+  const { texts } = await open("?kind=accounts");
+  const said = () => texts().map((text) => text.replace(/^.*?admin/, ""));
+  expect(said()).toEqual(["Turned on two-factor sign in", "Set up two-factor sign in again", "Turned off two-factor sign in", "Reset two-factor sign in for mira", "Made new recovery codes", "Used a recovery code", "Typed the right password, but no right code followed", "Typed the right password 4 times, but no right code followed"]);
+  await act(() => i18n.changeLanguage("de"));
+  expect(said()).toEqual(["Zwei-Faktor-Anmeldung eingeschaltet", "Zwei-Faktor-Anmeldung neu eingerichtet", "Zwei-Faktor-Anmeldung ausgeschaltet", "Zwei-Faktor-Anmeldung von mira zurückgesetzt", "Neue Wiederherstellungscodes erstellt", "Einen Wiederherstellungscode benutzt", "Richtiges Passwort eingegeben, aber kein richtiger Code danach", "4-mal das richtige Passwort eingegeben, aber kein richtiger Code danach"]);
+});
+
 test("a new and a changed account say what they may do now, a password alone and an old entry do not", async () => {
   const none = { password: "long enough", admin: false, servers: {} };
   await api.confirmPassword("long enough");

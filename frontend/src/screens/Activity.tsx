@@ -42,6 +42,7 @@ function useWords() {
     switch (entry.kind) {
       case "signInFailed":
       case "passwordWrong":
+      case "codeMissing":
         return { text: t(`activity.did.${entry.kind}`, { count: entry.count ?? 1 }) };
       case "sessionEnded": {
         const { browser, system } = entry;
@@ -51,6 +52,7 @@ function useWords() {
         return { text: t("activity.did.accountAdded", { account: entry.account }), more: entry.role && roleText(entry.role) };
       case "accountRemoved":
       case "handedOver":
+      case "twoFactorReset":
         return { text: t(`activity.did.${entry.kind}`, { account: entry.account }) };
       case "accountChanged": {
         const parts = list(entry.parts.map((part) => t(`activity.part.${part}`)));
