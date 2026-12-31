@@ -6,7 +6,7 @@ import { BOT_LIMITS, type BotGuild } from "../../../shared/bot.ts";
 import type { Db } from "../db.ts";
 import { openDb } from "../db.ts";
 import { BOT_SECRET, testParts } from "../testParts.ts";
-import { buildDoor } from "./door.ts";
+import { buildDoor, REPORT_PAUSE } from "./door.ts";
 
 const headers = { authorization: `Bearer ${BOT_SECRET}` };
 const id = (n: number) => String(n).padStart(18, "1");
@@ -21,20 +21,25 @@ const guild = (what: Partial<BotGuild> = {}): BotGuild => ({
 });
 const online = (what: object = {}) => ({ tokenSetAt: 1000, state: "online", name: "Specula", applicationId: id(9), guilds: [guild()], ...what });
 
-/** A door with a token that was stored at 1000. connect opens the stream of the bot. */
+/** A door with a token that was stored at 1000. ask sends a report, put one after the pause is over. connect opens the stream of the bot. */
 function filled(db: Db = openDb(":memory:"), token: string | null = "a.bot.token") {
-  const time = { now: 1000 };
-  const parts = testParts({ db, clock: () => time.now, config: { botSecret: BOT_SECRET } });
+  const time = { now: 1000, steady: 0 };
+  const parts = testParts({ db, clock: () => time.now, steady: () => time.steady, config: { botSecret: BOT_SECRET } });
   const door = buildDoor(parts)!;
   onTestFinished(() => door.close());
   const set = (token: string) => parts.sessions.change(() => parts.bot.setToken(token));
   if (token) set(token);
-  const put = async (payload: object | string) => {
+  const ask = async (payload: object | string) => {
     const { statusCode, body } = await door.inject({ method: "PUT", url: "/state", headers: { ...headers, "content-type": "application/json" }, payload });
-    return [statusCode, body && JSON.parse(body).error];
+    return [statusCode, body && JSON.parse(body)];
+  };
+  const put = async (payload: object | string) => {
+    time.steady += REPORT_PAUSE;
+    const [status, body] = await ask(payload);
+    return [status, body && body.error];
   };
   const connect = () => parts.bot.open({ destroy() {}, writableEnded: false, req: { socket: { destroyed: false } } } as unknown as ServerResponse);
-  return { parts, door, db, time, set, put, connect, seen: parts.bot.seen };
+  return { parts, door, db, time, set, ask, put, connect, seen: parts.bot.seen };
 }
 const OK = [204, ""];
 const INVALID = [400, "invalid"];
@@ -154,8 +159,110 @@ test("full lists with usual names fit, a larger body does not", async () => {
   expect(await put(`"${"x".repeat(BOT_LIMITS.report)}"`)).toEqual([413, "invalid"]);
 }, 20_000);
 
+const wait = (waitFor: number) => [429, { error: "wait", waitFor }];
+test("after a refused report the next ones wait, whatever is in them, and a good one counts again", async () => {
+  const { time, ask } = filled();
+  const wrong: [string, object | string, number][] = [
+    ["broken", "{", 400],
+    ["empty", "", 400],
+    ["a prototype", '{"__proto__":1}', 400],
+    ["another shape", {}, 400],
+    ["one Discord server twice", online({ guilds: [guild(), guild({ channels: [], roles: [] })] }), 400],
+    ["too large", "x".repeat(BOT_LIMITS.report + 1), 413],
+  ];
+  for (const [what, body, status] of wrong) {
+    expect([what, await ask(body)]).toEqual([what, [status, { error: "invalid" }]]);
+    expect([what, await ask(online())]).toEqual([what, wait(REPORT_PAUSE)]);
+    time.steady += REPORT_PAUSE - 1;
+    // Those that wait do not make it longer.
+    expect([what, await ask("{"), await ask(online())]).toEqual([what, wait(1), wait(1)]);
+    time.steady += 1;
+    expect([what, await ask(online())]).toEqual([what, OK]);
+    time.steady += 5;
+  }
+});
+
+test("a report that is not refused makes the next one wait too, by its size", async () => {
+  const { time, ask } = filled();
+  // Slow to read, although only the last guilds count.
+  const twice = (tokenSetAt: number, bytes: number) => {
+    const text = `{"guilds":[],${JSON.stringify(online({ tokenSetAt, guilds: [] })).slice(1)}`;
+    const half = (bytes - text.length) / 2;
+    return text.replace("[]", `[${"[".repeat(half)}${"]".repeat(half)}]`);
+  };
+  for (const [tokenSetAt, answer] of [[1000, OK], [999, [409, { error: "oldToken" }]]] as const) {
+    expect(await ask(twice(tokenSetAt, BOT_LIMITS.report))).toEqual(answer);
+    expect(await ask(online())).toEqual(wait(REPORT_PAUSE));
+    time.steady += REPORT_PAUSE;
+    expect(await ask(twice(tokenSetAt, BOT_LIMITS.report / 4))).toEqual(answer);
+    expect(await ask(online())).toEqual(wait(REPORT_PAUSE / 4));
+    time.steady += REPORT_PAUSE / 4;
+  }
+  // A usual one is over before the bot has another.
+  expect(await ask(online())).toEqual(OK);
+  expect(await ask(online())).toEqual(wait(2));
+});
+
+test("a report that waits is answered before its body is read, also one that comes at once with a refused one", async () => {
+  const { door, time, ask } = filled();
+  await door.listen({ port: 0, host: "127.0.0.1" });
+  const { port } = door.server.address() as AddressInfo;
+  const text = JSON.stringify(online());
+  const send = (body: string, length = body.length) => {
+    const it = { got: "" };
+    const socket = connect(port, "127.0.0.1", () => socket.write(`PUT /state HTTP/1.1\r\nHost: x\r\nAuthorization: ${headers.authorization}\r\nContent-Type: application/json\r\nContent-Length: ${length}\r\n\r\n${body}`));
+    socket.on("error", () => {}).on("data", (data) => (it.got += data));
+    onTestFinished(() => void socket.destroy());
+    return it;
+  };
+  const [wrong, along] = [send("{"), send("{")];
+  await expect.poll(() => [wrong.got.slice(9, 12), along.got.slice(9, 12)].sort()).toEqual(["400", "429"]);
+  const never = send(text.slice(0, 9), text.length);
+  await expect.poll(() => never.got).toMatch(/^HTTP\/1.1 429 .*"waitFor":10000/s);
+  time.steady += REPORT_PAUSE;
+  // How large it is, nobody knows before.
+  const socket = connect(port, "127.0.0.1", () => socket.write(`PUT /state HTTP/1.1\r\nHost: x\r\nAuthorization: ${headers.authorization}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n${text.length.toString(16)}\r\n${text}\r\n0\r\n\r\n`));
+  onTestFinished(() => void socket.destroy());
+  expect(String(await once(socket, "data"))).toMatch(/^HTTP\/1.1 204 /);
+  expect(await ask(text)).toEqual(wait(REPORT_PAUSE));
+});
+
+test("of reports that one connection sends without waiting for an answer only the first is read", async () => {
+  const { door, time, ask } = filled();
+  await door.listen({ port: 0, host: "127.0.0.1" });
+  const text = JSON.stringify(online({ tokenSetAt: 999 }));
+  const whole = `PUT /state HTTP/1.1\r\nHost: x\r\nAuthorization: ${headers.authorization}\r\nContent-Type: application/json\r\nContent-Length: ${text.length}\r\n\r\n${text}`;
+  let got = "";
+  const socket = connect((door.server.address() as AddressInfo).port, "127.0.0.1", () => socket.write(whole.slice(0, -9)));
+  socket.on("data", (part) => (got += part));
+  onTestFinished(() => void socket.destroy());
+  await once(door.server, "request");
+  // The end of each comes together with the start of the next.
+  for (let n = 0; n < 3; n++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    socket.write(whole.slice(-9) + whole.slice(0, -9));
+  }
+  await expect.poll(() => got.match(/HTTP\/1.1 \d+/g)?.length).toBeGreaterThan(1);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect([got.match(/HTTP\/1.1 409/g)?.length, got.match(/HTTP\/1.1 429/g)?.length]).toEqual([1, expect.any(Number)]);
+  expect(await ask(online())).toEqual(wait(REPORT_PAUSE));
+  time.steady += REPORT_PAUSE;
+  expect(await ask(online())).toEqual(OK);
+});
+
+test("a report that never came whole makes none wait", async () => {
+  const { door, ask } = filled();
+  await door.listen({ port: 0, host: "127.0.0.1" });
+  const socket = connect((door.server.address() as AddressInfo).port, "127.0.0.1", () => socket.write(`PUT /state HTTP/1.1\r\nHost: x\r\nAuthorization: ${headers.authorization}\r\nContent-Type: application/json\r\nContent-Length: 900\r\n\r\n{`));
+  const [request] = await once(door.server, "request");
+  socket.destroy();
+  await expect.poll(() => request.closed).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(await ask(online())).toEqual(OK);
+});
+
 test("only one body is kept while it comes: a newer report ends the older, and one that came whole keeps its connection", async () => {
-  const { door, seen } = filled();
+  const { door, time, seen } = filled();
   await door.listen({ port: 0, host: "127.0.0.1" });
   const { port } = door.server.address() as AddressInfo;
   const text = JSON.stringify(online());
@@ -177,6 +284,7 @@ test("only one body is kept while it comes: a newer report ends the older, and o
   const whole = open();
   whole.socket.write(head + text);
   await expect.poll(() => [half.over, half.got, whole.got.match(/204 No Content/g)?.length]).toEqual([true, "", 1]);
+  time.steady += REPORT_PAUSE;
   whole.socket.write(head + text);
   await expect.poll(() => whole.got.match(/204 No Content/g)?.length).toBe(2);
   expect([whole.over, seen()?.name]).toEqual([false, "Specula"]);

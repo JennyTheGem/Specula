@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
-import type { BotReport } from "../../../shared/bot.ts";
+import { BOT_LIMITS, type BotReport } from "../../../shared/bot.ts";
 import { STRICT } from "../app.ts";
 import { StartError } from "../config.ts";
 import { errors, Refusal, STATUS } from "../http/errors.ts";
@@ -11,10 +11,13 @@ import type { Parts } from "../parts.ts";
 import { keyFrom } from "../secretBox.ts";
 import { REPORT } from "./state.ts";
 
+/** Reading a large report holds up the pages, so after each one the next is not looked at for a while: so long after a refused one, which an honest bot never sends, and after the largest, else by its size. */
+export const REPORT_PAUSE = 10_000;
+
 const hashOf = (text: string) => createHash("sha256").update(text).digest();
 
 /** Where the Discord bot connects, on a port of its own: none of the web routes is here, and none of these is there. Null without a BOT_SECRET. */
-export function buildDoor({ config, bot }: Parts, options: FastifyServerOptions = {}) {
+export function buildDoor({ config, bot, steady }: Parts, options: FastifyServerOptions = {}) {
   const { botSecret, secretKey } = config;
   if (!botSecret) return null;
   keyFrom(botSecret, 'take it out of .env and run "npm run make-key".', "BOT_SECRET");
@@ -55,11 +58,28 @@ export function buildDoor({ config, bot }: Parts, options: FastifyServerOptions 
 
   // Only one body is kept while it comes: a newer report ends the older.
   let coming: IncomingMessage | undefined;
+  let nextReport = 0;
   const onRequest = async ({ raw }: FastifyRequest) => {
-    if (coming && !coming.complete) coming.destroy();
+    // The last one came whole and is not read yet: only someone who sends without waiting for the answer gets here.
+    if (coming?.complete) {
+      coming = undefined;
+      nextReport = steady() + REPORT_PAUSE;
+    }
+    const waitFor = Math.ceil(nextReport - steady());
+    if (waitFor > 0) throw new Refusal("wait", waitFor);
+    coming?.destroy();
     coming = raw;
   };
-  door.put<{ Body: BotReport }>("/state", { ...REPORT, onRequest }, async (request, reply) => {
+  const onSend = async ({ raw }: FastifyRequest, { statusCode }: FastifyReply) => {
+    // One that waits or never came whole was not read.
+    if (raw !== coming) return;
+    coming = undefined;
+    if (raw.errored) return;
+    const refused = statusCode >= 400 && statusCode < 500 && statusCode !== STATUS.oldToken;
+    const size = Number(raw.headers["content-length"] ?? BOT_LIMITS.report);
+    nextReport = steady() + REPORT_PAUSE * (refused ? 1 : size / BOT_LIMITS.report);
+  };
+  door.put<{ Body: BotReport }>("/state", { ...REPORT, onRequest, onSend }, async (request, reply) => {
     bot.report(request.body);
     return reply.code(204).send();
   });
