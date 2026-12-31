@@ -157,7 +157,8 @@ export function buildTemplate(wanted: Wanted, { project, timeZone }: Install) {
       ShmSize: 64 * MB,
       // No crash files: they are as big as the memory and would land in the world's folder. Docker's own settings often allow them.
       Ulimits: [{ Name: "core", Soft: 0, Hard: 0 }],
-      Init: false,
+      // The scripts that get the server ready are deaf as the first process: a stop would be lost, the world would start and Docker would kill it.
+      Init: true,
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 },
       AutoRemove: false,
       LogConfig: { Type: "local", Config: { "max-size": "10m", "max-file": "3" } },
