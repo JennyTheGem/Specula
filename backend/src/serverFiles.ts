@@ -1,0 +1,313 @@
+import { randomBytes } from "node:crypto";
+import { lstatSync } from "node:fs";
+import { lstat, mkdir, open, opendir, realpath, rename, unlink, type FileHandle } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { isServerId } from "../../shared/newServer.ts";
+import { codeOf, onLinux, openSafely, unusable, type Name, type NotUsed, type Pause } from "./openSafely.ts";
+
+/** Everything that touches files below data/servers/<id> goes through here. A bad mod writes what it likes in there, at any moment. */
+
+/** For a file that is read or written whole. */
+export const MAX_FILE = 1_000_000;
+export const MAX_ENTRIES = 10_000;
+const MAX_WALK = 1_000_000;
+const MAX_DEPTH = 64;
+/** A crash leaves one file or two. A mod can make any number that look the same, and the first write waits for this. */
+const MAX_CLEANED = 1000;
+
+/** "taken": a new server found something in its place. "missing": the folder of a server is gone, it is never made again by itself. "closed": it is there, but the server took the rights from it. "blocked": a folder has the place of the file, or the server took the new file away before it was in place. The others: a walk that stopped. */
+export class ServerFolderError extends Error {
+  readonly problem: "taken" | "missing" | "closed" | "blocked" | "tooMany" | "tooDeep";
+  constructor(problem: ServerFolderError["problem"], id: string) {
+    super(`The folder of the server ${id}: ${problem}.`);
+    this.problem = problem;
+  }
+}
+
+/** What a mod can do against a change. Windows says EPERM for a folder. The last three: the new file is gone, or something else lies there. */
+const AGAINST = new Map<string | undefined, "closed" | "blocked">([
+  ["EACCES", "closed"],
+  ["EISDIR", "blocked"],
+  ["EPERM", "blocked"],
+  ["ENOENT", "blocked"],
+  ["ENOTDIR", "blocked"],
+  ["ENOTEMPTY", "blocked"],
+]);
+
+/** Whether it can be one name in a path. What Windows treats as special only counts there. */
+export function isFileName(name: string, windows = process.platform === "win32") {
+  // JSON can hold a list of numbers, which would become the bytes of a path.
+  if (typeof name !== "string" || name === "" || name === "." || name === ".." || /[/\\\0]/.test(name)) return false;
+  // eslint-disable-next-line no-control-regex
+  return !windows || !(/[<>:"|?*\x01-\x1f]|[. ]$/.test(name) || /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[\d\u00b9\u00b2\u00b3]) *(\.|$)/i.test(name));
+}
+
+/** UTF-8 without the byte order mark, or null when it is none. */
+export function textOf(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** Checks one entry and gives back only what is known of it. null: the whole file does not count. undefined: only this entry is left out. */
+export type Entry<K, T> = (value: unknown, key: K) => T | null | undefined;
+
+/** An object with any keys, also one inside an entry. A Map, so a key such as __proto__ is only a key. */
+export function mapOf<T>(data: unknown, entry: Entry<string, T>): Map<string, T> | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  const keys = Object.keys(data);
+  if (keys.length > MAX_ENTRIES) return null;
+  const all = new Map<string, T>();
+  for (const key of keys) {
+    const value = entry((data as Record<string, unknown>)[key], key);
+    if (value === null) return null;
+    if (value !== undefined) all.set(key, value);
+  }
+  return all;
+}
+export function listOf<T>(data: unknown, entry: Entry<number, T>): T[] | null {
+  if (!Array.isArray(data) || data.length > MAX_ENTRIES) return null;
+  const all: T[] = [];
+  for (const [i, each] of data.entries()) {
+    const value = entry(each, i);
+    if (value === null) return null;
+    if (value !== undefined) all.push(value);
+  }
+  return all;
+}
+
+export type Read<T> = { state: "read"; value: T } | NotUsed;
+/** names from the top folder down, handle is closed once the caller is done with it. */
+export type WalkedFile = { names: Buffer[]; size: number; handle: FileHandle };
+/** leftOut: links, pipes, sockets, devices, and what a crash of Specula left in the top folder. unreadable: files and folders that should be there but could not be opened. */
+export type Walked = { files: number; leftOut: number; unreadable: number };
+
+const ours = /^\.specula-[\da-f]{32}\.tmp$/;
+const cleaned = new Set<string>();
+
+/** Changes in one folder run one after the other, over all handles of it. */
+const lanes = new Map<string, Promise<void>>();
+function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
+  const mine = (lanes.get(folder) ?? Promise.resolve()).then(work);
+  const end = mine.then(
+    () => {},
+    () => {},
+  );
+  lanes.set(folder, end);
+  void end.then(() => lanes.get(folder) === end && lanes.delete(folder));
+  return mine;
+}
+
+/** Windows refuses while someone else has the old file open. */
+async function replace(from: string, to: string) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await rename(from, to);
+    } catch (error) {
+      if (process.platform !== "win32" || tries === 10 || !["EPERM", "EACCES", "EBUSY"].includes(codeOf(error) ?? "")) throw error;
+      await sleep(100);
+    }
+  }
+}
+
+/** Every byte of an open file, or null when there are more than max, also when it grows meanwhile. */
+async function readAll(handle: FileHandle, expected: number, max: number, pause?: Pause) {
+  // One that doubles when it is full: a file can grow by a byte each time, and many small ones are read at once.
+  let all = Buffer.alloc(Math.min(expected + 1024, max + 1));
+  for (let size = 0; size <= max; ) {
+    if (size === all.length) all = Buffer.concat([all], Math.min(size * 2, max + 1));
+    await pause?.("read");
+    const { bytesRead } = await handle.read(all, size, all.length - size);
+    if (!bytesRead) return all.subarray(0, size);
+    size += bytesRead;
+  }
+  return null;
+}
+
+function folderOf(dataDir: string, id: string) {
+  if (!isServerId(id)) throw new TypeError("Not an id of a server.");
+  return join(resolve(dataDir), "servers", id);
+}
+
+/** Whether anything has the place of this server's folder. */
+export const hasServerFolder = (dataDir: string, id: string) => lstatSync(folderOf(dataDir, id), { throwIfNoEntry: false }) !== undefined;
+
+/** The files of one server. Names that isFileName refuses throw: check what someone typed before. When the server's own folder is gone, everything throws a ServerFolderError. */
+export function serverFiles(dataDir: string, id: string, pause?: Pause) {
+  const folder = folderOf(dataDir, id);
+
+  /** Its real path. The server cannot swap this one, so looking first is enough. */
+  async function root() {
+    const stats = await lstat(folder).catch((error: unknown) => {
+      if (codeOf(error) === "ENOENT") return null;
+      throw error;
+    });
+    if (!stats?.isDirectory()) throw new ServerFolderError("missing", id);
+    return realpath(folder);
+  }
+  function checked(name: string) {
+    if (!isFileName(name)) throw new TypeError("Not a name of a file.");
+    return name;
+  }
+
+  /** Files that a crash of Specula left. Only the first write after its start does this. */
+  async function cleanUp(top: string) {
+    if (cleaned.has(folder)) return;
+    let seen = 0;
+    for await (const { name } of await opendir(top)) {
+      if (++seen > MAX_CLEANED) break;
+      // It can be a folder that a mod called so.
+      if (ours.test(name)) await unlink(join(top, name)).catch(() => {});
+    }
+    cleaned.add(folder);
+  }
+
+  /** A change in the top folder, after those that came before it. */
+  const change = <T>(work: (top: string) => Promise<T>) =>
+    inTurn(folder, async () => {
+      const top = await root();
+      return work(top).catch((error: unknown) => {
+        const problem = AGAINST.get(codeOf(error));
+        throw problem ? new ServerFolderError(problem, id) : error;
+      });
+    });
+
+  /** At most max bytes, never more than MAX_FILE. */
+  async function read(names: string[], max = MAX_FILE): Promise<Read<Buffer>> {
+    if (!names.length) throw new TypeError("No name of a file.");
+    const most = Math.min(max, MAX_FILE);
+    const opened = await openSafely(await root(), names.map(checked), pause);
+    if (opened.state !== "open") return opened;
+    try {
+      if (opened.folder) return unusable("kind");
+      const value = opened.size > most ? null : await readAll(opened.handle, opened.size, most, pause);
+      return value ? { state: "read", value } : unusable("size");
+    } finally {
+      await opened.handle.close();
+    }
+  }
+
+  async function readJson<T>(names: string[], shape: (data: unknown) => T | null): Promise<Read<T>> {
+    const file = await read(names);
+    if (file.state !== "read") return file;
+    let data: unknown;
+    try {
+      data = JSON.parse(textOf(file.value) ?? "");
+    } catch {
+      return unusable("content");
+    }
+    const value = shape(data);
+    return value === null ? unusable("content") : { state: "read", value };
+  }
+
+  return {
+    /** Makes the folder of a new server, open to nobody else. Throws "taken" when anything is there. */
+    async create() {
+      const own = { mode: 0o700 };
+      await mkdir(join(folder, ".."), own).catch((error: unknown) => {
+        if (codeOf(error) !== "EEXIST") throw error;
+      });
+      await mkdir(folder, own).catch((error: unknown) => {
+        throw codeOf(error) === "EEXIST" ? new ServerFolderError("taken", id) : error;
+      });
+    },
+
+    read,
+    /** A JSON array, such as whitelist.json. When it is not usable, keep the values from before. */
+    readList: <T>(names: string[], entry: Entry<number, T>) => readJson(names, (data) => listOf(data, entry)),
+    /** A JSON object, such as the stats of a player. */
+    readMap: <T>(names: string[], entry: Entry<string, T>) => readJson(names, (data) => mapOf(data, entry)),
+
+    /** Puts a whole file into the top folder, also while the server runs. A link in its place is replaced, what it points to stays as it is (Windows: a link to a folder is "blocked"). Throws "closed" or "blocked" when the server is in the way. */
+    async write(name: string, data: string | Uint8Array) {
+      checked(name);
+      const bytes = Buffer.from(data as Uint8Array);
+      if (bytes.length > MAX_FILE) throw new RangeError("Too large to be read again.");
+      await change(async (top) => {
+        await cleanUp(top);
+        const fresh = join(top, `.specula-${randomBytes(16).toString("hex")}.tmp`);
+        const handle = await open(fresh, "wx", 0o600);
+        try {
+          try {
+            await handle.writeFile(bytes);
+            // One at a time for all servers: on a slow disk each holds one of Node's four threads, and passwords need one.
+            await inTurn("sync", () => handle.sync());
+          } finally {
+            await handle.close();
+          }
+          await pause?.("rename");
+          await replace(fresh, join(top, name));
+        } catch (error) {
+          await unlink(fresh).catch(() => {});
+          throw error;
+        }
+      });
+    },
+
+    /** Deletes a file in the top folder, of a link only the link. False when there was none. Throws like write. */
+    async remove(name: string): Promise<boolean> {
+      checked(name);
+      return change(async (top) => {
+        try {
+          await unlink(join(top, name));
+          return true;
+        } catch (error) {
+          if (codeOf(error) !== "ENOENT") throw error;
+          return false;
+        }
+      });
+    },
+
+    /** ONLY while Docker says that this server does not run: every file in its folder, one at a time, such as for a backup. Never open one by its name, use the handle. Throws "closed", "tooMany" or "tooDeep", or the reason of the signal. */
+    async walkStopped(each: (file: WalkedFile) => unknown, { signal, most = MAX_WALK }: { signal?: AbortSignal; most?: number } = {}): Promise<Walked> {
+      const top = await root();
+      const walked: Walked = { files: 0, leftOut: 0, unreadable: 0 };
+      let seen = 0;
+
+      async function walk(names: Name[], via: FileHandle) {
+        if (names.length > MAX_DEPTH) throw new ServerFolderError("tooDeep", id);
+        // As bytes on Linux, where a name can be anything.
+        const entries = await opendir(onLinux ? `/proc/self/fd/${via.fd}` : join(top, ...names.map(String)), { encoding: (onLinux ? "buffer" : "utf8") as BufferEncoding });
+        for await (const entry of entries) {
+          signal?.throwIfAborted();
+          if (++seen > most) throw new ServerFolderError("tooMany", id);
+          if (!names.length && ours.test(String(entry.name))) {
+            walked.leftOut++;
+            continue;
+          }
+          const inner = [...names, entry.name as Name];
+          const opened = await openSafely(top, inner, pause, names.length);
+          if (opened.state !== "open") {
+            walked[opened.state === "missing" || opened.why === "unreadable" ? "unreadable" : "leftOut"]++;
+            continue;
+          }
+          const { handle, size } = opened;
+          try {
+            if (opened.folder) await walk(inner, handle);
+            else {
+              walked.files++;
+              await each({ names: inner.map((name) => Buffer.from(name)), size, handle });
+            }
+          } finally {
+            await handle.close();
+          }
+        }
+      }
+
+      signal?.throwIfAborted();
+      const opened = await openSafely(top, []);
+      if (opened.state !== "open") throw new ServerFolderError(opened.state === "missing" ? "missing" : "closed", id);
+      try {
+        await walk([], opened.handle);
+      } finally {
+        await opened.handle.close();
+      }
+      // It can come during the last file.
+      signal?.throwIfAborted();
+      return walked;
+    },
+  };
+}

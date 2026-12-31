@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
-import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { isUserName } from "../../shared/access.ts";
 import type { NewServer, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../shared/contract.ts";
@@ -12,6 +10,7 @@ import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
 import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
+import { hasServerFolder } from "./serverFiles.ts";
 import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, makeCode } from "./setupCode.ts";
 
 /** How long a wrong code takes. */
@@ -37,7 +36,7 @@ const VALUES = {
 function addServer({ db, clock, config }: Parts, { name, type, version, memory }: NewServer, { loader, installer }: VersionRow): string {
   const known = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ?");
   // A folder that is there holds the world of another one.
-  const id = newServerId(name, (id) => known.get(id) !== undefined || existsSync(join(config.dataDir, "servers", id)));
+  const id = newServerId(name, (id) => known.get(id) !== undefined || hasServerFolder(config.dataDir, id));
   db.prepare("INSERT INTO servers (id, name, type, version, loader, installer, memory, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, loader, installer, memory, clock());
   return id;
 }
