@@ -111,7 +111,7 @@ export type Api = {
   setupAccess(): Promise<SetupAccess>;
   /** The one-time code from the backend's log, in any case, with or without spaces and dashes. After five wrong ones from this address none from it counts until the wait is over. */
   sendSetupCode(code: string): Promise<SetupAccess>;
-  /** For the setup, once its code was accepted. Afterwards overall admins only. */
+  /** For the setup, once its code was accepted. Afterwards for everyone who manages the install or a server, whose settings need the types, the versions and the time zone. */
   setupInfo(): Promise<SetupInfo>;
   /** Creates the owner and the first server, with one daily backup planned. Fails without an accepted code, and uses it up. */
   finishSetup(values: SetupValues): Promise<SignedIn>;
@@ -157,7 +157,7 @@ export type Api = {
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So is another Discord server, see mayTie in shared/visible.ts. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So are another Discord server and switching on bans in it (discord.ban), see mayTie and mayBanThere in shared/visible.ts. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   /** Tidied by tidyCommand. lineProblem has the limits. */
   command(id: string, text: string): Promise<void>;

@@ -100,3 +100,7 @@ export function botFor(account: Account, bot: DiscordBot | null): DiscordBot | n
 /** Whether they may save this Discord server for a server that has `before` now. Only overall admins pick another one, who manages just the server keeps it or unties it. */
 export const mayTie = (account: Account, serverId: string, guild: string | null, before: string | null) =>
   can(account, undefined, "manage") || (can(account, serverId, "manage") && (guild === null || guild === before));
+
+/** Whether they may save this switch for bans in the whole Discord server (discord.ban) for a server that has `before` now. Several servers can share the Discord server, so only overall admins switch it on, who manages just the server keeps it or switches it off. */
+export const mayBanThere = (account: Account, serverId: string, on: boolean, before: boolean) =>
+  can(account, undefined, "manage") || (can(account, serverId, "manage") && (!on || before));

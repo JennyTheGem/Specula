@@ -83,7 +83,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
     return { accepted: false, waitFor: tries.waitFor(address) };
   });
 
-  app.get("/api/setup/info", { config: { access: "setupOrAdmin" } }, async (): Promise<SetupInfo> => ({
+  app.get("/api/setup/info", { config: { access: "setupOrManager" } }, async (): Promise<SetupInfo> => ({
     hostMemory: hostMemory(),
     hostCores: availableParallelism(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

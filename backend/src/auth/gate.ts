@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { can, type Right } from "../../../shared/access.ts";
+import { can, managesAny, type Right } from "../../../shared/access.ts";
 import type { Account, Role } from "../../../shared/contract.ts";
 import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
@@ -14,8 +14,8 @@ export type RouteAccess =
   | "setupOpen"
   /** Only before the setup is done, with the code accepted. */
   | "setup"
-  /** As setup before it is done, afterwards as admin. */
-  | "setupOrAdmin"
+  /** As setup before it is done, afterwards whoever manages the install or any server. */
+  | "setupOrManager"
   /** Any account that is signed in. */
   | "account"
   /** Only for GET /api/events, which answers without a session too. */
@@ -92,8 +92,10 @@ function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess,
     case "setup":
       if (isSetUp(parts) || (access === "setup" && !codeAccepted(parts, request))) throw new Refusal("forbidden");
       return;
-    case "setupOrAdmin":
-      return checkAccess(parts, request, isSetUp(parts) ? "admin" : "setup", me);
+    case "setupOrManager":
+      if (!isSetUp(parts)) return checkAccess(parts, request, "setup", me);
+      if (!managesAny(signedIn(me).account)) throw new Refusal("forbidden");
+      return;
     case "account":
       signedIn(me);
       return;
@@ -109,12 +111,12 @@ function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess,
   }
 }
 
-const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrAdmin", "account", "stream", "admin", "owner"]);
+const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrManager", "account", "stream", "admin", "owner"]);
 const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
 /** What is only for one address. */
 const ONLY = new Map<unknown, string>([
   ["stream", "/api/events"],
-  ["setupOrAdmin", "/api/setup/info"],
+  ["setupOrManager", "/api/setup/info"],
   ["givenPassword", "/api/session/password"],
 ]);
 

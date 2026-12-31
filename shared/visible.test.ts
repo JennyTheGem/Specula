@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { DiscordBot } from "./bot.ts";
 import type { Account } from "./contract.ts";
 import type { Server, ServerEvent } from "./server.ts";
-import { botFor, eventFor, mayTie, serverFor } from "./visible.ts";
+import { botFor, eventFor, mayBanThere, mayTie, serverFor } from "./visible.ts";
 
 const account = (access: Partial<Pick<Account, "admin" | "servers">>): Account => ({ id: "a", name: "someone", ownPassword: true, admin: false, servers: {}, ...access }) as Account;
 const helper = account({ servers: { survival: "helper" } });
@@ -129,6 +129,15 @@ test("who manages only the server keeps its Discord server or unties it, and an 
   const may = (who: Account, server = "survival") => all.map(([next, before]) => mayTie(who, server, next, before));
   expect(may(admin)).toEqual([true, true, true, true, true]);
   expect(may(serverAdmin)).toEqual([true, true, true, false, false]);
+  for (const who of [moderator, helper, stranger]) expect(may(who)).toEqual(all.map(() => false));
+  expect(may(serverAdmin, "creative")).toEqual(all.map(() => false));
+});
+
+test("who manages only the server keeps the switch for bans in Discord or turns it off, and only an overall admin turns it on", () => {
+  const all = [[true, false], [true, true], [false, true], [false, false]] as const;
+  const may = (who: Account, server = "survival") => all.map(([on, before]) => mayBanThere(who, server, on, before));
+  expect(may(admin)).toEqual([true, true, true, true]);
+  expect(may(serverAdmin)).toEqual([false, true, true, true]);
   for (const who of [moderator, helper, stranger]) expect(may(who)).toEqual(all.map(() => false));
   expect(may(serverAdmin, "creative")).toEqual(all.map(() => false));
 });

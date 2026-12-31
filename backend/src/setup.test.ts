@@ -159,15 +159,20 @@ test("the setup hears about the machine only after the code, in whole GB that ar
 });
 
 test("with an owner no code is made, what is left of the setup goes, and all of it is refused", async () => {
-  const { parts, open } = await filledApp();
+  const { parts, open, fill } = await filledApp();
   parts.db.exec("INSERT INTO setupCode VALUES (1, zeroblob(32)); INSERT INTO setupBrowsers VALUES (zeroblob(32), 0)");
   expect(startSetup(parts)).toBeNull();
   expect(parts.db.prepare("SELECT (SELECT count(*) FROM setupCode) + (SELECT count(*) FROM setupBrowsers)").pluck().get()).toBe(0);
   const page = open();
   await page.signIn("olivia");
   expect(await page.call("GET", "/api/setup")).toEqual(NO);
-  // An admin's form for a new server needs it too.
-  expect((await page.send("GET", "/api/setup/info")).statusCode).toBe(200);
+  // The form for a new server needs it too, and the settings of one.
+  const info = await page.call("GET", "/api/setup/info");
+  expect(info[0]).toBe(200);
+  await fill.account("nora", { roles: { survival: "admin" } });
+  const settings = open();
+  await settings.signIn("nora");
+  expect(await settings.call("GET", "/api/setup/info")).toEqual(info);
   expect(await page.call("POST", "/api/setup/code", { code: WRONG })).toEqual(NO);
 });
 
