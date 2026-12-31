@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Api, Invite } from "../api";
@@ -9,8 +9,9 @@ import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { check, hourglass, link } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
-import Input from "./beyond/primitives/input";
 import Textarea from "./beyond/primitives/textarea";
+import Outcome from "./Outcome";
+import PlayerNameInput from "./PlayerNameInput";
 import ServerTile from "./ServerTile";
 
 export type OpenInvite = Extract<Invite, { status: "open" }>;
@@ -26,19 +27,13 @@ function useOwnText(invite?: OpenInvite) {
 export function JoinOutcome({ end, invite }: { end: JoinEnd; invite?: OpenInvite }) {
   const { t } = useTranslation();
   const own = useOwnText(invite);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
   const icon: Record<JoinEnd, ReactNode> = { sent: <DrawnIcon icon={check} play="off" />, expired: <DrawnIcon icon={hourglass} dashed />, used: <DrawnIcon icon={link} dashed /> };
   // A link that is over does not say which kind it was.
   const again = t(!invite ? "join.again" : invite.discord === null ? "join.againLink" : "join.againDiscord");
   return (
-    <div className="outcome" data-end={end}>
-      <span className="outcome__icon">{icon[end]}</span>
-      <h1 ref={heading} tabIndex={-1}>
-        {t(`join.${end}`)}
-      </h1>
+    <Outcome end={end} icon={icon[end]} title={t(`join.${end}`)}>
       <p className="ownText">{end === "sent" ? (own("sent") ?? t("join.sentHint", { server: invite?.server })) : again}</p>
-    </div>
+    </Outcome>
   );
 }
 
@@ -98,14 +93,10 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
     <>
       {(failed || full) && <Alert tone="danger">{t(full ? "join.later" : "login.failed")}</Alert>}
       <Field label={t("players.addLabel")} hint={error ? undefined : t("join.nameHint")} error={error || undefined}>
-        <Input
+        <PlayerNameInput
           name="player"
           autoFocus={!preview}
           value={name}
-          maxLength={16}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
           onChange={(e) => {
             setName(e.target.value);
             setError("");
