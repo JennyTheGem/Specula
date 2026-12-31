@@ -43,6 +43,16 @@ test("gives a random password once, ends every session of that account and says 
   for (const file of readdirSync(path)) for (const each of [password, again]) expect(readFileSync(`${path}/${file}`).includes(each), file).toBe(false);
 }, 30_000);
 
+test("two-factor goes with the password, for that account only, and it says so", async () => {
+  const { db, reset } = open();
+  db.exec("INSERT INTO twoFactor VALUES ('o', 0), ('m', 0); INSERT INTO recoveryCodes VALUES ('o', zeroblob(32)); INSERT INTO secrets VALUES ('twoFactor o', x'00'), ('twoFactor m', x'00')");
+  expect((await reset("adam")).output).not.toContain("wo-factor");
+  const { code, output } = await reset("olivia");
+  expect([code, output]).toEqual([0, expect.stringContaining("\nTwo-factor sign in was on and is off now")]);
+  expect([db.prepare("SELECT account FROM twoFactor").pluck().all(), db.prepare("SELECT count(*) FROM recoveryCodes").pluck().get(), db.prepare("SELECT purpose FROM secrets").pluck().all()]).toEqual([["m"], 0, ["twoFactor m"]]);
+  expect(lastEntry(db)).toEqual({ kind: "twoFactorReset", account: null, name: "script", details: '{"account":"olivia"}' });
+}, 30_000);
+
 test("wrong uses change nothing and print no codes for the terminal", async () => {
   const { file, db, reset } = open();
   db.close();
