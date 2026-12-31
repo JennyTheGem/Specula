@@ -1653,6 +1653,7 @@
       "ownerGivenUp": "Gave up their owner role",
       "serverAdded": "Added the server",
       "serverRemoved": "Removed the server",
+      "containerRemoved": "Removed a container that had no server",
       "started": "Started the server",
       "stopped": "Stopped the server",
       "restarted": "Restarted the server",

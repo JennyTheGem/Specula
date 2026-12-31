@@ -48,6 +48,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   events(app, parts);
   pages(app, parts);
 
+  app.addHook("onClose", async () => parts.control.close());
   notFound(app);
   errors(app);
   return app;

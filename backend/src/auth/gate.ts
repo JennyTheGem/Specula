@@ -58,7 +58,7 @@ export function accountOf(db: Db, id: string): Account | null {
 }
 
 /** Whether there is a main owner. */
-export const isSetUp = ({ db }: Parts) => db.prepare("SELECT 1 FROM owner").get() !== undefined;
+export const isSetUp = ({ db }: Pick<Parts, "db">) => db.prepare("SELECT 1 FROM owner").get() !== undefined;
 
 function whoAsks({ db, cookies, sessions }: Parts, request: FastifyRequest): Me | null {
   const session = sessions.read(cookies.read(request, "session"));

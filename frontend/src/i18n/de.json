@@ -1653,6 +1653,7 @@
       "ownerGivenUp": "Eigene Owner-Rolle abgegeben",
       "serverAdded": "Server hinzugefügt",
       "serverRemoved": "Server entfernt",
+      "containerRemoved": "Container ohne Server entfernt",
       "started": "Server gestartet",
       "stopped": "Server gestoppt",
       "restarted": "Server neu gestartet",

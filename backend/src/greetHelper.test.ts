@@ -24,22 +24,22 @@ test.each([
     remove();
     await docker.close();
   });
-  expect(await greetHelper(openDockerHelper(socket), fast)).toMatch(line);
+  expect((await greetHelper(openDockerHelper(socket), fast)).line).toMatch(line);
 });
 
 test("without a helper it asks a few times, then one line says so", async () => {
   const none = failing("noHelper");
-  expect(await greetHelper(none, fast)).toMatch(/^Docker helper: not reached \(noHelper\)\. .+\.$/);
+  expect((await greetHelper(none, fast)).line).toMatch(/^Docker helper: not reached \(noHelper\)\. .+\.$/);
   expect(none.asked()).toBe(2);
-  expect(await greetHelper(openDockerHelper(testSocket().path), fast)).toMatch(/^Docker helper: not reached/);
+  expect((await greetHelper(openDockerHelper(testSocket().path), fast)).line).toMatch(/^Docker helper: not reached/);
 });
 
 test("one that is still starting is waited for", async () => {
-  expect(await greetHelper(failing("noHelper", "docker"), fast)).toBe("Docker helper: reached, but Docker does not answer it.");
+  expect((await greetHelper(failing("noHelper", "docker"), fast)).line).toBe("Docker helper: reached, but Docker does not answer it.");
 });
 
 test.each(["docker", "old", "late", "answer"] as const)("%s is said at once", async (problem) => {
   const one = failing(problem);
-  expect(await greetHelper(one, fast)).toMatch(/^Docker helper: [^\n]+\.$/);
+  expect((await greetHelper(one, fast)).line).toMatch(/^Docker helper: [^\n]+\.$/);
   expect(one.asked()).toBe(1);
 });

@@ -1,4 +1,7 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Account } from "../../shared/contract.ts";
+import { isSetUp } from "./auth/gate.ts";
+import type { ServerList } from "./docker/helper.ts";
 import { DockerError, openDockerHelper, type DockerHelper } from "./dockerHelper.ts";
 import { forgetServer } from "./forgetServer.ts";
 import { greetHelper } from "./greetHelper.ts";
@@ -6,20 +9,21 @@ import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 
 /** What this file asks of the Docker helper. */
-type Helper = Pick<DockerHelper, "list" | "state"> & Record<"remove", (id: string) => Promise<unknown>>;
+type Helper = Pick<DockerHelper, "list" | "state"> & Record<"stop" | "remove" | "join", (id: string) => Promise<unknown>>;
 /** Tests give their own helper and shorter times. say writes one line into the log of the process. */
-export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number };
+export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number };
 
 export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
   { config, db, clock, sessions, live, log, bot }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log" | "bot">,
-  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000 }: ControlOptions = {},
+  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries }: ControlOptions = {},
 ) {
   const row = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
 
+  const closed = new AbortController();
   const busy = new Set<string>();
   /** One action at a time for each server, a second one is refused. Start, stop, restart, backup and restore belong in here too. Read the state again after every await. */
   async function alone<T>(id: string, work: () => Promise<T>): Promise<T> {
@@ -46,18 +50,59 @@ export function createServerControl(
     }
   }
 
-  /** Container and network of a removed server. Throws a DockerError. */
+  /** Container and network of a removed server. False: there was nothing any more. Throws a DockerError. */
   async function takeAway(id: string) {
-    await helper?.remove(id).catch((error: unknown) => {
-      if (!(error instanceof DockerError && error.problem === "missing")) throw error;
+    try {
+      await helper?.remove(id);
+      return true;
+    } catch (error) {
+      if (error instanceof DockerError && error.problem === "missing") return false;
+      throw error;
+    }
+  }
+
+  /** Compares what Docker has with the servers there are. Before the setup is done nothing goes: without a database nobody can tell whose containers they are. */
+  async function compare({ servers }: ServerList) {
+    if (!isSetUp({ db })) return;
+    /** One that fails keeps no other one from its turn. */
+    const attempt = (id: string, what: string, work: () => Promise<unknown>) =>
+      work().catch((error: unknown) => {
+        // Someone is removing it right now.
+        if (!(error instanceof Refusal && error.code === "busy")) say(`${what} ${id}: ${String(error)}`);
+      });
+    const each = servers.map(({ id, running }) => {
+      if (isThere(id)) return running && attempt(id, "Connect the server", () => helper!.join(id));
+      return attempt(id, "Take away the container of no server,", () =>
+        alone(id, async () => {
+          if (running) await helper!.stop(id);
+          // Someone can have removed it since the list came.
+          if (await takeAway(id)) log.add("server", { kind: "containerRemoved" }, id);
+        }),
+      );
     });
+    // Of a removal that broke off halfway only the network is left, which is not in the list. One after the other, they become many.
+    const rest = db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NOT NULL").pluck().all().filter((id) => !servers.some((one) => one.id === id));
+    const networks = async () => {
+      for (const id of rest) if (!closed.signal.aborted) await attempt(id, "Take away the network of the removed server", () => alone(id, () => takeAway(id)));
+    };
+    await Promise.all([...each, networks()]);
   }
 
   return {
-    /** Tells the log whether the helper is there. */
+    /** At each start, in the background: one line in the log about the helper, then compare. It can come minutes later: it is asked again and again, with a new line only when the answer is another one. */
     async begin() {
-      if (helper) say(await greetHelper(helper));
+      if (!helper) return;
+      let said = "";
+      for (let first = true; !closed.signal.aborted; first = false) {
+        const { line, found } = await greetHelper(helper, first ? { tries } : { tries: 1 });
+        if (closed.signal.aborted) return;
+        if (line !== said) say((said = line));
+        if (found) return compare(found);
+        await sleep(pause, undefined, { signal: closed.signal, ref: false }).catch(() => {});
+      }
     },
+    /** Nothing new begins any more. */
+    close: () => closed.abort(),
 
     /** Removes a server that stands still. ask says who wants it and throws when they may not, it is called again in the change. Comes back once nobody sees the server any more, its container goes right after. When that fails the next start does it. */
     remove(id: string, ask: (how?: { confirmed: true }) => Account): Promise<void> {
