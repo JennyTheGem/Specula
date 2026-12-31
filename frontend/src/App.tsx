@@ -6,6 +6,7 @@ import { barColor, pageTokens } from "./accent";
 import AccountArea from "./components/AccountArea";
 import Backdrop from "./components/Backdrop";
 import { DialogHost } from "./components/beyond/primitives/dialog";
+import { toast } from "./components/beyond/primitives/toast";
 import BeyondProvider from "./components/beyond/provider/BeyondProvider";
 import Starting from "./components/Starting";
 import { DevStage } from "./dev/DevParts";
@@ -124,6 +125,8 @@ export default function App() {
   const { theme, accent, glass } = useLook();
   const { pathname } = useLocation();
   const account = useAccount()?.id;
+  // What was said is for whoever was signed in then.
+  useEffect(() => () => toast.clear(), [account]);
   const inApp = useMatch("/servers/:id/*")?.params.id;
   const onMap = useMatch("/map/:id")?.params.id;
   const opened = inApp ?? onMap;

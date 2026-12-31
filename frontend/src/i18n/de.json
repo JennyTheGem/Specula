@@ -90,7 +90,12 @@
     "handedOver": "{{name}} ist jetzt Owner",
     "removeFailed": "{{name}} wurde nicht entfernt",
     "handOverFailed": "{{name}} ist nicht Owner geworden. Versuch es noch einmal.",
-    "notOwnPassword": "{{name}} muss sich erst anmelden und ein eigenes Passwort wählen."
+    "notOwnPassword": "{{name}} muss sich erst anmelden und ein eigenes Passwort wählen.",
+    "alsoDeop": "Auch die Operator-Rechte von {{player}} im Spiel entziehen, auf {{servers}}",
+    "stillOperator": "Mit dem Konto hat es geklappt, aber {{player}} ist auf {{servers}} noch Operator.",
+    "onlyStillOperator": "{{player}} ist auf {{servers}} noch Operator.",
+    "deopped": "{{player}} ist auf {{servers}} kein Operator mehr",
+    "deopping": "{{player}} werden die Operator-Rechte entzogen"
   },
   "state": {
     "online": "Online",

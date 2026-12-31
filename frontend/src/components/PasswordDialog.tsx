@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
@@ -16,9 +16,9 @@ import PasswordInput from "./beyond/primitives/passwordInput";
 import { toast } from "./beyond/primitives/toast";
 import NextTry from "./NextTry";
 
-type Props = { busy: boolean; onBusy: () => void; onDone: () => void };
+type Props = { cancel: RefObject<HTMLButtonElement | null>; busy: boolean; onBusy: () => void; onDone: () => void };
 
-function Form({ busy, onBusy, onDone }: Props) {
+function Form({ cancel, busy, onBusy, onDone }: Props) {
   const { t } = useTranslation();
   const asked = useSure((s) => s.asked)!;
   const name = useAccount()?.name;
@@ -30,6 +30,7 @@ function Form({ busy, onBusy, onDone }: Props) {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy || waiting) return;
+    if (asked.plain) return asked.answer(true);
     field.current?.focus();
     if (!password) return setProblem(t("login.passwordMissing"));
     setProblem(undefined);
@@ -65,26 +66,31 @@ function Form({ busy, onBusy, onDone }: Props) {
   const error = waiting ? t("login.wait") : problem;
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      {/* Tells a password manager whose password it is. */}
-      <input hidden readOnly name="username" autoComplete="username" value={name ?? ""} />
-      <Field label={t("confirm.password")} hint={error ? undefined : t(asked.send ? "confirm.always" : "confirm.hint")} error={error}>
-        <PasswordInput
-          ref={field}
-          autoFocus
-          name="password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setProblem(undefined);
-          }}
-          autoComplete="current-password"
-          showLabel={t("login.show")}
-          capsLockLabel={t("login.caps")}
-        />
-      </Field>
-      <NextTry left={untilNext} />
+      {!asked.plain && (
+        <>
+          {/* Tells a password manager whose password it is. */}
+          <input hidden readOnly name="username" autoComplete="username" value={name ?? ""} />
+          <Field label={t("confirm.password")} hint={error ? undefined : t(asked.send ? "confirm.always" : "confirm.hint")} error={error}>
+            <PasswordInput
+              ref={field}
+              autoFocus
+              name="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setProblem(undefined);
+              }}
+              autoComplete="current-password"
+              showLabel={t("login.show")}
+              capsLockLabel={t("login.caps")}
+            />
+          </Field>
+          <NextTry left={untilNext} />
+        </>
+      )}
+      {asked.box}
       <Dialog.Actions>
-        <Button tone="secondary" disabled={busy} onClick={() => asked.answer(false)}>
+        <Button ref={cancel} tone="secondary" disabled={busy} onClick={() => asked.answer(false)}>
           {t("power.cancel")}
         </Button>
         <Button type="submit" tone={asked.destructive ? "danger" : "primary"} disabled={waiting} focusableWhenDisabled status={busy ? "loading" : "idle"}>
@@ -95,11 +101,12 @@ function Form({ busy, onBusy, onDone }: Props) {
   );
 }
 
-/** A question that only the password answers. askSure and attempt open it. */
+/** A question that only the password answers, or a plain one with a box. askSure and attempt open it. */
 export default function PasswordDialog() {
   const { asked, open } = useSure();
   // Which question waits for its answer. An old one never holds up a newer one.
   const [waiting, setWaiting] = useState<number | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const account = useAccount()?.id;
   const { pathname } = useLocation();
   // Signed out, someone else signed in, or on another page (the back button).
@@ -116,11 +123,13 @@ export default function PasswordDialog() {
       role="alertdialog"
       title={asked.title}
       description={asked.description}
+      // As in confirm(): the safe answer, not the box.
+      initialFocus={asked.plain ? cancel : undefined}
       icon={asked.destructive ? <DrawnIcon icon={alertCircle} filled play="off" /> : undefined}
       className={asked.destructive ? "beyDialog__card--danger" : undefined}
     >
       {/* What was typed never goes to a newer question. */}
-      <Form key={id} busy={busy} onBusy={() => setWaiting(id)} onDone={() => setWaiting((now) => (now === id ? null : now))} />
+      <Form key={id} cancel={cancel} busy={busy} onBusy={() => setWaiting(id)} onDone={() => setWaiting((now) => (now === id ? null : now))} />
     </Dialog>
   );
 }

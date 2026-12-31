@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAccessText } from "../accessText";
 import { holdFocus, run } from "../actions";
-import { api, NotOwnPasswordError, type Account } from "../api";
+import { api, ConfirmError, NotOwnPasswordError, type Account, type Server } from "../api";
 import AccountDialog from "../components/AccountDialog";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { crown, edit, trash } from "../components/beyond/icons/plain";
@@ -14,8 +14,10 @@ import ContextMenu from "../components/beyond/primitives/contextMenu";
 import { confirm } from "../components/beyond/primitives/dialog";
 import ListRow from "../components/beyond/primitives/listRow";
 import { toast } from "../components/beyond/primitives/toast";
+import DeopBox from "../components/DeopBox";
 import Failed from "../components/Failed";
 import Loading, { LoadingRows } from "../components/Loading";
+import { operatorOn, sayStillOperator, takeOperator } from "../operators";
 import { accountId, reconnect, useAccount, useRunning, useStore } from "../store";
 import { askPassword, askSure } from "../sure";
 
@@ -74,6 +76,8 @@ export default function Accounts() {
   const connecting = useStore((s) => s.connecting);
   const ownerChanged = useStore((s) => s.ownerChanged);
   const accountsChanged = useStore((s) => s.accountsChanged);
+  // Nothing else tells that someone has another Minecraft name.
+  const settingsChanged = useStore((s) => s.settingsChanged);
   const accessText = useAccessText();
   const newest = useRef(0);
   /** Brings focus back that goes with its row. */
@@ -101,21 +105,41 @@ export default function Accounts() {
       },
     );
   }, []);
-  useEffect(() => void load(), [load, ownerChanged, accountsChanged]);
+  useEffect(() => void load(), [load, ownerChanged, accountsChanged, settingsChanged]);
   useLayoutEffect(() => {
     redrawn.current?.();
     redrawn.current = null;
   }, [accounts]);
 
-  const remove = async (from: Element, { id, name, admin }: Account) => {
-    const question = {
+  const remove = async (from: Element, { id, name, admin, minecraftName: player }: Account) => {
+    const by = accountId();
+    const asks = player !== undefined && operatorOn(useStore.getState().real, player).length > 0;
+    let deop = asks;
+    let still: Server[] = [];
+    // Made again when the password is asked late: the box keeps what was chosen.
+    const question = () => ({
       title: t("servers.removeTitle", { name }),
       description: t("accounts.removeHint"),
       confirmLabel: t("accounts.remove"),
       destructive: true,
+      box: asks ? <DeopBox player={player} on={deop} onChange={(on) => (deop = on)} /> : undefined,
+    });
+    const sure = await (admin ? askSure(question()) : confirm({ ...question(), cancelLabel: t("power.cancel") }));
+    if (!sure || accountId() !== by) return;
+    const work = async () => {
+      const known = player ? operatorOn(useStore.getState().real, player) : [];
+      try {
+        await api.removeAccount(id);
+        await load();
+      } catch (error) {
+        const all = await load();
+        // Someone else was faster: it is gone, and what the box says still has to be done.
+        if (error instanceof ConfirmError || !all || all.some((account) => account.id === id)) throw error;
+      }
+      if (player && deop && accountId() === by) still = await takeOperator(player, known);
     };
-    const sure = await (admin ? askSure(question) : confirm({ ...question, cancelLabel: t("power.cancel") }));
-    if (sure) await run(keyOf(id), "remove", () => api.removeAccount(id).finally(load), { done: t("accounts.removed", { name }), failed: t("accounts.removeFailed", { name }), question }, from);
+    const removed = await run(keyOf(id), "remove", work, { done: () => (still.length ? undefined : t("accounts.removed", { name })), failed: t("accounts.removeFailed", { name }), question }, from);
+    if (removed && player && still.length && accountId() === by) sayStillOperator(player, still);
   };
 
   const handOver = async ({ id, name }: Account) => {

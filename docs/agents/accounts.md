@@ -19,6 +19,7 @@
   - A live stream belongs to one session and ends with it: on a sign out, when the session is ended elsewhere, and when another sign in replaces it. One that is still open in another tab hears `ended`. Every 5 seconds the backend reads session, account and right of everything open again, since the scripts and a session's age tell it nothing.
   - A role change or removal ends that account's open live streams and sessions at once. A hand over does not, both can still do everything.
   - Nobody can remove their own account or change its role, or touch the owner's, so the owner always remains.
+  - Whoever stops being an overall admin can lose operator in the game too: Operators in [players.md](players.md).
 - What the backend checks on every call stands in [CLAUDE.md](../../CLAUDE.md), Rules for every part.
 
 ## Accounts

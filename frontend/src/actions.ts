@@ -70,7 +70,7 @@ type Instant = {
 /** How long the backend may take to tell about what it has answered already. */
 const TOLD = 5000;
 /** A wait shorter than this is not worth a loading look. loading.css has it too. */
-const LATE = 150;
+export const LATE = 150;
 let nextChange = 0;
 
 /** For something small that can be taken back: the page shows it at once, the message comes with the answer. When it fails it is taken off again and the message has a button to try again. from: the button or row that may leave. */

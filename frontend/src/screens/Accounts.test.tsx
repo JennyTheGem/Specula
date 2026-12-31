@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api, dev, type Account } from "../api";
+import { toast } from "../components/beyond/primitives/toast";
+import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import i18n from "../i18n";
 import { startSession, useStore } from "../store";
 import { askPassword } from "../sure";
@@ -19,6 +21,7 @@ beforeEach(async () => {
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {
+  toast.clear();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -388,4 +391,256 @@ test("the dev tools change whose password lotte has, both ways", async () => {
     act(() => dev!.swapPassword());
     await vi.waitFor(() => expect(crownOf("lotte").getAttribute("aria-disabled")).toBe(blocked));
   }
+});
+
+const BOX = "Also take operator in the game away from Mossfox on Survival and Creative";
+/** Mossfox is an operator on Survival and Creative, Creative is off. */
+const { deop: realDeop } = api;
+async function named() {
+  as("admin");
+  await api.setMinecraftName("Mossfox");
+  as("owner");
+}
+const operators = (id: string) => useStore.getState().real.find((server) => server.id === id)!.operators;
+const isOp = () => ["survival", "creative"].map((id) => operators(id).includes("Mossfox"));
+async function askRemove(typedAt?: number) {
+  await named();
+  as("owner", typedAt);
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Remove admin" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "Remove admin?" });
+  return { dialog, ...within(dialog), box: () => within(dialog).getByRole("checkbox", { name: BOX }), go: () => fireEvent.click(within(dialog).getByRole("button", { name: "Remove account" })) };
+}
+const said = () => getToasts().map(({ message }) => message);
+const typePassword = (dialog: HTMLElement) => fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: "long enough" } });
+const removed = () => screen.findByText("admin's account was removed", undefined, { timeout: 3000 });
+
+test("removing an admin takes operator away too, first the account, then each server, and the box is no part of the text", async () => {
+  const calls: string[] = [];
+  const { removeAccount, deop } = api;
+  vi.spyOn(api, "removeAccount").mockImplementation((id) => removeAccount(id).then(() => void calls.push("account")));
+  vi.spyOn(api, "deop").mockImplementation((id, player) => (calls.push(`${id} ${player}`), deop(id, player)));
+  const ask = await askRemove();
+  expect(ask.queryByLabelText("Your password")).toBeNull();
+  expect(ask.box().getAttribute("aria-checked")).toBe("true");
+  expect(document.getElementById(ask.dialog.getAttribute("aria-describedby")!)!.textContent).not.toContain("Mossfox");
+  await vi.waitFor(() => expect(document.activeElement).toBe(ask.getByRole("button", { name: "Cancel" })));
+  ask.go();
+  ask.go();
+  await removed();
+  expect(calls).toEqual(["account", "survival Mossfox", "creative Mossfox"]);
+  expect(isOp()).toEqual([false, false]);
+  expect(screen.queryByText(/still an operator/)).toBeNull();
+  expect((await api.activity({}, undefined)).entries.slice(0, 3).map(({ kind }) => kind).sort()).toEqual(["accountRemoved", "deopped", "deopped"]);
+});
+
+test("a cancel changes nothing, and without the tick only the account goes", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const first = await askRemove();
+  fireEvent.click(first.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(row("admin")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove admin" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  fireEvent.click(dialog.getByRole("checkbox", { name: BOX }));
+  fireEvent.click(dialog.getByRole("button", { name: "Remove account" }));
+  await removed();
+  expect(deop).not.toHaveBeenCalled();
+  expect(isOp()).toEqual([true, true]);
+});
+
+test("the box stands in the question with the password too, and a wrong one takes nothing away", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const ask = await askRemove(0);
+  expect(ask.box().getAttribute("aria-checked")).toBe("true");
+  fireEvent.change(ask.getByLabelText("Your password"), { target: { value: "wrong" } });
+  ask.go();
+  await ask.findByText("This password is wrong");
+  expect(deop).not.toHaveBeenCalled();
+  typePassword(ask.dialog);
+  ask.go();
+  await removed();
+  expect(isOp()).toEqual([false, false]);
+});
+
+test("a password that is asked for late keeps what was chosen in the box", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const ask = await askRemove();
+  fireEvent.click(ask.box());
+  dev!.expirePassword();
+  ask.go();
+  const late = await vi.waitFor(() => {
+    const dialog = screen.getByRole("alertdialog", { name: "Remove admin?" });
+    within(dialog).getByLabelText("Your password");
+    return dialog;
+  }, 3000);
+  expect(row("admin")).toBeTruthy();
+  expect(within(late).getByRole("checkbox", { name: BOX }).getAttribute("aria-checked")).toBe("false");
+  typePassword(late);
+  fireEvent.click(within(late).getByRole("button", { name: "Remove account" }));
+  await removed();
+  expect(deop).not.toHaveBeenCalled();
+});
+
+test("a server that does not do it is named, and trying again asks only that one", async () => {
+  const { deop } = api;
+  let broken = true;
+  const call = vi.spyOn(api, "deop").mockImplementation((id, player) => (broken && id === "creative" ? Promise.reject(new Error("no")) : deop(id, player)));
+  (await askRemove()).go();
+  const text = "It worked for the account, but Mossfox is still an operator on Creative.";
+  await screen.findByText(text, undefined, { timeout: 3000 });
+  expect(screen.queryByText("admin's account was removed")).toBeNull();
+  expect(row("admin")).toBeUndefined();
+  expect(isOp()).toEqual([false, true]);
+  // Back on Survival by hand: that is not what failed.
+  await act(() => api.command("survival", "op mossfox"));
+  call.mockClear();
+  const again = async () => {
+    const button = screen.getAllByRole("button", { name: "Try again" }).at(-1)!;
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(call).toHaveBeenCalled());
+  };
+  await again();
+  expect(call.mock.calls).toEqual([["creative", "Mossfox"]]);
+  broken = false;
+  call.mockClear();
+  await vi.waitFor(() => expect(useStore.getState().running).toEqual({}));
+  await screen.findByText(text);
+  await again();
+  await screen.findByText("Mossfox is no longer an operator on Creative");
+  expect(call.mock.calls).toEqual([["creative", "Mossfox"]]);
+  expect(isOp()).toEqual([true, false]);
+});
+
+test("the account that is not removed keeps operator", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const ask = await askRemove();
+  vi.spyOn(api, "removeAccount").mockRejectedValue(new Error("no"));
+  ask.go();
+  await screen.findByText("admin was not removed");
+  expect(deop).not.toHaveBeenCalled();
+});
+
+test("someone else removes the account first: operator still goes, and where it went meanwhile nothing is sent", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const ask = await askRemove();
+  const { removeAccount } = api;
+  vi.spyOn(api, "removeAccount").mockImplementationOnce(async (id) => {
+    await removeAccount(id);
+    await realDeop("survival", "mossfox");
+    throw new Error("This account does not exist");
+  });
+  ask.go();
+  await removed();
+  expect(deop.mock.calls).toEqual([["creative", "Mossfox"]]);
+});
+
+test("whoever signs in while the account is removed takes nothing away and hears nothing", async () => {
+  const deop = vi.spyOn(api, "deop");
+  const ask = await askRemove();
+  let done!: () => void;
+  vi.spyOn(api, "removeAccount").mockImplementation(() => new Promise((resolve) => (done = resolve)));
+  ask.go();
+  await vi.waitFor(() => expect(done).toBeTruthy());
+  // Another admin, whose servers are there already.
+  const { session, real } = useStore.getState();
+  if (session?.status !== "signedIn") throw new Error("not signed in");
+  act(() => startSession({ ...session, account: { ...session.account, id: "someone" } }));
+  act(() => useStore.setState({ real }));
+  await act(async () => done());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect([deop.mock.calls, said()]).toEqual([[], []]);
+});
+
+test("without a Minecraft name, or as an operator nowhere, there is no box", async () => {
+  as("owner");
+  await open();
+  for (const name of ["lotte", "admin"]) {
+    fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: `Remove ${name}?` }));
+    expect(dialog.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  }
+});
+
+test("a Minecraft name set while the list is open counts at once", async () => {
+  as("owner");
+  await open();
+  await act(() => named());
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Remove admin" }));
+  within(await screen.findByRole("alertdialog")).getByRole("checkbox", { name: BOX });
+});
+
+test("the open question follows who is an operator where", async () => {
+  const ask = await askRemove();
+  await act(() => realDeop("creative", "Mossfox"));
+  const box = await ask.findByRole("checkbox", { name: "Also take operator in the game away from Mossfox on Survival" });
+  box.focus();
+  await act(() => api.command("survival", "deop Mossfox"));
+  // Gone everywhere: it keeps the focus and sends nothing.
+  expect(document.activeElement).toBe(box);
+  const deop = vi.spyOn(api, "deop");
+  ask.go();
+  await removed();
+  expect(deop).not.toHaveBeenCalled();
+});
+
+/** What the page gets of someone whose admin role is gone. */
+function loseRole() {
+  const { session, real } = useStore.getState();
+  if (session?.status !== "signedIn") throw new Error("not signed in");
+  useStore.setState({ session: { ...session, account: { ...session.account, admin: false, owner: undefined } }, real: real.map((server) => ({ ...server, operators: [] })) });
+}
+const STILL = "It worked for the account, but Mossfox is still an operator on Survival and Creative.";
+
+test("whoever loses the admin role before or while operator is taken away hears where it stayed, without a second try", async () => {
+  const { removeAccount } = api;
+  const deop = vi.spyOn(api, "deop");
+  const first = await askRemove();
+  vi.spyOn(api, "removeAccount").mockImplementationOnce(async (id) => (await removeAccount(id), loseRole()));
+  first.go();
+  await vi.waitFor(() => expect(said()).toEqual([STILL]));
+  expect([deop.mock.calls, getToasts()[0].action]).toEqual([[], undefined]);
+  cleanup();
+  toast.clear();
+  dev!.reset();
+  useStore.setState({ session: null, servers: [], real: [], loaded: false });
+  const second = await askRemove();
+  deop.mockImplementation(async () => {
+    loseRole();
+    throw new Error("Not allowed");
+  });
+  second.go();
+  await vi.waitFor(() => expect(said()).toEqual([STILL]));
+  expect([deop.mock.calls.length, getToasts()[0].action]).toEqual([2, undefined]);
+});
+
+test("a message says that operator is being taken away, after the row is gone and when it is tried again", async () => {
+  const ask = await askRemove();
+  let go!: () => void;
+  let fail = true;
+  const held = () => new Promise<void>((resolve) => (go = resolve));
+  let wait = held();
+  vi.spyOn(api, "deop").mockImplementation(async (id, player) => (await wait, fail && id === "creative" ? Promise.reject(new Error("no")) : realDeop(id, player)));
+  ask.go();
+  await vi.waitFor(() => expect(said()).toEqual(["Taking operator away from Mossfox"]));
+  expect(row("admin")).toBeUndefined();
+  await act(async () => go());
+  await vi.waitFor(() => expect(said()).toEqual(["It worked for the account, but Mossfox is still an operator on Creative."]));
+  [wait, fail] = [held(), false];
+  fireEvent.click(screen.getAllByRole("button", { name: "Try again" }).at(-1)!);
+  await vi.waitFor(() => expect(said()).toEqual(["Taking operator away from Mossfox"]));
+  await act(async () => go());
+  await vi.waitFor(() => expect(said()).toEqual(["Mossfox is no longer an operator on Creative"]));
+});
+
+test("messages go with whoever was signed in", async () => {
+  vi.spyOn(api, "deop").mockRejectedValue(new Error("no"));
+  (await askRemove()).go();
+  await vi.waitFor(() => expect(said()).toEqual([STILL]));
+  act(() => startSession({ status: "signedOut" }));
+  expect(said()).toEqual([]);
 });

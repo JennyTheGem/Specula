@@ -90,7 +90,12 @@
     "handedOver": "{{name}} is the owner now",
     "removeFailed": "{{name}} was not removed",
     "handOverFailed": "{{name}} did not become the owner. Try again.",
-    "notOwnPassword": "{{name}} has to sign in and choose their own password first."
+    "notOwnPassword": "{{name}} has to sign in and choose their own password first.",
+    "alsoDeop": "Also take operator in the game away from {{player}} on {{servers}}",
+    "stillOperator": "It worked for the account, but {{player}} is still an operator on {{servers}}.",
+    "onlyStillOperator": "{{player}} is still an operator on {{servers}}.",
+    "deopped": "{{player}} is no longer an operator on {{servers}}",
+    "deopping": "Taking operator away from {{player}}"
   },
   "state": {
     "online": "Online",

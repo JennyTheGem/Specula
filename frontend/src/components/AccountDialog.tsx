@@ -4,16 +4,18 @@ import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName, roleOn } from "../access";
 import { attempt } from "../actions";
-import { api, ApiError, type Access, type AccessChanges, type Account, type Role } from "../api";
+import { api, ApiError, ConfirmError, type Access, type AccessChanges, type Account, type Role, type Server } from "../api";
 import i18n from "../i18n";
+import { operatorOn, sayStillOperator, takeOperator } from "../operators";
 import { passwordProblem } from "../problem";
-import { useStore } from "../store";
+import { accountId, useStore } from "../store";
 import type { Question } from "../sure";
 import Button, { Switch } from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import Select from "./beyond/primitives/select";
+import DeopBox from "./DeopBox";
 import NewPassword from "./NewPassword";
 
 type Shared = {
@@ -53,13 +55,18 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
 
   const wasAdmin = account?.admin ?? false;
   const isAdmin = admin ?? wasAdmin;
+  const [deop, setDeop] = useState(true);
+  // Kept once Save is pressed: the name goes with the role, the box must not.
+  const [sent, setSent] = useState<string>();
+  const player = sent ?? (wasAdmin && !isAdmin ? account?.minecraftName : undefined);
   const adminSwitch = useRef<HTMLButtonElement>(null);
-  const shownAdmin = useRef(isAdmin);
+  const before = useRef({ isAdmin, player });
   useLayoutEffect(() => {
-    // Someone else made them one: the role that had the focus is gone.
-    if (isAdmin && !shownAdmin.current && document.activeElement === document.body) adminSwitch.current?.focus();
-    shownAdmin.current = isAdmin;
-  }, [isAdmin]);
+    // Someone else made them one, took it, or they have another Minecraft name: the role or the box that had the focus is gone.
+    const left = (isAdmin && !before.current.isAdmin) || (before.current.player && player !== before.current.player);
+    if (left && document.activeElement === document.body) adminSwitch.current?.focus();
+    before.current = { isAdmin, player };
+  }, [isAdmin, player]);
   const roleOf = (id: string) => roleOn(account?.servers ?? {}, id);
   const give = (id: string, role: Role | null) => setRoles(({ [id]: _old, ...others }) => (role === roleOf(id) ? others : { ...others, [id]: role }));
 
@@ -87,11 +94,33 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     const changes: Changes = { ...(admin !== undefined && { admin }), ...(picked.length && { servers: Object.fromEntries(picked) }), ...(password && { password }) };
     if (account && !Object.keys(changes).length) return onClose();
     onBusy(true);
+    setSent(player);
     // Someone new has no role to take, so there is no null.
     const work = () => (account ? api.changeAccount(account.id, changes) : api.addAccount({ name: wanted, password, admin: isAdmin, servers: (changes.servers ?? {}) as Access["servers"] }));
     // Someone else can have changed it since: the question is about what it is when it is asked.
     let now = account;
-    const load = async () => void (now = (await onChanged())?.find((a) => a.id === account?.id) ?? now);
+    let fresh: Account | undefined;
+    const load = async () => {
+      fresh = (await onChanged())?.find((a) => a.id === account?.id);
+      now = fresh ?? now;
+    };
+    const from = accountId();
+    // Without a box nobody was asked.
+    const takes = player && deop && operatorOn(useStore.getState().real, player).length ? player : undefined;
+    let still: Server[] = [];
+    const send = async () => {
+      const known = takes ? operatorOn(useStore.getState().real, takes) : [];
+      let lost: unknown;
+      await work().catch((error: unknown) => (lost = error));
+      await load();
+      // The role can be gone all the same: only the answer got lost, or someone else took it.
+      if (lost && (lost instanceof ConfirmError || !takes || !fresh || fresh.admin)) throw lost;
+      // Someone else can have made them an admin again.
+      if (takes && !fresh?.admin && accountId() === from) still = await takeOperator(takes, known);
+      const rolesThere = Object.entries(changes.servers ?? {}).every(([id, role]) => roleOn(fresh?.servers ?? {}, id) === role);
+      // Nothing tells whether a new password was saved.
+      if (lost && (changes.password || !rolesThere)) throw lost;
+    };
     let refused: typeof found | undefined;
     const failed = (error: unknown) => {
       const password = passwordProblem(error);
@@ -100,14 +129,17 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       refused = { name: taken ? t("accounts.nameTaken") : undefined, password };
       return null;
     };
-    const saved = await attempt(() => work().finally(load), {
-      done: t(account ? "accounts.changed" : "accounts.added", { name: wanted }),
+    const saved = await attempt(send, {
+      about: `account:${wanted}`,
+      done: () => (still.length ? undefined : t(account ? "accounts.changed" : "accounts.added", { name: wanted })),
       failed,
       question: () => questionFor(wanted, now, changes),
     });
     onBusy(false);
-    if (saved) onClose();
-    else if (refused) show(refused);
+    if (takes && still.length && accountId() === from) sayStillOperator(takes, still, saved);
+    if (saved) return onClose();
+    setSent(undefined);
+    if (refused) show(refused);
   };
 
   return (
@@ -140,6 +172,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       <Field label={t("accounts.admin")} hint={t("accounts.adminHint")} layout="inline">
         <Switch ref={adminSwitch} checked={isAdmin} onCheckedChange={(on) => setAdmin(on === wasAdmin ? undefined : on)} />
       </Field>
+      {player && <DeopBox key={player} player={player} on={deop} onChange={setDeop} readOnly={busy} />}
       {!isAdmin && servers.length > 0 && (
         <div className="stack" role="group" aria-label={t("servers.title")}>
           <p>{t("accounts.rolesHint")}</p>

@@ -4,8 +4,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api, ConfirmError, dev } from "../api";
+import { toast } from "./beyond/primitives/toast";
+import { getToasts } from "./beyond/primitives/toast/toastQueue";
 import i18n from "../i18n";
-import { useStore } from "../store";
+import { startSession, useStore } from "../store";
 
 const as = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", JSON.stringify({ name, admin: true, typedAt }));
 
@@ -19,6 +21,7 @@ beforeEach(async () => {
   as("owner");
 });
 afterEach(() => {
+  toast.clear();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -104,6 +107,7 @@ const other = async (id: string, values: Parameters<typeof api.changeAccount>[1]
   await act(() => api.changeAccount(id, values));
 };
 const one = async (id: string) => (await api.accounts()).find((a) => a.id === id)!;
+const said = () => getToasts().map(({ message }) => message);
 const closed = () => vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
 test("only what was touched is sent, and what was put back counts as not touched", async () => {
@@ -259,4 +263,254 @@ test("the question is about what the account is when it is asked", async () => {
   vi.spyOn(api, "accounts").mockResolvedValue(list.map((a) => (a.name === "mira" ? { ...a, admin: true } : a)));
   await act(async () => edit.save());
   expect((await question()).says[0]).toBe("Change mira's password?");
+});
+
+const BOX = /^Also take operator in the game away from Mossfox on /;
+/** Mossfox is an operator on Survival and Creative, Creative is off. */
+async function named() {
+  as("admin");
+  await api.setMinecraftName("Mossfox");
+  as("owner");
+}
+const isOp = (id: string) => useStore.getState().real.find((server) => server.id === id)!.operators.includes("Mossfox");
+
+test("the box is there only while the admin role is being taken, and keeps its tick", async () => {
+  await open();
+  const nowhere = await form("admin");
+  nowhere.admin();
+  expect(nowhere.queryByRole("checkbox")).toBeNull();
+  await nowhere.close();
+  await act(() => named());
+  await act(() => api.accounts());
+  const edit = await form("admin");
+  expect(edit.queryByRole("checkbox")).toBeNull();
+  edit.admin();
+  expect(edit.getByRole("checkbox", { name: "Also take operator in the game away from Mossfox on Survival and Creative" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(edit.getByRole("checkbox"));
+  edit.admin();
+  expect(edit.queryByRole("checkbox")).toBeNull();
+  edit.admin();
+  expect(edit.getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
+  const deop = vi.spyOn(api, "deop");
+  edit.save();
+  await closed();
+  expect([deop.mock.calls, isOp("survival"), (await one("a4")).admin]).toEqual([[], true, false]);
+});
+
+test("taking the role takes operator away once the account is changed, and the box stays until the form closes", async () => {
+  await named();
+  await open();
+  const { deop } = api;
+  let go!: () => void;
+  const wait = new Promise<void>((resolve) => (go = resolve));
+  const call = vi.spyOn(api, "deop").mockImplementation(async (id, player) => (expect((await one("a4")).admin).toBe(false), await wait, deop(id, player)));
+  const change = vi.spyOn(api, "changeAccount");
+  const edit = await form("admin");
+  edit.admin();
+  edit.save();
+  edit.save();
+  await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(2), 3000);
+  expect(change).toHaveBeenCalledExactlyOnceWith("a4", { admin: false });
+  // The page knows by now that the role is gone.
+  await vi.waitFor(() => expect(screen.getByText("admin").closest("li")!.textContent).not.toContain("Admin"));
+  expect(edit.getByRole("checkbox", { name: BOX }).getAttribute("aria-readonly")).toBe("true");
+  expect(edit.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).toBe("true");
+  await act(async () => go());
+  await closed();
+  expect([isOp("survival"), isOp("creative")]).toEqual([false, false]);
+});
+
+test("a server that refuses is named after the form closed, and one more try takes it away", async () => {
+  await named();
+  await open();
+  const { deop } = api;
+  vi.spyOn(api, "deop").mockImplementationOnce(() => Promise.reject(new Error("no"))).mockImplementation(deop);
+  const edit = await form("admin");
+  edit.admin();
+  edit.save();
+  await closed();
+  await screen.findByText("It worked for the account, but Mossfox is still an operator on Survival.");
+  expect([isOp("survival"), isOp("creative")]).toEqual([true, false]);
+  fireEvent.click(screen.getAllByRole("button", { name: "Try again" }).at(-1)!);
+  await vi.waitFor(() => expect(isOp("survival")).toBe(false));
+});
+
+test("operator stays when the change fails, when the password is not given and when someone made them an admin again", async () => {
+  await named();
+  await open();
+  const deop = vi.spyOn(api, "deop");
+  const { changeAccount } = api;
+  const edit = await form("admin");
+  edit.admin();
+  const change = vi.spyOn(api, "changeAccount").mockRejectedValueOnce(new Error("no"));
+  edit.save();
+  await screen.findByText("The changes were not saved. Try again.");
+  change.mockRejectedValueOnce(new ConfirmError());
+  await vi.waitFor(() => expect(edit.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).toBeNull());
+  edit.save();
+  const { dialog } = await question();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(edit.getByRole("checkbox", { name: BOX }).getAttribute("aria-readonly")).not.toBe("true");
+  change.mockImplementationOnce(async (id, values) => {
+    await changeAccount(id, values);
+    await changeAccount(id, { admin: true });
+  });
+  edit.save();
+  await closed();
+  expect(deop).not.toHaveBeenCalled();
+  expect(isOp("survival")).toBe(true);
+});
+
+test("the focus goes to the switch when the box in use leaves, because another admin took the role", async () => {
+  await named();
+  await open();
+  const edit = await form("admin");
+  edit.admin();
+  edit.getByRole("checkbox", { name: BOX }).focus();
+  await other("a4", { admin: false });
+  await vi.waitFor(() => expect(edit.queryByRole("checkbox")).toBeNull());
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
+});
+
+test("someone who becomes an operator only while it is saved keeps it: there was no box", async () => {
+  await open();
+  const deop = vi.spyOn(api, "deop");
+  const { changeAccount } = api;
+  vi.spyOn(api, "changeAccount").mockImplementationOnce(async (id, values) => {
+    await changeAccount(id, values);
+    await api.command("survival", "op Nachtfalter");
+  });
+  const edit = await form("admin");
+  edit.admin();
+  edit.save();
+  await closed();
+  expect(useStore.getState().real.find(({ id }) => id === "survival")!.operators).toContain("Nachtfalter");
+  expect(deop).not.toHaveBeenCalled();
+});
+
+test("only the answer gets lost: operator goes all the same, and only a password is still uncertain", async () => {
+  await named();
+  await open();
+  const { changeAccount } = api;
+  const lost = async (...args: Parameters<typeof changeAccount>) => {
+    await changeAccount(...args);
+    throw new Error("The answer got lost");
+  };
+  const change = vi.spyOn(api, "changeAccount").mockImplementationOnce(lost);
+  const edit = await form("admin");
+  edit.admin();
+  edit.role("Survival", "Helper");
+  edit.save();
+  await closed();
+  await screen.findByText("admin's account was changed");
+  expect([isOp("survival"), isOp("creative"), change.mock.calls.length]).toEqual([false, false, 1]);
+  await act(async () => {
+    await changeAccount("a4", { admin: true });
+    await api.command("survival", "op Mossfox");
+    await named();
+  });
+  toast.clear();
+  change.mockImplementationOnce(lost);
+  const next = await form("admin");
+  next.admin();
+  next.type("New password", NEXT);
+  next.save();
+  await screen.findByText("The changes were not saved. Try again.");
+  expect([isOp("survival"), screen.queryByText("admin's account was changed")]).toEqual([false, null]);
+  await vi.waitFor(() => expect(next.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).toBeNull());
+  next.save();
+  await closed();
+  // The older message is no longer true.
+  await vi.waitFor(() => expect(said()).toEqual(["admin's account was changed"]));
+});
+
+test("another Minecraft name takes its box along, and the focus goes to the switch", async () => {
+  await named();
+  await open();
+  const edit = await form("admin");
+  edit.admin();
+  edit.getByRole("checkbox", { name: BOX }).focus();
+  await act(async () => {
+    as("admin");
+    await api.setMinecraftName("Birkenrinde");
+    as("owner");
+  });
+  await vi.waitFor(() => expect(edit.queryByRole("checkbox")).toBeNull());
+  expect(document.activeElement).toBe(edit.getByRole("switch", { name: "Admin" }));
+});
+
+test("another admin who signs in while it is saved takes operator from nobody", async () => {
+  await named();
+  await open();
+  const deop = vi.spyOn(api, "deop");
+  const { changeAccount } = api;
+  let done: (() => void) | undefined;
+  vi.spyOn(api, "changeAccount").mockImplementation(async (...args) => {
+    await changeAccount(...args);
+    await new Promise<void>((resolve) => (done = resolve));
+  });
+  const edit = await form("admin");
+  edit.admin();
+  edit.save();
+  await vi.waitFor(() => expect(done).toBeTruthy());
+  const { session, real } = useStore.getState();
+  if (session?.status !== "signedIn") throw new Error("not signed in");
+  act(() => startSession({ ...session, account: { ...session.account, id: "someone" } }));
+  act(() => useStore.setState({ real }));
+  await act(async () => done!());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(deop).not.toHaveBeenCalled();
+});
+
+test("someone else takes the role meanwhile: a password that is still wanted comes first, and other changes that failed are said", async () => {
+  await named();
+  await open();
+  const { changeAccount } = api;
+  const deop = vi.spyOn(api, "deop");
+  const tooLate = (error: Error) => async (id: string) => {
+    await changeAccount(id, { admin: false });
+    throw error;
+  };
+  const change = vi.spyOn(api, "changeAccount").mockImplementationOnce(tooLate(new ConfirmError()));
+  const edit = await form("admin");
+  edit.admin();
+  edit.role("Survival", "Helper");
+  edit.save();
+  const { dialog } = await question();
+  expect(deop).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect([deop.mock.calls.length, isOp("survival")]).toEqual([0, true]);
+  await edit.close();
+  await act(async () => {
+    await changeAccount("a4", { admin: true });
+    await named();
+  });
+  change.mockImplementationOnce(tooLate(new Error("no")));
+  const next = await form("admin");
+  next.admin();
+  next.role("Survival", "Helper");
+  next.save();
+  await screen.findByText("The changes were not saved. Try again.");
+  expect([isOp("survival"), screen.queryByText("admin's account was changed")]).toEqual([false, null]);
+});
+
+test("not sure whether it was saved and still an operator: no message says that the account worked", async () => {
+  await named();
+  await open();
+  const { changeAccount } = api;
+  vi.spyOn(api, "changeAccount").mockImplementationOnce(async (...args) => {
+    await changeAccount(...args);
+    throw new Error("The answer got lost");
+  });
+  const deop = vi.spyOn(api, "deop").mockRejectedValue(new Error("no"));
+  const edit = await form("admin");
+  edit.admin();
+  edit.type("New password", NEXT);
+  edit.save();
+  const both = ["Mossfox is still an operator on Survival and Creative.", "The changes were not saved. Try again."];
+  await vi.waitFor(() => expect(said()).toEqual(both));
+  await act(async () => getToasts()[0].action!());
+  await vi.waitFor(() => expect([deop.mock.calls.length, said()]).toEqual([4, both]));
 });
