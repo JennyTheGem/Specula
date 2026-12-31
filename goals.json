@@ -115,7 +115,8 @@
           "Docker 28.0.0 is the oldest supported version, the docs say so. The check for it comes with locked-down-containers.",
           "Docs: tested examples for an own Caddy and nginx (keep Host, replace X-Forwarded-For, no buffering, no log for /join/), the line for the SSH tunnel, that ufw does not stop Docker's ports but the provider's firewall does, and that on Windows the folder belongs into the own user folder.",
           "Every service is locked down from the first line: no root, cap_drop ALL (Caddy gets back only NET_BIND_SERVICE), no-new-privileges, read_only, and gw_priority 1 on the front network. The Docker helper comes with locked-down-containers and is the only one that runs as root. Until then nothing here talks to Docker.",
-          "One volume for all data, laid into data/ by one line in .env, as in where-worlds-lie-and-who-owns-them."
+          "One volume for all data, laid into data/ by one line in .env, as in where-worlds-lie-and-who-owns-them.",
+          "First part is in 0.19.61: npm run docker starts it from a clone, one image, compose.yaml, docs/docker.md, scripts/check-docker.mjs and a GitHub job. The published port belongs to a small service of its own, entrance, because Docker Desktop sends it into any network of a container: the backend takes calls only from there. With Docker Desktop npm run docker refuses PUBLIC_URL, the install line has to as well. Open: the install line with ready images, Caddy and DOMAIN, IPv6, tested nginx and Caddy examples, a real VPS."
         ],
         "check": [
           "In CI on Linux: an empty folder, the line, docker compose up. /api/health answers, .env has mode 600 and the folder's owner, data/ has mode 700, no process is root (later only the Docker helper). Running the line again changes no key.",
@@ -683,7 +684,8 @@
           "When start says outdated (another template, or its network is gone): remove, create, start. When create says exists while state is null, half of one is left: remove first.",
           "The least memory is LEAST_MEMORY (2 GB, shared/newServer.ts), the helper refuses less. The slider, the sample and the check of the setup still take 1 GB.",
           "Nothing is made before Mojang's terms are in the table eula: the template always sends EULA=TRUE.",
-          "Not before newer-minecraft-versions-which-settings-became. Calls prepareStart (backend/src/serverProperties.ts) once at a time for each server, tells it about maintenance, and removing a server calls forgetRconPassword in its transaction. Seed and hardcore stay as the world was made."
+          "Not before newer-minecraft-versions-which-settings-became. Calls prepareStart (backend/src/serverProperties.ts) once at a time for each server, tells it about maintenance, and removing a server calls forgetRconPassword in its transaction. Seed and hardcore stay as the world was made.",
+          "Before the first start specula-log4j2.xml has to lie in the server's folder, or there is no log. Look with lstat before each start, call join again after every new container of the backend. Exit code 143 after a stop means it was still getting ready, no crash."
         ],
         "check": [
           "A test compares the whole request with a saved one, so no field changes without being seen.",
@@ -2068,7 +2070,6 @@
       "body": "Backend and Minecraft servers write into the same folders, and neither may be root. Nobody said who owns them, and the quick repairs are a backend that runs as root or a folder open to everyone. A wrong mount can also start an empty new world, or follow a link that a bad mod put there.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T19:00:28.313Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -2081,7 +2082,8 @@
           "The backend makes servers/<id> with rights 0700 before the container. A folder that is missing at a start is an error on the dashboard, never a new world.",
           "At its start the backend tries to write into data/. If it cannot, it stops with one sentence and the command that repairs it. It never changes owners by itself.",
           "Database, backups, uploads and skins lie beside servers/, never in it. A restore unpacks inside the same volume, or the move into place fails.",
-          "The docs say: with Docker Desktop 'docker compose down -v' deletes all worlds, on a VPS they stay in data/."
+          "The docs say: with Docker Desktop 'docker compose down -v' deletes all worlds, on a VPS they stay in data/.",
+          "Built in 0.19.61 and seen with a real server on Docker Desktop. Open: a real Linux host whose data folder belongs to someone else, beyond what the GitHub job does, and the error on the dashboard when a server's folder is missing."
         ],
         "check": [
           "On a fresh Linux and with Docker Desktop: a container with this mount writes a file. It belongs to 10001, and the backend can read, move and delete it.",
@@ -2911,7 +2913,7 @@
       "body": "An admin can do everything on every server today. Someone who should run only one server fully cannot be given that.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-31T19:23:40.241Z",
+      "working": "2026-12-31T22:04:43.664Z",
       "size": "L",
       "pointers": {
         "how": [
@@ -2945,11 +2947,7 @@
           "admins-for-single-servers"
         ],
         "how": [
-          "Decided by the owner on 2026-12-31: the main owner is the one who did the setup. There are other owners below, as many as wanted.",
-          "The main owner is today's owner: the one row in the table owner stays as it is, with everything that protects it. Handing it over stays possible for the main owner alone, with the password in the same call, the old one becomes an owner. So does set-owner on the machine.",
-          "Another owner stands between main owner and admin: can do what an admin can, and no admin can change, remove or set a password for them. Only the main owner makes an admin with an own password an owner and takes it away again, each time with the password in the same call. No request carries a field for it. Owners cannot change each other. An owner can give up their own.",
-          "The token of the Discord bot is only for the main owner: set, change and remove. Other owners and admins see the state of the bot and pick its Discord server, and read who sets the token. Nobody ever gets the token itself back, not the main owner either.",
-          "Backend, shared rules and the words are in 0.19.51. Open for the pages: buttons to give, take and give up the role (giveOwner, takeOwner, giveUpOwner), the token of the Discord bot only for the main owner on the page and in the sample, other owners sorted behind the main owner, mayBanThere at the switch for Discord bans, README with a new picture, the dev tools. Open for the bot's routes: access owner for the token."
+          "Decided by the owner on 2026-12-31: handing over the main owner role is red, stands last and apart in the menu, and its question warns that the own role goes away and offers to make them just an owner instead, so nobody hands it over by accident."
         ],
         "check": [
           "An owner, an admin and a server admin try each call on the main owner, on another owner and on the token: refused, also when the right was lost a moment before.",

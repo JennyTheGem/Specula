@@ -49,7 +49,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next)
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
 - `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (now)
-- `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next, working on)
+- `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
 - `put-a-backup-back` Backend: put a backup back (next)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
