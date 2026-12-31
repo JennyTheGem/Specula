@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { DIFFICULTIES, GAME_MODES, isGameValue, readGame, type GameSettings, type SavedGame } from "../../shared/game.ts";
+import { ruleRange, RULES, UNTIL_RULES } from "../../shared/gameRules.ts";
 import { compareVersions, PLAIN } from "../../shared/minecraftVersions.ts";
 import type { Db } from "./db.ts";
 import { storeSecret, type SecretBox } from "./secretBox.ts";
@@ -45,8 +46,8 @@ export function serverProperties({ game, version, ownJar, maintenance }: StartsW
   // Newer versions read the number too.
   const asNumber = before("1.14");
   const bottom = get("messageBottom");
-  // From 1.21.9 on these are world rules, all on until someone sets them after the start.
-  const untilRules = { pvp: get("pvp"), "spawn-monsters": get("monsters"), "allow-nether": get("nether"), "enable-command-block": get("commandBlocks") };
+  // Newer versions have them as world rules, all on until worldRules.ts sets them after the start.
+  const untilRules = Object.fromEntries(UNTIL_RULES.map((key) => [RULES[key].line, get(key)]));
   const lines: Record<string, string | number | boolean> = {
     "online-mode": true,
     "server-port": 25565,
@@ -76,7 +77,7 @@ export function serverProperties({ game, version, ownJar, maintenance }: StartsW
     difficulty: asNumber ? DIFFICULTIES.indexOf(get("difficulty")) : get("difficulty"),
     gamemode: asNumber ? GAME_MODES.indexOf(get("gameMode")) : get("gameMode"),
     "force-gamemode": get("forceGameMode"),
-    ...(before("1.21.9") && untilRules),
+    ...((ownJar || ruleRange(version) === "lines") && untilRules),
     "spawn-protection": get("spawnProtection"),
     "max-world-size": get("worldBorder"),
     "view-distance": get("viewDistance"),

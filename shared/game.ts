@@ -1,7 +1,7 @@
 import { compareVersions } from "./minecraftVersions.ts";
 import { isServerIcon } from "./serverIcon.ts";
 
-/** What Minecraft reads when it starts, so a change applies after the next restart. */
+/** What Minecraft reads when it starts, so a change applies after the next restart. Newer versions have some of them as world rules: gameRules.ts. */
 export type GameSettings = {
   maxPlayers: number;
   whitelist: boolean;
