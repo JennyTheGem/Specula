@@ -42,11 +42,43 @@ form.linkPart {
   gap: var(--between);
 }
 
-/* As tall with the number as with a sentence, so nothing moves away from the finger. */
+/* Under the label the number or a sentence, both as tall, so nothing moves away from the finger. */
 .linkUses {
   --control: 2.25rem;
-  --usual: max(2lh, var(--control) + 2px);
+  --under: var(--gap-xs);
+  --usual: calc(1lh + var(--under) + max(2lh, var(--control) + 2px));
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  column-gap: var(--gap-sm);
   min-block-size: var(--usual);
+}
+
+/* The box is at the end of the label's line, or below it when large text leaves no room. */
+.linkUses > .beyField {
+  display: contents;
+}
+
+.linkUses .beyField__label {
+  order: -1;
+}
+
+.linkUses .beyField__errorSlot {
+  display: none;
+}
+
+.linkUses > .beyCheckboxLabel {
+  margin-inline-start: auto;
+}
+
+.linkUses .beyNumber,
+.linkUses > p {
+  flex: 0 0 100%;
+}
+
+.linkUses .beyNumber,
+.linkUses > p:not(:empty) {
+  margin-block-start: var(--under);
 }
 
 /* It takes the room of the note, less the longer hint above. */
@@ -57,6 +89,18 @@ form.linkPart {
 @media (pointer: coarse) {
   .linkUses {
     --control: 44px;
+    --under: var(--gap-md);
+  }
+
+  /* The box and its text take the room up to the control above and below, never a part of them: 44px and more. */
+  .linkUses > .beyCheckboxLabel {
+    position: relative;
+    padding-block: var(--between) var(--under);
+    margin-block: calc(-1 * var(--between)) calc(-1 * var(--under));
+  }
+
+  .linkUses .beyCheckbox::after {
+    content: none;
   }
 }
 

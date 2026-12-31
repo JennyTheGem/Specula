@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject, type SubmitEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -11,6 +11,7 @@ import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { link as linkIcon } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
+import Checkbox from "./beyond/primitives/checkbox";
 import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
@@ -22,8 +23,9 @@ import TimeLeft from "./TimeLeft";
 import "./inviteLinks.css";
 
 type Made = { id: string; address: string };
-/** uses stays while there is no limit, for when another length is picked, and note while it is a direct one. */
-type Draft = Omit<LinkPlan, "uses"> & { uses: number };
+/** any is the box for no limit. It and uses stay while the link has no end, uses also while the box is ticked, and note while it is a direct one. */
+type Draft = Omit<LinkPlan, "uses"> & { uses: number; any: boolean };
+const START: Draft = { ...USUAL_LINK, any: false };
 
 function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct, note } }: { serverId: string; link: JoinLink }) {
   const { t } = useTranslation();
@@ -90,10 +92,14 @@ function OpenLinks({ serverId, links, arrive }: { serverId: string; links: JoinL
   );
 }
 
+/** Safari leaves the focus in the number, which counts only once it is left. */
+const takeFocus = ({ currentTarget }: MouseEvent<HTMLElement>) => flushSync(() => currentTarget.focus());
+
 type FormProps = { plan: Draft; change: (patch: Partial<Draft>) => void; full: boolean; busy: boolean; first: RefObject<HTMLButtonElement | null>; make: () => void; close: () => void };
 
 function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
   const { t, i18n } = useTranslation();
+  const words = plan.lasts === null ? (plan.direct ? "links.noLimitDirect" : "links.noLimit") : plan.any && (plan.direct ? "links.anyHintDirect" : "links.anyHint");
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -120,15 +126,21 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
       <Field label={t("bans.how")}>
         <Button.Group type="switcher" tone="field" className="linkTimes" value={String(plan.lasts)} onValueChange={(value) => change({ lasts: value === "null" ? null : Number(value) })}>
           {LINK_TIMES.map((time) => (
-            <Button key={String(time)} value={String(time)}>
+            <Button key={String(time)} value={String(time)} onClickCapture={takeFocus}>
               {time === null ? t("bans.forever") : spanText(time, i18n.resolvedLanguage)}
             </Button>
           ))}
         </Button.Group>
       </Field>
-      <Field label={t("links.uses")}>
-        <div className={plan.direct ? "linkUses linkUses--direct" : "linkUses"}>
-          {plan.lasts !== null && (
+      <div role="group" aria-label={t("links.uses")} className={plan.direct ? "linkUses linkUses--direct" : "linkUses"}>
+        {/* Beside the field, inside it both would get the same id. */}
+        {plan.lasts !== null && (
+          <Checkbox checked={plan.any} onClickCapture={takeFocus} onCheckedChange={(any) => change({ any })}>
+            {t("links.any")}
+          </Checkbox>
+        )}
+        <Field label={t("links.uses")}>
+          {!words && (
             <NumberInput
               min={1}
               max={MAX_USES}
@@ -138,9 +150,9 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
               onValueChange={(uses) => uses !== null && change({ uses })}
             />
           )}
-          <p role="status">{plan.lasts === null && t(plan.direct ? "links.noLimitDirect" : "links.noLimit")}</p>
-        </div>
-      </Field>
+        </Field>
+        <p role="status">{words && t(words)}</p>
+      </div>
       {full && <p>{t("links.full", { count: MAX_LINKS })}</p>}
       <Dialog.Actions>
         <Button tone="secondary" disabled={busy} onClickCapture={onlyOnce} onClick={close}>
@@ -155,9 +167,8 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
           focusableWhenDisabled
           // A held Enter that opened the dialog must not make a link too.
           onKeyDown={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
-          // Safari leaves the focus in the number, which counts only once it is left.
           onClickCapture={onlyOnce}
-          onClick={({ currentTarget }) => flushSync(() => currentTarget.focus())}
+          onClick={takeFocus}
         >
           {t("links.make")}
         </Button>
@@ -198,7 +209,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   // Only here: the address is shown once and kept nowhere.
   const [made, setMade] = useState<Made | null>(null);
   const [arrive, setArrive] = useState(false);
-  const [plan, setPlan] = useState<Draft>(USUAL_LINK);
+  const [plan, setPlan] = useState<Draft>(START);
   const first = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const here = useRef(false);
@@ -209,7 +220,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const key = `${server.id}/link`;
   const busy = useRunning()(key) !== undefined;
 
-  const show = (start: Draft = { ...USUAL_LINK, note: server.joinNote ?? USUAL_LINK.note }) => {
+  const show = (start: Draft = { ...START, note: server.joinNote ?? USUAL_LINK.note }) => {
     setPlan(start);
     setMade(null);
     setArrive(false);
@@ -221,10 +232,11 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
     setArrive(true);
   };
   const make = async (plan: Draft) => {
+    const { any, uses, name, lasts, direct, note } = plan;
     // Try again can be pressed after the dialog or the page was left.
     if (!here.current) return;
     show(plan);
-    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: linkName(plan.name), uses: plan.lasts === null ? null : plan.uses, note: plan.direct ? "off" : plan.note })), { failed: t("links.makeFailed"), again: () => make(plan) });
+    await run(key, "make", async () => setMade(await api.makeLink(server.id, { name: linkName(name), lasts, uses: any || lasts === null ? null : uses, direct, note: direct ? "off" : note })), { failed: t("links.makeFailed"), again: () => make(plan) });
   };
 
   return (

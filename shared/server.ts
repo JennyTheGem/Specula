@@ -25,7 +25,7 @@ export type JoinRequest = { id: string; name: string; discord: string | null; at
 export type Report = { id: string; from: "discord" | "page"; player: string; discord: string | null; by: string; at: number; text: string };
 /** Whether someone who asks to join is asked for a note, and whether they have to write one. */
 export type JoinNote = "off" | "optional" | "required";
-/** An invite link the team made, without its address: that was there once. name is what the team calls it, empty without one, and never goes to a player or into the log. It leaves the list when it is ended, used up or over. until and uses are both null for one that works until someone ends it, never only one of them. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. note is the link's own and stays when the server's changes, always off for a direct one. */
+/** An invite link the team made, without its address: that was there once. name is what the team calls it, empty without one, and never goes to a player or into the log. It leaves the list when it is ended, used up or over. until is null for one that works until someone ends it, uses for one without a limit of players. One without an end never has a limit. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. note is the link's own and stays when the server's changes, always off for a direct one. */
 export type JoinLink = { id: string; name: string; by: string; at: number; until: number | null; uses: number | null; used: number; direct: boolean; note: JoinNote };
 /** A command for a button above the command line. */
 export type SavedCommand = { id: string; name: string; command: string };

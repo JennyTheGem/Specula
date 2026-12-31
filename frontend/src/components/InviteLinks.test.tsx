@@ -114,7 +114,7 @@ test("what is picked is sent, and a direct link says who gets in", async () => {
   fireEvent.click(inside().getByRole("radio", { name: "Joins at once" }));
   inside().getByText("Anyone who gets this link is on the whitelist right away, also when it is passed on.");
   fireEvent.click(inside().getByRole("radio", { name: "1 hour" }));
-  const uses = inside().getByLabelText("For how many players");
+  const uses = inside().getByLabelText("For how many players", { selector: "input" });
   fireEvent.change(uses, { target: { value: "12" } });
   fireEvent.blur(uses);
   fireEvent.click(button("Make link"));
@@ -192,6 +192,94 @@ test("forever has no limit of players, says what that means, and the number is b
   await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
   fireEvent.click(button("Done"));
   expect(rows()[0]).toBe("Players join at onceNo end, not used yet, by mira");
+});
+
+test("one that ends can be for any number: the number makes room for a sentence, and is back without it", async () => {
+  await open();
+  const number = () => inside().queryByRole<HTMLInputElement>("spinbutton");
+  const box = () => inside().queryByRole("checkbox", { name: "No limit" });
+  const status = () => inside().getAllByRole("status").map((one) => one.textContent).join("");
+  const pick = (name: string) => fireEvent.click(inside().getByRole("radio", { name }));
+  expect([box()!.getAttribute("aria-checked"), status()]).toEqual(["false", ""]);
+  // Typed and not left yet: the click on the box counts it.
+  number()!.focus();
+  fireEvent.change(number()!, { target: { value: "12" } });
+  const region = inside().getAllByRole("status").at(-1);
+  fireEvent.click(box()!);
+  expect([number(), box()!.getAttribute("aria-checked"), status()]).toEqual([null, "true", "Anyone with the link can use it until it is over."]);
+  expect(document.activeElement).toBe(box());
+  // The same element all the time, or a screen reader stays silent.
+  expect(inside().getAllByRole("status").at(-1)).toBe(region);
+  pick("Joins at once");
+  expect(status()).toBe("Whoever gets the link before it is over is on the whitelist for good.");
+  pick("Forever");
+  expect([number(), box(), status().slice(0, 9)]).toEqual([null, null, "No limit."]);
+  pick("1 day");
+  expect([number(), box()!.getAttribute("aria-checked")]).toEqual([null, "true"]);
+  fireEvent.click(box()!);
+  expect([number()!.value, status()]).toEqual(["12", ""]);
+
+  const make = hold("makeLink");
+  fireEvent.click(button("Make link"));
+  await make.fail();
+  expect(make.spy).toHaveBeenLastCalledWith("survival", { name: "", lasts: 86_400_000, uses: 12, direct: true, note: "off" });
+  fireEvent.click(box()!);
+  fireEvent.click(button("Make link"));
+  await make.fail(1);
+  // Try again shows and sends the same.
+  await act(async () => getToasts().at(-1)!.action!());
+  expect([number(), box()!.getAttribute("aria-checked")]).toEqual([null, "true"]);
+  expect(make.spy.mock.calls.slice(1)).toEqual(Array(2).fill(["survival", { name: "", lasts: 86_400_000, uses: null, direct: true, note: "off" }]));
+  await make.pass(2);
+  await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
+  fireEvent.click(button("Done"));
+  expect(rows()[0]).toBe("Players join at once1 day left, not used yet, by mira");
+  // The next one starts over.
+  expect([number()!.value, box()!.getAttribute("aria-checked")]).toEqual(["1", "false"]);
+});
+
+test("a typed number counts when another length is picked, also where a click leaves the focus in it", async () => {
+  await open();
+  const number = () => inside().queryByRole<HTMLInputElement>("spinbutton");
+  for (const [typed, length] of [["12", "Forever"], ["13", "1 hour"]]) {
+    number()!.focus();
+    fireEvent.change(number()!, { target: { value: typed } });
+    fireEvent.click(inside().getByRole("radio", { name: length }));
+    expect(document.activeElement).toBe(inside().getByRole("radio", { name: length }));
+    fireEvent.click(inside().getByRole("radio", { name: "1 day" }));
+    expect(number()!.value).toBe(typed);
+  }
+});
+
+test("the box says what it is about, and Tab reaches it before the number below it", async () => {
+  await open();
+  const group = within(inside().getByRole("group", { name: "For how many players" }));
+  const [box, number] = [group.getByRole("checkbox", { name: "No limit" }), group.getByRole("spinbutton", { name: "For how many players" })];
+  expect(box.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("without an end no number is sent, whatever the box said before", async () => {
+  await open();
+  const make = hold("makeLink");
+  for (const [i, ticks] of [0, 1, 1].entries()) {
+    fireEvent.click(inside().getByRole("radio", { name: "1 day" }));
+    if (ticks) fireEvent.click(inside().getByRole("checkbox", { name: "No limit" }));
+    fireEvent.click(inside().getByRole("radio", { name: "Forever" }));
+    fireEvent.click(button("Make link"));
+    await make.fail(i);
+  }
+  expect(make.spy.mock.calls).toEqual(Array(3).fill(["survival", expect.objectContaining({ lasts: null, uses: null })]));
+});
+
+test("the row of one that ends without a limit says when, and how many used it", async () => {
+  await open();
+  let made = { address: "" };
+  await act(async () => void (made = await api.makeLink("survival", { name: "", lasts: 86_400_000, uses: null, direct: false, note: "optional" })));
+  const said = () => document.getElementById(inside().getAllByRole("button", { name: "End link: Players ask first" })[0].getAttribute("aria-describedby")!)!.textContent;
+  for (const [player, words] of [["", "not used yet"], ["Waldkauz", "1 player used it"], ["Zugvogel", "2 players used it"]]) {
+    if (player) await act(async () => void (await api.requestJoin(made.address.split("/").at(-1)!, player, "")));
+    expect([rows()[0], said()]).toEqual([`Players ask first1 day left, ${words}, by mira`, `1 day left, ${words}, by mira`]);
+  }
 });
 
 test("only what nobody can see is no name, and what turns the text around it is left out", async () => {

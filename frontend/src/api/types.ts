@@ -53,7 +53,7 @@ export type PlayerInfo = {
 };
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
-/** lasts is one of LINK_TIMES, with null uses is null too. isLinkPlan has the rules. */
+/** lasts is one of LINK_TIMES. uses is null for any number of players, always so when lasts is null. isLinkPlan has the rules. */
 export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct" | "note"> & { lasts: number | null };
 /** Only admins load and change them. One key per section of the page. */
 export type ServerSettings = Game & {

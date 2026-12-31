@@ -75,11 +75,11 @@ test("a link that asks makes a request, a direct one a whitelist entry, and neit
 
 test("every value of a link is checked, and 20 can be open", async () => {
   const { api, hands, survival, make, settle } = setup();
-  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: null }, { lasts: null }, { lasts: null, uses: undefined }, { lasts: undefined, uses: null }, { lasts: undefined }, { lasts: undefined, uses: undefined }, { lasts: null, uses: 0 }, { lasts: null, uses: NaN }, { lasts: null, uses: Infinity }, { lasts: Infinity, uses: null }, { lasts: 0, uses: null }, { lasts: "null", uses: null }, { lasts: null, uses: null, direct: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }, { direct: true }, { direct: true, note: "required" }, { note: "" }, { note: true }, { note: null }, { note: undefined }, { note: ["off"] }, { note: "Required" }, { name: "n".repeat(41) }, { name: "two\nlines" }, { name: "a\u0007b" }, { name: "\u2028" }, { name: "\u200b\u2060" }, ...["\u3164", "\u2800", "\ufe0f", "\u034f", "\ud800", "\u202eForum", "Forum \u2067x", "\u2069\u202eForum"].map((name) => ({ name })), { name: " " }, { name: "Forum " }, { name: 5 }, { name: null }, { name: undefined }, { name: ["Forum"] }]) {
+  for (const wrong of [{ lasts: 5 }, { lasts: Infinity }, { lasts: "3600000" }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: undefined }, { uses: Infinity }, { uses: -1 }, { uses: false }, { uses: "" }, { lasts: null }, { lasts: null, uses: 50 }, { lasts: null, uses: undefined }, { lasts: undefined, uses: null }, { lasts: undefined }, { lasts: undefined, uses: undefined }, { lasts: null, uses: 0 }, { lasts: null, uses: NaN }, { lasts: null, uses: Infinity }, { lasts: Infinity, uses: null }, { lasts: 0, uses: null }, { lasts: "null", uses: null }, { lasts: null, uses: null, direct: null }, { uses: NaN }, { uses: [2] }, { uses: {} }, { lasts: NaN }, { lasts: [HOUR] }, { direct: 1 }, { direct: undefined }, { direct: true }, { direct: true, note: "required" }, { note: "" }, { note: true }, { note: null }, { note: undefined }, { note: ["off"] }, { note: "Required" }, { name: "n".repeat(41) }, { name: "two\nlines" }, { name: "a\u0007b" }, { name: "\u2028" }, { name: "\u200b\u2060" }, ...["\u3164", "\u2800", "\ufe0f", "\u034f", "\ud800", "\u202eForum", "Forum \u2067x", "\u2069\u202eForum"].map((name) => ({ name })), { name: " " }, { name: "Forum " }, { name: 5 }, { name: null }, { name: undefined }, { name: ["Forum"] }]) {
     expect([wrong, await settle(api.makeLink("survival", { ...USUAL_LINK, ...wrong } as LinkPlan))]).toEqual([wrong, new Error("Not a link that can be made")]);
   }
   const forever = { ...USUAL_LINK, lasts: null, uses: null };
-  for (const lasts of [HOUR, DAY, 7 * DAY, 30 * DAY]) await make({ lasts, uses: 50 });
+  for (const lasts of [HOUR, DAY, 7 * DAY, 30 * DAY]) for (const uses of [50, null]) await make({ lasts, uses });
   for (let i = survival().links!.length; i < 19; i++) hands.makeLink("survival", forever);
   // Two at once for the last place, one of them without an end.
   const both = await Promise.all([settle(api.makeLink("survival", USUAL_LINK)), settle(api.makeLink("survival", forever))]);
@@ -118,6 +118,39 @@ test("a name is for the team: it is in the list, twice too, and never on a page 
   seen.push(events);
   expect(JSON.stringify(seen)).not.toContain("Forum");
   hands.end();
+});
+
+test("a 1 day link without a limit lets 60 players in, is over after a day, and no player can tell", async () => {
+  const { api, survival, make, ask, settle, admin } = setup();
+  const [any, asks] = [await make({ lasts: DAY, uses: null, direct: true, name: "Forum" }), await make({ lasts: DAY, uses: null })];
+  const usual = await make({ lasts: DAY, uses: 1, direct: true });
+  const of = (id: string) => survival().links!.find((link) => link.id === id);
+  expect(of(any.id)).toMatchObject({ until: expect.any(Number), uses: null, used: 0 });
+  stranger();
+  expect(await settle(api.invite(any.token))).toEqual(await settle(api.invite(usual.token)));
+  const answers: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    const sent = await ask(any.token, `Vogel_${i}`);
+    expect(sent).toEqual({ answer: expect.any(String) });
+    answers.push((sent as { answer: string }).answer);
+  }
+  const theirs = await ask(usual.token, "Zugvogel");
+  // What someone who used it sees has nothing more than after one with a limit.
+  const [last, other] = [await settle(api.joinAnswer(answers[59])), await settle(api.joinAnswer((theirs as { answer: string }).answer))];
+  expect(last).toEqual({ ...other, player: "Vogel_59" });
+  expect(await ask(asks.token, "Wandervogel")).toEqual({ answer: expect.any(String) });
+  expect(survival().whitelist).toEqual(expect.arrayContaining(["Vogel_0", "Vogel_59"]));
+  expect([of(any.id)?.used, of(asks.id)?.used]).toEqual([60, 1]);
+  admin();
+  expect((await api.player("survival", "Vogel_59"))!.listed).toEqual({ at: expect.any(Number), by: "admin", link: true });
+  // The switch only pauses it.
+  await settle(api.saveSettings("survival", { join: { links: false } }));
+  expect(await settle(api.invite(any.token))).toEqual({ status: "expired" });
+  await settle(api.saveSettings("survival", { join: { links: true } }));
+  expect(await settle(api.invite(any.token))).toMatchObject({ status: "open" });
+  await vi.advanceTimersByTimeAsync(DAY);
+  expect([of(any.id), of(asks.id)]).toEqual([undefined, undefined]);
+  for (const { token } of [any, asks]) expect([await settle(api.invite(token)), await ask(token, "Singvogel")]).toEqual([{ status: "expired" }, "expired"]);
 });
 
 test("one without an end works after 31 days and 60 players until someone ends it, and no player can tell", async () => {

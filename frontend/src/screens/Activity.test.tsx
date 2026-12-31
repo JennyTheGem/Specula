@@ -352,15 +352,18 @@ test("invite links: made, ended, and who came by one", async () => {
   await api.makeLink("creative", { name: "", lasts: 3_600_000, uses: 3, direct: true, note: "off" });
   await api.endLink("creative", dev!.servers()[1].links![0].id);
   for (const direct of [false, true]) await api.makeLink("creative", { name: "", lasts: null, uses: null, direct, note: "off" });
+  for (const direct of [false, true]) await api.makeLink("creative", { name: "", lasts: 86_400_000, uses: null, direct, note: "off" });
   const { texts, rows } = await open("?kind=players");
-  expect(texts().slice(0, 5).map((text) => text.replace(/^.*?[AP]M/, ""))).toEqual([
+  expect(texts().slice(0, 7).map((text) => text.replace(/^.*?[AP]M/, ""))).toEqual([
+    "adminMade an invite link: any number of players, join at once, 1 dayCreative",
+    "adminMade an invite link: any number of players, ask first, 1 dayCreative",
     "adminMade an invite link: any number of players, join at once, foreverCreative",
     "adminMade an invite link: any number of players, ask first, foreverCreative",
     "adminEnded an invite link from adminCreative",
     "adminMade an invite link: 3 players, join at once, 1 hourCreative",
     "By itselfWaldkauz got on the whitelist with an invite link from ownerSurvival",
   ]);
-  within(rows()[4] as HTMLElement).getByRole("link", { name: "Waldkauz" });
+  within(rows()[6] as HTMLElement).getByRole("link", { name: "Waldkauz" });
 });
 
 test("the name of a file shows what it hides, as text", async () => {

@@ -1633,6 +1633,8 @@
     "linkAsks_other": "{{count}} players, ask first, {{time}}",
     "linkDirect_one": "{{count}} player, joins at once, {{time}}",
     "linkDirect_other": "{{count}} players, join at once, {{time}}",
+    "linkAsksAny": "any number of players, ask first, {{time}}",
+    "linkDirectAny": "any number of players, join at once, {{time}}",
     "linkAsksForever": "any number of players, ask first, forever",
     "linkDirectForever": "any number of players, join at once, forever",
     "inDiscord": "also asked for in Discord"
@@ -1660,6 +1662,9 @@
     "asksHint": "You accept or decline each request.",
     "directHint": "Anyone who gets this link is on the whitelist right away, also when it is passed on.",
     "uses": "For how many players",
+    "any": "No limit",
+    "anyHint": "Anyone with the link can use it until it is over.",
+    "anyHintDirect": "Whoever gets the link before it is over is on the whitelist for good.",
     "noLimit": "No limit. The link works until you end it under Open links.",
     "noLimitDirect": "No limit. Whoever gets the link, even much later, is on the whitelist for good. You can end it under Open links.",
     "full": "{{count}} links are open, that is the most. End one to make another.",

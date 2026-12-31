@@ -23,5 +23,5 @@ export function linkName(typed: string) {
   return canBeSeen(name) ? name : "";
 }
 export const isLinkPlan = ({ name, lasts, uses, direct, note }: LinkPlan) =>
-  typeof name === "string" && name === linkName(name) && LINK_TIMES.includes(lasts) && (lasts === null || uses === null ? lasts === uses : Number.isInteger(uses) && uses >= 1 && uses <= MAX_USES) && typeof direct === "boolean" && isJoinNote(note) && (!direct || note === "off");
+  typeof name === "string" && name === linkName(name) && LINK_TIMES.includes(lasts) && (uses === null || (lasts !== null && Number.isInteger(uses) && uses >= 1 && uses <= MAX_USES)) && typeof direct === "boolean" && isJoinNote(note) && (!direct || note === "off");
 export const isOpenLink = ({ until, uses, used }: Pick<JoinLink, "until" | "uses" | "used">) => (uses === null || used < uses) && (until === null || until > Date.now());
