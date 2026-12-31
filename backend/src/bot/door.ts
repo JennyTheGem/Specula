@@ -3,7 +3,7 @@ import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { BOT_LIMITS, type BotReport } from "../../../shared/bot.ts";
 import { STRICT } from "../app.ts";
-import { StartError } from "../config.ts";
+import { isInDocker, StartError } from "../config.ts";
 import { errors, Refusal, STATUS } from "../http/errors.ts";
 import { notFound } from "../http/pages.ts";
 import { shieldOptions } from "../http/shield.ts";
@@ -20,8 +20,9 @@ const hashOf = (text: string) => createHash("sha256").update(text).digest();
 export function buildDoor({ config, bot, steady }: Parts, options: FastifyServerOptions = {}) {
   const { botSecret, secretKey } = config;
   if (!botSecret) return null;
-  keyFrom(botSecret, 'take it out of .env and run "npm run make-key".', "BOT_SECRET");
-  if (botSecret === secretKey) throw new StartError('BOT_SECRET is the same as SECRET_KEY, and the bot must never have that one: take BOT_SECRET out of .env and run "npm run make-key".');
+  const makeKey = isInDocker() ? "npm run docker" : "npm run make-key";
+  keyFrom(botSecret, `take it out of .env and run "${makeKey}".`, "BOT_SECRET");
+  if (botSecret === secretKey) throw new StartError(`BOT_SECRET is the same as SECRET_KEY, and the bot must never have that one: take BOT_SECRET out of .env and run "${makeKey}".`);
 
   const right = hashOf(`Bearer ${botSecret}`);
   const refusal = ({ headers }: FastifyRequest) => {

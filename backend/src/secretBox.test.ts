@@ -45,6 +45,15 @@ test("a missing, broken or wrong key stops the start and names both ways out, al
   expect(db.prepare("SELECT count(*) FROM secrets").pluck().get()).toBe(1);
 });
 
+test("in Docker it names the commands that work there", () => {
+  const db = openDb(":memory:");
+  openSecretBox(db, KEY);
+  for (const key of ["", randomBytes(32).toString("base64")]) {
+    expect(() => openSecretBox(db, key, true)).toThrow(/"docker compose stop backend" and then "docker compose run --rm backend npm run forget-secrets"/);
+    expect(() => openSecretBox(db, key, false)).toThrow(expect.objectContaining({ message: expect.not.stringContaining("docker") }));
+  }
+});
+
 test("the sentence does not hold the key", () => {
   const key = KEY.slice(1);
   expect(() => openSecretBox(openDb(":memory:"), key)).toThrow(expect.objectContaining({ message: expect.not.stringContaining(key) }));

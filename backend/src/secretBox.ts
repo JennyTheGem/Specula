@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { StartError } from "./config.ts";
+import { isInDocker, StartError } from "./config.ts";
 import type { Db } from "./db.ts";
 
 /** Locks what is stored encrypted. The purpose, such as "botToken", is part of the lock: what was sealed for one does not open for another. */
@@ -59,13 +59,16 @@ export function fits(db: Db, box: SecretBox) {
 }
 export const lockWith = (db: Db, box: SecretBox) => void db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?)").run(CHECK, box.seal("specula", CHECK));
 
-const WAYS_OUT = 'put the old .env back, or run "npm run make-key" when it has none and then "npm run forget-secrets" to go on without the stored tokens.';
+const waysOut = (inDocker: boolean) =>
+  inDocker
+    ? 'put the old .env back, or run "docker compose stop backend" and then "docker compose run --rm backend npm run forget-secrets" to go on without the stored tokens. After that "npm run docker" starts Specula again.'
+    : 'put the old .env back, or run "npm run make-key" when it has none and then "npm run forget-secrets" to go on without the stored tokens.';
 
-/** Checks the key against the database. Throws a StartError when it is missing or wrong. */
-export function openSecretBox(db: Db, typed: string): SecretBox {
-  const box = createSecretBox(keyFrom(typed, WAYS_OUT));
+/** Checks the key against the database. Throws a StartError when it is missing or wrong. Tests say where it runs. */
+export function openSecretBox(db: Db, typed: string, inDocker = isInDocker()): SecretBox {
+  const box = createSecretBox(keyFrom(typed, waysOut(inDocker)));
   const fit = fits(db, box);
-  if (fit === false) throw new StartError(`SECRET_KEY is not the one this database was locked with: ${WAYS_OUT}`);
+  if (fit === false) throw new StartError(`SECRET_KEY is not the one this database was locked with: ${waysOut(inDocker)}`);
   if (fit === null) lockWith(db, box);
   return box;
 }
