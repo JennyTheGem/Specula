@@ -57,7 +57,7 @@ export type Server = {
   reports: Report[] | null;
   /** The name of the Discord server where a ban can count too. Null while that is off or the bot cannot do it, and always without the right for players. */
   discordBans: string | null;
-  /** Who joined through a Discord link. Stays when they leave the whitelist. */
+  /** Who joined through a Discord link. Stays when they leave the whitelist, until an admin has them forgotten. */
   discordNames: { player: string; discord: string }[];
   /** Newest first. */
   backups: Backup[];

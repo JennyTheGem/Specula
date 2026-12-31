@@ -9,6 +9,9 @@ export function problemText(error: unknown, otherwise = i18n.t(error instanceof 
   return ["unreachable", "late", "broken"].includes(error.code) ? i18n.t("login.failed") : otherwise;
 }
 
+/** The answer got lost, or what it was about is gone already: look whether it worked. Every other failure is a refusal. */
+export const mayHaveWorked = (error: unknown) => error instanceof ApiError && ["unreachable", "late", "broken", "failed", "unknown"].includes(error.code);
+
 /** The text for a new password that the backend refused, undefined when it was about something else. */
 export const passwordProblem = (error: unknown) => (!(error instanceof ApiError) ? undefined : error.code === "tooCommon" ? i18n.t("setup.passwordCommon") : error.code === "invalid" ? i18n.t("setup.passwordError") : undefined);
 

@@ -1,5 +1,6 @@
 import { plainLines } from "../../shared/text.ts";
 import type { Report, Server } from "./api";
+import { samePlayer } from "./playerName";
 
 /** Open ones of one server that came from Discord. */
 export const MAX_REPORTS = 100;
@@ -23,6 +24,9 @@ export function tidyReport(text: string) {
 export const isReportText = (text: unknown) => typeof text === "string" && /[^\p{C}\p{Z}\p{DI}\u2800]/u.test(text) && text === tidyReport(text);
 
 export const countFrom = (reports: Report[] | null, from: Report["from"]) => (reports ?? []).filter((report) => report.from === from).length;
+
+/** Written on the report page under this Minecraft name. What a Discord person wrote never counts here, and a typed name is never one of Discord. */
+export const typedBy = ({ from, by }: Report, name: string) => from === "page" && samePlayer(by, name);
 
 /** What waits for someone on a server's players page. */
 export const waitingIn = ({ requests, reports }: Pick<Server, "requests" | "reports">) => ({ requests: requests.length, reports: reports?.length ?? 0 });

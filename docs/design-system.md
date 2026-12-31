@@ -123,7 +123,7 @@ The interface cannot be selected. What someone may want to copy can: the log, pl
 
 A player's name is a link to their page and reaches over the whole row, only a note and the actions stay their own.
 
-**Player page** (`Player.tsx`). Two columns with hairlines, on a phone one: who it is with the actions as buttons, then the numbers as rows of name and value. The page scrolls, not its panes. Playtime per day is BeyondUI's bar chart with one line of scale, a day without play has no bar and its date is crossed out, a sentence under it says the same.
+**Player page** (`Player.tsx`). Two columns with hairlines, on a phone one: who it is with the actions as buttons, then the numbers as rows of name and value. The page scrolls, not its panes. Playtime per day is BeyondUI's bar chart with one line of scale, a day without play has no bar and its date is crossed out, a sentence under it says the same. Forgetting the player stands last, apart from the other actions, with a line beside it that says what it does or why it cannot be done now.
 
 **Maintenance.** A mode beside the server's state, never in its place: the word follows the player count or the state in lists (", maintenance"), the dashboard and the status page have one line with the wrench that says who can still join. The dialog names everyone who gets in without being picked, a group that is off says so with a link to its setting. No warning colour, someone wanted it. The switch asks only on the way in, off is one click with an undo.
 

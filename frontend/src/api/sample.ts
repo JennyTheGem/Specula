@@ -6,7 +6,7 @@ import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
 import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
-import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR } from "../reports";
+import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR, typedBy } from "../reports";
 import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
@@ -25,6 +25,7 @@ import { createEndTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
+import { withoutPlayer } from "./sampleForget";
 import { createLinks } from "./sampleLinks";
 import { createMaintenances } from "./sampleMaintenance";
 import { createMods } from "./sampleMods";
@@ -328,7 +329,7 @@ export function createSample(changed = () => {}) {
   const players = createPlayers(servers, TIME_ZONE);
   const hours = createHours(servers, TIME_ZONE);
   const activity = createActivity(servers, Date.now(), {
-    knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true) !== null),
+    knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true, keptOf(id, player)) !== null),
     isThere: (id) => accounts.some((a) => a.id === id),
     changed: () => send({ type: "activity" }),
   });
@@ -345,6 +346,15 @@ export function createSample(changed = () => {}) {
   const banning = new Map<string, ReturnType<typeof setTimeout>>();
   // The Discord server each ban was asked for, it stays when the server gets another one.
   const askedIn = new Map<string, string | null>();
+  // Who is behind a running ban of a forgotten player: it still shuts them out, whatever name they type.
+  const stillOut = new Map<string, Server["discordNames"]>();
+  /** What was kept for a ban goes with it. */
+  const dropEnded = (id: string, banned: Ban[]) => {
+    const lasts = (player: string) => banned.some((ban) => same(player)(ban.player));
+    stillOut.set(id, (stillOut.get(id) ?? []).filter(({ player }) => lasts(player)));
+    for (const asked of askedIn.keys()) if (asked.startsWith(`${id}/`) && !lasts(asked.slice(id.length + 1))) askedIn.delete(asked);
+  };
+  const behind = ({ id, banned, discordNames }: Server) => ({ banned, discordNames: [...discordNames, ...(stillOut.get(id) ?? [])] });
   const banInDiscord = (id: string) => {
     const state = discord.read()?.state;
     if ((state && state !== "online") || !get(id).banned.some((ban) => ban.discord === "waiting")) return;
@@ -577,22 +587,27 @@ export function createSample(changed = () => {}) {
     if ((state !== "offline" && state !== "crashed") || writing.has(id) || moves.has(id)) throw new Error(`${name} is not stopped`);
   };
   const change = (id: string, patch: Partial<Server>) => {
-    const server = { ...get(id), ...patch };
+    const old = get(id);
+    const server = { ...old, ...patch };
     server.mods = mods.of(server);
     const interrupted = server.state !== "online" && server.countdown !== null;
     if (interrupted) {
       countdowns.end(id);
       server.countdown = null;
     }
-    const cameOnline = server.state === "online" && get(id).state !== "online";
-    const crashed = server.state === "crashed" && get(id).state !== "crashed";
-    players.follow(id, get(id).online, server.online);
+    const cameOnline = server.state === "online" && old.state !== "online";
+    const crashed = server.state === "crashed" && old.state !== "crashed";
+    players.follow(id, old.online, server.online);
     hours.follow(server);
-    const rebanned = server.banned !== get(id).banned;
-    const relinked = server.links !== get(id).links;
+    const rebanned = server.banned !== old.banned;
+    const relinked = server.links !== old.links;
     servers = servers.map((s) => (s.id === id ? server : s));
     links.follow(server);
-    if (rebanned) bans.watch(id);
+    for (const name of old.whitelist) if (!server.whitelist.some(same(name))) players.unlist(id, name);
+    if (rebanned) {
+      bans.watch(id);
+      dropEnded(id, server.banned);
+    }
     if (relinked) linkTimes.watch(id);
     send({ type: "server", server });
     if (crashed) activity.add("server", { kind: "crashed" }, server);
@@ -786,6 +801,28 @@ export function createSample(changed = () => {}) {
   /** A name came or went: who can join is part of every server's settings. */
   const namesChanged = () => servers.forEach(({ id }) => send({ type: "settings", serverId: id }));
 
+  /** The name where only an admin finds it: on an answer page, picked for maintenance, typed on the report page. */
+  const keptOf = (id: string, name: string) => links.asked(id, name) ?? maintenances.of(id).players.find(same(name)) ?? get(id).reports?.find((report) => typedBy(report, name))?.by;
+  /** Whether forgetPlayer finds more than a running ban. */
+  const isKept = (name: string) => players.has(name) || servers.some((server) => server.online.some((p) => same(name)(p.name)) || keptOf(server.id, name) !== undefined || Object.keys(withoutPlayer(server, { name, persons: [] })).length > 0);
+  /** All that is kept about a player, on every server: something new with a name in it goes in here and into isKept, or for a field of Server into sampleForget.ts. A running ban, the activity log and an admin's own Minecraft name stay. False when there was nothing else. */
+  const forgetPlayer = (name: string) => {
+    if (!isKept(name)) return false;
+    // Who asks under a name only counts when nobody is known behind it, on any server.
+    const known = servers.flatMap(({ discordNames }) => discordNames.filter(({ player }) => same(name)(player)));
+    const persons = (known.length ? known : servers.flatMap(({ requests }) => requests.filter((r) => same(name)(r.name)))).flatMap(({ discord }) => discord ?? []);
+    for (const { id, banned, discordNames } of servers) if (banned.some((ban) => same(name)(ban.player))) stillOut.set(id, [...(stillOut.get(id) ?? []), ...discordNames.filter((known) => same(name)(known.player))]);
+    for (const [token, { discord }] of invites) if (persons.includes(discord)) invites.delete(token);
+    const picked = maintenances.forgetPlayer(name);
+    const parts = servers.map((server) => [server.id, withoutPlayer(server, { name, persons })] as const).filter(([, patch]) => Object.keys(patch).length);
+    players.forgetPlayer(name);
+    links.forgetPlayer(name);
+    // The pages hear of it only now that all of it is gone.
+    for (const [id, patch] of parts) change(id, { ...patch, ...(patch.reports && { reports: reportsOf(id, patch.reports) }) });
+    for (const serverId of picked) send({ type: "settings", serverId });
+    return true;
+  };
+
   const leave = (id: string, player: string, message: string) => {
     const { online } = get(id);
     const there = online.find((p) => same(player)(p.name));
@@ -872,6 +909,7 @@ export function createSample(changed = () => {}) {
   };
 
   const removed = (id: string) => {
+    dropEnded(id, []);
     send({ type: "removed", serverId: id });
     // After the event, only those with a role hear it. A role must not wait for the next server with this id.
     accounts = accounts.map(({ servers: { [id]: _gone, ...roles }, ...rest }) => ({ ...rest, servers: roles }));
@@ -1312,7 +1350,17 @@ export function createSample(changed = () => {}) {
     },
     async player(id, name) {
       const account = need("answer", id);
-      return players.info(get(id), name, can(account, id, "players"));
+      const admin = can(account, id, "manage");
+      const info = players.info(get(id), name, can(account, id, "players"), admin ? keptOf(id, name) : undefined);
+      return info && { ...info, ...(admin && !isKept(name) && { onlyBan: true }) };
+    },
+    async forgetPlayer(name) {
+      const by = need("manage");
+      if (!isKept(name) && !servers.some(({ banned }) => banned.some((ban) => same(name)(ban.player)))) throw new ApiError("unknown");
+      const there = servers.find(({ online }) => online.some((p) => same(name)(p.name)));
+      if (there) throw new Error(`They are playing on ${there.name}`);
+      needPassword();
+      if (forgetPlayer(name)) activity.add(by, { kind: "playerForgotten" });
     },
     async playHours(id) {
       need("players", id);
@@ -1351,7 +1399,7 @@ export function createSample(changed = () => {}) {
       const entry: Ban = { ...(fresh ? { player, until, reason: why } : old), ...(there && { discord: there }) };
       const banned = [entry, ...before.filter((ban) => !is(ban))];
       // One with an end leaves the whitelist alone, or they could not join after it either.
-      change(id, { banned, requests: requests.filter((r) => !isShutOut({ banned, discordNames }, r.name, r.discord)), ...(until === null && { whitelist: without(whitelist, player) }) });
+      change(id, { banned, requests: requests.filter((r) => !isShutOut({ ...behind(get(id)), banned }, r.name, r.discord)), ...(until === null && { whitelist: without(whitelist, player) }) });
       if (right) banInDiscord(id);
       if (fresh || right) activity.add(by, { kind: "banned", player, reason: why, ...(lasts !== null && { lasts }), ...(right && { discord: true }) }, get(id));
     },
@@ -1531,7 +1579,7 @@ export function createSample(changed = () => {}) {
       const link = links.find(token);
       const id = link?.server ?? invites.get(token)!.server;
       const server = get(id);
-      if (isShutOut(server, name, invite.discord)) return "refused";
+      if (isShutOut(behind(server), name, invite.discord)) return "refused";
       if (server.whitelist.some(same(name))) return "listed";
       if (link?.direct) {
         const answer = links.use(token, name);
@@ -1642,6 +1690,10 @@ export function createSample(changed = () => {}) {
     backUp: (id: string) => backUp(id),
     /** The newest backup, as if the owner did it. */
     failRestore: (id: string) => restore(id, get(id).backups[0], accounts.find((a) => a.id === owner)!, false),
+    /** As if the owner did it elsewhere. */
+    forgetPlayer(name: string) {
+      if (forgetPlayer(name)) activity.add(accounts.find((a) => a.id === owner)!, { kind: "playerForgotten" });
+    },
     /** As if someone else did it. */
     act: (name: string, deed: Deed, id?: string) => activity.add(named(name) ?? { id: name, name }, deed, id === undefined ? undefined : get(id)),
     addServer,

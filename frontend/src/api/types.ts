@@ -48,6 +48,8 @@ export type PlayerInfo = {
   listed?: { at: number; by: string; link?: true } | null;
   /** Newest first. */
   marks?: PlayerMark[];
+  /** Nothing but a running ban is kept about them, on any server. Only admins get it. */
+  onlyBan?: true;
 };
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
@@ -160,8 +162,10 @@ export type Api = {
   /** With an id it changes that one, else it is new. commandProblem has the limits. */
   saveCommand(id: string, values: CommandValues): Promise<void>;
   removeCommand(id: string, commandId: string): Promise<void>;
-  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Without the right for players that is also the answer for everyone who is not online and has no open request. */
+  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Whose Discord name is still kept has a page too, and for admins everyone else forgetPlayer would find on this server. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
+  /** Deletes what Specula keeps about them on all servers: whitelist entry, Discord name, visits, past kicks and bans, open requests, reports about them, those they wrote in Discord and those with their name from the report page, their place among the picked players of maintenance and the pages of their answers. A running ban stays until it ends, with its ban in Discord, so do the activity log and an admin's own Minecraft name. Only admins. Fails while they play on any server, and with `unknown` for a name nobody knows. Asks. */
+  forgetPlayer(name: string): Promise<void>;
   /** For the chart of when people play. Needs the right for players. */
   playHours(id: string): Promise<PlayHours>;
   /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. */

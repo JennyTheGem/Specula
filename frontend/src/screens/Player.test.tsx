@@ -2,12 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "../api";
+import { api, ApiError, dev, NotBuiltError } from "../api";
 import App from "../App";
 import { toast } from "../components/beyond/primitives/toast";
 import { showDev } from "../dev/open";
 import i18n from "../i18n";
-import { applyEvent, useStore } from "../store";
+import { accountId, applyEvent, useStore } from "../store";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -176,7 +176,7 @@ test("a request says who sent it", async () => {
 test("someone who only asked: says so, and answering works here", async () => {
   open("jonas", "/players/Haselmaus");
   await title("Haselmaus");
-  screen.getByText("Never joined");
+  screen.getByText("No visit known");
   fireEvent.click(button("Accept"));
   // For a helper there is nothing left to see.
   await title("Nothing left to show about Haselmaus");
@@ -335,4 +335,258 @@ test("a later answer that does not come: what is there stays, says from when it 
   fireEvent.click(button("Try again"));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
   expect(document.activeElement?.textContent).toBe("Kupferkessel");
+});
+
+const signedInAt = (typedAt: number) => JSON.stringify({ name: "admin", admin: true, typedAt });
+const FORGET = "Forget this player";
+/** Answers the question with yes, and with a password when it asks for one. */
+const sayYes = async (password?: string) => {
+  const dialog = within(await screen.findByRole("alertdialog"));
+  if (password) fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: password } });
+  fireEvent.click(dialog.getByRole("button", { name: "Forget" }));
+};
+/** On Survival, where everyone before them on the whitelist comes in too. */
+const joins = (name: string) => {
+  const survival = () => dev!.servers()[0];
+  for (let i = 0; i < 20 && !survival().online.some((p) => p.name === name); i++) dev!.triggers.join.run(survival());
+  expect(survival().online.map((p) => p.name)).toContain(name);
+};
+const inList = async () => {
+  const title = await screen.findByRole("heading", { level: 1, name: "Players" });
+  await waitFor(() => expect(document.activeElement).toBe(title));
+};
+
+test("an admin forgets a player: the list is back with the focus on its title, and no way back to nobody", async () => {
+  const router = open(signedInAt(Date.now()), "/players");
+  const list = within((await screen.findByRole("heading", { name: "Whitelist" })).closest("section")!);
+  fireEvent.click(list.getByRole("link", { name: "oxid4te" }));
+  await title("oxid4te");
+  expect(document.getElementById(button(FORGET).getAttribute("aria-describedby")!)?.textContent).toBe("Deletes what Specula knows about them, on all servers.");
+  button(FORGET).focus();
+  fireEvent.click(button(FORGET));
+  expect((await screen.findByRole("alertdialog")).textContent).toMatch(/Forget oxid4te\?.*on all servers.*leave the whitelist.*running ban.*90 days/);
+  await sayYes();
+  await inList();
+  await screen.findByText("oxid4te is forgotten");
+  expect(screen.queryByRole("link", { name: "oxid4te" })).toBeNull();
+  await act(() => router.navigate(-1));
+  expect(router.state.location.pathname).toBe("/servers/survival/players");
+});
+
+test("an old password is asked for in the same question, and twice pressed it is one", async () => {
+  open(signedInAt(0), "/players/PixelPaula");
+  await title("PixelPaula");
+  fireEvent.click(button(FORGET));
+  const dialog = within(await screen.findByRole("alertdialog", { name: "Forget PixelPaula?" }));
+  expect(dialog.getByLabelText("Your password")).toBeTruthy();
+  dev!.setAnswers({ slow: true });
+  const forget = vi.spyOn(api, "forgetPlayer");
+  await sayYes("long enough");
+  await waitFor(() => expect(button(FORGET).getAttribute("aria-busy")).toBe("true"));
+  fireEvent.click(button(FORGET));
+  expect(screen.queryByText("PixelPaula is forgotten")).toBeNull();
+  await screen.findByText("PixelPaula is forgotten");
+  expect(forget).toHaveBeenCalledTimes(1);
+  await inList();
+});
+
+test("when it fails everything is still there, and try again leads on", async () => {
+  open(signedInAt(Date.now()), "/players/PixelPaula");
+  await title("PixelPaula");
+  dev!.setAnswers({ fail: true });
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await screen.findByText("PixelPaula was not forgotten");
+  await title("PixelPaula");
+  expect(useStore.getState().servers[0].whitelist).toContain("PixelPaula");
+  dev!.setAnswers({ fail: false });
+  fireEvent.click(button("Try again"));
+  await inList();
+});
+
+test("nobody is forgotten while they play, on any server, and the reason stands beside the button", async () => {
+  const router = open(signedInAt(Date.now()), "");
+  await act(() => router.navigate("/servers/modded/players/oxid4te"));
+  await title("oxid4te");
+  fireEvent.click(button(FORGET));
+  await screen.findByRole("alertdialog");
+  // They come in while the question is open.
+  act(() => joins("oxid4te"));
+  await sayYes();
+  expect(dev!.servers()[2].whitelist).toContain("oxid4te");
+  const why = "oxid4te is playing on Survival. Wait until they have left to forget them.";
+  await waitFor(() => expect(screen.getAllByText(why)).toHaveLength(2));
+  expect(button(FORGET).getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(button(FORGET).getAttribute("aria-describedby")!)?.textContent).toBe(why);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  fireEvent.click(button(FORGET));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("someone else forgets the player on this page: it says that nothing is left, and a late yes too", async () => {
+  // Nothing in the server's lists knows them, only their visits.
+  open(signedInAt(Date.now()), "/players/Birkenrinde");
+  await title("Birkenrinde");
+  await act(() => api.disallow("survival", "Birkenrinde"));
+  await act(() => api.allow("survival", "Birkenrinde"));
+  fireEvent.click(button(FORGET));
+  await screen.findByRole("alertdialog");
+  act(() => dev!.triggers.forgotten.run({ ...dev!.servers()[0], whitelist: ["Birkenrinde"] }));
+  await screen.findByRole("heading", { level: 1, name: "Nothing left to show about Birkenrinde", hidden: true });
+  await sayYes();
+  await inList();
+  await screen.findByText("Nothing left to show about Birkenrinde");
+});
+
+test.each(["mira", "jonas"])("%s gets no button for it", async (who) => {
+  open(who, "/players/Haselmaus");
+  await title("Haselmaus");
+  expect(screen.queryByRole("button", { name: FORGET })).toBeNull();
+});
+
+test("gone from this server and playing on another one: it says that they were not forgotten", async () => {
+  const router = open(signedInAt(Date.now()), "");
+  await screen.findByRole("heading", { name: "Whitelist" });
+  await act(() => api.allow("creative", "Birkenrinde"));
+  await act(() => router.navigate("/servers/creative/players/Birkenrinde"));
+  await title("Birkenrinde");
+  fireEvent.click(button(FORGET));
+  await screen.findByRole("alertdialog");
+  await act(() => api.disallow("creative", "Birkenrinde"));
+  act(() => joins("Birkenrinde"));
+  await sayYes();
+  await screen.findByText("Birkenrinde is playing on Survival. Wait until they have left to forget them.");
+  expect(router.state.location.pathname).toBe("/servers/creative/players/Birkenrinde");
+  expect(dev!.servers()[0].whitelist).toContain("Birkenrinde");
+});
+
+test("only the ban is left: a lost answer still counts as done, and the button says why it has nothing to do", async () => {
+  const router = open(signedInAt(Date.now()), "/players/xX_griefer_Xx");
+  await title("xX_griefer_Xx");
+  const real = api.forgetPlayer;
+  vi.spyOn(api, "forgetPlayer").mockImplementationOnce(async (name) => {
+    await real(name);
+    throw new ApiError("late");
+  });
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await inList();
+  await screen.findByText("xX_griefer_Xx is forgotten");
+  await act(() => router.navigate("/servers/survival/players/xX_griefer_Xx"));
+  await title("xX_griefer_Xx");
+  screen.getByText("Took apart three houses at spawn");
+  screen.getByText("No visit known");
+  expect(fact("First seen")).toBe("Not known");
+  expect(screen.queryByText(/never/i)).toBeNull();
+  expect(button(FORGET).getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(button(FORGET).getAttribute("aria-describedby")!)?.textContent).toBe("Only the ban is left. It goes when it ends.");
+  fireEvent.click(button(FORGET));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test.each([
+  ["Haselmaus", /^(Accept|Decline)$/, 2],
+  ["oxid4te", /^Close the report/, 1],
+])("while %s is being forgotten their request and reports wait, and are back when it fails", async (name, others, count) => {
+  open(signedInAt(Date.now()), `/players/${name}`);
+  await title(name);
+  let fails = (_error: Error) => {};
+  vi.spyOn(api, "forgetPlayer").mockReturnValueOnce(new Promise((_, reject) => (fails = reject)));
+  const waits = () => screen.getAllByRole("button", { name: others }).map((one) => one.getAttribute("aria-disabled"));
+  const { requests, reports } = dev!.servers()[0];
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await waitFor(() => expect(waits()).toEqual(Array(count).fill("true")));
+  fireEvent.click(screen.getAllByRole("button", { name: others })[0]);
+  await act(async () => fails(new Error("Broken")));
+  await screen.findByText(`${name} was not forgotten`);
+  await waitFor(() => expect(waits()).toEqual(Array(count).fill(null)));
+  expect(dev!.servers()[0]).toMatchObject({ requests, reports });
+});
+
+test("accepted from Discord and off the whitelist again without a visit: the page stays, because the Discord name does", async () => {
+  open(signedInAt(Date.now()), "/players/Haselmaus");
+  await title("Haselmaus");
+  fireEvent.click(button("Accept"));
+  await waitFor(() => expect(dev!.servers()[0].whitelist).toContain("Haselmaus"));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove from whitelist" }));
+  await waitFor(() => expect(dev!.servers()[0].whitelist).not.toContain("Haselmaus"));
+  await waitFor(() => expect(fact("Whitelist")).toBe("Not on it"));
+  expect(fact("Discord name")).toContain("@haselmaus");
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await inList();
+  expect(dev!.servers()[0].discordNames.some((d) => d.player === "Haselmaus")).toBe(false);
+});
+
+test("known only from a report page: the page comes with the report, and forgetting leads back to the list", async () => {
+  open(signedInAt(Date.now()), "/players/Waldkauz");
+  await title("Nobody by that name was here");
+  act(() => dev!.triggers.reportPage.run(dev!.servers()[0]));
+  await title("Waldkauz");
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await inList();
+  await screen.findByText("Waldkauz is forgotten");
+  expect(dev!.servers()[0].reports!.some((report) => report.by === "Waldkauz")).toBe(false);
+});
+
+test("an answer from before that comes late does not bring the forgotten player back", async () => {
+  open(signedInAt(Date.now()), "/players/PixelPaula");
+  await title("PixelPaula");
+  // Only their visits are left, no list of the server.
+  await act(() => api.disallow("survival", "PixelPaula"));
+  await waitFor(() => expect(fact("Whitelist")).toBe("Not on it"));
+  const old = await api.player("survival", "PixelPaula");
+  let late = (_player: typeof old) => {};
+  const asked = vi.spyOn(api, "player").mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(asked).toHaveBeenCalledTimes(1);
+  // The tab comes back once more while that one runs.
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  act(() => dev!.triggers.forgotten.run({ ...dev!.servers()[0], whitelist: ["PixelPaula"] }));
+  await title("Nothing left to show about PixelPaula");
+  await act(async () => late(old));
+  await title("Nothing left to show about PixelPaula");
+  expect(screen.queryByRole("heading", { level: 1, name: "PixelPaula" })).toBeNull();
+});
+
+test("what this version cannot do yet is said so, and nothing is asked afterwards", async () => {
+  open(signedInAt(Date.now()), "/players/PixelPaula");
+  await title("PixelPaula");
+  vi.spyOn(api, "forgetPlayer").mockRejectedValue(new NotBuiltError());
+  const asked = vi.spyOn(api, "player");
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await screen.findByText("This version of Specula cannot do that yet.");
+  expect(screen.queryByText(/not forgotten|is forgotten/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(asked).not.toHaveBeenCalled();
+  await title("PixelPaula");
+});
+
+test.each(["forbidden", "signedOut", "wait", "busy", "invalid"] as const)("a refusal is never taken for done, also when no server shows the player any more: %s", async (code) => {
+  open(signedInAt(Date.now()), "/players/PixelPaula");
+  await title("PixelPaula");
+  vi.spyOn(api, "forgetPlayer").mockRejectedValue(new ApiError(code));
+  const asked = vi.spyOn(api, "player").mockResolvedValue(null);
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await screen.findByText("PixelPaula was not forgotten");
+  expect(asked).not.toHaveBeenCalled();
+  await title("PixelPaula");
+});
+
+test("a lost answer is not taken for done when the admin became a helper meanwhile, who sees less", async () => {
+  open(signedInAt(Date.now()), "/players/PixelPaula");
+  await title("PixelPaula");
+  let lost = (_error: Error) => {};
+  vi.spyOn(api, "forgetPlayer").mockReturnValue(new Promise((_, reject) => (lost = reject)));
+  vi.spyOn(api, "player").mockResolvedValue(null);
+  fireEvent.click(button(FORGET));
+  await sayYes();
+  await waitFor(() => expect(button(FORGET).getAttribute("aria-busy")).toBe("true"));
+  act(() => useStore.setState({ session: { status: "signedIn", confirmedFor: 0, account: { id: accountId()!, name: "admin", admin: false, ownPassword: true, servers: { survival: "helper" } } } }));
+  await act(async () => lost(new ApiError("unreachable")));
+  await screen.findByText("PixelPaula was not forgotten");
 });

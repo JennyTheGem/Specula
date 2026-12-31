@@ -262,3 +262,18 @@ test("an operator who can only join when picked is among the suggestions", async
   fireEvent.change(names, { target: { value: "Moss" } });
   await screen.findByRole("option", { name: /Mossfox/ });
 });
+
+test("someone forgotten while the dialog is open does not come back with its save", async () => {
+  localStorage.setItem("specula-sample-session", "admin");
+  await api.startMaintenance("survival", { players: ["oxid4te", "PixelPaula"], message: "" }, false);
+  await api.endMaintenance("survival");
+  open("admin");
+  const { dialog, names } = await ask();
+  fireEvent.change(names, { target: { value: "lena_baut," } });
+  dialog.getByRole("button", { name: /oxid4te/ });
+  act(() => dev!.triggers.forgotten.run({ ...survival(), whitelist: ["oxid4te"] }));
+  await waitFor(() => expect(dialog.queryByRole("button", { name: /oxid4te/ })).toBeNull());
+  fireEvent.click(dialog.getByRole("button", { name: "Turn on" }));
+  await waitFor(() => expect(survival().maintenance).not.toBeNull());
+  expect((await api.maintenance("survival")).players).toEqual(["PixelPaula", "lena_baut"]);
+});

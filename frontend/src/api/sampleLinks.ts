@@ -74,6 +74,12 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
       if (asked.accepted) return { status: "accepted", ...all, address: server.address, maintenance: server.maintenance !== null };
       return asked.accepted === null ? { status: "waiting", ...all, sent: { en: texts.en.sent, de: texts.de.sent } } : { status: "declined", ...all };
     },
+    /** The name on a page of an answer that still works. */
+    asked: (server: string, name: string) => [...answers.values()].find((asked) => asked.server === server && asked.at + ANSWERS > Date.now() && samePlayer(asked.player, name))?.player,
+    /** The pages of their answers. */
+    forgetPlayer(name: string) {
+      for (const [token, { player }] of answers) if (samePlayer(player, name)) answers.delete(token);
+    },
     forget(server: string) {
       drop((link) => link.server === server);
       for (const [token, asked] of answers) if (asked.server === server) answers.delete(token);

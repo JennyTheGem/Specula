@@ -100,6 +100,8 @@ export function createSampleDev() {
 
   const guest = (server: Server) => sample.hands.guests(server).find((name) => !server.online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
 
+  const idle = (name: string) => !sample.hands.servers().some(({ online }) => online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
+
   /** What can happen to a server, and when. */
   const triggers = {
     join: {
@@ -140,6 +142,11 @@ export function createSampleDev() {
       },
     },
     reportsOff: { when: () => true, run: ({ id }: Server) => sample.hands.allowReports(id) },
+    /** The first one who does not play. */
+    forgotten: {
+      when: ({ whitelist }: Server) => whitelist.some(idle),
+      run: ({ whitelist }: Server) => sample.hands.forgetPlayer(whitelist.find(idle)!),
+    },
     discordBanFails: {
       when: ({ banned }: Server) => banned.some((ban) => ban.discord),
       run: ({ id, banned }: Server) => sample.hands.change(id, { banned: banned.map((ban) => (ban.discord ? { ...ban, discord: "failed" } : ban)) }),

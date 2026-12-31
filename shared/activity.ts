@@ -35,7 +35,7 @@ export const accountChanged = (account: string, parts: AccountPart[], now: Acces
 
 /** What happened and what its sentence needs, never a password, token, code or link. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
@@ -118,6 +118,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   accepted: "players",
   declined: "players",
   reportClosed: "players",
+  playerForgotten: "players",
   linkMade: "players",
   linkEnded: "players",
   joinedByLink: "players",

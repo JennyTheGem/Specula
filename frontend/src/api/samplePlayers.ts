@@ -21,6 +21,8 @@ type Kept = {
   listed: NonNullable<PlayerInfo["listed"]> | null;
   /** Newest first. */
   marks: PlayerMark[];
+  /** Only the ban that runs is left, and goes when it ends. */
+  forgotten?: true;
 };
 
 const key = (name: string) => name.toLowerCase();
@@ -98,6 +100,8 @@ function firstOf(server: Server, name: string, now: number): Kept {
 /** What Specula will write down itself, and what Minecraft counts in stats/<uuid>.json. */
 export function createPlayers(servers: Server[], timeZone: string) {
   const all = new Map<string, Map<string, Kept>>();
+  // Of forgotten players, for the chart of when people play. It only counts.
+  const nameless = new Map<string, Session[]>();
   const of = (id: string) => {
     if (!all.has(id)) all.set(id, new Map());
     return all.get(id)!;
@@ -106,6 +110,11 @@ export function createPlayers(servers: Server[], timeZone: string) {
     const known = of(id).get(key(name)) ?? newcomer(name);
     of(id).set(key(name), known);
     return known;
+  };
+  /** Off the whitelist, without a visit and a mark there is nothing to keep. */
+  const drop = (id: string, name: string) => {
+    const known = of(id).get(key(name));
+    if (known && known.firstSeen === null && !known.listed && !known.marks.length) of(id).delete(key(name));
   };
   const start = Date.now();
   for (const server of servers) for (const name of [...server.whitelist, ...server.banned.map((b) => b.player)]) of(server.id).set(key(name), firstOf(server, name, start));
@@ -134,18 +143,28 @@ export function createPlayers(servers: Server[], timeZone: string) {
     list(id: string, name: string, by: string, link?: true) {
       keep(id, name).listed = { at: Date.now(), by, ...(link && { link }) };
     },
+    unlist(id: string, name: string) {
+      const known = of(id).get(key(name));
+      if (known) known.listed = null;
+      drop(id, name);
+    },
     mark(id: string, name: string, action: PlayerMark["action"], by: string, reason = "", until: number | null = null) {
       keep(id, name).marks.unshift({ action, at: Date.now(), by, reason, ...(action === "ban" && { until, lifted: null }) });
     },
     /** by is null when the time ran out. */
     lift(id: string, name: string, by: string | null) {
       const known = keep(id, name);
+      if (known.forgotten) {
+        delete known.forgotten;
+        known.marks = [];
+      }
       known.marks = known.marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted: { at: Date.now(), by } } : mark));
+      drop(id, name);
     },
     /** Every visit there was, with those that still run. */
-    sessions: ({ id, online }: Pick<Server, "id" | "online">): Session[] => [...[...of(id).values()].flatMap((known) => known.sessions), ...online.map(({ joinedAt }) => ({ from: joinedAt, to: Date.now() }))],
-    /** Without `all` it leaves out what a helper does not get, and only knows who is online or has asked to join. */
-    info({ id, online, whitelist, banned, requests, reports, discordNames }: Server, name: string, all: boolean): PlayerInfo | null {
+    sessions: ({ id, online }: Pick<Server, "id" | "online">): Session[] => [...(nameless.get(id) ?? []), ...[...of(id).values()].flatMap((known) => known.sessions), ...online.map(({ joinedAt }) => ({ from: joinedAt, to: Date.now() }))],
+    /** Without `all` it leaves out what a helper does not get, and only knows who is online or has asked to join. kept: the name, when something else still has it. */
+    info({ id, online, whitelist, banned, requests, reports, discordNames }: Server, name: string, all: boolean, kept?: string): PlayerInfo | null {
       const is = same(name);
       const known = of(id).get(key(name));
       const here = online.find((p) => is(p.name));
@@ -153,7 +172,7 @@ export function createPlayers(servers: Server[], timeZone: string) {
       const [request] = asks;
       if (!all && !here && !request) return null;
       const listed = whitelist.find(is);
-      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined) ?? (all ? reports?.map((r) => r.player).find(is) : undefined);
+      const spelled = here?.name ?? (known?.firstSeen != null ? known.name : undefined) ?? request?.name ?? listed ?? banned.map((b) => b.player).find(is) ?? (known?.marks.length ? known.name : undefined) ?? (all ? (reports?.map((r) => r.player).find(is) ?? discordNames.map((d) => d.player).find(is)) : undefined) ?? kept;
       if (spelled === undefined) return null;
 
       const now = Date.now();
@@ -178,6 +197,22 @@ export function createPlayers(servers: Server[], timeZone: string) {
         ...(all && { listed: listed ? (known?.listed ?? null) : null, marks: known?.marks ?? [] }),
       };
     },
-    forget: (id: string) => void all.delete(id),
+    /** More than the running ban of someone who is forgotten. */
+    has: (name: string) => [...all.values()].some((players) => players.has(key(name)) && !players.get(key(name))!.forgotten),
+    /** On every server. */
+    forgetPlayer(name: string) {
+      for (const [id, players] of all) {
+        const known = players.get(key(name));
+        if (!known) continue;
+        const ban = known.marks.find((mark) => mark.action === "ban" && !mark.lifted);
+        nameless.set(id, [...(nameless.get(id) ?? []), ...known.sessions]);
+        if (ban) players.set(key(name), { ...newcomer(known.name), marks: [ban], forgotten: true });
+        else players.delete(key(name));
+      }
+    },
+    forget(id: string) {
+      all.delete(id);
+      nameless.delete(id);
+    },
   };
 }

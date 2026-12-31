@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { useShallow } from "zustand/react/shallow";
 
 import { copy, instant, playerKey, run } from "../actions";
 import { api, type JoinRequest, type Report, type Server } from "../api";
@@ -8,8 +9,9 @@ import { spanText } from "../banTime";
 import { answered, listed } from "../joinRequests";
 import { openTo } from "../maintenance";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
-import { useCan, useRunning, useServer } from "../store";
-import { askBan } from "../sure";
+import { mayHaveWorked } from "../problem";
+import { accountNow, useCan, useRunning, useServer, useStore } from "../store";
+import { askBan, askSure } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "./beyond/icons/plain";
@@ -151,6 +153,51 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
 
   return { allowed, runs, looks, kick, ban, unban, allow, remove, acts, menu, discordOf };
 }
+
+/** The names of the servers they are on right now. */
+const playsOn = (servers: Server[], name: string) => servers.filter(({ online }) => online.some((p) => samePlayer(p.name, name))).map((server) => server.name);
+
+/** Deletes what Specula keeps about a player, on every server. Only for the player's own page. onlyBan: there is nothing to delete now. onDone: it worked. */
+export function useForget(serverId: string, name: string, onlyBan: boolean, onDone: () => void) {
+  const { t, i18n } = useTranslation();
+  const allowed = useCan()("manage");
+  const on = useStore(useShallow((s) => playsOn(s.servers, name)));
+  const key = `${serverId}/${playerKey(name)}`;
+  const now = useRunning()(key);
+  const plays = (servers: string[]) => t("forget.plays", { name, servers: new Intl.ListFormat(i18n.resolvedLanguage).format(servers) });
+
+  const forget = async () => {
+    const question = { title: t("forget.title", { name }), description: t("forget.sure"), confirmLabel: t("forget.submit"), destructive: true };
+    if (!(await askSure(question))) return;
+    let before = false;
+    const work = async () => {
+      try {
+        await api.forgetPlayer(name);
+      } catch (error) {
+        if (!mayHaveWorked(error)) throw error;
+        // Someone else was faster, or only the answer got lost: then no server knows more than a ban.
+        const left = await Promise.all(useStore.getState().servers.map(({ id }) => api.player(id, name))).catch(() => undefined);
+        // Only an admin gets to see all that is kept, and without a session there are no servers.
+        if (!left?.length || !accountNow()?.admin || !left.every((player) => player === null || player.onlyBan)) throw error;
+        before = left.every((player) => player === null);
+      }
+    };
+    const failed = () => {
+      const servers = playsOn(useStore.getState().servers, name);
+      return servers.length ? plays(servers) : t("forget.failed", { name });
+    };
+    const send = async (): Promise<void> => {
+      if (await run(key, "forget", work, { done: () => t(before ? "player.gone" : "forget.done", { name }), failed, question, again: () => send() })) onDone();
+    };
+    await send();
+  };
+
+  const runs = now?.act === "forget";
+  return { allowed, off: on.length > 0 || (onlyBan && !runs) || Boolean(now?.late && !runs), runs, why: on.length ? plays(on) : t(onlyBan && !runs ? "forget.onlyBan" : "forget.hint"), forget };
+}
+
+/** Something else runs for this player: their request and reports wait for it. */
+export const useWaits = (serverId: string, name: string) => Boolean(useRunning()(`${serverId}/${playerKey(name)}`)?.late);
 
 /** Closing a report. What to do with the player is in usePlayer. */
 export function useReport(serverId: string) {

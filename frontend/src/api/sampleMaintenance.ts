@@ -30,6 +30,12 @@ export function createMaintenances(language: (id: string) => Maintenance["langua
     /** Who is on it and may not be. */
     strangers: ({ id, state, online, banned }: Server) => (state === "online" ? online.map((p) => p.name).filter((name) => !mayJoin(of(id), banned, name)) : []),
     text: (id: string) => of(id).message || standardMessage(language(id)),
+    /** Gives back the servers where they were picked. Operators are Minecraft's own list. */
+    forgetPlayer(name: string) {
+      const picked = [...plans].filter(([, { players }]) => players.some((other) => samePlayer(other, name)));
+      for (const [id, plan] of picked) plans.set(id, { ...plan, players: plan.players.filter((other) => !samePlayer(other, name)) });
+      return picked.map(([id]) => id);
+    },
     forget(id: string) {
       plans.delete(id);
       always.delete(id);

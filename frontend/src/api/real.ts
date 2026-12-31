@@ -71,6 +71,7 @@ export const createRealApi = (): Api => ({
   saveCommand: notBuilt,
   removeCommand: notBuilt,
   player: notBuilt,
+  forgetPlayer: notBuilt,
   playHours: notBuilt,
   kick: notBuilt,
   ban: notBuilt,

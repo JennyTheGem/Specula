@@ -31,6 +31,8 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
   const own = useAccount()?.minecraftName;
   // Only what someone changed.
   const [edited, setEdited] = useState<Partial<MaintenancePlan>>({});
+  // Who was picked when the names were changed.
+  const [before, setBefore] = useState<string[]>([]);
   const [kick, setKick] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -43,6 +45,8 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
   }, [ready]);
 
   const plan = { players: [], message: "", always: { operators: true, admins: true }, operators: [], admins: [], language: "en" as const, ...data, ...edited };
+  // Whoever is gone since then, such as a forgotten player, does not come back with the save.
+  if (data && edited.players) plan.players = edited.players.filter((player) => data.players.includes(player) || !before.includes(player));
   const { players, message, always, operators, admins, language } = plan;
   const list = (names: string[]) => new Intl.ListFormat(i18n.resolvedLanguage).format(names.length > SHOWN + 1 ? [...names.slice(0, SHOWN), t("maintenance.more", { count: names.length - SHOWN })] : names);
   const isBanned = (player: string) => banned.some((ban) => samePlayer(ban.player, player));
@@ -111,7 +115,10 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
           <Field label={t("maintenance.players")} hint={hint}>
             <TagInput
               value={players}
-              onChange={(next) => setEdited({ ...edited, players: next })}
+              onChange={(next) => {
+                setEdited({ ...edited, players: next });
+                setBefore(data.players);
+              }}
               max={MAX_PLAYERS}
               suggestions={known}
               reorderable={false}

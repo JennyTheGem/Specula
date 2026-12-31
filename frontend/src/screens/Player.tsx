@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { copy, playerKey } from "../actions";
 import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Report, type Server } from "../api";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { alertCircle, arrowLeft, block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
+import { alertCircle, arrowLeft, block, check, close, copy as copyIcon, trash, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
 import BarChart from "../components/beyond/primitives/barChart";
 import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
@@ -15,14 +15,15 @@ import CopyText from "../components/beyond/text/copyText";
 import Failed from "../components/Failed";
 import Loading, { LoadingPane } from "../components/Loading";
 import Pane from "../components/Pane";
-import { onlyOnce, usePlayer, useReport, useRequest } from "../components/playerActions";
+import { onlyOnce, useForget, usePlayer, useReport, useRequest, useWaits } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
 import ServerPage from "../components/ServerPage";
 import TimeLeft from "../components/TimeLeft";
 import { usePlaytime } from "../components/usePlaytime";
 import { samePlayer } from "../playerName";
-import { useAccount, useCan, useRealServer, useWaiting } from "../store";
+import { typedBy } from "../reports";
+import { useAccount, useCan, useRealServer, useStore, useWaiting } from "../store";
 import { useLive, type Again } from "../useLive";
 import { useTitle } from "../useTitle";
 import type { Change } from "../waiting";
@@ -74,15 +75,16 @@ function Nobody({ server, gone }: { server: Server; gone?: string }) {
 function Asked({ server, request }: { server: Server; request: JoinRequest }) {
   const { t } = useTranslation();
   const { answer } = useRequest(server.id);
+  const off = useWaits(server.id, request.name);
   return (
     <Pane fill={false} title={t("player.asks")} note={<>{request.discord === null ? t("players.fromLink") : `@${request.discord}`}, <RelativeTime date={request.at} /></>}>
       <div className="playerPart">
         {request.note && <p className="ownText selectable">{request.note}</p>}
         <div className="playerActs" onClickCapture={onlyOnce}>
-          <Button size="sm" tone="secondary" icon={<DrawnIcon icon={close} />} onClick={(event) => answer(request, false)(event.currentTarget)}>
+          <Button size="sm" tone="secondary" icon={<DrawnIcon icon={close} dashed={off} />} disabled={off} focusableWhenDisabled onClick={(event) => answer(request, false)(event.currentTarget)}>
             {t("menu.decline")}
           </Button>
-          <Button size="sm" tone="primary" icon={<DrawnIcon icon={check} />} onClick={(event) => answer(request, true)(event.currentTarget)}>
+          <Button size="sm" tone="primary" icon={<DrawnIcon icon={check} dashed={off} />} disabled={off} focusableWhenDisabled onClick={(event) => answer(request, true)(event.currentTarget)}>
             {t("menu.accept")}
           </Button>
         </div>
@@ -94,6 +96,7 @@ function Asked({ server, request }: { server: Server; request: JoinRequest }) {
 function Reports({ server, reports }: { server: Server; reports: Report[] }) {
   const { t } = useTranslation();
   const close = useReport(server.id);
+  const off = useWaits(server.id, reports[0].player);
   return (
     <Pane fill={false} title={t("reports.title")} note={t("reports.open", { count: reports.length })}>
       <ul className="playerMarks" onClickCapture={onlyOnce}>
@@ -108,7 +111,7 @@ function Reports({ server, reports }: { server: Server; reports: Report[] }) {
               {report.from === "page" && <p className="meta">{t("reports.typed", { name: report.by })}</p>}
               {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
             </div>
-            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} />} label={t(report.from === "page" ? "reports.closeFromPage" : "reports.closeFrom", { name: report.by })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} dashed={off} />} disabled={off} focusableWhenDisabled label={t(report.from === "page" ? "reports.closeFromPage" : "reports.closeFrom", { name: report.by })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />
           </li>
         ))}
       </ul>
@@ -193,7 +196,23 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
   );
 }
 
-function Known({ server, player, requests, old, ...retry }: { server: Server; player: PlayerInfo; requests: JoinRequest[]; old?: number } & Again) {
+function Forget({ allowed, off, runs, why, forget }: ReturnType<typeof useForget>) {
+  const { t } = useTranslation();
+  const id = useId();
+  if (!allowed) return null;
+  return (
+    <div className="pane playerForget">
+      <p id={id} className="meta">
+        {why}
+      </p>
+      <Button size="sm" tone="secondary" icon={<DrawnIcon icon={trash} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled aria-describedby={id} onClick={() => void forget()}>
+        {t("forget.open")}
+      </Button>
+    </div>
+  );
+}
+
+function Known({ server, player, requests, old, forget, ...retry }: { server: Server; player: PlayerInfo; requests: JoinRequest[]; old?: number; forget: ReturnType<typeof useForget> } & Again) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const { name, discord, played, marks } = player;
@@ -278,7 +297,7 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
             )}
             <div>
               <dt>{t("player.firstSeen")}</dt>
-              <dd>{played ? <Day at={played.firstSeen} /> : t("player.notYet")}</dd>
+              <dd>{played ? <Day at={played.firstSeen} /> : t("player.unknown")}</dd>
             </div>
             {allowed && (
               <div>
@@ -304,6 +323,7 @@ function Known({ server, player, requests, old, ...retry }: { server: Server; pl
       </div>
       <div className="column">
         <Stats name={name} played={played} />
+        <Forget {...forget} />
       </div>
     </div>
   );
@@ -424,15 +444,30 @@ function View({ server, name }: { server: Server; name: string }) {
   // Someone from Discord and someone with a link can ask under the same name.
   const asks = server.requests.filter((r) => is(r.name));
   // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
-  const { state, online, whitelist, banned, requests, reports } = useRealServer(id) ?? server;
+  const { state, online, whitelist, banned, requests, reports, discordNames } = useRealServer(id) ?? server;
   const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player)).map((r) => r.id), useCan(id)("players")].join(" ");
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player) || typedBy(r, name)).map((r) => r.id), discordNames.some((known) => is(known.player)), useCan(id)("players"), useStore((s) => s.activityChanged)].join(" ");
   const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
-  const [shown, setShown] = useState<string>();
-  if (player && player.name !== shown) setShown(player.name);
+  const [shown, setShown] = useState<PlayerInfo>();
+  if (player && player !== shown) setShown(player);
 
-  if (player === null) return <Nobody server={server} gone={shown} />;
-  if (player) return <Known server={server} player={player} requests={asks} old={failed ? at : undefined} again={again} trying={trying} />;
+  const navigate = useNavigate();
+  // Someone who went elsewhere meanwhile stays there.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  // In place of this page, so that back does not lead to nobody.
+  const forget = useForget(id, shown?.name ?? name, Boolean(player?.onlyBan), () => {
+    const [path, options] = listOf(server);
+    if (here.current) void navigate(path, { ...options, replace: true });
+  });
+  // The live data can be faster than the answer.
+  const known = player === null && forget.runs ? shown : player;
+
+  if (known === null) return <Nobody server={server} gone={shown?.name} />;
+  if (known) return <Known server={server} player={known} forget={forget} requests={asks} old={failed ? at : undefined} again={again} trying={trying} />;
   if (failed) return <Unreachable server={server} name={name} again={again} trying={trying} />;
   return <LoadingPlayer server={server} />;
 }
