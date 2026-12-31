@@ -1434,6 +1434,7 @@
       "body": "The backend gives the bot its Discord token and takes join links from it, so this door needs a lock of its own. The backend also sits in the network of every Minecraft server, so a door that is open in all networks is open to a bad mod too. A broken package in the bot must not get more than the bot needs.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T12:54:56.303Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1451,7 +1452,8 @@
           "npm run dev:bot goes through a small script that hands over only these two from .env.",
           "DISCORD_TOKEN goes away in the same commit from .env.example, bot/src/main.ts and CLAUDE.md. Without a token the bot waits until the backend has one.",
           "One function writes errors of the bot: only name, code, status and method. Errors of discord.js carry the join link and Discord's key for the answer. It also catches errors nobody caught and then ends the process.",
-          "The bot's token is never in a log or an error."
+          "The bot's token is never in a log or an error.",
+          "For the first test on an own PC the secret comes from npm run make-key into .env, like SECRET_KEY. The check 'In Docker' stays open until the Docker setup exists."
         ],
         "check": [
           "Without the secret and with a wrong one every call answers 401.",
@@ -1466,7 +1468,7 @@
         "specula:discord-page-set-change-and-check-the-bot-and"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -1621,7 +1623,6 @@
       "body": "A console that is already open could go on after its session was ended elsewhere, by a new password or by age. The scripts on the machine are another process and tell the running backend nothing. After reset-password a thief who only listens would go on reading the log with players' addresses.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T11:08:04.464Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -1647,7 +1648,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The live data is done since 0.18.6 (backend/src/live.ts): closed at once when a session ends, read again every 5 seconds, at most 50 for each account. Left: running downloads, map tickets and the console, each with the goal that builds it."
     },
     {
       "id": "backend-writes-server-properties-and-stores",
@@ -2105,12 +2107,14 @@
     {
       "id": "put-a-backup-back",
       "section": 1,
-      "title": "Put a backup back",
+      "title": "Backend: put a backup back",
       "body": "Specula makes backups, but nothing can put one back. By hand on the machine it is easy to lose the rest too. Done carelessly it also brings back old rights: a banned player or a removed operator is in again.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T11:11:31.063Z",
       "size": "M",
+      "scope": [
+        "backend"
+      ],
       "pointers": {
         "depends": [
           "backups-create-list-download-delete-zip-tar",
@@ -2137,7 +2141,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The page is done on sample data (2026-12-31): question, password, refusals, how it ended, log kinds. Left is the backend: unpacking safely, swapping the folders, and going on after Specula ended in the middle. With the real backend also try a reload and a second tab during a restore."
     },
     {
       "id": "rcon-sends-one-command-at-a-time",
@@ -2592,12 +2597,14 @@
     {
       "id": "mod-and-plugin-upload",
       "section": 1,
-      "title": "Put mods and plugins on a server: upload, switch off, delete",
+      "title": "Backend: mods and plugins on a server",
       "body": "Fabric is the default type, but today nobody can add a mod without copying files on the machine by hand. The file manager and the mod manager come much later. This is only the simple part: a list of the mods and an upload. A mod is a program that runs on the machine, so the container is the wall, never a look into the file.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T11:11:32.105Z",
       "size": "M",
+      "scope": [
+        "backend"
+      ],
       "pointers": {
         "depends": [
           "everything-in-a-server-s-folder-is-untrusted",
@@ -2627,7 +2634,8 @@
         "specula:mod-manager-modrinth-curseforge-integration"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The page is built on sample data (0.19.0 and 0.19.1). Left: the backend. At most one upload at a time per server, at most 1000 files in the list, and when a.jar and a.jar.disabled are both there, the one that is on counts."
     },
     {
       "id": "server-icon",
@@ -2655,6 +2663,21 @@
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "note": "Frontend on sample data, 0.18.3. The backend part is in CLAUDE.md, Server icon."
+    },
+    {
+      "id": "ask-again-when-the-tab-is-back",
+      "section": 1,
+      "title": "A page asks again when its tab comes back while an older question still runs",
+      "body": "Found by a test on a busy computer: useLive drops the signal while a question runs, so after someone else signed in in another tab the page for the own password can show for up to 15 seconds what the last person typed.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "scope": [
+        "frontend"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "note": "useLive remembers a signal that comes during a question and asks once more (0.18.18)."
     },
     {
       "id": "server-properties-editor",
@@ -3099,14 +3122,12 @@
     {
       "id": "report-page",
       "section": 2,
-      "title": "Report page: players without Discord can report someone too",
+      "title": "Backend: the report page",
       "body": "The command in Discord leaves out everyone who has no Discord. A page with a form lets them report someone as well.",
       "phase": "later",
       "status": "planned",
-      "working": "2026-12-31T11:11:31.570Z",
       "size": "M",
       "scope": [
-        "frontend",
         "backend"
       ],
       "pointers": {
@@ -3131,7 +3152,8 @@
         "specula:backend-player-reports"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The page, its switch and the list are built on sample data (0.18.20). Left: the backend, with the limits for each address."
     },
     {
       "id": "join-requests-in-discord",
