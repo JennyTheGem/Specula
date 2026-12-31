@@ -1,5 +1,8 @@
 import type { FastifyInstance } from "fastify";
+import { maySave } from "../../shared/access.ts";
+import { mayBanThere, mayTie } from "../../shared/visible.ts";
 import { askAgain } from "./auth/gate.ts";
+import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 import { isObject, readSettings, saveSettings, SECTIONS, type Settings, type SettingsChanges } from "./settings.ts";
@@ -33,7 +36,11 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
     const { server } = request.params;
     return sessions.change(() => {
       const { account } = askAgain(parts, request);
-      // Who may change only some of it is asked here.
+      // Who may change only some of it.
+      const { guild, ban } = request.body.discord ?? {};
+      const before = readSettings(db, server).discord;
+      const may = maySave(account, server, request.body) && (guild === undefined || mayTie(account, server, guild, before.guild)) && (ban === undefined || mayBanThere(account, server, ban, before.ban));
+      if (!may) throw new Refusal("forbidden");
       const { joinNote, links } = serverNow(db, config, server);
       const saved = saveSettings(db, server, request.body, bot.seen());
       if (saved.length === 0) return readSettings(db, server);

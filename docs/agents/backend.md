@@ -23,7 +23,7 @@ For any change below `backend/src`. A `.ts` name is somewhere below it, `http/` 
 
 - They lie in one table, a row of JSON for each section (`settings.ts`), and are loaded and saved in `serverSettings.ts`. A new section is one entry in `SECTIONS`: its defaults, its check and its tab. The keys of the defaults are all the fields there are. Raise `bodyLimit` when a section is larger.
 - A row that is read goes through the check too, with the same value twice: a part that fails gets its default, and what the check returns counts. So a check never relies on something a restart can take away.
-- Who may change only some of it is asked right after `askAgain` in the PATCH.
+- Who may change only some of it is asked right after `askAgain` in the PATCH, with `maySave`, `mayTie` and `mayBanThere` from `shared`. One field that is not theirs refuses the whole save.
 
 ## Secrets and other hosts
 
