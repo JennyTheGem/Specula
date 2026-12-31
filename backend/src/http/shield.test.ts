@@ -115,6 +115,15 @@ test("without a proxy nobody's word about an address counts", async () => {
   expect(reached).toEqual(["127.0.0.1"]);
 });
 
+test("one address may connect without a public address too, and then nobody's word about another one counts", async () => {
+  const { ask, reached, lines } = shielded({ trustedProxy: PROXY });
+  const send = (remoteAddress: string) => ask({ url: "/api/open", remoteAddress, headers: { host: HOST, "x-forwarded-for": "203.0.113.7" } });
+  expect([await send(PROXY), await send("203.0.113.66")]).toEqual([200, 403]);
+  expect(await ask({ url: "/api/open", remoteAddress: PROXY, headers: { host: HOST } })).toBe(200);
+  expect(reached).toEqual([PROXY, PROXY]);
+  expect(lines.join()).not.toContain("X-Forwarded-For");
+});
+
 test("the address stays known when the browser is gone before the answer", async () => {
   const parts = testParts();
   const app = Fastify(shieldOptions(parts.config));
