@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
 
 import { versionChange } from "../../../shared/minecraftVersions.ts";
 import { isStopped } from "../actions";
-import type { Server, ServerSettings as Settings, SetupInfo } from "../api";
+import { ApiError, type Server, type ServerSettings as Settings, type SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
 import { canBeOff } from "../api/game";
 import { okDiscord } from "../api/statusPage";
@@ -37,7 +37,7 @@ import { areJobs, plansBackups } from "../schedule";
 import { isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
 import { useSavedSettings, useSettingsDraft } from "../settingsDraft";
 import { TABS, type Tab } from "../settingsTabs";
-import { useStore } from "../store";
+import { useCan, useStore } from "../store";
 import { askSure } from "../sure";
 import { useTitle } from "../useTitle";
 import { canChangeTo } from "../versionPick";
@@ -71,7 +71,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const [openPages, setOpenPages] = useState<string[]>([]);
   const findsWrong = useRef(false);
   const [discards, setDiscards] = useState(0);
+  // By a server that may not be seen here, so only the save tells. Until the name is changed.
+  const [isTaken, setTaken] = useState(false);
+  const [leaves, setLeaves] = useState(false);
   const servers = useStore((s) => s.servers);
+  const overall = useCan()("manage");
   const { bot, hasBot } = useDiscord();
   // Until the bot is there nothing says it is missing.
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
@@ -87,7 +91,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const { name, address } = changes.general ?? {};
   const next = valuesOf("general");
   const moves = changes.general?.type !== undefined || changes.general?.version !== undefined;
-  const wrongName = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
+  const wrongName = name === undefined ? undefined : isTaken ? "servers.nameTaken" : nameProblem(name, servers.filter((s) => s.id !== id));
+  const now = useRef({ tab, name, leaves });
+  useLayoutEffect(() => {
+    now.current = { tab, name, leaves };
+  });
   const errors: { [Section in keyof Settings]: { [Key in keyof Settings[Section]]?: string } } = {
     general: {
       name: wrongName && t(wrongName),
@@ -145,7 +153,18 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     };
     // With the password in it when those need it, so there is never a second one.
     if (asks && !(await (fewer || plans ? askSure(question) : confirm({ ...question, cancelLabel: t("power.cancel") })))) return;
-    if (await send(question)) setChecked([]);
+    const failed = (error: unknown) => {
+      if (!(error instanceof ApiError && error.code === "taken")) return t("accounts.changeFailed");
+      // Typed on while it was saved: the field has another name by now.
+      const message = t("servers.nameTakenBy", { name });
+      if (now.current.name !== name) return message;
+      setTaken(true);
+      findsWrong.current = true;
+      if (now.current.tab.path) return void navigate(to(""));
+      // The question whether to leave stands over the field.
+      if (now.current.leaves) return message;
+    };
+    if (await send(question, failed)) setChecked([]);
   };
 
   const isChecked = (section: keyof Settings) => checked.some(({ sections }) => (sections as readonly string[]).includes(section));
@@ -182,7 +201,15 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     <form ref={form} className="settingsForm" onSubmit={save} noValidate>
       <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map((one) => ({ to: to(one.path), label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
-        {saved.general && <GeneralSettings {...part("general")} />}
+        {saved.general && (
+          <GeneralSettings
+            {...part("general")}
+            onChange={(patch) => {
+              if (patch.name !== undefined) setTaken(false);
+              edit("general", patch);
+            }}
+          />
+        )}
         {missing("general", "maintenance")}
         {!saved.general && !hasBot && (
           <div className="settings">
@@ -190,7 +217,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
           </div>
         )}
         {saved.maintenance && <MaintenanceSection {...part("maintenance")} />}
-        {saved.general && <RemoveSection server={server} />}
+        {saved.general && overall && <RemoveSection server={server} />}
       </div>
       <div {...at("minecraft")}>
         {saved.game && <GameSection {...part("game")} version={next.version ?? server.version} discards={discards} />}
@@ -235,6 +262,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         }}
         base={base}
         holds={holds}
+        onHeld={setLeaves}
       />
     </form>
   );

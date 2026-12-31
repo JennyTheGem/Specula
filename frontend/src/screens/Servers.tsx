@@ -29,6 +29,7 @@ function ServerRow({ server }: { server: Server }) {
   const { requests, reports } = waitingIn(server);
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
+  const overall = useCan()("manage");
   const running = state === "online";
   const { stopped, removing, removable } = useRemoval(server);
 
@@ -59,21 +60,19 @@ function ServerRow({ server }: { server: Server }) {
                   {t(reports === 0 ? "servers.requests" : requests === 0 ? "servers.reports" : "servers.waiting", { count: requests + reports })}
                 </Button>
               )}
-              {manage && (
-                <>
-                  <PowerSwitch server={server} />
-                  <Button
-                    shape="square"
-                    size="sm"
-                    tone="ghost"
-                    icon={<DrawnIcon icon={trash} dashed={!removable} />}
-                    label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : restoring ? "restoring.remove" : "servers.removeName", { name })}
-                    status={removing ? "loading" : "idle"}
-                    disabled={!removing && !removable}
-                    focusableWhenDisabled
-                    onClick={(event) => void removeServer(event.currentTarget, server)}
-                  />
-                </>
+              {manage && <PowerSwitch server={server} />}
+              {overall && (
+                <Button
+                  shape="square"
+                  size="sm"
+                  tone="ghost"
+                  icon={<DrawnIcon icon={trash} dashed={!removable} />}
+                  label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : restoring ? "restoring.remove" : "servers.removeName", { name })}
+                  status={removing ? "loading" : "idle"}
+                  disabled={!removing && !removable}
+                  focusableWhenDisabled
+                  onClick={(event) => void removeServer(event.currentTarget, server)}
+                />
               )}
             </>
           )

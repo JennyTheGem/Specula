@@ -57,7 +57,7 @@ test("it asks who can join and what happens to the rest, a half typed name holds
   open("admin");
   const { dialog, names } = await ask();
   dialog.getByText("Operators can always join: Mossfox");
-  dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  dialog.getByText("Owners and admins for all servers can always join: Kupferkessel and Nachtfalter");
   dialog.getByText("Online and not picked: lena_baut and TinkerTom");
   expect(survival().maintenance).toBeNull();
 
@@ -71,7 +71,7 @@ test("it asks who can join and what happens to the rest, a half typed name holds
   fireEvent.change(names, { target: { value: "" } });
   fireEvent.click(dialog.getByRole("button", { name: "Turn on" }));
   await waitFor(() => expect(survival().online.map((p) => p.name)).toEqual(["Mossfox", "Kupferkessel", "lena_baut", "Nachtfalter"]));
-  await screen.findByText("Only operators, admins of Specula and picked players can join.");
+  await screen.findByText("Only operators, owners, admins for all servers and picked players can join.");
   expect((await toggle()).getAttribute("aria-checked")).toBe("true");
 });
 
@@ -102,7 +102,7 @@ test("a kick does not promise that they can come back at once", async () => {
   dev!.triggers.maintenance.run(survival());
   open("mira", "/servers/survival/players");
   fireEvent.click(await screen.findByRole("button", { name: "Kick TinkerTom" }));
-  await screen.findByText("During maintenance only operators, admins of Specula and picked players can join again.");
+  await screen.findByText("During maintenance only operators, owners, admins for all servers and picked players can join again.");
 });
 
 test("the status page of a stopped server does not say that anyone can join", async () => {
@@ -154,7 +154,7 @@ test("on the settings page it does not save what else was typed there", async ()
 test("a helper reads it but has no switch, and accepting someone does not promise that they can join now", async () => {
   dev!.triggers.maintenance.run(survival());
   open("jonas");
-  await screen.findByText("Only operators, admins of Specula and picked players can join.");
+  await screen.findByText("Only operators, owners, admins for all servers and picked players can join.");
   expect(screen.queryByRole("switch", { name: "Maintenance" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Change who can join" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Accept.*Haselmaus|Haselmaus.*accept/i }));
@@ -184,14 +184,14 @@ test("the settings turn each group off and on again, the dialog and who is not p
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Discard" })).toBeNull());
   };
-  const [OPERATORS, ADMINS] = ["Operators of this Minecraft server", "Admins of Specula"];
+  const [OPERATORS, ADMINS] = ["Operators of this Minecraft server", "Owners and admins for all servers"];
   expect((await screen.findByRole("switch", { name: OPERATORS })).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("switch", { name: ADMINS }).getAttribute("aria-checked")).toBe("true");
 
   await save(OPERATORS);
   const first = await ask();
   first.dialog.getByText("Operators can only join if you pick them.");
-  first.dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  first.dialog.getByText("Owners and admins for all servers can always join: Kupferkessel and Nachtfalter");
   first.dialog.getByText("Online and not picked: Mossfox, lena_baut, and TinkerTom");
   // It is on this page: only the dialog leaves.
   fireEvent.click(first.dialog.getByRole("link", { name: "Change this in the server settings" }));
@@ -201,7 +201,7 @@ test("the settings turn each group off and on again, the dialog and who is not p
 
   await save(ADMINS);
   const second = await ask();
-  second.dialog.getByText("Admins of Specula can only join if you pick them.");
+  second.dialog.getByText("Owners and admins for all servers can only join if you pick them.");
   second.dialog.getByText("If you pick nobody, nobody can join.");
   second.dialog.getByText("Online and not picked: Mossfox, Kupferkessel, lena_baut, TinkerTom, and Nachtfalter");
   fireEvent.click(second.dialog.getByRole("button", { name: "Cancel" }));
@@ -215,13 +215,13 @@ test("the settings turn each group off and on again, the dialog and who is not p
 test("a change of the settings during maintenance is in the note at once, and in an open dialog", async () => {
   dev!.triggers.maintenance.run(survival());
   open("admin");
-  await screen.findByText("Only operators, admins of Specula and picked players can join.");
+  await screen.findByText("Only operators, owners, admins for all servers and picked players can join.");
   fireEvent.click(await screen.findByRole("button", { name: "Change who can join" }));
   const dialog = within(await screen.findByRole("dialog"));
   await dialog.findByText("Operators can always join: Mossfox");
   await act(() => api.saveSettings("survival", { maintenance: { operators: false } }));
   await dialog.findByText("Operators can only join if you pick them.");
-  screen.getByText("Only admins of Specula and picked players can join.");
+  screen.getByText("Only owners, admins for all servers and picked players can join.");
   await act(() => api.saveSettings("survival", { maintenance: { admins: false } }));
   await screen.findByText("Only picked players can join.");
 });
@@ -229,11 +229,19 @@ test("a change of the settings during maintenance is in the note at once, and in
 test("an admin without a Minecraft name is not in the dialog and finds the way to enter it", async () => {
   open("nils");
   const { dialog } = await ask();
-  dialog.getByText("Admins of Specula can always join: Kupferkessel and Nachtfalter");
+  dialog.getByText("Owners and admins for all servers can always join: Kupferkessel and Nachtfalter");
   dialog.getByText("Your own Minecraft name is missing.");
   fireEvent.click(dialog.getByRole("link", { name: "Enter it in your account" }));
   await screen.findByText("Not set");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("an admin of one server has no Minecraft name to enter, so nothing asks for it", async () => {
+  open("nora");
+  const { dialog } = await ask();
+  dialog.getByText("Owners and admins for all servers can always join: Kupferkessel and Nachtfalter");
+  expect(dialog.queryByText("Your own Minecraft name is missing.")).toBeNull();
+  expect(dialog.queryAllByRole("link")).toEqual([]);
 });
 
 test("a link in the dialog that opens a new tab leaves it open, with what was typed", async () => {

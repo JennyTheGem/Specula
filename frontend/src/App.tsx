@@ -1,6 +1,6 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes, useLocation, useMatch } from "react-router";
+import { Navigate, Route, Routes, useLocation, useMatch, useParams } from "react-router";
 
 import { barColor, pageTokens } from "./accent";
 import AccountArea from "./components/AccountArea";
@@ -58,6 +58,11 @@ function Onward() {
   return <Navigate to={typeof from === "string" && /^\/(?!\/)/.test(from) ? from : "/servers"} replace />;
 }
 
+/** A page only for who manages the server in the address, everyone else gets to its dashboard. */
+function Managed({ children }: { children: ReactNode }) {
+  return useCan(useParams().id)("manage") ? children : <Navigate to=".." relative="path" replace />;
+}
+
 function Pages() {
   const status = useStore((s) => s.session?.status);
   const account = useAccount();
@@ -101,13 +106,13 @@ function Pages() {
       <Route element={<Shell key={live} />}>
         <Route path="/servers" element={<Servers />} />
         <Route path="/servers/:id" element={<Overview />} />
-        <Route path="/servers/:id/console" element={manage ? <Console /> : <Navigate to=".." relative="path" replace />} />
+        <Route path="/servers/:id/console" element={<Managed><Console /></Managed>} />
         <Route path="/servers/:id/players" element={<Players />} />
         <Route path="/servers/:id/players/:name" element={<Player />} />
         <Route path="/servers/:id/map" element={<ServerMap />} />
-        <Route path="/servers/:id/mods" element={manage ? <Mods /> : <Navigate to=".." relative="path" replace />} />
+        <Route path="/servers/:id/mods" element={<Managed><Mods /></Managed>} />
         <Route path="/servers/:id/discord" element={manage ? <Discord /> : <Navigate to=".." relative="path" replace />} />
-        <Route path="/servers/:id/settings/:tab?" element={manage ? <ServerSettings /> : <Navigate to=".." relative="path" replace />} />
+        <Route path="/servers/:id/settings/:tab?" element={<Managed><ServerSettings /></Managed>} />
         <Route element={<AccountArea />}>
           <Route path="/account" element={<Account />} />
           {manage && <Route path="/accounts" element={<Accounts />} />}

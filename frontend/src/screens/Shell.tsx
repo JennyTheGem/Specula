@@ -66,9 +66,10 @@ export default function Shell() {
   // Before the first data the pages say it themselves.
   const lost = useStore((s) => s.lost && s.loaded);
   const connecting = useStore((s) => s.connecting);
-  const manage = useCan()("manage");
+  const overall = useCan()("manage");
+  const manage = useCan(server?.id)("manage");
   const base = `/servers/${server?.id}`;
-  const discord = useBot(manage);
+  const discord = useBot(overall);
   // Without a bot its page is reached from the settings.
   const inSettings = pathname.startsWith(`${base}/settings`) || (!discord.hasBot && pathname === `${base}/discord`);
   const waits = waitingIn(server ?? { requests: [], reports: null });
@@ -204,7 +205,7 @@ export default function Shell() {
                   {modKind(server)}
                 </PassingEntry>
               )}
-              {discord.hasBot && (
+              {overall && discord.hasBot && (
                 <PassingEntry to={`${base}/discord`} current={pathname === `${base}/discord`} icon={robot}>
                   {t("discord.title")}
                 </PassingEntry>

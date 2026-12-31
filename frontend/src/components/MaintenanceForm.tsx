@@ -7,7 +7,7 @@ import { run } from "../actions";
 import { api, type Server } from "../api";
 import { guests, MAX_PLAYERS, mayJoin, once, standardMessage, type MaintenancePlan } from "../maintenance";
 import { isPlayerName, MAX_REASON, samePlayer } from "../playerName";
-import { useAccount, useStore } from "../store";
+import { useAccount, useCan, useStore } from "../store";
 import { useLive } from "../useLive";
 import Button from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
@@ -29,6 +29,8 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
   const { data, failed, again, trying } = useLive(useCallback(() => api.maintenance(id), [id]), String(useStore((s) => s.settingsChanged)), null);
   const { pathname } = useLocation();
   const own = useAccount()?.minecraftName;
+  // Only they have one in their account.
+  const overall = useCan()("manage");
   // Only what someone changed.
   const [edited, setEdited] = useState<Partial<MaintenancePlan>>({});
   // Who was picked when the names were changed.
@@ -78,7 +80,7 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
       {!always.operators && always.admins && toSettings}
       {!always.admins ? <span>{t("maintenance.adminsOff")}</span> : !admins.length ? <span>{t("maintenance.noAdmins")}</span> : bySpecula && <span>{t("maintenance.admins", { names: bySpecula })}</span>}
       {!always.admins && toSettings}
-      {always.admins && !own && (
+      {always.admins && overall && !own && (
         <span>
           {t("maintenance.ownName")} {link("/account", t("maintenance.toAccount"))}
         </span>

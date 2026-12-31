@@ -43,12 +43,13 @@ export function useSettingsDraft(id: string, saved: ServerSettings, onSaved: (se
       return { ...now, [section]: busy ? fields : differing<ServerSettings[Section]>(fields, saved[section]) };
     });
 
-  const send = async (question?: Question) => {
+  /** failed can say what went wrong, or show it itself with undefined. */
+  const send = async (question?: Question, failed?: (error: unknown) => string | undefined) => {
     const sent = draft;
     const waits = () => useStore.getState().servers.some((s) => s.id === id && s.restartNeeded);
     const worked = await run(key, "save", async () => onSaved(await api.saveSettings(id, changes)), {
       done: () => i18n.t(waits() ? "settings.server.savedWaits" : "settings.server.saved"),
-      failed: i18n.t("accounts.changeFailed"),
+      failed: failed ?? i18n.t("accounts.changeFailed"),
       question,
     });
     if (!worked) return false;

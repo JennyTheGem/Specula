@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "react-router";
 
@@ -17,12 +17,17 @@ type Props = {
   base: string;
   /** Asked at the moment of leaving. False lets everyone go, such as after signing out. */
   holds: () => boolean;
+  /** Told while someone who wants to leave is held up, by the question or by a save under way. */
+  onHeld?: (held: boolean) => void;
 };
 
 /** The foot of a form that is saved as a whole: only there while something is changed, and leaving asks first. */
-export default function SaveBar({ changed, busy, onDiscard, form, base, holds }: Props) {
+export default function SaveBar({ changed, busy, onDiscard, form, base, holds, onHeld }: Props) {
   const { t } = useTranslation();
   const blocker = useBlocker(({ nextLocation: { pathname } }) => changed && pathname !== base && !pathname.startsWith(`${base}/`) && holds());
+
+  const held = blocker.state === "blocked";
+  useLayoutEffect(() => onHeld?.(held), [held, onHeld]);
 
   // Saved while the question was open.
   useEffect(() => {
@@ -105,7 +110,7 @@ export default function SaveBar({ changed, busy, onDiscard, form, base, holds }:
       )}
       <DialogConfirm
         // A save that is under way may answer it.
-        open={blocker.state === "blocked" && !busy}
+        open={held && !busy}
         title={t("settings.server.leaveTitle")}
         description={t("settings.server.leaveHint")}
         confirmLabel={t("settings.server.leave")}

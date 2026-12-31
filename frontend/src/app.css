@@ -1367,6 +1367,7 @@ html:has(.saveBar) {
 
 :root .settings > .settings__more {
   display: block;
+  text-wrap: pretty;
   color: var(--color-fg-secondary);
   font-weight: var(--weight-body);
 }

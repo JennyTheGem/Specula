@@ -16,7 +16,7 @@ If people are still playing, restart, stop and backup ask first: do it right awa
 
 Backups and restarts can also happen on their own, on the days and at the time you pick per server. The countdown starts early enough for them to be on time.
 
-Maintenance closes a server while you work on it. The players you pick can still join, and so can Minecraft operators and the admins of Specula, unless you turn that off. You can leave everyone else a message.
+Maintenance closes a server while you work on it. The players you pick can still join, and so can Minecraft operators, owners and admins for all servers, unless you turn that off. You can leave everyone else a message.
 
 Several servers run side by side. Right-click one, in the list or in the menu, for everything you can do with it.
 
@@ -44,7 +44,11 @@ An admin can give a server a status page that needs no sign-in: whether it is on
 
 ## Who may do what
 
-Whoever sets up Specula is its main owner. There is always exactly one. They can hand that over to another owner or an admin, and stay an owner themselves. An owner can do what an admin can, but only the main owner can change or remove an owner's account. An admin can do everything on every server. Everyone else gets a role per server, so someone can be a moderator on one and a helper on another. A server without a role does not show up for them. An activity log shows admins who did what and when, from sign-ins and bans to console commands and backups.
+Whoever sets up Specula is its main owner. There is always exactly one. They can hand that over to another owner or an admin for all servers, and stay an owner themselves. An admin for all servers can do everything on every server. So can an owner, but only the main owner can change or remove an owner's account.
+
+Everyone else gets a role per server: admin, moderator or helper. Someone can be an admin on one and a helper on another, and a server without a role does not show up for them. An admin of one server can do everything there, console and backups too, but only an owner or an admin for all servers can change its memory and CPU, pick its Discord server, remove it or add another one.
+
+An activity log shows owners and admins for all servers who did what and when, from sign-ins and bans to console commands and backups.
 
 Everyone can see where their own account is signed in and sign out any of those devices. Changing the password signs out all the others.
 
@@ -53,8 +57,9 @@ Everyone can see where their own account is signed in and sign out any of those 
 | Role | Can do |
 | --- | --- |
 | Main owner | Everything an owner can, and nobody else can change or remove this account |
-| Owner | Everything an admin can, and only the main owner can change or remove this account |
-| Admin | Everything on every server: power, console, backups, servers and accounts |
+| Owner | Everything an admin for all servers can, and only the main owner can change or remove this account |
+| Admin for all servers | Everything on every server, and manages accounts, the Discord bot and new servers |
+| Admin of one server | Everything on that server: power, console, backups, players, mods and settings, except its memory and CPU, picking its Discord server and removing it |
 | Moderator | Answer join requests, read reports, kick, ban, and edit the whitelist |
 | Helper | Answer join requests |
 

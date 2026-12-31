@@ -20,6 +20,7 @@ export default function ServerMenu({ server, onRemoved, children }: Props) {
   const { id, name, state, address } = server;
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
+  const overall = useCan()("manage");
   const { stopped, powering, removing, removable } = useRemoval(server);
   const busy = powering || removing;
   const noStart = isHeld(server) || busy;
@@ -54,7 +55,7 @@ export default function ServerMenu({ server, onRemoved, children }: Props) {
     { type: "divider", id: "power" },
     ...(manage ? power : []),
     { id: "copy", label: t("menu.copyAddress"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(address) },
-    ...(manage ? removal(row) : []),
+    ...(overall ? removal(row) : []),
   ];
 
   return (

@@ -39,6 +39,7 @@ const entries = async (on: Element) => {
 
 test.each([
   ["admin", ["Dashboard", "Console", "Players", "Server settings", "Stop", "Restart", "Copy address", "Remove server"]],
+  ["nora", ["Dashboard", "Console", "Players", "Server settings", "Stop", "Restart", "Copy address"]],
   ["mira", ["Dashboard", "Players", "Copy address"]],
   ["jonas", ["Dashboard", "Players", "Copy address"]],
 ])("%s gets the same menu on a server in the nav as in the list", async (as, expected) => {

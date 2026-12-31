@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Server, ServerSettings, ServerType, SetupInfo } from "../api";
 import { compareVersions, versionChange } from "../../../shared/minecraftVersions.ts";
-import { useStore } from "../store";
+import { useCan, useStore } from "../store";
 import { isUnsafe, useVersionPick, versionFor, versionsOf } from "../versionPick";
 import BackupButton from "./BackupButton";
 import Alert from "./beyond/primitives/alert";
@@ -28,6 +28,7 @@ export type SectionProps<Section extends keyof ServerSettings> = {
 export default function GeneralSettings({ server, host, saved, values, errors, onChange }: SectionProps<"general">) {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
+  const overall = useCan()("manage");
   const { hasBot } = useDiscord();
   const { follow, forget, note } = useVersionPick(values);
   const listed = (type: ServerType) => versionsOf(host, type, saved, server);
@@ -85,14 +86,20 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
           .filter(Boolean)
           .join(" ")}
       </Alert>
-      <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
-      <Field label={t("settings.server.cpu")} layout="inline">
-        <Select
-          value={String(values.cpu)}
-          options={[{ value: "null", label: t("settings.server.cpuAll") }, ...cores.map((count) => ({ value: String(count), label: t("settings.server.cores", { count }) }))]}
-          onValueChange={(cpu) => onChange({ cpu: cpu === "null" ? null : Number(cpu) })}
-        />
-      </Field>
+      {overall ? (
+        <>
+          <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
+          <Field label={t("settings.server.cpu")} layout="inline">
+            <Select
+              value={String(values.cpu)}
+              options={[{ value: "null", label: t("settings.server.cpuAll") }, ...cores.map((count) => ({ value: String(count), label: t("settings.server.cores", { count }) }))]}
+              onValueChange={(cpu) => onChange({ cpu: cpu === "null" ? null : Number(cpu) })}
+            />
+          </Field>
+        </>
+      ) : (
+        <p className="settings__row settings__more">{saved.cpu === null ? t("settings.server.limitsAllCores", { memory: saved.memory }) : t("settings.server.limits", { memory: saved.memory, count: saved.cpu })}</p>
+      )}
       <Field label={t("overview.autoRestart")} layout="inline">
         <Switch checked={values.restartAfterCrash} onCheckedChange={(restartAfterCrash) => onChange({ restartAfterCrash })} />
       </Field>
