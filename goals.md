@@ -42,7 +42,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)
 - `the-map-runs-shut-off-from-specula` The map runs shut off from Specula (next)
 - `a-session-that-ends-closes-everything-it-has` A session that ends closes everything it has open (next)
-- `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next)
+- `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next, working on)
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
 - `a-full-disk-takes-nobody-down` A full disk takes nobody down (next)
 - `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next)
@@ -63,8 +63,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
-- `invite-links-without-a-player-limit` An invite link that ends can be for any number of players (now, working on)
 - `forms-say-which-account-they-are-for` A form says which account it is for, so nobody changes the next person's password (next)
+- `a-server-s-icon-in-specula-is-its-minecraft-icon` A server's icon in Specula is its Minecraft icon (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 

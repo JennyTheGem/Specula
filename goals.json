@@ -1668,6 +1668,7 @@
       "body": "The Minecraft image writes server.properties too: at the first start it turns the whitelist off, and it leaves the RCON password in two more files. A backslash at the end of the server list text swallows the next line, so the whitelist can be off without a word.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T18:48:40.138Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1694,7 +1695,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "turn-on-github-s-secret-scanning-when-the-repo",
@@ -2548,9 +2549,10 @@
         "how": [
           "CLAUDE.md, Invite links under Discord bot, has every rule. The sample is frontend/src/api/sampleLinks.ts, its tests are the list of cases.",
           "Links end in the same transaction as the change of an account: right lost, removed, or a password set by an admin or the reset script.",
-          "A link can be permanent (decided 2026-12-31): until and uses are null together. The limits of names an hour for each link and address and the 100 open requests stay, they are the only brake then.",
+          "A link can be permanent (decided 2026-12-31): until is null. uses is null for any number of players, which every length can have, and always so without an end. The limits of names an hour for each link and address and the 100 open requests stay, they are the only brake then.",
           "A link can have a name (at most 40 characters, one line): stored with the link, gone with it, never in an answer to someone without the right for players and never in the log.",
-          "Each link keeps whether a note is off, optional or required, and requestJoin checks it in its transaction (goal note-of-a-request-can-be-required)."
+          "Each link keeps whether a note is off, optional or required, and requestJoin checks it in its transaction (goal note-of-a-request-can-be-required).",
+          "The number of names an hour for each link: a link without a limit is meant for a whole group on one evening, so a low number would turn people away."
         ],
         "check": [
           "Two sends for the last use at the same moment make one entry.",
@@ -2763,8 +2765,7 @@
       "title": "An invite link that ends can be for any number of players",
       "body": "Wished for on 2026-12-31: a link for one evening for a whole group. Today only a link without an end has no limit.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T17:38:23.941Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "files": [
@@ -2784,7 +2785,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "A box beside the number of players, for every length. Clicked in Edge and WebKit at 320, 390 and 1440 px, 60 players tried over one day. Not checked: a real Safari and a screen reader."
     },
     {
       "id": "reports-show-who-reported-whom",
@@ -2828,6 +2830,25 @@
         ],
         "check": [
           "A form of the first person sent with the second one's cookie: refused, both passwords still work."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "a-server-s-icon-in-specula-is-its-minecraft-icon",
+      "section": 1,
+      "title": "A server's icon in Specula is its Minecraft icon",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-31T18:50:35.396Z",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Asked for by the owner on 2026-12-31. Wherever a server has a tile it shows the icon from its Minecraft settings, without one the letters stay. The browser tab keeps Specula's icon."
+        ],
+        "check": [
+          "Upload an icon and save: nav, picker, list and the public pages show it without a reload. Remove it: the letters are back."
         ]
       },
       "created": "2026-12-31",
