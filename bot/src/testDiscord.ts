@@ -66,6 +66,7 @@ export async function testDiscord(port = 0) {
     askedAt: [] as number[],
     logins: [] as string[],
     intents: [] as number[],
+    goodbyes: 0,
     connections: 0,
     /** Before the answer to the http call, and before the gateway says hello, in ms. */
     slow: 0,
@@ -125,7 +126,10 @@ export async function testDiscord(port = 0) {
     let rest = Buffer.alloc(0);
     socket.on("data", (bytes) => {
       rest = Buffer.from(readFrames(Buffer.concat([rest, bytes]), (kind, body) => {
-        if (kind === 8) return void (it.deaf || mine.end(1000));
+        if (kind === 8) {
+          it.goodbyes++;
+          return void (it.deaf || mine.end(1000));
+        }
         if (kind !== 1) return;
         const { op, d } = JSON.parse(body.toString()) as { op: number; d: { token: string; intents: number } };
         if (op === 1) write({ op: 11 });
