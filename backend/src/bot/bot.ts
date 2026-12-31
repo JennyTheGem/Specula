@@ -18,6 +18,8 @@ export type SeenBot = Omit<DiscordBot, "guilds"> & { guilds: BotGuild[] };
 export type Bot = {
   /** Stores the token and forgets the bot of the old one. Only inside sessions.change. Only the main owner sets it: a route for it has the access "owner", and none gives the token back. */
   setToken(token: string): void;
+  /** Deletes the token and everything known about its bot. What the servers have set for Discord stays. Only inside sessions.change. */
+  removeToken(): void;
   /** Something the bot has to do may be different now. Inside a change it goes out once that is written. */
   changed(): void;
   /** The one stream of the bot, with everything it has to do. A new one ends the older. */
@@ -37,6 +39,8 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
   const save = db.prepare("UPDATE bot SET name = ?, applicationId = ?, guilds = ? WHERE tokenSetAt = ?");
   let stream: Stream | null = null;
   let closed = false;
+  /** When the newest token was stored, also one that is removed. */
+  let latest = 0;
 
   const lineNow = () => {
     const row = token.get();
@@ -67,7 +71,14 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
   return {
     setToken(token) {
       db.prepare("INSERT INTO secrets (purpose, sealed) VALUES ('botToken', ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(secrets.seal(token, "botToken"));
-      db.prepare("INSERT OR REPLACE INTO bot (id, tokenSetAt) VALUES (1, ?)").run(clock());
+      // Never the same number twice, also within one ms or with a clock that was set back: a report about the old one would count for this one.
+      latest = Math.max(clock(), latest + 1, (saved.get()?.tokenSetAt ?? 0) + 1);
+      db.prepare("INSERT OR REPLACE INTO bot (id, tokenSetAt) VALUES (1, ?)").run(latest);
+      changed();
+    },
+    removeToken() {
+      // The row of the bot goes with it.
+      db.prepare("DELETE FROM secrets WHERE purpose = 'botToken'").run();
       changed();
     },
     changed,
