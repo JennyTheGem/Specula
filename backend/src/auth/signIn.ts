@@ -73,7 +73,7 @@ export async function withPassword(parts: Parts, request: FastifyRequest, passwo
 
 /** The routes for the own session: who am I, sign in, sign out, confirm and change the password. */
 export function signIn(app: FastifyInstance, parts: Parts) {
-  const { db, cookies, passwords, sessions, log } = parts;
+  const { db, cookies, passwords, sessions, log, live } = parts;
   const byName = db.prepare<[string], Stored>("SELECT id, name, hash FROM accounts WHERE name = ?");
 
   app.get("/api/session", { config: { access: "public" } }, async ({ me }): Promise<Session> => {
@@ -162,6 +162,8 @@ export function signIn(app: FastifyInstance, parts: Parts) {
       },
     );
     if (left === null) return null;
+    // What is open with the old token ends once this browser can have the new one, or it would connect again with the old.
+    reply.raw.once("close", () => live.look());
     cookies.set(reply, "session", tokens.session, until - parts.clock());
     cookies.set(reply, "known", tokens.known);
     return left;

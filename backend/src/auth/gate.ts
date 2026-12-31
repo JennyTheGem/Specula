@@ -68,8 +68,8 @@ const signedIn = (me: Me | null) => {
 /** Throws the Refusal when this route does not let them in. */
 function check(parts: Parts, request: FastifyRequest, me: Me | null) {
   const { access, givenPassword } = request.routeOptions.config;
-  // First, so that it tells nothing about rights, servers or the setup.
-  if (me && !me.account.ownPassword && access !== "public" && !givenPassword) throw new Refusal("mustChangePassword");
+  // First, so that it tells nothing about rights, servers or the setup. The stream says it itself: a page cannot read a refusal of it.
+  if (me && !me.account.ownPassword && access !== "public" && access !== "stream" && !givenPassword) throw new Refusal("mustChangePassword");
   checkAccess(parts, request, access, me);
 }
 

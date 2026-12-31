@@ -6,6 +6,7 @@ import { signIn } from "./auth/signIn.ts";
 import { errors } from "./http/errors.ts";
 import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
+import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
 import { setup } from "./setup.ts";
@@ -32,6 +33,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   minecraftName(app, parts);
   accounts(app, parts);
   activity(app, parts);
+  events(app, parts);
   pages(app, parts);
 
   notFound(app);

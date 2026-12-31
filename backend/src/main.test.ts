@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -44,6 +45,23 @@ test("it answers, and ends within 5 s with the database closed, even with a conn
   expect(await ended, output()).toBe(0);
   expect(performance.now() - asked).toBeLessThan(5000);
   // SQLite removes it when the last connection closes.
+  expect(existsSync(join(folder, "specula.db-wal"))).toBe(false);
+}, 30_000);
+
+test("an open stream does not keep it from ending", async () => {
+  const { port, child, ended, folder, output } = await run();
+  const token = "a".repeat(43);
+  const db = new Database(join(folder, "specula.db"));
+  db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a')");
+  db.prepare("INSERT INTO sessions (id, tokenHash, account, signedInAt, usedAt, confirmedAt, address) VALUES ('s', ?, 'a', @now, @now, @now, '')").run(createHash("sha256").update(token).digest(), { now: Date.now() });
+  db.close();
+  const { body } = await fetch(`http://127.0.0.1:${port}/api/events`, { headers: { cookie: `specula=${token}` } });
+  const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
+  expect((await reader.read()).value).toContain('"type":"owner"');
+  const asked = performance.now();
+  child.send("SIGTERM");
+  expect(await ended, output()).toBe(0);
+  expect(performance.now() - asked).toBeLessThan(2000);
   expect(existsSync(join(folder, "specula.db-wal"))).toBe(false);
 }, 30_000);
 

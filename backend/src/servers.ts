@@ -1,0 +1,42 @@
+import type { ServerType } from "../../shared/contract.ts";
+import type { Server } from "../../shared/server.ts";
+import type { Config } from "./config.ts";
+import type { Db } from "./db.ts";
+
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; createdAt: number };
+
+/** What a server is right now, with everything on it. The part that controls Minecraft replaces only this one: until then each server is off and nothing is known about it. */
+const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicUrl }: Config): Server => ({
+  id,
+  name,
+  type,
+  version,
+  address: publicUrl === null ? "" : new URL(publicUrl).hostname,
+  accent: null,
+  state: "offline",
+  since: createdAt,
+  restartAfterCrash: true,
+  restartNeeded: false,
+  maxPlayers: 20,
+  memory: { used: 0, limit: memory },
+  cpu: 0,
+  online: [],
+  whitelist: [],
+  banned: [],
+  requests: [],
+  links: null,
+  reports: null,
+  discordBans: null,
+  discordNames: [],
+  backups: [],
+  backingUp: false,
+  map: null,
+  countdown: null,
+  maintenance: null,
+  commands: [],
+  nextJob: null,
+});
+
+/** Every server that was not removed, the oldest first. */
+export const allServers = (db: Db, config: Config): Server[] =>
+  db.prepare<[], Row>("SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all().map((row) => serverOf(row, config));

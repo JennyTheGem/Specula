@@ -6,6 +6,7 @@ import { createSessions, type Sessions } from "./auth/sessions.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
+import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
@@ -27,6 +28,8 @@ export type Parts = {
   sessions: Sessions;
   secrets: SecretBox;
   log: ActivityLog;
+  /** The open pages and what they hear. */
+  live: Live;
   /** Every call to another host goes through it. */
   outside: Outside;
   mojang: Mojang;
@@ -35,6 +38,7 @@ export type Parts = {
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings or a whole part. Production gives only config and db. */
 export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings }): Parts {
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
+  const sessions = given.sessions ?? createSessions(db, clock);
   return {
     clock,
     steady,
@@ -43,9 +47,10 @@ export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> &
     cookies: given.cookies ?? createCookies(config.https),
     limits: given.limits ?? createLimits(steady),
     passwords: given.passwords ?? createPasswords(scrypt),
-    sessions: given.sessions ?? createSessions(db, clock),
+    sessions,
     secrets: given.secrets ?? openSecretBox(db, config.secretKey),
     log: given.log ?? createActivityLog(db, clock),
+    live: given.live ?? createLive({ db, config, sessions }),
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
   };

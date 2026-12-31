@@ -1,0 +1,174 @@
+import type { ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import type { FastifyInstance } from "fastify";
+import type { Account } from "../../shared/contract.ts";
+import type { ServerEvent } from "../../shared/server.ts";
+import { eventFor } from "../../shared/visible.ts";
+import { accountOf } from "./auth/gate.ts";
+import type { Sessions } from "./auth/sessions.ts";
+import type { Config } from "./config.ts";
+import type { Db } from "./db.ts";
+import type { Parts } from "./parts.ts";
+import { allServers } from "./servers.ts";
+
+/** How often session, account and owner of every open stream are read again. */
+export const LOOK = 5000;
+/** Every so many looks a comment keeps the connection open. */
+const BEATS = 4;
+/** So many streams of one account can be open, one more closes its oldest. */
+export const MAX_STREAMS = 50;
+/** A stream with more bytes waiting is cut. */
+export const MAX_WAITING = 1024 * 1024;
+/** How long an ended stream may take to send what is left. */
+const LAST = 1000;
+
+/** One open page. response is what it is sent on. */
+type Stream = { out: Readable; response: ServerResponse; session: string; account: string; token: string };
+/** Who opens one. session is the public id, token what its cookie says. */
+type Opening = Pick<Stream, "session" | "account" | "token" | "response">;
+
+export type Live = {
+  /** Opens a stream with everything there is, null: for nobody who is signed in. */
+  open(who: Opening | null): Readable;
+  /** Reads again whose streams may stay open, and ends the others. */
+  look(): void;
+  /** Ends all of them for good. */
+  close(): void;
+};
+
+/** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
+export function createLive({ db, config, sessions }: { db: Db; config: Config; sessions: Sessions }): Live {
+  const streams = new Set<Stream>();
+  let timer: NodeJS.Timeout | undefined;
+  let looks = 0;
+  let closed = false;
+  // What the open pages know. Another process can change both.
+  let version = 0;
+  let owner: string | undefined;
+
+  const versionNow = () => db.pragma("data_version", { simple: true }) as number;
+  const ownerNow = () => db.prepare<[], string>("SELECT account FROM owner").pluck().get();
+  const write = ({ out }: Pick<Stream, "out">, event: ServerEvent) => void out.push(`data: ${JSON.stringify(event)}\n\n`);
+
+  const forget = (stream: Stream) => {
+    const was = streams.delete(stream);
+    if (streams.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+    return was;
+  };
+  const end = (stream: Stream, last?: ServerEvent) => {
+    if (!forget(stream)) return;
+    if (last) write(stream, last);
+    stream.out.push(null);
+    // Someone who never reads would keep it open.
+    setTimeout(() => stream.response.writableFinished || stream.response.destroy(), LAST).unref();
+  };
+
+  /** Whether nobody can hear it any more. Not every such stream closes by itself. */
+  const isLost = ({ response }: Stream) => response.writableEnded || response.req.socket.destroyed;
+
+  /** Whose stream it is, as they are now. Null when it had to end. */
+  const listener = (stream: Stream): Account | null => {
+    const account = sessions.byId(stream.session) && accountOf(db, stream.account);
+    if (!account) end(stream, { type: "ended" });
+    else if (!account.ownPassword) end(stream, { type: "password", own: false });
+    return streams.has(stream) ? account : null;
+  };
+  /** The same, and the token has to count still. After a new password the page has another one and connects again. */
+  const sameBrowser = (stream: Stream) => {
+    const account = listener(stream);
+    if (!account || sessions.read(stream.token)) return account;
+    end(stream);
+    return null;
+  };
+  const deliver = (stream: Stream, event: ServerEvent) => {
+    const account = listener(stream);
+    const visible = account && eventFor(account, event);
+    if (!visible) return;
+    write(stream, visible);
+    if (stream.out.readableLength > MAX_WAITING && forget(stream)) stream.response.destroy();
+  };
+  const toAll = (event: ServerEvent) => [...streams].forEach((stream) => deliver(stream, event));
+
+  const look = () => {
+    try {
+      for (const stream of [...streams]) {
+        if (isLost(stream)) forget(stream);
+        else if (sameBrowser(stream)) sessions.use(stream.session);
+      }
+      const before = { version, owner };
+      version = versionNow();
+      owner = ownerNow();
+      if (owner !== undefined && owner !== before.owner) toAll({ type: "owner", id: owner });
+      // A command on the machine wrote something.
+      if (version !== before.version) for (const type of ["accounts", "activity"] as const) toAll({ type });
+    } catch (error) {
+      // Such as a disk that fails. Nothing is sent without such a look, so nobody hears too much.
+      process.emitWarning(error instanceof Error ? error : String(error));
+    }
+  };
+  const start = () => {
+    version = versionNow();
+    owner = ownerNow();
+    looks = 0;
+    timer = setInterval(() => {
+      look();
+      if (++looks % BEATS === 0) for (const { out } of streams) out.push(":\n\n");
+    }, LOOK).unref();
+  };
+
+  sessions.onEnd((ids) => {
+    for (const stream of [...streams]) if (ids.includes(stream.session)) end(stream, { type: "ended" });
+  });
+
+  return {
+    open(who) {
+      const out = new Readable({ read() {} });
+      if (!who || closed) {
+        if (!closed) write({ out }, { type: "ended" });
+        out.push(null);
+        return out;
+      }
+      const stream = { ...who, out };
+      if (!timer) start();
+      // First, so that an end from now on is heard. The gate has looked a moment ago.
+      streams.add(stream);
+      out.once("close", () => forget(stream));
+      const account = sameBrowser(stream);
+      if (!account) return out;
+      const all: ServerEvent[] = [
+        ...allServers(db, config).map((server) => ({ type: "server" as const, server })),
+        { type: "owner", id: ownerNow()! },
+        { type: "password", own: true },
+        { type: "minecraftName", name: account.minecraftName ?? null },
+        { type: "ready" },
+      ];
+      for (const event of all) {
+        const visible = eventFor(account, event);
+        if (visible) write(stream, visible);
+      }
+      const theirs = [...streams].filter((other) => other.account === stream.account);
+      if (theirs.length > MAX_STREAMS) end(theirs[0]);
+      return out;
+    },
+    look,
+    close() {
+      closed = true;
+      for (const stream of [...streams]) end(stream);
+    },
+  };
+}
+
+/** The one stream of everything live. */
+export function events(app: FastifyInstance, { live, cookies }: Parts) {
+  // Without HEAD: nobody would read it, and it would stay open. The log has no line for each page that is closed.
+  app.get("/api/events", { config: { access: "stream" }, exposeHeadRoute: false, logLevel: "warn" }, async (request, reply) => {
+    const token = cookies.read(request, "session");
+    const { me } = request;
+    reply.headers({ "content-type": "text/event-stream", "x-accel-buffering": "no" });
+    return reply.send(live.open(me && token !== null ? { session: me.session.id, account: me.account.id, token, response: reply.raw } : null));
+  });
+  app.addHook("preClose", async () => live.close());
+}

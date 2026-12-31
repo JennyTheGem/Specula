@@ -1,0 +1,354 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { get, type IncomingMessage } from "node:http";
+import { connect, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import type { Server } from "../../shared/server.ts";
+import { UNUSED } from "./auth/sessions.ts";
+import { openDb, openExisting } from "./db.ts";
+import { LOOK, MAX_STREAMS, MAX_WAITING } from "./live.ts";
+import { filledApp, PASSWORD } from "./testAccounts.ts";
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
+afterEach(() => void vi.useRealTimers());
+/** Whatever is under way arrives. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const later = async (ms = LOOK) => {
+  vi.advanceTimersByTime(ms);
+  await settle();
+};
+
+/** The filled app with a clock to move. as opens a browser where someone is signed in. */
+async function filled(given: Parameters<typeof filledApp>[0] = {}) {
+  const time = { now: Date.UTC(2026, 11, 27) };
+  const all = await filledApp({ clock: () => time.now, ...given });
+  const as = async (name: string) => {
+    const page = all.open();
+    await page.signIn(name);
+    return page;
+  };
+  /** The live data of someone in a browser of their own. */
+  const hear = async (name: string) => (await as(name)).listen();
+  return { ...all, time, as, hear };
+}
+/** With its database in a file, and a second connection to it, as a command on the machine has. */
+async function onDisk() {
+  const folder = mkdtempSync(join(tmpdir(), "specula-live-"));
+  const file = join(folder, "specula.db");
+  const db = openDb(file);
+  const all = await filled({ db });
+  const other = openExisting(file);
+  onTestFinished(() => {
+    other.close();
+    db.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  return { ...all, other };
+}
+
+const SURVIVAL: Server = {
+  id: "survival",
+  name: "survival",
+  type: "Fabric",
+  version: "1.21.11",
+  address: "",
+  accent: null,
+  state: "offline",
+  since: 0,
+  restartAfterCrash: true,
+  restartNeeded: false,
+  maxPlayers: 20,
+  memory: { used: 0, limit: 4 },
+  cpu: 0,
+  online: [],
+  whitelist: [],
+  banned: [],
+  requests: [],
+  links: null,
+  reports: null,
+  discordBans: null,
+  discordNames: [],
+  backups: [],
+  backingUp: false,
+  map: null,
+  countdown: null,
+  maintenance: null,
+  commands: [],
+  nextJob: null,
+};
+const ENDED = [{ type: "ended" }];
+
+test("at the start everyone gets what they may see, then ready", async () => {
+  const { hear, ids, parts } = await filled();
+  parts.db.prepare("UPDATE accounts SET minecraftName = 'Mossfox', minecraftUuid = ? WHERE id = ?").run("0".repeat(36), ids.adam);
+  const server = (what: Partial<Server> = {}) => ({ type: "server", server: { ...SURVIVAL, ...what } });
+  const owner = { type: "owner", id: ids.olivia };
+  const [password, ready] = [{ type: "password", own: true }, { type: "ready" }];
+  expect((await hear("jonas")).heard()).toEqual([server({ links: [] }), password, ready]);
+  expect((await hear("mira")).heard()).toEqual([server(), password, ready]);
+  const creative = server({ id: "creative", name: "creative" });
+  expect((await hear("adam")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: "Mossfox" }, ready]);
+  expect((await hear("olivia")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: null }, ready]);
+});
+
+test("the address of a server is the name people reach Specula by", async () => {
+  const { app, open, parts } = await filled({ config: { publicUrl: "http://panel.example.org:9000" } });
+  const page = open();
+  const headers = { host: "panel.example.org:9000", origin: "http://panel.example.org:9000", "x-specula": "1" };
+  const { cookies } = await app.inject({ method: "POST", url: "/api/session", headers, payload: { name: "jonas", password: PASSWORD } });
+  for (const { name, value } of cookies) page.cookies.set(name, value);
+  expect((await page.listen(headers)).heard()[0]).toMatchObject({ server: { address: "panel.example.org" } });
+  parts.live.close();
+});
+
+test("without a session there is one ended, and the answer is over", async () => {
+  const { open, as } = await filled();
+  const signedOut = await as("jonas");
+  const copy = open();
+  signedOut.cookies.forEach((value, name) => copy.cookies.set(name, value));
+  await signedOut.send("DELETE", "/api/session");
+  for (const page of [open(), copy]) {
+    const { answer, text, over } = await page.listen();
+    await settle();
+    expect([answer.statusCode, text(), over()]).toEqual([200, 'data: {"type":"ended"}\n\n', true]);
+  }
+});
+
+test("with a password that someone else set only that is told, and the answer is over", async () => {
+  const { fill, hear } = await filled();
+  await fill.account("lotte", { admin: true, ownPassword: false });
+  const { text, over } = await hear("lotte");
+  await settle();
+  expect([text(), over()]).toEqual(['data: {"type":"password","own":false}\n\n', true]);
+});
+
+test("the answer has the headers of a stream and those of the shield, and there is none for HEAD", async () => {
+  const { as } = await filled();
+  const page = await as("jonas");
+  const { headers } = (await page.listen()).answer;
+  expect(headers).toMatchObject({ "content-type": "text/event-stream", "x-accel-buffering": "no", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+  expect(headers["content-security-policy"]).toContain("default-src 'none'");
+  expect((await page.send("HEAD", "/api/events")).statusCode).toBe(404);
+});
+
+test("another page cannot listen", async () => {
+  const { as } = await filled();
+  const page = await as("olivia");
+  for (const headers of [{ origin: "https://evil.example.org" }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { host: "evil.example.org" }] as Record<string, string>[]) {
+    const { answer, text } = await page.listen(headers);
+    expect([answer.statusCode, text()]).toEqual([403, '{"error":"forbidden"}']);
+  }
+  expect((await page.listen({ "sec-fetch-site": "same-origin" })).answer.statusCode).toBe(200);
+});
+
+test("whatever ends a session ends its streams at once, and nobody else's", async () => {
+  const { as, ids } = await filled();
+  const [owner, mira, phone] = [await as("olivia"), await as("mira"), await as("mira")];
+  const id = async () => ((await mira.send("GET", "/api/sessions")).json() as { id: string; current: boolean }[]).find(({ current }) => !current)!.id;
+  const ways: [string, () => Promise<unknown>][] = [
+    ["sign out", () => phone.send("DELETE", "/api/session")],
+    ["ended elsewhere", async () => mira.send("DELETE", `/api/sessions/${await id()}`)],
+    ["the others ended", () => mira.send("DELETE", "/api/sessions")],
+    ["someone else signed in there", () => phone.signIn("jonas")],
+    ["another role", () => owner.send("PATCH", `/api/accounts/${ids.mira}`, { servers: { survival: "helper" } })],
+    ["removed", () => owner.send("DELETE", `/api/accounts/${ids.mira}`)],
+  ];
+  const stays = await owner.listen();
+  for (const [way, act] of ways) {
+    await phone.signIn("mira");
+    const tabs = [await phone.listen(), await phone.listen()];
+    const before = tabs[0].heard();
+    await act();
+    await settle();
+    expect([way, ...tabs.map((tab) => [tab.heard().slice(before.length).at(-1), tab.over()])]).toEqual([way, [...ENDED, true], [...ENDED, true]]);
+    if (way === "another role") await mira.signIn("mira");
+  }
+  expect(stays.over()).toBe(false);
+});
+
+test("a new password ends every other session, and what the own browser has open with its old token", async () => {
+  const { as } = await filled();
+  const [page, other] = [await as("mira"), await as("mira")];
+  const [mine, elsewhere] = [await page.listen(), await other.listen()];
+  expect((await page.send("POST", "/api/session/password", { current: PASSWORD, next: "another-long-one" })).statusCode).toBe(200);
+  await settle();
+  expect([elsewhere.heard().at(-1), elsewhere.over(), mine.over()]).toEqual([...ENDED, true, true]);
+  // It is no end: the page connects again with its new token.
+  expect(mine.heard()).not.toContainEqual({ type: "ended" });
+  expect((await page.listen()).heard().at(-1)).toEqual({ type: "ready" });
+});
+
+test("a session that is over by its age ends within one look", async () => {
+  const { time, hear } = await filled();
+  const { heard, over } = await hear("jonas");
+  time.now += 30 * 86_400_000;
+  expect(over()).toBe(false);
+  await later();
+  expect([heard().at(-1), over()]).toEqual([...ENDED, true]);
+});
+
+test("an open stream is a use of its session, at most once a minute", async () => {
+  const { time, hear, parts } = await filled();
+  const { over } = await hear("jonas");
+  const usedAt = () => parts.db.prepare("SELECT max(usedAt) FROM sessions").pluck().get();
+  const start = time.now;
+  time.now += 59_000;
+  await later();
+  expect(usedAt()).toBe(start);
+  for (let day = 0; day < 29; day++) {
+    time.now += 86_400_000;
+    await later();
+    expect(usedAt()).toBe(time.now);
+  }
+  expect([over(), 29 * 86_400_000 > UNUSED]).toEqual([false, true]);
+});
+
+test("what another process writes counts within one look", async () => {
+  const { hear, other, ids } = await onDisk();
+  const [admin, helper, moderator] = [await hear("adam"), await hear("jonas"), await hear("mira")];
+  const since = (from: typeof admin) => {
+    const before = from.heard().length;
+    return () => from.heard().slice(before);
+  };
+  let [told, silent] = [since(admin), since(helper)];
+  await later();
+  expect([told(), silent()]).toEqual([[], []]);
+
+  other.prepare("UPDATE owner SET account = ?").run(ids.adam);
+  await later();
+  expect([told(), silent()]).toEqual([[{ type: "owner", id: ids.adam }, { type: "accounts" }, { type: "activity" }], []]);
+
+  [told, silent] = [since(admin), since(helper)];
+  other.prepare("DELETE FROM sessions WHERE account = ?").run(ids.jonas);
+  other.prepare("UPDATE accounts SET ownPassword = 0 WHERE id = ?").run(ids.mira);
+  await later();
+  expect([silent(), helper.over()]).toEqual([ENDED, true]);
+  expect([moderator.heard().at(-1), moderator.over()]).toEqual([{ type: "password", own: false }, true]);
+  expect([told(), admin.over()]).toEqual([[{ type: "accounts" }, { type: "activity" }], false]);
+});
+
+test("someone who loses their rights while the stream opens gets only ended", async () => {
+  const { app, as, ids } = await filled();
+  let meanwhile = async () => {};
+  app.addHook("preHandler", async (request) => {
+    if (request.routeOptions.url === "/api/events") await meanwhile();
+  });
+  const [owner, admin] = [await as("olivia"), await as("adam")];
+  meanwhile = async () => void (await owner.send("PATCH", `/api/accounts/${ids.adam}`, { admin: false, servers: {} }));
+  const { text, over } = await admin.listen();
+  await settle();
+  expect([text(), over()]).toEqual(['data: {"type":"ended"}\n\n', true]);
+});
+
+test("one account has 50 streams, one more closes its oldest and nobody else's", async () => {
+  const { as, hear } = await filled();
+  const other = await hear("mira");
+  const page = await as("jonas");
+  const streams = [];
+  for (let i = 0; i < MAX_STREAMS + 10; i++) streams.push(await page.listen());
+  await settle();
+  expect(streams.map(({ over }) => over())).toEqual([...Array(10).fill(true), ...Array(MAX_STREAMS).fill(false)]);
+  expect([streams[0].heard().at(-1), other.over()]).toEqual([{ type: "ready" }, false]);
+});
+
+test("a comment every 20 s keeps the connection open", async () => {
+  const { hear } = await filled();
+  const { text } = await hear("jonas");
+  const start = text();
+  await later(19_999);
+  expect(text()).toBe(start);
+  await later(40_001);
+  expect(text()).toBe(`${start}${":\n\n".repeat(3)}`);
+});
+
+/** The app on a port of its own, and a way to open a stream there that nobody has to read. */
+async function listening() {
+  const all = await filled();
+  await all.app.listen({ port: 0, host: "127.0.0.1" });
+  onTestFinished(() => all.app.close());
+  const { port } = all.app.server.address() as AddressInfo;
+  const open = async (name: string) => {
+    const page = await all.as(name);
+    const cookie = [...page.cookies].map((pair) => pair.join("=")).join("; ");
+    return new Promise<IncomingMessage>((resolve, reject) => get({ port, host: "127.0.0.1", path: "/api/events", headers: { cookie } }, resolve).on("error", reject));
+  };
+  return { ...all, port, openAt: open };
+}
+
+test("one that never reads is cut once too much waits, and the others go on", async () => {
+  const { openAt, parts, fill } = await listening();
+  // So much that it fits into no buffer on the way.
+  for (let i = 0; i < 20; i++) fill.server(`${i}-${"x".repeat(MAX_WAITING / 2)}`);
+  const lazy = await openAt("adam");
+  const cut = new Promise((resolve) => lazy.on("error", resolve).once("close", resolve));
+  const reader = await openAt("olivia");
+  let read = 0;
+  reader.on("data", (part: Buffer) => (read += part.length));
+  await expect.poll(() => read, { timeout: 5000 }).toBeGreaterThan(20 * MAX_WAITING);
+  const before = read;
+  parts.db.exec("UPDATE accounts SET admin = 1; UPDATE owner SET account = (SELECT id FROM accounts WHERE name = 'adam')");
+  await later();
+  lazy.resume();
+  await cut;
+  expect([lazy.complete, reader.destroyed]).toEqual([false, false]);
+  await expect.poll(() => read).toBeGreaterThan(before);
+}, 20_000);
+
+test("one that never reads does not keep its connection after its end", async () => {
+  const { app, openAt, parts, fill } = await listening();
+  for (let i = 0; i < 20; i++) fill.server(`${i}-${"x".repeat(MAX_WAITING / 2)}`);
+  const lazy = await openAt("adam");
+  const sockets = () => new Promise((resolve) => app.server.getConnections((_, count) => resolve(count)));
+  expect(await sockets()).toBe(1);
+  parts.sessions.change(({ end }) => end({ account: parts.db.prepare<[], string>("SELECT id FROM accounts WHERE name = 'adam'").pluck().get()! }));
+  await expect.poll(sockets, { timeout: 3000 }).toBe(0);
+  expect(lazy.complete).toBe(false);
+}, 20_000);
+
+test("a stream that nobody can hear any more is no use of its session", async () => {
+  const { as, port, parts, time } = await listening();
+  const [page, other] = [await as("jonas"), await as("mira")];
+  const usedAt = () => parts.db.prepare("SELECT DISTINCT usedAt FROM sessions").pluck().all();
+  const start = time.now;
+  // Several calls at once on one connection: Node tells only the first answer that it is gone.
+  const socket = connect(port, "127.0.0.1").on("error", () => {});
+  const cookie = [...page.cookies].map((pair) => pair.join("=")).join("; ");
+  socket.write(`GET /api/events HTTP/1.1\r\nHost: localhost:8080\r\nCookie: ${cookie}\r\n\r\n`.repeat(3));
+  await new Promise((resolve) => socket.once("data", resolve));
+  await settle();
+  socket.destroy();
+  // One that failed while it opened.
+  parts.db.exec("ALTER TABLE servers RENAME COLUMN memory TO gone");
+  expect((await other.send("GET", "/api/events")).statusCode).toBe(500);
+  parts.db.exec("ALTER TABLE servers RENAME COLUMN gone TO memory");
+  await settle();
+  time.now += 120_000;
+  await later();
+  expect(usedAt()).toEqual([start]);
+});
+
+test("a look that fails ends nothing, and Specula goes on", async () => {
+  const { hear, parts } = await filled();
+  const { over } = await hear("olivia");
+  const warned = new Promise<Error>((resolve) => process.once("warning", resolve));
+  parts.db.exec("ALTER TABLE owner RENAME TO gone");
+  await later();
+  expect((await warned).message).toContain("no such table");
+  parts.db.exec("ALTER TABLE gone RENAME TO owner");
+  await later();
+  expect(over()).toBe(false);
+});
+
+test("the app closes at once although streams are open, and after that none opens", async () => {
+  const { app, openAt, parts } = await listening();
+  const reader = await openAt("olivia");
+  const ended = new Promise((resolve) => reader.resume().once("end", resolve));
+  const asked = performance.now();
+  await app.close();
+  await ended;
+  expect(performance.now() - asked).toBeLessThan(2000);
+  const none: unknown[] = [];
+  for await (const part of parts.live.open(null)) none.push(part);
+  expect(none).toEqual([]);
+});

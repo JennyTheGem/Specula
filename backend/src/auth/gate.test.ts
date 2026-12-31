@@ -28,6 +28,7 @@ const LINES: Record<string, string> = {
   "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden - forbidden",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden - in",
   "GET /api/setup/info": "signedOut forbidden forbidden in in - forbidden",
+  "GET /api/events": "in in in in in - in",
   "GET /api/activity": "signedOut forbidden forbidden in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in - in" : "unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown - unknown",
@@ -35,7 +36,7 @@ const LINES: Record<string, string> = {
 };
 const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
-const OPEN = ["GET /api/health", "GET /api/session", "POST /api/session", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
+const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
 
 test("every route lets in exactly who its line says", async () => {
   const { app, open } = await filledApp();
@@ -81,6 +82,8 @@ function routesOf(app: ReturnType<typeof buildApp>) {
 }
 
 async function answerOf(page: ReturnType<typeof browser>, method: string, url: string) {
+  // It has no end.
+  if (url === "/api/events") return (await page.listen()).answer.statusCode === 200 ? "in" : "refused";
   const path = url.replace(":server", "survival").replace(/:\w+/g, "x").replace("*", "x");
   const { statusCode, body } = await page.send(method as "GET", path, method === "POST" || method === "PATCH" ? {} : undefined);
   const code = statusCode >= 400 && body ? JSON.parse(body).error : "";
@@ -91,7 +94,6 @@ async function answerOf(page: ReturnType<typeof browser>, method: string, url: s
 async function withRoutes() {
   const all = await filledApp();
   for (const access of ["account", "admin", "owner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
-  all.app.get("/api/events", { config: { access: "stream" } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
 }
@@ -142,7 +144,7 @@ test("that answer tells nothing about rights, servers or the setup, and only a s
   const page = open();
   await page.signIn("jonas");
   parts.db.exec("UPDATE accounts SET ownPassword = 0");
-  const urls = ["account", "admin", "owner", "setup", "setupOpen", ...["survival", "creative", "old", "invented", "__proto__", "%00"].flatMap((server) => [`${server}/answer`, `${server}/manage`])].map((url) => `/api/try/${url}`).concat("/api/setup/info", "/api/events");
+  const urls = ["account", "admin", "owner", "setup", "setupOpen", ...["survival", "creative", "old", "invented", "__proto__", "%00"].flatMap((server) => [`${server}/answer`, `${server}/manage`])].map((url) => `/api/try/${url}`).concat("/api/setup/info");
   const told = async () => new Set(await Promise.all(urls.map(async (url) => {
     const { statusCode, body, headers } = await page.send("GET", url);
     return JSON.stringify([statusCode, body, { ...headers, date: "" }]);

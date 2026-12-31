@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Role } from "../../shared/contract.ts";
+import type { ServerEvent } from "../../shared/server.ts";
 import { buildApp } from "./app.ts";
 import type { Limits, Outcome, Who } from "./auth/limits.ts";
 import type { Parts } from "./parts.ts";
@@ -35,6 +36,7 @@ export function filler({ db, clock, passwords }: Parts) {
 
 /** A browser on the page of Specula, it keeps its cookies. */
 export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>()) {
+  const cookie = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
   const send = async (method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object | string) => {
     const answer = await app.inject({
       method,
@@ -43,7 +45,7 @@ export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<stri
         host: "localhost:8080",
         origin: "http://localhost:8080",
         "x-specula": "1",
-        cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+        cookie: cookie(),
         ...(payload !== undefined && { "content-type": "application/json" }),
       },
       payload,
@@ -61,6 +63,23 @@ export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<stri
     async call(...what: Parameters<typeof send>) {
       const { statusCode, body } = await send(...what);
       return [statusCode, body && JSON.parse(body)] as [number, never];
+    },
+    /** Opens the live data. text and heard are what came until now. */
+    async listen(headers: Record<string, string> = {}) {
+      const answer = await app.inject({ method: "GET", url: "/api/events", headers: { host: "localhost:8080", cookie: cookie(), ...headers }, payloadAsStream: true });
+      let text = "";
+      let over = false;
+      const stream = answer.stream().setEncoding("utf8").on("data", (part) => (text += part));
+      stream.once("close", () => (over = true));
+      // What was sent already arrives now.
+      await new Promise((resolve) => setImmediate(resolve));
+      return {
+        answer,
+        text: () => text,
+        heard: () => text.split("\n\n").filter((part) => part.startsWith("data: ")).map((part): ServerEvent => JSON.parse(part.slice(6))),
+        over: () => over,
+        stream,
+      };
     },
     signIn: (name: string, password = PASSWORD) => send("POST", "/api/session", { name, password }),
   };
