@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } 
 
 import { attempt } from "../actions";
 import { accountPageAt } from "../accountPages";
+import { isSample } from "../api";
 import DrawnIcon, { type DrawnIconProps } from "../components/beyond/icons/DrawnIcon";
 import { chevronDown, chevronUp, grid, logout, mapPin, puzzle, robot, server as serverIcon, settings, sliders, terminal, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
@@ -236,7 +237,7 @@ export default function Shell() {
             />
           )}
           <span className="headerEnd">
-            <Badge variant="outline">{t("nav.sample")}</Badge>
+            {isSample && <Badge variant="outline">{t("nav.sample")}</Badge>}
             <LanguagePicker />
           </span>
         </>

@@ -1,13 +1,13 @@
 import { ApiError, MustChangePasswordError } from "./confirm";
-import { createSampleApi } from "./sample";
+import { pickedReal } from "./devSource";
+import { createRealApi } from "./real";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { Api } from "./types";
 
-const sample = import.meta.env.DEV ? createSampleDev() : null;
-
-// The one place that picks where data comes from.
-const source: Api = sample?.api ?? createSampleApi();
+// The one place that picks where data comes from. A build holds nothing of the sample.
+const sample = import.meta.env.DEV && !pickedReal() ? createSampleDev() : null;
+const source: Api = sample?.api ?? createRealApi();
 
 let mustChange = async () => {};
 /** then: runs when any call failed with a MustChangePasswordError, before its caller hears of it. */
@@ -28,11 +28,13 @@ const watched = (key: keyof Api) =>
     });
   };
 export const api = Object.fromEntries((Object.keys(source) as (keyof Api)[]).map((key) => [key, watched(key)])) as Api;
-/** For src/dev only. Null in a production build. */
+/** For src/dev only. Null with the real backend. */
 export const dev = sample?.dev ?? null;
 
+/** Whether the pages say that this is sample data. */
+export const isSample = import.meta.env.DEV && sample !== null;
 /** Shown only beside the note about sample data. Null with the real backend. */
-export const sampleSetupCode: string | null = SAMPLE_SETUP_CODE;
+export const sampleSetupCode: string | null = import.meta.env.DEV && sample ? SAMPLE_SETUP_CODE : null;
 
 export { ApiError, ConfirmError, MustChangePasswordError, NotBuiltError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 export type * from "./activity";

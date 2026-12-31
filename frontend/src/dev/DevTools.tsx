@@ -4,6 +4,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 
 import { can } from "../access";
 import { dev as tools, type Session } from "../api";
+import { pickReal } from "../api/devSource";
 import { hasOwnPassword, lookOf, type AnswerKind, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
@@ -21,8 +22,10 @@ import { EVENTS, PUBLIC } from "./groups";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
 
-// This file only loads in development.
+// This file only loads in development. Everything below but the switch needs the sample.
 const dev = tools!;
+/** Too narrow to see the page beside it. */
+const NARROW = "(max-width: 47.99rem)";
 
 const LOOKS: Look[] = ["owner", "admin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "soon", "expired", "used"];
@@ -51,15 +54,62 @@ function Group({ icon, title, children }: { icon: ComponentProps<typeof DrawnIco
 
 const Press = (props: ComponentProps<typeof Button>) => <Button size="sm" tone="ghost" focusableWhenDisabled {...props} />;
 
-export default function DevTools() {
+/** What there is with the real backend too. */
+function Panel({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const titleId = useId();
+  const open = useDev((s) => s.open);
+  const sheet = useMedia(NARROW);
+  const content = (
+    <>
+      <div className="devTop">
+        <Field label={t("dev.real")} layout="inline">
+          <Switch checked={!tools} onCheckedChange={pickReal} />
+        </Field>
+      </div>
+      {children}
+    </>
+  );
+
+  return (
+    <>
+      <Sheet open={open && sheet} onClose={() => showDev(false)} restoreFocus={opener} side="right" title={t("dev.title")}>
+        {content}
+      </Sheet>
+      {open && !sheet && (
+        <aside className="devPanel" aria-labelledby={titleId}>
+          <header className="devPanel__head">
+            <h2 id={titleId}>{t("dev.title")}</h2>
+            <Button
+              shape="square"
+              tone="ghost"
+              icon={<DrawnIcon icon={closeIcon} />}
+              label={t("dev.close")}
+              onClick={() => {
+                showDev(false);
+                opener()?.focus();
+              }}
+            />
+          </header>
+          <ScrollArea className="devPanel__scroll" aria-labelledby={titleId}>
+            {content}
+          </ScrollArea>
+        </aside>
+      )}
+    </>
+  );
+}
+
+export default function DevTools() {
+  return tools ? <SampleTools /> : <Panel />;
+}
+
+function SampleTools() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const opened = useMatch("/servers/:id/*")?.params.id;
-  const open = useDev((s) => s.open);
-  // Too narrow to see the page beside it.
-  const sheet = useMedia("(max-width: 47.99rem)");
+  const sheet = useMedia(NARROW);
   const session = useStore((s) => s.session);
   const servers = useSyncExternalStore(dev.subscribe, dev.servers);
   const { fail, slow } = useSyncExternalStore(dev.subscribe, dev.answers);
@@ -128,8 +178,8 @@ export default function DevTools() {
   const tell = () => void (accountId() && readAgain());
   const look = lookOf(session ?? dev.session());
 
-  const content = (
-    <>
+  return (
+    <Panel>
       <div className="devTop">
         <div className="devLooks" role="group" aria-label={t("dev.lookAs")}>
           {LOOKS.map((other) => (
@@ -283,34 +333,6 @@ export default function DevTools() {
           </Button>
         </Tabs.Panel>
       </Tabs>
-    </>
-  );
-
-  return (
-    <>
-      <Sheet open={open && sheet} onClose={() => showDev(false)} restoreFocus={opener} side="right" title={t("dev.title")}>
-        {content}
-      </Sheet>
-      {open && !sheet && (
-        <aside className="devPanel" aria-labelledby={titleId}>
-          <header className="devPanel__head">
-            <h2 id={titleId}>{t("dev.title")}</h2>
-            <Button
-              shape="square"
-              tone="ghost"
-              icon={<DrawnIcon icon={closeIcon} />}
-              label={t("dev.close")}
-              onClick={() => {
-                showDev(false);
-                opener()?.focus();
-              }}
-            />
-          </header>
-          <ScrollArea className="devPanel__scroll" aria-labelledby={titleId}>
-            {content}
-          </ScrollArea>
-        </aside>
-      )}
-    </>
+    </Panel>
   );
 }

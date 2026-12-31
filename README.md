@@ -6,7 +6,7 @@ Run your Minecraft servers from one page on your own VPS. Start and stop them, a
 
 ![The dashboard of a server: power switch, players, join requests, whitelist, backups, console and map side by side](docs/images/dashboard.webp)
 
-> **Early, and not ready to run a server yet.** Everything in the pictures works, but on made-up sample data. The backend that controls real servers and the Discord bot come next. [What works and what doesn't](#what-works-today) has the list.
+> **Early, and not ready to run a server yet.** Everything in the pictures works, but on made-up sample data. The backend has sign-in and accounts so far. The part that controls real servers and the Discord bot come next. [What works and what doesn't](#what-works-today) has the list.
 
 ## One page per server
 
@@ -81,8 +81,8 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings |
-| Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. The web app does not use it yet, and it does not control servers yet |
+| Web app | With `npm run dev` everything works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings. A build runs on the backend and says so where that cannot do something yet |
+| Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |
 
@@ -103,7 +103,7 @@ Open http://localhost:5700. The first visit asks for a setup code, which the pag
 
 To see the page a player gets from Discord, open http://localhost:5700/join/demo. The sample's status page is at http://localhost:5700/status/survival.
 
-**Dev tools** in the nav switches between the roles, opens the pages that are hard to reach and makes things happen, such as a crash or a join request. It is only there in development.
+**Dev tools** in the nav switches between the roles, opens the pages that are hard to reach and makes things happen, such as a crash or a join request. Its first switch changes from the sample data to the real backend, which writes its setup code into the terminal. It is only there in development.
 
 ## How it will fit together
 

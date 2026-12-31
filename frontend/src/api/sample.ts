@@ -1703,8 +1703,7 @@ export function createSample(changed = () => {}) {
     oneNameEach([mine.name]);
   }
 
-  // A production build drops them.
-  return { api, hands: import.meta.env.DEV ? hands : (null as never) };
+  return { api, hands };
 }
 
 export const createSampleApi = (): Api => createSample().api;

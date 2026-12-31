@@ -742,6 +742,7 @@
   },
   "dev": {
     "title": "Dev-Tools",
+    "real": "Echtes Backend",
     "close": "Dev-Tools schließen",
     "lookAs": "Ansehen als",
     "look": {
