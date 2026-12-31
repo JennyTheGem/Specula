@@ -343,7 +343,7 @@ test("whoever went elsewhere during a slow removal stays there", async () => {
     await real(id);
   });
   // Adds its own, so the others stay for the next tests.
-  await api.addServer({ name: "Short lived", type: "Fabric", version: "26.4.1", memory: 1 });
+  await api.addServer({ name: "Short lived", type: "Fabric", version: "26.4.1", memory: 2 });
   const { path } = await open("short-lived");
   press("Remove server");
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove server" }));
@@ -528,7 +528,7 @@ test("the status page tells what the server list shows, and the Minecraft tab go
   expect(listed()).toBeUndefined();
   cleanup();
 
-  await api.addServer({ name: "Old", type: "Forge", version: "1.16.5", memory: 1 });
+  await api.addServer({ name: "Old", type: "Forge", version: "1.16.5", memory: 2 });
   await open("old", "settings/pages");
   await toPages();
   expect(listed()).toBe("always shows the names in this version");

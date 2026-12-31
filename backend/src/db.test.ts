@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
+import { LEAST_MEMORY } from "../../shared/newServer.ts";
 import { migrate, migrations, openDb } from "./db.ts";
 
 const version = (db: ReturnType<typeof openDb>) => db.pragma("user_version", { simple: true });
@@ -77,6 +78,14 @@ test("servers from before get the loader of their version, and one without a lin
   ]);
   expect(db.prepare("SELECT count(*) FROM servers WHERE name = 'One' AND memory = 4 AND createdAt = 7 AND removedAt IS NULL").pluck().get()).toBe(old.length);
   expect(() => db.exec("UPDATE servers SET loader = ''")).toThrow(/constraint/);
+});
+
+test("a server with less memory than one needs gets that much, and every other one keeps its own", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.startsWith("UPDATE servers SET memory"))));
+  for (const memory of [1, 2, 7]) db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES (?, 'One', 'Vanilla', '1.21.11', ?, 0)").run(`s${memory}`, memory);
+  migrate(db, migrations);
+  expect(db.prepare("SELECT id, memory FROM servers ORDER BY id").raw().all()).toEqual([["s1", LEAST_MEMORY], ["s2", 2], ["s7", 7]]);
 });
 
 test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {

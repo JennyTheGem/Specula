@@ -1,6 +1,7 @@
 import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LEAST_MEMORY } from "../../../shared/newServer.ts";
 import type { NewServer, ServerType, SetupInfo } from "../api";
 import { isUnsafe, useVersionPick } from "../versionPick";
 import Alert from "./beyond/primitives/alert";
@@ -27,7 +28,7 @@ export function MemoryField({ host, value, others, onChange, layout }: MemoryPro
   return (
     <>
       <Field label={t("setup.memory")} hint={t("setup.total", { used: planned, total: host.hostMemory })} layout={layout}>
-        <Slider value={value} min={1} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={onChange} />
+        <Slider value={value} min={LEAST_MEMORY} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={onChange} />
       </Field>
       <Alert tone="warning" open={planned > host.hostMemory}>
         {t("setup.tooMuch")}

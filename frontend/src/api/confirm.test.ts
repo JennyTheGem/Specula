@@ -83,7 +83,7 @@ test("harmless actions never ask", async () => {
     api.changeAccount("a2", { admin: false, servers: { survival: null, gone: "moderator" } }),
     api.changeAccount("a4", { admin: true, servers: { survival: null } }),
     api.removeAccount("a3"),
-    api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 1 }),
+    api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 2 }),
   ];
   for (const work of harmless) expect(await settle(work)).not.toBeInstanceOf(Error);
 });

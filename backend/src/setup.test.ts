@@ -192,7 +192,7 @@ test("only one short text is taken as a code", async () => {
 });
 
 const TOKEN = "a-mark.of-the.bot-token";
-const VALUES = { user: "olivia", password: PASSWORD, discordToken: "", eula: true, server: { name: " Survival 2 ", type: "Fabric", version: "26.4.1", memory: 1 } };
+const VALUES = { user: "olivia", password: PASSWORD, discordToken: "", eula: true, server: { name: " Survival 2 ", type: "Fabric", version: "26.4.1", memory: 2 } };
 type Parts = ReturnType<typeof testParts>;
 /** What the setup writes, by table. */
 const written = ({ db }: Parts) => Object.fromEntries(["accounts", "owner", "servers", "eula", "sessions", "knownBrowsers", "activity", "setupCode", "setupBrowsers", "secrets", "bot"].map((table) => [table, db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
@@ -210,7 +210,7 @@ test("the setup leaves the owner signed in, one server, who accepted the terms a
   expect((await page.call("GET", "/api/session"))[1]).toMatchObject({ status: "signedIn", account: { id } });
 
   const { db, secrets } = parts;
-  expect(db.prepare("SELECT id, name, type, version, memory, createdAt, removedAt FROM servers").all()).toEqual([{ id: "survival-2", name: "Survival 2", type: "Fabric", version: "26.4.1", memory: 1, createdAt: parts.clock(), removedAt: null }]);
+  expect(db.prepare("SELECT id, name, type, version, memory, createdAt, removedAt FROM servers").all()).toEqual([{ id: "survival-2", name: "Survival 2", type: "Fabric", version: "26.4.1", memory: 2, createdAt: parts.clock(), removedAt: null }]);
   expect(db.prepare("SELECT * FROM eula").all()).toEqual([{ id: 1, account: id, name: "olivia", acceptedAt: parts.clock() }]);
   expect(secrets.open(db.prepare<[], Buffer>("SELECT sealed FROM secrets WHERE purpose = 'botToken'").pluck().get()!, "botToken")).toBe(TOKEN);
   const { entries } = (await page.call("GET", "/api/activity"))[1] as { entries: { kind: string; by: { name: string }; server: unknown }[] };
@@ -284,7 +284,7 @@ test("without the code the setup saves nothing, and what is wrong is refused bef
     ...["Bukkit", "fabric", "__proto__", "constructor", null, 1, ["Fabric"], {}].map((type) => server({ type })),
     ...["LATEST", "26.4.1 ", "1.20.1 ", "1.16.5", "1.8", "25w44a", "https://example.org/a.jar", "__proto__", "constructor", "", null, 26.3, ["26.4.1"], { a: "26.4.1" }].map((version) => server({ version })),
     ...[["Paper", "26.4.1"], ["Vanilla", "1.12.2"], ["__proto__", "constructor"]].map(([type, version]) => server({ type, version })),
-    ...[0, -1, 1e9, 1.5, "4", null, Math.floor(totalmem() / 2 ** 30) + 1].map((memory) => server({ memory })),
+    ...[1, 0, -1, 1e9, 2.5, "4", null, Math.floor(totalmem() / 2 ** 30) + 1].map((memory) => server({ memory })),
     ...[{ owner: true }, { id: "a" }, { setup: {} }, { server: null }, { server: [] }, server({ env: {} }), server({ id: "a" })],
   ];
   for (const some of bad) expect([some, await page.call("POST", "/api/setup", { ...VALUES, ...some })]).toEqual([some, [400, { error: "invalid" }]]);

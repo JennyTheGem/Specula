@@ -188,6 +188,7 @@ test("a new server gets its own id, and only a stopped one can be removed", asyn
   await added;
   expect(get("sud-pol").state).toBe("offline");
   expect(get("sud-pol-2").name).toBe("Süd-Pol!");
+  await expect(Promise.all([api.addServer({ name: "Small", type: "Fabric", version: "26.4.1", memory: 1 }), vi.advanceTimersByTimeAsync(1000)])).rejects.toThrow("memory");
   await expect(api.removeServer("survival")).rejects.toThrow("not stopped");
   await api.removeServer("sud-pol");
   expect(get("sud-pol")).toBeUndefined();
@@ -653,14 +654,14 @@ test("the server icon: checked again, waits for the restart, can go, is never in
   };
   expect(isServerIcon(await iconOf("survival"))).toBe(true);
   expect(await iconOf("creative")).toBeNull();
-  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 1 });
+  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 2 });
   await vi.advanceTimersByTimeAsync(10_000);
   expect(await iconOf("fresh")).toBeNull();
   // Its name again after it was removed: another server, without the old picture.
   await save("fresh", { game: { icon: testIcon() } });
   expect(await iconOf("fresh")).toBe(testIcon());
   await api.removeServer("fresh");
-  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 1 });
+  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 2 });
   await vi.advanceTimersByTimeAsync(10_000);
   expect(get("fresh")).toBeUndefined();
   expect(await iconOf("fresh-2")).toBeNull();

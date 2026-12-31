@@ -1,5 +1,5 @@
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
-import { newServerId } from "../../../shared/newServer.ts";
+import { LEAST_MEMORY, newServerId } from "../../../shared/newServer.ts";
 import { botFor, eventFor, mayTie } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn, type Right } from "../access";
@@ -234,7 +234,7 @@ const people = (): Kept[] => [
   { id: "a6", name: "nora", admin: false, servers: { survival: "admin", creative: "helper" }, ownPassword: true },
 ];
 
-const isWhole = (value: unknown, max: number) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= max;
+const isWhole = (value: unknown, max: number, min = 1) => Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
 /** One question per field that can be saved. A name is also compared with the other servers. */
 const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolean> = {
   name: (value) => typeof value === "string",
@@ -243,7 +243,7 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
   type: (value) => SERVER_TYPES.includes(value as ServerType),
   // Which type has it is asked together with the type.
   version: (value) => typeof value === "string",
-  memory: (value) => isWhole(value, HOST_MEMORY),
+  memory: (value) => isWhole(value, HOST_MEMORY, LEAST_MEMORY),
   cpu: (value) => value === null || isWhole(value, HOST_CORES),
   restartAfterCrash: (value) => typeof value === "boolean",
 };

@@ -1,7 +1,7 @@
 import { totalmem } from "node:os";
 import type { NewServer } from "../../shared/contract.ts";
 import { versionRow, type VersionRow } from "../../shared/minecraftVersions.ts";
-import { newServerId } from "../../shared/newServer.ts";
+import { LEAST_MEMORY, newServerId } from "../../shared/newServer.ts";
 import { nameProblem } from "../../shared/text.ts";
 import { TYPED } from "./auth/signIn.ts";
 import type { Db } from "./db.ts";
@@ -14,11 +14,11 @@ export const NEW_SERVER = {
   type: "object",
   additionalProperties: false,
   required: ["name", "type", "version", "memory"],
-  properties: { name: TYPED, type: TYPED, version: TYPED, memory: { type: "integer", minimum: 1 } },
+  properties: { name: TYPED, type: TYPED, version: TYPED, memory: { type: "integer", minimum: LEAST_MEMORY } },
 };
 
-/** Whole GB, rounded down: a limit has to fit into what is really there. */
-export const hostMemory = () => Math.max(1, Math.floor(totalmem() / 2 ** 30));
+/** Whole GB, rounded down: a limit has to fit into what is really there. Never less than a server needs, or a small machine could not finish the setup. */
+export const hostMemory = () => Math.max(LEAST_MEMORY, Math.floor(totalmem() / 2 ** 30));
 
 /** Throws a Refusal, or gives the line of the table it will be made from. Another server can have taken the name since: ask again in the change that writes it. */
 export function checkNewServer(db: Db, { name, type, version, memory }: NewServer): VersionRow {

@@ -222,6 +222,8 @@ export const migrations = [
   ) STRICT;
   CREATE UNIQUE INDEX botChannelsByPlace ON botChannels (application, guild, kind, coalesce(server, ''));
   `,
+  // The Docker helper makes none with less, see LEAST_MEMORY in shared/newServer.ts.
+  "UPDATE servers SET memory = 2 WHERE memory < 2",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
