@@ -8,6 +8,8 @@ import type { JoinAnswer, JoinLink, LinkPlan, Server } from "./types";
 /** An answer page works this long after the request. */
 const ANSWERS = 30 * 86_400_000;
 
+const isOver = ({ until }: JoinLink) => until !== null && until <= Date.now();
+
 /** 128 bits. */
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -18,7 +20,7 @@ type Asked = { server: string; player: string; at: number; request?: string; acc
 
 /** The invite links of all servers and what became of those who used them. The caller asks for the right and tells the pages. */
 export function createLinks(servers: Server[], makerOf: (name: string) => string) {
-  const links = new Map<string, Kept>(servers.flatMap(({ id: server, links: some }) => some!.map((link) => [newToken(), { ...link, server, maker: makerOf(link.by) }] as const)));
+  const links = new Map<string, Kept>(servers.flatMap(({ id: server, links: some }) => some!.toReversed().map((link) => [newToken(), { ...link, server, maker: makerOf(link.by) }] as const)));
   const answers = new Map<string, Asked>();
   let last = links.size;
 
@@ -36,16 +38,16 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
         .map(({ id, name, by, at, until, uses, used, direct }) => ({ id, name, by, at, until, uses, used, direct }))
         .reverse(),
     add(server: string, { id: maker, name: by }: { id: string; name: string }, { name, lasts, uses, direct }: LinkPlan) {
-      drop((link) => link.until <= Date.now());
+      drop(isOver);
       const token = newToken();
       const id = `l${++last}`;
-      links.set(token, { id, name, by, at: Date.now(), until: Date.now() + lasts, uses, used: 0, direct, server, maker });
+      links.set(token, { id, name, by, at: Date.now(), until: lasts === null ? null : Date.now() + lasts, uses, used: 0, direct, server, maker });
       return { id, token };
     },
     /** Undefined for one that is unknown, ended or over. One that is used up is still there until its time is over. */
     find(token: string) {
       const link = links.get(token);
-      return link && link.until > Date.now() ? link : undefined;
+      return link && !isOver(link) ? link : undefined;
     },
     end: drop,
     /** Counts one use and gives back the token of the answer page. request is left out for someone who is on the whitelist by now. */

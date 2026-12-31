@@ -8,7 +8,41 @@ section.linkPart {
   gap: var(--gap-xs);
 }
 
-/* Three rows and a bit of the fourth: the form below stays in sight. */
+.linkCount {
+  color: var(--color-fg-secondary);
+}
+
+/* Five beside each other, each as wide as its words need, on a phone three over two. */
+.linkTimes.beyBtnGroup {
+  display: flex;
+}
+
+.linkTimes.beyBtnGroup > .beyBtn {
+  flex: 1 0 auto;
+  --bey-btn-pad-x: var(--padding-sm);
+}
+
+@media (max-width: 44.99rem) {
+  .linkTimes.beyBtnGroup {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .linkTimes > * {
+    grid-column: span 2;
+  }
+
+  .linkTimes > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* As tall with the number as with the longest sentence, so nothing moves. */
+.linkUses {
+  min-block-size: calc(2 * var(--leading-body) * 1em);
+}
+
+/* Three rows and a bit of the fourth, on a phone two and a bit: the form below stays in sight. */
 .linkList {
   max-block-size: 13rem;
   overflow-y: auto;
@@ -28,4 +62,14 @@ section.linkPart {
 .linkList .beyListRow__description {
   white-space: normal;
   text-wrap: pretty;
+}
+
+@media (max-width: 44.99rem) {
+  .linkList {
+    max-block-size: 10rem;
+  }
+
+  .linkUses {
+    min-block-size: calc(3 * var(--leading-body) * 1em);
+  }
 }

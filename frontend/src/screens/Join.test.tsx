@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import { api, dev, type Invite } from "../api";
+import { api, dev } from "../api";
 import i18n from "../i18n";
 
 beforeEach(async () => {
@@ -131,8 +131,6 @@ test("a team link refuses a banned or listed name at its field, and says so when
 });
 
 test("a team link that runs out while its page is open says so only with the answer, and where to get another", async () => {
-  const real = api.invite;
-  vi.spyOn(api, "invite").mockImplementation(async (token) => ({ ...((await real(token)) as Extract<Invite, { status: "open" }>), expiresIn: 500 }));
   render(<MemoryRouter initialEntries={[`/join/${dev!.link("asks", "survival")}`]}><App /></MemoryRouter>);
   const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
   await act(() => new Promise((resolve) => setTimeout(resolve, 1300)));

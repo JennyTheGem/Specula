@@ -53,8 +53,8 @@ export type PlayerInfo = {
 };
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
-/** lasts is one of LINK_TIMES. isLinkPlan has the rules. */
-export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct"> & { lasts: number };
+/** lasts is one of LINK_TIMES, with null uses is null too. isLinkPlan has the rules. */
+export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct"> & { lasts: number | null };
 /** Only admins load and change them. One key per section of the page. */
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
@@ -84,8 +84,8 @@ export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<Serv
 /** The public pages of a server that can have a background. */
 export type PublicPageName = "join" | "status";
 
-/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter. The background comes without its file name. */
-export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
+/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name. */
+export type Invite = { status: "open"; server: string; accent: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
 
 /** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
 export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });

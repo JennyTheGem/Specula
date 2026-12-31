@@ -12,14 +12,14 @@ import { useLive } from "../useLive";
 import { useTitle } from "../useTitle";
 
 function LiveForm({ token, invite, onEnd }: { token: string; invite: OpenInvite; onEnd: (end: JoinEnd | { answer: string }) => void }) {
-  const { expiresIn, discord } = invite;
-  const [left, setLeft] = useState(expiresIn);
+  const { expiresIn } = invite;
+  const [left, setLeft] = useState(expiresIn ?? Infinity);
   useEffect(() => {
-    if (discord === null) return;
+    if (expiresIn === null) return;
     const until = performance.now() + expiresIn;
     const timer = setInterval(() => setLeft(Math.max(0, until - performance.now())), 1000);
     return () => clearInterval(timer);
-  }, [expiresIn, discord]);
+  }, [expiresIn]);
   return <JoinForm invite={invite} left={left} onSend={(name, note) => api.requestJoin(token, name, note)} onEnd={onEnd} />;
 }
 

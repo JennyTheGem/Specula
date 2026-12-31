@@ -29,7 +29,7 @@ async function page(as: string, path = "/servers/survival/players") {
   render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
   await screen.findByRole("heading", { name: "Wants to join" });
 }
-const opener = () => screen.queryByRole("button", { name: "Invite links" });
+const opener = () => screen.queryByRole("button", { name: /^Invite links/ });
 const dialog = () => screen.queryByRole("dialog");
 const inside = () => within(dialog()!);
 const button = (name: string | RegExp) => inside().getByRole("button", { name });
@@ -70,18 +70,19 @@ test("the button is on the players page only, and not for a helper", async () =>
   expect(opener()).toBeNull();
 });
 
-test("the usual link needs no change: open, make, copy, and only Done closes it", async () => {
+test("the usual link needs no change: open, make, copy, and only Done leads on, to the list with the new link", async () => {
   const written = vi.fn(async (_text: string) => {});
   Object.defineProperty(navigator, "clipboard", { value: { writeText: written }, configurable: true });
   await open();
-  expect(rows()).toEqual(["Players ask first5 days left, 4 of 5 places free, by mira"]);
+  expect(opener()!.getAttribute("aria-label")).toBe("Invite links, 2 open");
+  expect(rows()).toEqual(["Players ask first5 days left, 4 of 5 places free, by mira", "Pinned in the forumPlayers ask first. No end, 12 players used it, by admin"]);
   const make = vi.spyOn(api, "makeLink");
   fireEvent.click(button("Make link"));
   const field = await waitFor(() => inside().getByLabelText<HTMLInputElement>("Address"), { timeout: 3000 });
   expect(make).toHaveBeenCalledExactlyOnceWith("survival", { lasts: 7 * 86_400_000, uses: 1, direct: false, name: "" });
   expect(field.value).toMatch(/^http:\/\/localhost.*\/join\/[0-9a-f]{32}$/);
   expect(document.activeElement).toBe(field);
-  inside().getByText("Copy it now, it is not shown again.");
+  inside().getByText("Copy it now, it is not shown again. You can end it under Open links.");
   await leaveAlone();
   fireEvent.click(button("Copy link"));
   await waitFor(() => expect(written).toHaveBeenCalledWith(field.value));
@@ -89,10 +90,22 @@ test("the usual link needs no change: open, make, copy, and only Done closes it"
   expect(getToasts().map(({ message }) => message).join()).not.toContain(token);
   expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href])).not.toContain(token);
   fireEvent.click(button("Done"));
-  await waitFor(() => expect(dialog()).toBeNull());
-  fireEvent.click(opener()!);
   expect(inside().queryByLabelText("Address")).toBeNull();
-  expect(rows()).toHaveLength(2);
+  expect(document.body.innerHTML).not.toContain(token);
+  expect(document.activeElement).toBe(inside().getByRole("heading", { name: "Open links 3" }));
+  expect(rows()).toHaveLength(3);
+  expect(rows()[0]).toBe("Players ask first7 days left, 1 of 1 place free, by mira");
+  // The second click of a double click lands on what took its place.
+  for (const name of ["Close", "Make link"]) fireEvent.click(button(name), { detail: 2 });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(dialog()).not.toBeNull();
+  expect([make.mock.calls.length, button("Make link").getAttribute("aria-busy")]).toEqual([1, null]);
+  // Now it is an ordinary dialog again.
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(dialog()).toBeNull());
+  expect(opener()!.getAttribute("aria-label")).toBe("Invite links, 3 open");
+  fireEvent.click(opener()!);
+  await waitFor(() => expect(document.activeElement).toBe(button("Make link")));
 });
 
 test("what is picked is sent, and a direct link says who gets in", async () => {
@@ -105,9 +118,9 @@ test("what is picked is sent, and a direct link says who gets in", async () => {
   fireEvent.change(uses, { target: { value: "12" } });
   fireEvent.blur(uses);
   fireEvent.click(button("Make link"));
-  await waitFor(() => expect(links()).toHaveLength(2), { timeout: 3000 });
+  await waitFor(() => expect(links()).toHaveLength(3), { timeout: 3000 });
   expect(links()[0]).toMatchObject({ direct: true, uses: 12, used: 0, by: "mira" });
-  expect(links()[0].until - links()[0].at).toBe(3_600_000);
+  expect(links()[0].until! - links()[0].at).toBe(3_600_000);
 });
 
 test("making runs on its button once, stays open meanwhile, and a failure can be tried again", async () => {
@@ -120,7 +133,7 @@ test("making runs on its button once, stays open meanwhile, and a failure can be
   await leaveAlone();
   await make.fail();
   expect(getToasts().at(-1)).toMatchObject({ message: "The link was not made", actionLabel: "Try again" });
-  expect([inside().queryByLabelText("Address"), links().length]).toEqual([null, 1]);
+  expect([inside().queryByLabelText("Address"), links().length]).toEqual([null, 2]);
   await act(async () => getToasts().at(-1)!.action!());
   await make.pass(1);
   await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
@@ -146,20 +159,51 @@ test("a name is optional: it leads its row as plain text, how people get in move
   await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
   expect(links()[0].name).toBe(typed);
   fireEvent.click(button("Done"));
-  await waitFor(() => expect(dialog()).toBeNull());
-  fireEvent.click(opener()!);
   expect(inside().getByLabelText<HTMLInputElement>("Name, hidden from players").value).toBe("");
   expect(rows()[0]).toBe(`${typed}Players ask first. 7 days left, 1 of 1 place free, by mira`);
   fireEvent.click(button(`End link: ${typed}`));
   await waitFor(() => expect(getToasts().at(-1)!.message.replace(/[\u2068\u2069]/g, "")).toBe(`The link ${typed} no longer works`), { timeout: 3000 });
 });
 
-test("only spaces are no name", async () => {
+test("forever has no limit of players, says what that means, and the number is back with another length", async () => {
   await open();
-  fireEvent.change(inside().getByLabelText("Name, hidden from players"), { target: { value: "   " } });
+  const number = () => inside().queryByRole<HTMLInputElement>("spinbutton");
+  const status = () => inside().getAllByRole("status").map((one) => one.textContent).join("");
+  const pick = (name: string) => fireEvent.click(inside().getByRole("radio", { name }));
+  expect(inside().getAllByRole("radio").map((one) => one.closest("label, button")?.textContent || one.textContent).at(-1)).toBe("Forever");
+  fireEvent.change(number()!, { target: { value: "12" } });
+  fireEvent.blur(number()!);
+  pick("Forever");
+  expect([number(), status()]).toEqual([null, "No limit. The link works until you end it under Open links."]);
+  pick("Joins at once");
+  expect(status()).toBe("No limit. Whoever gets the link, even much later, is on the whitelist for good. You can end it under Open links.");
+  pick("1 day");
+  expect([number()!.value, status()]).toEqual(["12", ""]);
+  pick("Forever");
+  const make = hold("makeLink");
   fireEvent.click(button("Make link"));
-  await waitFor(() => expect(links()).toHaveLength(2), { timeout: 3000 });
-  expect(links()[0].name).toBe("");
+  await make.fail();
+  expect(number()).toBeNull();
+  await act(async () => getToasts().at(-1)!.action!());
+  expect(make.spy).toHaveBeenLastCalledWith("survival", { name: "", lasts: null, uses: null, direct: true });
+  pick("1 day");
+  expect(number()!.value).toBe("12");
+  await make.pass(1);
+  await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
+  fireEvent.click(button("Done"));
+  expect(rows()[0]).toBe("Players join at onceNo end, not used yet, by mira");
+});
+
+test("only what nobody can see is no name, and what turns the text around it is left out", async () => {
+  await open();
+  for (const [typed, name] of [["  \u200b ", ""], ["\u3164", ""], [" \u2069\u202eForum", "Forum"]]) {
+    const before = links().length;
+    fireEvent.change(inside().getByLabelText("Name, hidden from players"), { target: { value: typed } });
+    fireEvent.click(button("Make link"));
+    await waitFor(() => inside().getByLabelText("Address"), { timeout: 3000 });
+    expect([links().length, links()[0].name]).toEqual([before + 1, name]);
+    fireEvent.click(button("Done"));
+  }
 });
 
 test("ending shows that it runs, the row leaves with the answer and the focus goes to the list", async () => {
@@ -170,15 +214,20 @@ test("ending shows that it runs, the row leaves with the answer and the focus go
   end.focus();
   fireEvent.click(end);
   fireEvent.click(end);
-  expect([ended.spy.mock.calls.length, end.getAttribute("aria-busy"), rows().length]).toEqual([1, "true", 1]);
+  expect([ended.spy.mock.calls.length, end.getAttribute("aria-busy"), rows().length]).toEqual([1, "true", 2]);
   await ended.fail();
   expect(getToasts().at(-1)!.message).toBe("The link was not ended");
-  expect(rows()).toHaveLength(1);
+  expect(rows()).toHaveLength(2);
   fireEvent.click(end);
   await ended.pass(1);
-  await inside().findByText("No link is open.", undefined, { timeout: 3000 });
+  await waitFor(() => expect(rows()).toHaveLength(1), { timeout: 3000 });
   await waitFor(() => expect(getToasts().at(-1)!.message).toBe("The link no longer works"));
-  expect(document.activeElement?.textContent).toBe("Open links");
+  expect(document.activeElement?.textContent).toBe("Open links 1");
+  fireEvent.click(button("End link: Pinned in the forum"));
+  await ended.pass(2);
+  await inside().findByText("No link is open.", undefined, { timeout: 3000 });
+  inside().getByRole("heading", { name: "Open links" });
+  expect(opener()!.getAttribute("aria-label")).toBe("Invite links");
 });
 
 test("at 20 the form says so and makes none, and one that ends elsewhere leaves the dialog", async () => {

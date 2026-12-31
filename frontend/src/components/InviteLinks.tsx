@@ -2,11 +2,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject, ty
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { plain } from "../../../shared/text.ts";
 import { run } from "../actions";
 import { api, type JoinLink, type LinkPlan, type Server } from "../api";
 import { spanText } from "../banTime";
-import { LINK_TIMES, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
+import { LINK_TIMES, linkName, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { link as linkIcon } from "./beyond/icons/plain";
@@ -18,10 +17,11 @@ import ListRow from "./beyond/primitives/listRow";
 import NumberInput from "./beyond/primitives/numberInput";
 import { onlyOnce } from "./playerActions";
 import TimeLeft from "./TimeLeft";
-import "./bans.css";
 import "./inviteLinks.css";
 
 type Made = { id: string; address: string };
+/** uses stays while there is no limit, for when another length is picked. */
+type Draft = Omit<LinkPlan, "uses"> & { uses: number };
 
 function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct } }: { serverId: string; link: JoinLink }) {
   const { t } = useTranslation();
@@ -39,7 +39,7 @@ function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct } }
       description={
         <span id={about}>
           {name && `${kind}. `}
-          <TimeLeft until={until} />, {t("links.left", { count: uses, left: uses - used })}, {t("player.by", { name: by })}
+          {until === null ? t("links.noEnd") : <TimeLeft until={until} />}, {uses === null ? t("links.used", { count: used }) : t("links.left", { count: uses, left: uses - used })}, {t("player.by", { name: by })}
         </span>
       }
       showActions="always"
@@ -54,12 +54,16 @@ function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct } }
   );
 }
 
-function OpenLinks({ serverId, links }: { serverId: string; links: JoinLink[] }) {
+/** arrive: they took the place of a new link's address, so the focus goes here. */
+function OpenLinks({ serverId, links, arrive }: { serverId: string; links: JoinLink[]; arrive: boolean }) {
   const { t } = useTranslation();
   const label = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   // A row can leave with the focus on it: ended here or elsewhere, used up or over.
   const before = useRef(links);
+  useEffect(() => {
+    if (arrive) heading.current?.focus();
+  }, [arrive]);
   useLayoutEffect(() => {
     const left = before.current.some(({ id }) => !links.some((link) => link.id === id));
     before.current = links;
@@ -68,7 +72,8 @@ function OpenLinks({ serverId, links }: { serverId: string; links: JoinLink[] })
   return (
     <section className="linkPart" aria-labelledby={label}>
       <h3 ref={heading} id={label} tabIndex={-1}>
-        {t("links.open")}
+        {/* The number, because on a phone the list can end right between two rows. */}
+        {t("links.open")} {links.length > 0 && <span className="linkCount">{links.length}</span>}
       </h3>
       {links.length ? (
         <ListRow.Group className="linkList" aria-labelledby={label} onClickCapture={onlyOnce}>
@@ -83,7 +88,7 @@ function OpenLinks({ serverId, links }: { serverId: string; links: JoinLink[] })
   );
 }
 
-type FormProps = { plan: LinkPlan; change: (patch: Partial<LinkPlan>) => void; full: boolean; busy: boolean; first: RefObject<HTMLButtonElement | null>; make: () => void; close: () => void };
+type FormProps = { plan: Draft; change: (patch: Partial<Draft>) => void; full: boolean; busy: boolean; first: RefObject<HTMLButtonElement | null>; make: () => void; close: () => void };
 
 function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
   const { t, i18n } = useTranslation();
@@ -106,27 +111,32 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
         </Button.Group>
       </Field>
       <Field label={t("bans.how")}>
-        <Button.Group type="switcher" tone="field" className="banTimes" value={String(plan.lasts)} onValueChange={(value) => change({ lasts: Number(value) })}>
+        <Button.Group type="switcher" tone="field" className="linkTimes" value={String(plan.lasts)} onValueChange={(value) => change({ lasts: value === "null" ? null : Number(value) })}>
           {LINK_TIMES.map((time) => (
-            <Button key={time} value={String(time)}>
-              {spanText(time, i18n.resolvedLanguage)}
+            <Button key={String(time)} value={String(time)}>
+              {time === null ? t("bans.forever") : spanText(time, i18n.resolvedLanguage)}
             </Button>
           ))}
         </Button.Group>
       </Field>
       <Field label={t("links.uses")}>
-        <NumberInput
-          min={1}
-          max={MAX_USES}
-          value={plan.uses}
-          decrementLabel={t("game.less", { label: t("links.uses") })}
-          incrementLabel={t("game.more", { label: t("links.uses") })}
-          onValueChange={(uses) => uses !== null && change({ uses })}
-        />
+        <div className="linkUses">
+          {plan.lasts !== null && (
+            <NumberInput
+              min={1}
+              max={MAX_USES}
+              value={plan.uses}
+              decrementLabel={t("game.less", { label: t("links.uses") })}
+              incrementLabel={t("game.more", { label: t("links.uses") })}
+              onValueChange={(uses) => uses !== null && change({ uses })}
+            />
+          )}
+          <p role="status">{plan.lasts === null && t(plan.direct ? "links.noLimitDirect" : "links.noLimit")}</p>
+        </div>
       </Field>
       {full && <p>{t("links.full", { count: MAX_LINKS })}</p>}
       <Dialog.Actions>
-        <Button tone="secondary" disabled={busy} onClick={close}>
+        <Button tone="secondary" disabled={busy} onClickCapture={onlyOnce} onClick={close}>
           {t("links.close")}
         </Button>
         <Button
@@ -139,6 +149,7 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
           // A held Enter that opened the dialog must not make a link too.
           onKeyDown={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
           // Safari leaves the focus in the number, which counts only once it is left.
+          onClickCapture={onlyOnce}
           onClick={({ currentTarget }) => flushSync(() => currentTarget.focus())}
         >
           {t("links.make")}
@@ -148,7 +159,7 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
   );
 }
 
-function Address({ made: { id, address }, links, close }: { made: Made; links: JoinLink[]; close: () => void }) {
+function Address({ made: { id, address }, links, done }: { made: Made; links: JoinLink[]; done: () => void }) {
   const { t } = useTranslation();
   const field = useRef<HTMLInputElement>(null);
   const there = links.some((link) => link.id === id);
@@ -162,7 +173,7 @@ function Address({ made: { id, address }, links, close }: { made: Made; links: J
         <Input ref={field} readOnly value={address} onFocus={(event) => event.currentTarget.select()} />
       </Field>
       <Dialog.Actions>
-        <Button tone="secondary" onClick={close}>
+        <Button tone="secondary" onClick={done}>
           {t("links.done")}
         </Button>
         <Button copy={address} tone="primary" successLabel={t("menu.copied")} errorLabel={t("menu.copyFailed")}>
@@ -179,7 +190,8 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const [open, setOpen] = useState(false);
   // Only here: the address is shown once and kept nowhere.
   const [made, setMade] = useState<Made | null>(null);
-  const [plan, setPlan] = useState(USUAL_LINK);
+  const [arrive, setArrive] = useState(false);
+  const [plan, setPlan] = useState<Draft>(USUAL_LINK);
   const first = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const here = useRef(false);
@@ -190,30 +202,35 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const key = `${server.id}/link`;
   const busy = useRunning()(key) !== undefined;
 
-  const show = (start = USUAL_LINK) => {
+  const show = (start: Draft = USUAL_LINK) => {
     setPlan(start);
     setMade(null);
+    setArrive(false);
     setOpen(true);
   };
   const close = () => setOpen(false);
-  const make = async (plan: LinkPlan) => {
+  const toList = () => {
+    show();
+    setArrive(true);
+  };
+  const make = async (plan: Draft) => {
     // Try again can be pressed after the dialog or the page was left.
     if (!here.current) return;
     show(plan);
-    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: plain(plan.name, MAX_LINK_NAME) })), { failed: t("links.makeFailed"), again: () => make(plan) });
+    await run(key, "make", async () => setMade(await api.makeLink(server.id, { ...plan, name: linkName(plan.name), uses: plan.lasts === null ? null : plan.uses })), { failed: t("links.makeFailed"), again: () => make(plan) });
   };
 
   return (
     <>
-      <Button ref={opener} shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={t("links.title")} onClick={() => show()} />
+      <Button ref={opener} shape="square" size="sm" tone="ghost" className="linksOpen" icon={<DrawnIcon icon={linkIcon} />} label={links.length ? t("links.titleCount", { count: links.length }) : t("links.title")} onClick={() => show()} />
       {/* Links can be switched off while it is open: the title gets the focus, the search beside the button would unfold.
           With an address in it only its own button closes it. A double click on the icon opens it, no more. */}
       <Dialog open={open} onClose={close} onBackdropClick={onlyOnce} dismissible={!busy && !made} title={t(made ? "links.madeTitle" : "links.title")} initialFocus={first} restoreFocus={() => opener.current ?? document.querySelector<HTMLElement>("h1")}>
         {made ? (
-          <Address made={made} links={links} close={close} />
+          <Address made={made} links={links} done={toList} />
         ) : (
           <>
-            <OpenLinks serverId={server.id} links={links} />
+            <OpenLinks serverId={server.id} links={links} arrive={arrive} />
             <NewLink plan={plan} change={(patch) => setPlan((now) => ({ ...now, ...patch }))} full={links.length >= MAX_LINKS} busy={busy} first={first} make={() => void make(plan)} close={close} />
           </>
         )}

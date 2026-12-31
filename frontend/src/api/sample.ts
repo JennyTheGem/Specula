@@ -116,7 +116,7 @@ function samples(now: number): Omit<Server, "mods">[] {
         { id: "p2", from: "discord", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
       ],
       discordBans: "Mossfox & Friends",
-      links: [{ id: "l1", name: "", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
+      links: [{ id: "l1", name: "", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }, { id: "l2", name: "Pinned in the forum", by: "admin", at: now - 40 * DAY, until: null, uses: null, used: 12, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
       restoring: null,
@@ -376,9 +376,9 @@ export function createSample(changed = () => {}) {
     ["used", { server: "survival", discord: "wanda.w", until: 0, used: true }],
   ]);
 
-  const opened = (server: Server, discordName: string | null, direct: boolean, until: number): Invite => {
+  const opened = (server: Server, discordName: string | null, direct: boolean, until: number | null): Invite => {
     const { look, askNote, texts } = joinPage(server.id);
-    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until - Date.now(), page: { look: publicLook(look), askNote, texts } };
+    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), askNote, texts } };
   };
 
   const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);
@@ -387,7 +387,7 @@ export function createSample(changed = () => {}) {
     const link = links.find(token);
     if (!link) return null;
     if (!joinPage(link.server).links) return { status: "expired" };
-    return link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, link.until);
+    return link.uses !== null && link.used >= link.uses ? { status: "used" } : opened(get(link.server), null, link.direct, null);
   };
 
   const readInvite = (token: string): Invite => {

@@ -58,8 +58,8 @@ export type Deed =
   | { kind: "banned"; player: string; reason: string; lasts?: number; discord?: true }
   /** banEnded: its time ran out, by the server itself. */
   | { kind: "unbanned" | "banEnded" | "listed" | "unlisted" | "accepted" | "declined" | "reportClosed" | "minecraftNameSet"; player: string }
-  /** lasts in ms. */
-  | { kind: "linkMade"; direct: boolean; uses: number; lasts: number }
+  /** lasts in ms. Both are null for one without an end. */
+  | { kind: "linkMade"; direct: boolean; uses: number | null; lasts: number | null }
   /** account is who made the link. joinedByLink: a player used a direct one, so it is by the server. */
   | { kind: "linkEnded"; account: string }
   | { kind: "joinedByLink"; player: string; account: string }

@@ -165,7 +165,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Tabs of a page** (`SettingsTabs.tsx`). For a page too long to scroll through, or pages that share one entry in the nav: links with an address each, a line under the open one, scrolling sideways on a phone. A dot marks a tab with unsaved changes, a warning sign one with a mistake.
 
-**Invite links** (`InviteLinks.tsx`). A ghost icon beside the search of who wants to join opens one dialog: the open links as rows, a name or a sentence and one line each, then the form, already filled in for the usual case. The list scrolls by itself, so the form stays in sight. A new link takes the place of both, with the address, Copy and Done, and only Done closes it. What is shown once never goes into a toast.
+**Invite links** (`InviteLinks.tsx`). A ghost icon beside the search of who wants to join opens one dialog: the open links as rows, a name or a sentence and one line each, then the form, already filled in for the usual case. The list scrolls by itself, so the form stays in sight. A new link takes the place of both, with the address, Copy and Done, and only Done leaves it, to the list with the new link in it. The button's label and the title of the list say how many are open. What is shown once never goes into a toast.
 
 **Answer page** (`AnswerView.tsx`). Where someone from an invite link waits, in the look of the whitelist page: the server's tile and name, the answer as the title, the player with their face, then what to do now. Only a yes has the address, with its copy button. A change swaps the words in place and is said to a screen reader, the focus stays.
 

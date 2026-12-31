@@ -129,7 +129,7 @@ export function createSampleDev() {
       when: ({ links }: Server) => links !== null && links.length < MAX_LINKS,
       run({ id, links }: Server) {
         if (!links) return;
-        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, name: LINK_NAMES[i % LINK_NAMES.length], uses: 1 + (i % 9), direct: i % 3 === 0 });
+        for (let i = links.length; i < MAX_LINKS; i++) sample.hands.makeLink(id, { ...USUAL_LINK, name: LINK_NAMES[i % LINK_NAMES.length], uses: 1 + (i % 9), direct: i % 3 === 0, ...(i % 4 === 0 && { lasts: null, uses: null }) });
       },
     },
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },

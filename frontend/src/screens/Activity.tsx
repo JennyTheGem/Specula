@@ -90,7 +90,7 @@ function useWords() {
       case "minecraftNameSet":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }) };
       case "linkMade":
-        return { text: t("activity.did.linkMade"), more: t(entry.direct ? "activity.linkDirect" : "activity.linkAsks", { count: entry.uses, time: spanText(entry.lasts, language) }) };
+        return { text: t("activity.did.linkMade"), more: entry.uses === null || entry.lasts === null ? t(entry.direct ? "activity.linkDirectForever" : "activity.linkAsksForever") : t(entry.direct ? "activity.linkDirect" : "activity.linkAsks", { count: entry.uses, time: spanText(entry.lasts, language) }) };
       case "linkEnded":
         return { text: t("activity.did.linkEnded", { account: entry.account }) };
       case "joinedByLink":
