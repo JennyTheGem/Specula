@@ -3,6 +3,7 @@ import { accounts, ownSessions } from "./accounts.ts";
 import { activity } from "./activity.ts";
 import { gate } from "./auth/gate.ts";
 import { signIn } from "./auth/signIn.ts";
+import { signInCode } from "./auth/signInCode.ts";
 import { errors } from "./http/errors.ts";
 import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
@@ -28,6 +29,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
     return { ok: true };
   });
   signIn(app, parts);
+  signInCode(app, parts);
   setup(app, parts);
   ownSessions(app, parts);
   minecraftName(app, parts);

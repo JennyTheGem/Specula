@@ -175,7 +175,11 @@ export function createSessions(db: Db, clock: Clock): Sessions {
           },
           end(which) {
             if ("id" in which) all("DELETE FROM sessions WHERE id = ?", which.id);
-            else all("DELETE FROM sessions WHERE account = ? AND id IS NOT ?", which.account, which.except ?? null);
+            else {
+              all("DELETE FROM sessions WHERE account = ? AND id IS NOT ?", which.account, which.except ?? null);
+              // A sign in that waits for its code ends too. tickets.ts writes it down.
+              db.prepare("UPDATE tickets SET endsAt = 0 WHERE account = ?").run(which.account);
+            }
           },
           confirm(id) {
             db.prepare("UPDATE sessions SET confirmedAt = ? WHERE id = ?").run(now(), id);

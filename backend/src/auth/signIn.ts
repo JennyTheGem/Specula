@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { Session, SignedIn } from "../../../shared/contract.ts";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { CodeNeeded, Session, SignedIn } from "../../../shared/contract.ts";
 import { LASTS } from "../http/cookies.ts";
 import { Refusal } from "../http/errors.ts";
 import type { Parts } from "../parts.ts";
@@ -7,6 +7,7 @@ import { accountOf, askAgain, isSetUp, type Me } from "./gate.ts";
 import type { Outcome, Who } from "./limits.ts";
 import { samePassword } from "./passwords.ts";
 import type { Changing } from "./sessions.ts";
+import { makeTicket } from "./tickets.ts";
 import { findCode, isOn, kindOf } from "./twoFactor.ts";
 
 /** Longer than any real one, also with letters typed as two characters. */
@@ -92,6 +93,23 @@ export async function withPassword(parts: Parts, request: FastifyRequest, { pass
   });
 }
 
+/** The end of every sign in, inside its change: the session this browser had ends, a new one opens. */
+export function enter(parts: Parts, request: FastifyRequest, { open, end, remember }: Changing, { id, name }: { id: string; name: string }) {
+  const { db, cookies, sessions, log, live } = parts;
+  const before = sessions.read(cookies.read(request, "session"));
+  if (before) end({ id: before.id });
+  const { id: session, token } = open(id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
+  const known = remember(id, cookies.read(request, "known"));
+  live.tell(id, { type: "sessions" });
+  log.add({ id, name }, { kind: "signIn" });
+  return { token, known, answer: answerFor(parts, { session: sessions.byId(session)!, account: accountOf(db, id)! }) };
+}
+export function letIn({ cookies }: Parts, reply: FastifyReply, { token, known, answer }: ReturnType<typeof enter>) {
+  cookies.set(reply, "session", token);
+  cookies.set(reply, "known", known);
+  return answer;
+}
+
 /** The routes for the own session: who am I, sign in, sign out, confirm and change the password. */
 export function signIn(app: FastifyInstance, parts: Parts) {
   const { db, cookies, passwords, sessions, log, live } = parts;
@@ -102,13 +120,12 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     return { status: isSetUp(parts) ? "signedOut" : "setup" };
   });
 
-  app.post<{ Body: { name: string; password: string } }>("/api/session", { config: { access: "public" }, schema: bodyOf("name", "password") }, async (request, reply): Promise<SignedIn | null> => {
+  app.post<{ Body: { name: string; password: string } }>("/api/session", { config: { access: "public" }, schema: bodyOf("name", "password") }, async (request, reply): Promise<SignedIn | CodeNeeded | null> => {
     // No account yet, so no work for strangers.
     if (!isSetUp(parts)) return null;
     const { name, password } = request.body;
     const stored = byName.get(name);
-    const knownToken = cookies.read(request, "known");
-    const knownBrowser = stored ? sessions.knownBrowser(knownToken, stored.id) : null;
+    const knownBrowser = stored ? sessions.knownBrowser(cookies.read(request, "known"), stored.id) : null;
     const place = knownBrowser ? "known" : "stranger";
 
     return tryOnce(parts, stored && knownBrowser ? { knownBrowser, account: stored.id } : { address: request.address, name }, async (ended) => {
@@ -123,22 +140,20 @@ export function signIn(app: FastifyInstance, parts: Parts) {
       ended("right");
       // A full queue is no reason to refuse the sign in, the next one tries again.
       const newHash = passwords.needsRehash(stored.hash) ? await passwords.hash(password, place).catch(() => null) : null;
-      const opened = sessions.change(({ open, end, remember }) => {
+      const opened = sessions.change((changing) => {
         if (hashOf(parts, stored.id) !== stored.hash) return null;
         if (newHash) db.prepare("UPDATE accounts SET hash = ? WHERE id = ?").run(newHash, stored.id);
-        const before = sessions.read(cookies.read(request, "session"));
-        if (before) end({ id: before.id });
-        const { id, token } = open(stored.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
-        const known = remember(stored.id, knownToken);
-        live.tell(stored.id, { type: "sessions" });
-        log.add({ id: stored.id, name: stored.name }, { kind: "signIn" });
-        return { token, known, answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, stored.id)! }) };
+        // Nothing else changes before the code was right: no session ends, no counter is cleared, no browser is remembered.
+        if (isOn(db, stored.id)) return makeTicket(parts, stored.id, newHash ?? stored.hash, cookies.read(request, "ticket"));
+        return enter(parts, request, changing, stored);
       });
       if (!opened) return failed();
+      if (typeof opened === "string") {
+        cookies.set(reply, "ticket", opened);
+        return { status: "code", expiresIn: LASTS.ticket };
+      }
       ended("finished");
-      cookies.set(reply, "session", opened.token);
-      cookies.set(reply, "known", opened.known);
-      return opened.answer;
+      return letIn(parts, reply, opened);
     });
   });
 

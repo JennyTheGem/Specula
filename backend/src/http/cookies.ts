@@ -3,11 +3,11 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 const DAY = 86_400_000;
 
-/** session: who is signed in. known: a browser that signed in before. setup: the setup code was accepted. */
-export type CookieKind = "session" | "known" | "setup";
-const NAMES: Record<CookieKind, string> = { session: "specula", known: "specula-known", setup: "specula-setup" };
+/** session: who is signed in. known: a browser that signed in before. setup: the setup code was accepted. ticket: the password was right and the code is still missing. */
+export type CookieKind = "session" | "known" | "setup" | "ticket";
+const NAMES: Record<CookieKind, string> = { session: "specula", known: "specula-known", setup: "specula-setup", ticket: "specula-ticket" };
 /** The longest a cookie lasts, in ms. */
-export const LASTS: Record<CookieKind, number> = { session: 30 * DAY, known: 90 * DAY, setup: DAY };
+export const LASTS: Record<CookieKind, number> = { session: 30 * DAY, known: 90 * DAY, setup: DAY, ticket: 5 * 60_000 };
 
 /** The value of every cookie: 32 random bytes. Only its hash is stored. */
 export const newToken = () => randomBytes(32).toString("base64url");

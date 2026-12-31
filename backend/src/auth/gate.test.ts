@@ -12,6 +12,7 @@ const LINES: Record<string, string> = {
   "GET /api/health": "in in in in in - in",
   "GET /api/session": "in in in in in - in",
   "POST /api/session": "in in in in in - in",
+  "POST /api/session/code": "in in in in in - in",
   "DELETE /api/session": "in in in in in - in",
   "POST /api/session/confirm": "signedOut in in in in - signedOut",
   "POST /api/session/password": "signedOut in in in in - signedOut",
@@ -36,7 +37,7 @@ const LINES: Record<string, string> = {
 };
 const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
-const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
+const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /*", "GET /api", "GET /api/*"];
 
 test("every route lets in exactly who its line says", async () => {
   const { app, open } = await filledApp();

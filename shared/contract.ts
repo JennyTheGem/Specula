@@ -14,6 +14,8 @@ export type AccessChanges = { admin?: boolean; servers?: Record<string, Role | n
 export type Account = { id: string; name: string; ownPassword: boolean; minecraftName?: string; twoFactor?: true } & Access & ({ owner?: never } | { admin: true; owner: true });
 /** confirmedFor: how many ms dangerous actions still work without the password. In ms, so a wrong clock does not matter. */
 export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
+/** The password was right, and the account has two-factor on: nobody is signed in until the code follows within expiresIn (ms) from the same browser. */
+export type CodeNeeded = { status: "code"; expiresIn: number };
 export type Session = { status: "setup" | "signedOut" } | SignedIn;
 
 /** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */
