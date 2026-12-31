@@ -1,10 +1,10 @@
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ModFile } from "../../../shared/mods.ts";
+import { modFolder, shownName, type ModFile } from "../../../shared/mods.ts";
 import { instant, run } from "../actions";
 import { api, type Server } from "../api";
-import { lockNow, modKind } from "../mods";
+import { lockNow, modKind, modSize } from "../mods";
 import { useStore, type Running } from "../store";
 import { askSure } from "../sure";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -20,28 +20,27 @@ export const LOCK = "mods-lock";
 
 type Props = { serverId: string; file: ModFile; locked: boolean; running?: Running };
 
-const ModRow = memo(function ModRow({ serverId, file: { name, size, on, ours }, locked, running }: Props) {
-  const { t, i18n } = useTranslation();
-  const digits = size < 10_000_000 ? 1 : 0;
-  const mb = (Math.max(size, 100_000) / 1_000_000).toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: digits });
+const ModRow = memo(function ModRow({ serverId, file: { name: file, size, on, ours }, locked, running }: Props) {
+  const { t } = useTranslation();
+  const name = shownName(file);
   const title = <span className="selectable">{name}</span>;
-  if (ours) return <ListRow className="playerRow modRow" title={title} description={t("mods.ours", { size: mb })} />;
+  if (ours) return <ListRow className="playerRow modRow" title={title} description={t("mods.ours", { size: modSize(size) })} />;
 
   const why = locked ? LOCK : undefined;
   const off = locked || running !== undefined;
 
   const turn = (to: boolean) =>
     void instant(serverId, {
-      key: `mod:${name}`,
-      apply: ({ mods }) => (mods?.some((one) => one.name === name && one.on !== to) ? { mods: mods.map((one) => (one.name === name ? { ...one, on: to } : one)) } : null),
-      send: () => api.switchMod(serverId, name, to),
+      key: `mod:${file}`,
+      apply: ({ mods }) => (mods?.some((one) => one.name === file && one.on !== to) ? { mods: mods.map((one) => (one.name === file ? { ...one, on: to } : one)) } : null),
+      send: () => api.switchMod(serverId, file, to),
       failed: t(to ? "mods.onFailed" : "mods.offFailed", { name }),
     });
 
   const remove = async (from: Element) => {
     const question = { title: t("mods.deleteTitle", { name }), description: t("mods.deleteHint"), confirmLabel: t("backups.delete"), destructive: true };
     if (!(await askSure(question))) return;
-    await run(`${serverId}/mod:${name}`, "delete", () => api.removeMod(serverId, name), { done: t("mods.deleted", { name }), failed: () => lockNow(serverId) ?? t("mods.deleteFailed", { name }), question }, from);
+    await run(`${serverId}/mod:${file}`, "delete", () => api.removeMod(serverId, file), { done: t("mods.deleted", { name }), failed: () => lockNow(serverId) ?? t("mods.deleteFailed", { name }), question }, from);
   };
 
   return (
@@ -56,7 +55,7 @@ const ModRow = memo(function ModRow({ serverId, file: { name, size, on, ours }, 
         className="playerRow modRow"
         data-off={!on || undefined}
         title={title}
-        description={t(on ? "mods.size" : "mods.sizeOff", { size: mb })}
+        description={on ? modSize(size) : t("mods.sizeOff", { size: modSize(size) })}
         showActions="always"
         actionsLabel={name}
         actions={
@@ -107,7 +106,7 @@ export default function ModsPane({ server, mods, locked }: { server: Server; mod
               ))}
             </ListRow.Group>
           ) : (
-            <p className="pane__empty">{mods.length > 0 ? t("mods.noMatch", { query: query.trim() }) : t("mods.none", { kind })}</p>
+            <p className="pane__empty">{mods.length > 0 ? t("mods.noMatch", { query: query.trim() }) : t(`mods.none.${modFolder(server.type) ?? "mods"}`)}</p>
           )}
           <span role="status" className="sr-only">
             {wanted && mods.length > 0 && t("mods.found", { count: found.length })}

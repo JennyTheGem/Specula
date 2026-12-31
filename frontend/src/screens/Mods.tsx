@@ -4,6 +4,7 @@ import { Navigate } from "react-router";
 
 import { isStopped, powerKey, stop } from "../actions";
 import type { Server } from "../api";
+import AddModsPane from "../components/AddModsPane";
 import Alert from "../components/beyond/primitives/alert";
 import Button from "../components/beyond/primitives/button";
 import Loading, { LoadingPane } from "../components/Loading";
@@ -58,6 +59,9 @@ function View({ server }: { server: Server }) {
       <h1 className="sr-only" tabIndex={-1}>{kind}</h1>
       <LockLine server={server} lock={lock} />
       <div ref={page} className="board board--even">
+        <div className="column column--addMods">
+          <AddModsPane server={server} locked={lock !== null} />
+        </div>
         <div className="column">
           <ModsPane server={server} mods={server.mods!} locked={lock !== null} />
         </div>
@@ -71,6 +75,9 @@ function LoadingMods() {
   useTitle(t("mods.kind.mods"));
   return (
     <Loading label={t("servers.loading")} className="board board--even">
+      <div className="column">
+        <LoadingPane title={t("mods.add.mods")} />
+      </div>
       <div className="column">
         <LoadingPane title={t("mods.kind.mods")} />
       </div>

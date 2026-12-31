@@ -139,7 +139,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Saved commands** (`SavedCommands.tsx`). Small secondary buttons in their own row above the command line, wrapping, scrolling inside past three rows, with one ghost button at the end that opens the list to add, edit and remove. With none saved there is no row, only a ghost plus beside Send.
 
-**Mods** (`screens/Mods.tsx`). The files of a server as rows: the name as it is on disk, breaking where it has to, its size under it, then the switch and the bin. No icon and no guess at what it is. A file of Specula has no controls and says where it is from. While the server runs one line above the page says why everything is disabled, with Stop at its end.
+**Mods** (`screens/Mods.tsx`). Two columns, on a phone one: adding, then the list. What a mod is and the backup stand above the drop zone, below it what was left out with a reason each, then the files on their way in BeyondUI's upload list. The files of a server are rows: the name as it is on disk, breaking where it has to, its size under it, then the switch and the bin. No icon and no guess at what it is. A file of Specula has no controls and says where it is from. While the server runs one line above the page says why everything is disabled, with Stop at its end.
 
 **Planned job** (`ScheduleSection.tsx`). A row that reads as a sentence, with its switch, edit and remove. Edit and Add open the fields in a popover at their button (`JobPopover.tsx`), a sheet on a phone. An edit shows in the row at once, as long as it makes a whole job, a new job joins the list with Add. Why a run was skipped is a quiet line with a warning sign.
 
@@ -173,7 +173,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Save bar** (`SaveBar.tsx`). For a page that is saved as a whole, such as the server settings or a server's part of the Discord page. It sticks to the foot and is only there while something is changed: a quiet line, Discard, Save. Its buttons end where the fields end, on a phone they share the width. Leaving with changes asks first (its own tabs do not count), or waits for a save that is under way. Signing out and a server that is gone do not ask. What only applies after a restart is said by `RestartNotice`, on the page and on the dashboard.
 
-**Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. Something that deletes or throws people out asks first and names what happens.
+**Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. A button stands where its group ends: beside the title, at the right edge of its row or pane, or directly below the text or field it belongs to, at the same left edge. Never after a text of limited width: in a wide pane it floats in the middle there. Something that deletes or throws people out asks first and names what happens.
 
 **Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it.
 

@@ -523,13 +523,15 @@
     "count_other": "{{count}} files",
     "countOff_one": "{{count}} off",
     "countOff_other": "{{count}} off",
-    "none": "No {{kind}} yet.",
+    "none": {
+      "mods": "No mods yet. Add .jar files to put them on the server.",
+      "plugins": "No plugins yet. Add .jar files to put them on the server."
+    },
     "noMatch": "No file matches \"{{query}}\"",
     "found_one": "{{count}} file found",
     "found_other": "{{count}} files found",
-    "size": "{{size}} MB",
-    "sizeOff": "{{size}} MB, off",
-    "ours": "{{size}} MB, from Specula for the world map",
+    "sizeOff": "{{size}}, off",
+    "ours": "{{size}}, from Specula for the world map",
     "use": "Use {{name}}",
     "turnOn": "Switch on",
     "turnOff": "Switch off",
@@ -546,7 +548,53 @@
       "stopping": "{{name}} is stopping. {{kind}} can be changed once it is stopped.",
       "backingUp": "{{name}} is being backed up. {{kind}} can be changed after that, while it is stopped.",
       "restoring": "A backup of {{name}} is being restored. {{kind}} can be changed once that is done."
-    }
+    },
+    "add": {
+      "mods": "Add mods",
+      "plugins": "Add plugins"
+    },
+    "drop": "Drop .jar files here",
+    "choose": "Choose files",
+    "uploads": "Uploads",
+    "upload": "Upload",
+    "summary": "{{done}} of {{total}} uploaded",
+    "queued": "Waiting",
+    "done": "Uploaded",
+    "broke": "The upload broke off",
+    "cancelled": "Cancelled",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss",
+    "clear": "Clear finished",
+    "progress": "{{name}}: {{percent}} percent uploaded",
+    "uploaded": "{{name}} is on the server",
+    "uploadedMany": "{{count}} files are on the server",
+    "uploadFailed": "{{name}} was not uploaded",
+    "uploadFailedMany": "{{count}} files were not uploaded",
+    "uploadTitle": "Upload {{name}}?",
+    "trust": "Each file is a program that runs on your machine. Take it only from the page of its maker.",
+    "backupFirst": "Something new can change the world for good. Make a backup first.",
+    "leftOut_one": "{{count}} file was left out",
+    "leftOut_other": "{{count}} files were left out",
+    "moreLeftOut_one": "And {{count}} more",
+    "moreLeftOut_other": "And {{count}} more",
+    "refused": {
+      "type": "Only files that end in .jar work here.",
+      "long": "The name can have at most {{count}} characters.",
+      "name": "The name can only have letters without accents, digits, spaces and . - _ + () []. It cannot start with a space, dot, minus or plus.",
+      "reserved": "Windows keeps this name for itself. Rename the file first.",
+      "empty": "The file is empty.",
+      "size": "A file can have at most {{size}} MB.",
+      "ours": "Specula put a file with this name there itself.",
+      "twice": "A file with this name is being uploaded already."
+    },
+    "replace": "Replace",
+    "replaceTitle": "Replace {{name}}?",
+    "replaceHint": "{{server}} has a file with this name. It is gone for good then.",
+    "replaceMany": "Replace {{count}} files?",
+    "replaceNames": "Files with these names are there already and are gone for good then: {{names}}.",
+    "andMore": "{{names}} and {{count}} more",
+    "staysOff": "The new one stays switched off, too.",
+    "stayOff": "What is switched off stays off."
   },
   "menu": {
     "copyName": "Copy name",
@@ -759,7 +807,8 @@
       "channelGone": "Channel is gone",
       "roleStep": "Next role problem",
       "rolesOff": "May give roles?",
-      "modsMany": "200 mods"
+      "modsMany": "200 mods",
+      "uploadBreaks": "Next upload breaks"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1520,6 +1569,8 @@
       "linkEnded": "Ended an invite link from {{account}}",
       "joinedByLink": "{{player}} got on the whitelist with an invite link from {{account}}",
       "reportClosed": "Closed a report about {{player}}",
+      "modUploaded": "Uploaded the file {{file}}",
+      "modReplaced": "Replaced the file {{file}}",
       "modRemoved": "Deleted the file {{file}}",
       "modOn": "Switched on {{file}}",
       "modOff": "Switched off {{file}}"

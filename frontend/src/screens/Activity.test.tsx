@@ -359,3 +359,12 @@ test("invite links: made, ended, and who came by one", async () => {
   ]);
   within(rows()[2] as HTMLElement).getByRole("link", { name: "Waldkauz" });
 });
+
+test("the name of a file shows what it hides, as text", async () => {
+  const page = await api.activity({});
+  const one = { ...page.entries[0], count: undefined, file: "<b>evil\u202Egpj.jar" };
+  vi.spyOn(api, "activity").mockResolvedValue({ ...page, entries: [{ ...one, id: "1", kind: "modRemoved" }, { ...one, id: "2", kind: "modSwitched", on: false }] as typeof page.entries });
+  const { texts } = await open();
+  expect(texts().join()).toContain("Deleted the file <b>evil\uFFFDgpj.jar");
+  expect(texts().join()).toContain("Switched off <b>evil\uFFFDgpj.jar");
+});

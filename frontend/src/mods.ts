@@ -7,6 +7,9 @@ import { useStore } from "./store";
 /** "Mods" or "Plugins". */
 export const modKind = ({ type }: Pick<Server, "type">) => i18n.t(`mods.kind.${modFolder(type) ?? "mods"}`);
 
+/** As "12 MB", never 0. */
+export const modSize = (bytes: number) => `${(Math.max(bytes, 100_000) / 1_000_000).toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: bytes < 10_000_000 ? 1 : 0 })} MB`;
+
 /** Why its mods cannot be changed right now, or null when they can. */
 export function modsLock(server: Server): string | null {
   const { name, state, backingUp, restoring } = server;

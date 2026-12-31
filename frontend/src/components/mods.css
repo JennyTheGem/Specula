@@ -19,3 +19,33 @@
 .modRow[data-off] .beyListRow__title {
   color: var(--color-fg-secondary);
 }
+
+.addMods__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-lg);
+  padding: var(--padding-xs) var(--padding-lg) var(--padding-lg);
+
+  & > p {
+    max-inline-size: 60ch;
+    color: var(--color-fg-secondary);
+  }
+
+  /* No gap while there is nothing in it. */
+  & > .beyUploadList:not(:has(li)) {
+    display: contents;
+  }
+}
+
+.addMods__refused {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--gap-xs);
+
+  & .selectable {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

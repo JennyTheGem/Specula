@@ -1,0 +1,248 @@
+/* Progress bar. The fill scales on X, so a new value never relays out the row.
+   --bey-progress and the part sizes are written each frame by a spring, so they carry no transition. */
+
+.beyProgress {
+    --bey-progress-color: var(--color-accent-solid);
+    --bey-progress-height: 6px;
+    --bey-progress-gap: var(--gap-2xs);
+    --bey-progress-mark: 1rem;
+    /* 1 of 1,000 still shows. */
+    --bey-progress-part-min: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
+    width: 100%;
+    min-width: 0;
+    font-family: inherit;
+    font-size: var(--text-control);
+    color: var(--color-foreground);
+}
+
+.beyProgress--sm { --bey-progress-height: 4px; --bey-progress-mark: 0.875rem; }
+.beyProgress--lg { --bey-progress-height: 10px; --bey-progress-mark: 1.25rem; }
+
+.beyProgress--success { --bey-progress-color: var(--color-success); }
+.beyProgress--warning { --bey-progress-color: var(--color-warning); }
+.beyProgress--danger { --bey-progress-color: var(--color-danger); }
+
+.beyProgress__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--gap-sm);
+    line-height: 1.25;
+}
+
+.beyProgress__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.beyProgress__value {
+    flex-shrink: 0;
+    color: var(--color-fg-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Value after the bar: a minimum width keeps the bar still while the number grows. */
+.beyProgress__row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    line-height: 1.25;
+}
+
+.beyProgress__bar {
+    position: relative;
+}
+
+.beyProgress__row .beyProgress__bar {
+    flex: 1;
+    min-width: 0;
+}
+
+.beyProgress__row .beyProgress__value {
+    min-width: 4ch;
+    text-align: end;
+}
+
+.beyProgress__track,
+.beyProgress__segment {
+    position: relative;
+    overflow: hidden;
+    height: var(--bey-progress-height);
+    border-radius: var(--radius-pill);
+    background: var(--fill-strong);
+}
+
+/* Parts and segments sit side by side with a gap of page between them. */
+.beyProgress__track--split {
+    display: flex;
+    gap: var(--bey-progress-gap);
+    background: transparent;
+}
+
+.beyProgress__segment {
+    flex: 1;
+}
+
+.beyProgress__fill,
+.beyProgress__buffer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--bey-progress-color);
+    transform-origin: left center;
+    transform: scaleX(var(--bey-progress));
+    transition: background-color var(--duration-medium) var(--ease-default);
+}
+
+.beyProgress__buffer {
+    background: color-mix(in srgb, var(--bey-progress-color) 35%, transparent);
+}
+
+/* The outcome or tone, a disc riding the end of the fill. Out of the flow, so it never moves a row. */
+.beyProgress__mark {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--bey-progress-head) * (100% - var(--bey-progress-mark))); /* physical: the fill runs left to right */
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: var(--bey-progress-mark);
+    height: var(--bey-progress-mark);
+    border-radius: var(--radius-circle);
+    background: var(--bey-progress-color);
+    color: var(--color-background);
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+.beyProgress__mark svg {
+    width: 75%;
+    height: 75%;
+}
+
+.beyProgress__part,
+.beyProgress__rest {
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.beyProgress__part {
+    min-width: var(--bey-progress-part-min);
+    background: var(--bey-part);
+}
+
+.beyProgress__rest {
+    background: var(--fill-strong);
+}
+
+.beyProgress__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-xs) var(--gap-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-fg-secondary);
+    line-height: 1.25;
+}
+
+.beyProgress__legendItem {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-xs);
+}
+
+.beyProgress__swatch {
+    flex-shrink: 0;
+    width: 0.625em;
+    height: 0.625em;
+    border-radius: var(--radius-xs);
+    background: var(--bey-part);
+}
+
+/* After the swatch rule, so a hatched swatch keeps its stripes. */
+.beyProgress__part--hatch {
+    background: repeating-linear-gradient(135deg, var(--bey-part) 0 2px, transparent 2px 4px);
+}
+
+.beyProgress__legendValue {
+    color: var(--color-foreground);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Unknown length: a segment sweeps across, over and over. */
+.beyProgress--indeterminate .beyProgress__fill {
+    right: auto; /* physical: the segment sweeps left to right */
+    width: 40%;
+    transform: translateX(-100%);
+    transition: none;
+    animation: beyProgressSweep calc(var(--duration-very-slow) * 2.7) var(--ease-default) infinite;
+}
+
+@keyframes beyProgressSweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+/* Reduce motion: the value jumps, a tone change still fades, and the sweep becomes a still, dimmer bar. */
+html[data-reduce-motion] .beyProgress__fill,
+html[data-reduce-motion] .beyProgress__buffer {
+    transition: background-color var(--duration-reduced) var(--ease-default);
+}
+
+html[data-reduce-motion] .beyProgress--indeterminate .beyProgress__fill {
+    width: 100%;
+    opacity: 0.4;
+    transform: none;
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-full-motion]) .beyProgress__fill,
+    html:not([data-full-motion]) .beyProgress__buffer {
+        transition: background-color var(--duration-reduced) var(--ease-default);
+    }
+
+    html:not([data-full-motion]) .beyProgress--indeterminate .beyProgress__fill {
+        width: 100%;
+        opacity: 0.4;
+        transform: none;
+        animation: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .beyProgress__track,
+    .beyProgress__segment,
+    .beyProgress__rest {
+        border: 1px solid CanvasText;
+    }
+
+    .beyProgress__track--split {
+        border: none;
+    }
+
+    .beyProgress__fill {
+        background: Highlight !important;
+    }
+
+    .beyProgress__buffer {
+        background: GrayText !important;
+    }
+
+    .beyProgress__mark {
+        border: 1px solid CanvasText;
+        background: Canvas !important;
+        color: CanvasText !important;
+    }
+
+    /* Part colours carry which part is which, so they keep them, matched by the legend swatches. */
+    .beyProgress__part,
+    .beyProgress__swatch {
+        forced-color-adjust: none;
+    }
+}

@@ -28,6 +28,8 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["linkMade", ["direct", "uses", "lasts"]],
   ["linkEnded", ["account"]],
   ["joinedByLink", ["player", "account"]],
+  ["modUploaded", ["file"]],
+  ["modReplaced", ["file"]],
   ["modRemoved", ["file"]],
   ["modSwitched", ["file", "on"]],
   ["backupDeleted", ["of"]],

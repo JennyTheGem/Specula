@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 
+import { shownName } from "../../../shared/mods.ts";
 import { attempt } from "../actions";
 import { api, type Activity as Entry, type ActivityFilter, type ActivityPage } from "../api";
 import { ACTIVITY_GROUPS, KEEP_DAYS, type RoleNow } from "../api/activity";
@@ -94,10 +95,12 @@ function useWords() {
         return { text: t("activity.did.linkEnded", { account: entry.account }) };
       case "joinedByLink":
         return { text: t("activity.did.joinedByLink", { player: SLOT, account: entry.account }) };
+      case "modUploaded":
+      case "modReplaced":
       case "modRemoved":
-        return { text: t("activity.did.modRemoved", { file: entry.file }) };
+        return { text: t(`activity.did.${entry.kind}`, { file: shownName(entry.file) }) };
       case "modSwitched":
-        return { text: t(entry.on ? "activity.did.modOn" : "activity.did.modOff", { file: entry.file }) };
+        return { text: t(entry.on ? "activity.did.modOn" : "activity.did.modOff", { file: shownName(entry.file) }) };
       case "backupDeleted":
       case "backupDownloaded":
       case "backupRestored":

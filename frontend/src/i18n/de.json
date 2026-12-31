@@ -523,13 +523,15 @@
     "count_other": "{{count}} Dateien",
     "countOff_one": "{{count}} aus",
     "countOff_other": "{{count}} aus",
-    "none": "Noch keine {{kind}}.",
+    "none": {
+      "mods": "Noch keine Mods. Füge .jar-Dateien hinzu, um sie auf den Server zu legen.",
+      "plugins": "Noch keine Plugins. Füge .jar-Dateien hinzu, um sie auf den Server zu legen."
+    },
     "noMatch": "Keine Datei passt zu „{{query}}“",
     "found_one": "{{count}} Datei gefunden",
     "found_other": "{{count}} Dateien gefunden",
-    "size": "{{size}} MB",
-    "sizeOff": "{{size}} MB, aus",
-    "ours": "{{size}} MB, von Specula für die Weltkarte",
+    "sizeOff": "{{size}}, aus",
+    "ours": "{{size}}, von Specula für die Weltkarte",
     "use": "{{name}} benutzen",
     "turnOn": "Einschalten",
     "turnOff": "Ausschalten",
@@ -546,7 +548,53 @@
       "stopping": "{{name}} stoppt gerade. {{kind}} kannst du ändern, sobald er gestoppt ist.",
       "backingUp": "Von {{name}} läuft gerade ein Backup. {{kind}} kannst du danach ändern, solange er gestoppt ist.",
       "restoring": "Von {{name}} wird gerade ein Backup wiederhergestellt. {{kind}} kannst du danach wieder ändern."
-    }
+    },
+    "add": {
+      "mods": "Mods hinzufügen",
+      "plugins": "Plugins hinzufügen"
+    },
+    "drop": ".jar-Dateien hier ablegen",
+    "choose": "Dateien wählen",
+    "uploads": "Uploads",
+    "upload": "Hochladen",
+    "summary": "{{done}} von {{total}} hochgeladen",
+    "queued": "Wartet",
+    "done": "Hochgeladen",
+    "broke": "Der Upload ist abgebrochen",
+    "cancelled": "Du hast abgebrochen",
+    "cancel": "Abbrechen",
+    "dismiss": "Ausblenden",
+    "clear": "Fertige ausblenden",
+    "progress": "{{name}}: {{percent}} Prozent hochgeladen",
+    "uploaded": "{{name}} ist auf dem Server",
+    "uploadedMany": "{{count}} Dateien sind auf dem Server",
+    "uploadFailed": "{{name}} wurde nicht hochgeladen",
+    "uploadFailedMany": "{{count}} Dateien wurden nicht hochgeladen",
+    "uploadTitle": "{{name}} hochladen?",
+    "trust": "Jede Datei ist ein Programm, das auf deinem Rechner läuft. Nimm sie nur direkt von der Seite der Leute, die sie gemacht haben.",
+    "backupFirst": "Etwas Neues kann die Welt für immer verändern. Mach vorher ein Backup.",
+    "leftOut_one": "{{count}} Datei wurde ausgelassen",
+    "leftOut_other": "{{count}} Dateien wurden ausgelassen",
+    "moreLeftOut_one": "Und {{count}} weitere",
+    "moreLeftOut_other": "Und {{count}} weitere",
+    "refused": {
+      "type": "Hier gehen nur Dateien, die auf .jar enden.",
+      "long": "Der Name darf höchstens {{count}} Zeichen haben.",
+      "name": "Im Namen gehen nur Buchstaben ohne Umlaute und Akzente, Ziffern, Leerzeichen und . - _ + () []. Vorne darf kein Leerzeichen, Punkt, Minus oder Plus stehen.",
+      "reserved": "Diesen Namen behält Windows für sich. Benenne die Datei vorher um.",
+      "empty": "Die Datei ist leer.",
+      "size": "Eine Datei darf höchstens {{size}} MB haben.",
+      "ours": "Eine Datei mit diesem Namen hat Specula selbst dort hingelegt.",
+      "twice": "Eine Datei mit diesem Namen wird schon hochgeladen."
+    },
+    "replace": "Ersetzen",
+    "replaceTitle": "{{name}} ersetzen?",
+    "replaceHint": "{{server}} hat schon eine Datei mit diesem Namen. Sie ist dann endgültig weg.",
+    "replaceMany": "{{count}} Dateien ersetzen?",
+    "replaceNames": "Dateien mit diesen Namen gibt es schon, sie sind dann endgültig weg: {{names}}.",
+    "andMore": "{{names}} und {{count}} weitere",
+    "staysOff": "Auch die neue bleibt ausgeschaltet.",
+    "stayOff": "Was ausgeschaltet ist, bleibt aus."
   },
   "menu": {
     "copyName": "Namen kopieren",
@@ -759,7 +807,8 @@
       "channelGone": "Kanal ist weg",
       "roleStep": "Rolle: Problem",
       "rolesOff": "Bot darf Rollen",
-      "modsMany": "200 Mods"
+      "modsMany": "200 Mods",
+      "uploadBreaks": "Upload bricht ab"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1520,6 +1569,8 @@
       "linkEnded": "Einladungslink von {{account}} beendet",
       "joinedByLink": "{{player}} kam über einen Einladungslink von {{account}} auf die Whitelist",
       "reportClosed": "Meldung über {{player}} geschlossen",
+      "modUploaded": "Datei {{file}} hochgeladen",
+      "modReplaced": "Datei {{file}} ersetzt",
       "modRemoved": "Datei {{file}} gelöscht",
       "modOn": "{{file}} eingeschaltet",
       "modOff": "{{file}} ausgeschaltet"

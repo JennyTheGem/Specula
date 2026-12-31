@@ -1371,6 +1371,23 @@ export function createSample(changed = () => {}) {
       change(id, { whitelist: without(whitelist, player) });
       activity.add(by, { kind: "unlisted", player }, get(id));
     },
+    async uploadMod(id, file, how) {
+      const { id: began } = need("manage", id);
+      const { type } = get(id);
+      const may = () => {
+        const by = need("manage", id);
+        if (by.id !== began || get(id).type !== type) throw new Error("The account or the type changed meanwhile");
+        needStill(id);
+        return { by, old: mods.room(get(id), file, how.replace === true) };
+      };
+      may();
+      needPassword();
+      await mods.send(file.size, how, may);
+      const { by, old } = may();
+      mods.put(get(id), file, old);
+      change(id, {});
+      activity.add(by, { kind: old ? "modReplaced" : "modUploaded", file: file.name }, get(id));
+    },
     async switchMod(id, name, on) {
       const by = need("manage", id);
       needStill(id);
@@ -1621,6 +1638,7 @@ export function createSample(changed = () => {}) {
     plan: (id: string, action: PlannedAction, seconds: number, message = "") => countdowns.plan(get(id), action, seconds, message, () => run(id, action, "schedule")),
     cancelPlan,
     hurry: schedules.hurry,
+    breakUpload: mods.breakNext,
     fillMods(id: string) {
       mods.fill(get(id));
       change(id, {});

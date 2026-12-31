@@ -1,4 +1,4 @@
-import { modFolder, sameFile, type ModFile } from "../../../shared/mods.ts";
+import { modFolder, modProblem, sameFile, type ModFile } from "../../../shared/mods.ts";
 import type { Server } from "./types";
 
 const MB = 1_000_000;
@@ -40,6 +40,7 @@ type Place = Pick<Server, "id" | "type">;
 /** The files in each server's folder for mods or plugins. Both stay when its type changes, as on disk. The caller asks for the right and the state. */
 export function createMods() {
   const folders = new Map(first());
+  let breaks = false;
   const place = ({ id, type }: Place) => {
     const folder = modFolder(type);
     return folder && `${id}/${folder}`;
@@ -70,6 +71,36 @@ export function createMods() {
       save(server, of(server)!.map((one) => (one === file ? { ...file, on } : one)));
       return true;
     },
+    /** The file it would replace. Throws when it cannot go there. */
+    room(server: Place, { name, size }: Pick<File, "name" | "size">, replace: boolean) {
+      const files = of(server);
+      if (!files) throw new Error("This server loads no mods");
+      const problem = modProblem({ name, size });
+      if (problem) throw new Error(`This file is refused: ${problem}`);
+      const old = files.find((one) => sameFile(one.name, name));
+      if (old?.ours) throw new Error("This file belongs to Specula");
+      if (old && !replace) throw new Error("A file with this name is there");
+      return old;
+    },
+    /** Takes as long as 5 MB a second would. check: throws when it may not go on. */
+    async send(size: number, { onProgress, signal }: { onProgress: (share: number) => void; signal: AbortSignal }, check: () => void) {
+      const steps = Math.round(Math.min(15_000, Math.max(600, size / 5000)) / 100);
+      for (let step = 1; step <= steps; step++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        signal.throwIfAborted();
+        check();
+        if (breaks && step * 2 > steps) {
+          breaks = false;
+          throw new Error("The upload broke off");
+        }
+        onProgress(step / steps);
+      }
+    },
+    /** Only name and size are kept. */
+    put(server: Place, { name, size }: Pick<File, "name" | "size">, old: ModFile | undefined) {
+      save(server, [...of(server)!.filter((one) => one !== old), { name, size, on: old?.on ?? true }]);
+    },
+    breakNext: () => void (breaks = true),
     remove(server: Place, name: string) {
       const file = theirs(server, name);
       save(server, of(server)!.filter((one) => one !== file));

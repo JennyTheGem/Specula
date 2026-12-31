@@ -175,6 +175,7 @@ export function createSampleDev() {
     maintenance: { when: () => true, run: ({ id }: Server) => sample.hands.maintain(id) },
     job: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, 20) },
     jobMissed: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, -5 * 60) },
+    uploadBreaks: { when: ({ mods }: Server) => mods !== null, run: () => sample.hands.breakUpload() },
     modsMany: { when: ({ mods }: Server) => mods !== null, run: ({ id }: Server) => sample.hands.fillMods(id) },
     online: {
       when: ({ state, restoring }: Server) => state !== "online" && state !== "starting" && !restoring,

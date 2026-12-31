@@ -173,7 +173,9 @@ export type Api = {
   /** Closes the open requests of that name. */
   allow(id: string, player: string): Promise<void>;
   disallow(id: string, player: string): Promise<void>;
-  /** These work only on a stopped or crashed server without a backup or restore running, and never on a file of Specula. name as in Server.mods. The new state counts from the next start. */
+  /** Asks. The page sends nothing that shared/mods.ts refuses, the backend asks it again and counts the bytes itself. replace: false fails when a file with this name is there, ignoring case, true takes its place and keeps it switched off. onProgress from 0 to 1. Can go in parts: account, right, server, type and name count again with each, and nothing lies in the folder before the last. */
+  uploadMod(id: string, file: File, how: { replace: boolean; onProgress: (share: number) => void; signal: AbortSignal }): Promise<void>;
+  /** These work only on a stopped or crashed server without a backup or restore running, and never on a file of Specula, uploadMod too. name as in Server.mods. The new state counts from the next start. */
   switchMod(id: string, name: string, on: boolean): Promise<void>;
   /** Asks. */
   removeMod(id: string, name: string): Promise<void>;
