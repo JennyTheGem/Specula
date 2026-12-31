@@ -40,6 +40,7 @@ const LINES: Record<string, string> = {
   "PUT /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
   "DELETE /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden unknown - signedOut",
   "POST /api/servers": "signedOut forbidden forbidden forbidden in in in - signedOut",
+  "DELETE /api/servers/:id": "signedOut forbidden forbidden forbidden unknown unknown unknown - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
   "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - forbidden",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
@@ -100,7 +101,9 @@ function routesOf(app: ReturnType<typeof buildApp>) {
     if (!indent) throw new Error(`Cannot read the route ${line}`);
     above.length = indent.length / 4 - 1;
     above.push(part);
-    return (methods?.split(", ") ?? []).filter((method) => method !== "HEAD").map((method) => [method, above.join("")]);
+    // Two routes with another name at the same place are printed as :id|:server.
+    const names = above.reduce<string[]>((all, part) => all.flatMap((url) => part.split("|").map((name, i) => url + (i ? part.slice(0, part.indexOf(":")) : "") + name)), [""]);
+    return (methods?.split(", ") ?? []).filter((method) => method !== "HEAD").flatMap((method) => names.filter((url) => names.length === 1 || Object.keys(app.findRoute({ method, url })?.params ?? {}).join() === url.match(/(?<=:)\w+/g)?.join()).map((url): [string, string] => [method, url]));
   });
 }
 

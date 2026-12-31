@@ -7,7 +7,7 @@ import { serverNow } from "./servers.ts";
 
 /** Adding and removing servers, for overall admins. */
 export function serverRoutes(app: FastifyInstance, parts: Parts) {
-  const { db, config, sessions, log, live } = parts;
+  const { db, config, sessions, log, live, control } = parts;
 
   app.post<{ Body: NewServer }>("/api/servers", { config: { access: "admin" }, schema: { body: NEW_SERVER } }, async (request, reply) => {
     const values = request.body;
@@ -20,6 +20,11 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
         log.add(account, { kind: "serverAdded" }, id);
       }),
     );
+    return reply.code(204).send();
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/servers/:id", { config: { access: "admin" } }, async (request, reply) => {
+    await control.remove(request.params.id, (how) => askAgain(parts, request, how).account);
     return reply.code(204).send();
   });
 }

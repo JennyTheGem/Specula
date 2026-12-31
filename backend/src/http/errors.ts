@@ -17,9 +17,14 @@ export const STATUS = {
   oldToken: 409,
   /** Every port of SERVER_PORTS has a server. */
   portsFull: 409,
+  /** Only for a server that stands still. */
+  running: 409,
   wait: 429,
+  /** Too much to do, or something else happens to this server already. */
   busy: 503,
   mojangDown: 503,
+  /** Nobody can tell whether the server runs. */
+  noDocker: 503,
 } as const;
 export type RefusalCode = keyof typeof STATUS;
 

@@ -32,6 +32,8 @@ export type Live = {
   send(event: ServerEvent): void;
   /** The same for the pages of one account. */
   tell(account: string, event: ServerEvent): void;
+  /** A server is being removed. Call it in that change, before its roles go: whoever sees it now hears it once that is written. */
+  removed(serverId: string): void;
   /** Opens a stream with everything there is. null: for nobody who is signed in, that answer is only a text. */
   open(who: Opening | null): Readable | string;
   /** Reads again whose streams may stay open, and ends the others. */
@@ -95,12 +97,14 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
     end(stream);
     return null;
   };
+  const give = (stream: Stream, event: ServerEvent) => {
+    write(stream, event);
+    if (stream.out.readableLength > MAX_WAITING && forget(stream)) stream.response.destroy();
+  };
   const deliver = (stream: Stream, event: ServerEvent) => {
     const account = listener(stream);
     const visible = account && eventFor(account, event);
-    if (!visible) return;
-    write(stream, visible);
-    if (stream.out.readableLength > MAX_WAITING && forget(stream)) stream.response.destroy();
+    if (visible) give(stream, visible);
   };
   const toAll = (event: ServerEvent) => {
     if (event.type === "owner") owner = event.id;
@@ -147,6 +151,16 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
   return {
     send: (event) => sessions.after(() => toAll(event)),
     tell: (account, event) => sessions.after(() => tell(account, event)),
+    removed(serverId) {
+      const event: ServerEvent = { type: "removed", serverId };
+      const theirs = [...streams].filter((stream) => {
+        const account = accountOf(db, stream.account);
+        return account && eventFor(account, event);
+      });
+      sessions.after(() => {
+        for (const stream of theirs) if (streams.has(stream) && listener(stream)) give(stream, event);
+      });
+    },
     open(who) {
       if (closed) return "";
       // As a stream it takes four times the memory while a stranger does not read it.

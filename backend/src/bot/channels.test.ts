@@ -272,6 +272,16 @@ test("a switch on the page reaches the bot at once", async () => {
   expect(line().channels.map(({ kind }) => kind)).toEqual(["category", "log"]);
 });
 
+test("a server removed over its route has its status channel deleted by the bot", async () => {
+  const { tie, line, tell, open } = await filled();
+  tie("survival", { guild: ONE });
+  for (const [n, place] of [category(ONE), log(ONE), status(ONE)].entries()) expect(await tell(id(11 + n), place)).toEqual(DONE);
+  const page = open();
+  await page.signIn("adam");
+  expect(await page.call("DELETE", "/api/servers/survival")).toEqual(DONE);
+  await vi.waitFor(() => expect(line()).toMatchObject({ channels: [], remove: [{ guild: ONE, id: id(13) }], own: [11, 12, 13].map(id) }));
+});
+
 test("the long list of Discord servers is read once, however often the bot says something", async () => {
   const { tie, call, db, bot } = await filled();
   tie("survival", { guild: ONE });

@@ -1,0 +1,37 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { openDb } from "./db.ts";
+import { ABOUT_SERVERS, forgetServer } from "./forgetServer.ts";
+
+test("every table with a column for a server says what becomes of it when one is removed", () => {
+  const db = openDb(":memory:");
+  const tables = db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'servers'").pluck().all();
+  const about = tables.filter((table) => {
+    const columns = db.pragma(`table_info(${table})`) as { name: string }[];
+    const points = db.pragma(`foreign_key_list(${table})`) as { table: string }[];
+    return columns.some(({ name }) => /^server(id)?$/i.test(name)) || points.some(({ table }) => table === "servers");
+  });
+  expect(Object.keys(ABOUT_SERVERS).sort()).toEqual(about.sort());
+});
+
+test("a removed server keeps its row and the log, everything else of it goes, and nothing of another one", () => {
+  const db = openDb(":memory:");
+  db.exec(`INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'mira', 'x', 0, 1, 0);
+    INSERT INTO servers (id, name, type, version, memory, port, createdAt) VALUES ('one', 'One', 'Vanilla', '1.21.11', 4, 25565, 0), ('one-2', 'Two', 'Vanilla', '1.21.11', 4, 25566, 0);
+    INSERT INTO roles VALUES ('a', 'one', 'helper'), ('a', 'one-2', 'admin');
+    INSERT INTO settings VALUES ('one', 'join', '{}'), ('one', 'discord', '{}'), ('one-2', 'join', '{}');
+    INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
+    INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
+  forgetServer(db, "one", 7);
+  expect(db.prepare("SELECT id, removedAt FROM servers ORDER BY id").raw().all()).toEqual([["one", 7], ["one-2", null]]);
+  expect(db.prepare("SELECT server FROM roles").pluck().all()).toEqual(["one-2"]);
+  expect(db.prepare("SELECT server FROM settings").pluck().all()).toEqual(["one-2"]);
+  expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
+  expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
+});
+
+test("only serverControl.ts calls the Docker helper", () => {
+  const files = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  expect(files.filter((file) => readFileSync(join(import.meta.dirname, file), "utf8").includes("openDockerHelper(")).sort()).toEqual(["dockerHelper.ts", "serverControl.ts"]);
+});

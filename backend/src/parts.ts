@@ -6,6 +6,7 @@ import { createSessions, type Sessions } from "./auth/sessions.ts";
 import { createBot, type Bot } from "./bot/bot.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import { createServerControl, type ControlOptions, type ServerControl } from "./serverControl.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
@@ -36,14 +37,18 @@ export type Parts = {
   /** Every call to another host goes through it. */
   outside: Outside;
   mojang: Mojang;
+  /** The containers of the Minecraft servers. */
+  control: ServerControl;
 };
 
-/** Builds the parts. Tests give their own clocks, cheaper scrypt settings or a whole part. Production gives only config and db. */
-export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings }): Parts {
+/** Builds the parts. Tests give their own clocks, cheaper scrypt settings, a Docker helper or a whole part. Production gives only config and db. */
+export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings; docker?: ControlOptions }): Parts {
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
   const sessions = given.sessions ?? createSessions(db, clock);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const live = given.live ?? createLive({ db, config, sessions });
+  const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
+  const bot = given.bot ?? createBot({ db, sessions, secrets, clock });
   return {
     clock,
     steady,
@@ -54,10 +59,11 @@ export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> &
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
     secrets,
-    log: given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" })),
+    log,
     live,
-    bot: given.bot ?? createBot({ db, sessions, secrets, clock }),
+    bot,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
+    control: given.control ?? createServerControl({ config, db, clock, sessions, live, log, bot }, docker),
   };
 }

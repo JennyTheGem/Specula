@@ -4,8 +4,6 @@ import { buildDoor } from "./bot/door.ts";
 import { readConfig, StartError } from "./config.ts";
 import { openDataFolder } from "./dataFolder.ts";
 import { openDb } from "./db.ts";
-import { openDockerHelper } from "./dockerHelper.ts";
-import { greetHelper } from "./greetHelper.ts";
 import { LOGGER } from "./http/shield.ts";
 import { completeServers } from "./newServer.ts";
 import { createParts } from "./parts.ts";
@@ -56,7 +54,7 @@ try {
   } else console.log('BOT_SECRET is empty, so the Discord bot cannot connect. "npm run make-key" adds one.');
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
-  if (config.helperSocket) void greetHelper(openDockerHelper(config.helperSocket)).then((line) => console.log(line));
+  void parts.control.begin();
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);
 } catch (error) {
   if (!(error instanceof StartError)) throw error;

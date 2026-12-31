@@ -374,6 +374,23 @@ test("what the main owner or an admin did is heard of at once, also while the bo
   expect(await news(2 * GATHER)).toEqual({});
 });
 
+test("the Discord server of a removed Minecraft server is free again at once", async () => {
+  const { put, page, news, report, read, db } = await listening("olivia", "nora");
+  await put("the.first.one");
+  report();
+  await news();
+  expect(await page.call("DELETE", "/api/servers/survival")).toEqual(DONE);
+  // nora was admin of only that one.
+  expect(await news(0)).toEqual(ONCE);
+  expect((await read("olivia"))[1].guilds.map(({ servers }) => servers)).toEqual([[], ["creative"], []]);
+  expect(db.prepare("SELECT server FROM settings ORDER BY server").pluck().all()).toEqual(["creative", "old"]);
+  // One without a Discord server changes nothing there.
+  db.exec("DELETE FROM settings WHERE server = 'creative'");
+  await news(2 * LOOK);
+  expect(await page.call("DELETE", "/api/servers/creative")).toEqual(DONE);
+  expect(await news(2 * LOOK)).toEqual({});
+});
+
 test("a change that is undone tells nobody, one that is written only afterwards", async () => {
   const { news, bot, parts } = await listening("olivia");
   const change = (last: () => void) =>
