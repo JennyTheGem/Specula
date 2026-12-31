@@ -2,6 +2,9 @@ import type { Backup } from "./api";
 
 const DAY = 24 * 60 * 60_000;
 
+/** When a backup was made, as every text names it. */
+export const backupTime = (at: number, language?: string) => new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+
 /**
  * What stays after a new backup, newest first. One by hand takes the place of another by hand from the last day, so pressing the button
  * again and again never costs the old ones: at most one older than a day goes per day, and never the last of them, so one more than `keep` can stay.

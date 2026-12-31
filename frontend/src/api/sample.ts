@@ -59,11 +59,13 @@ export const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * l
 
 export const CHAT = ["anyone near spawn?", "need 12 more iron", "the bridge is done", "who took my boat", "sleep pls", "brb dinner"];
 
-const backup = (at: number, size: number, automatic = true): Backup => ({
+const FABRIC: Backup["ran"] = { type: "Fabric", version: "26.4.1" };
+const backup = (at: number, size: number, automatic = true, ran = FABRIC): Backup => ({
   id: `${new Date(at).toISOString().slice(0, 19).replaceAll(":", "-")}.txt`,
   at,
   size,
   automatic,
+  ran,
 });
 const nightly = (now: number, count: number, size: number) => {
   const last = new Date(now).setHours(4, 0, 0, 0);
@@ -114,6 +116,8 @@ function samples(now: number): Server[] {
       links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
       backups: nightly(now, 7, 2.4),
       backingUp: false,
+      restoring: null,
+      restored: null,
       map: mapOf("survival"),
       countdown: null,
       maintenance: null,
@@ -146,8 +150,11 @@ function samples(now: number): Server[] {
       links: [],
       reports: null,
       discordBans: null,
-      backups: nightly(now, 2, 0.8),
+      // The older one is from before an update.
+      backups: nightly(now, 2, 0.8).map((one, i) => (i ? { ...one, ran: { type: "Fabric", version: "1.21.11" } } : one)),
       backingUp: false,
+      restoring: null,
+      restored: null,
       map: null,
       countdown: null,
       maintenance: null,
@@ -178,6 +185,8 @@ function samples(now: number): Server[] {
       discordBans: null,
       backups: [],
       backingUp: false,
+      restoring: null,
+      restored: null,
       map: null,
       countdown: null,
       maintenance: null,
@@ -629,8 +638,14 @@ export function createSample(changed = () => {}) {
     return done;
   };
 
+  const notRestoring = (id: string) => {
+    if (get(id).restoring) throw new Error("A backup is being restored");
+  };
+
   const boot = (id: string, by?: By) =>
     move(id, "online", async () => {
+      // Only now: it can have waited for a stop.
+      notRestoring(id);
       change(id, { ...takeWaiting(id), state: "starting", since: Date.now() });
       const { type, version } = get(id);
       log(id, line(`Loading Minecraft ${version} with ${type}`, "info", "main"));
@@ -666,19 +681,20 @@ export function createSample(changed = () => {}) {
   const writeBackup = async (id: string, automatic: boolean, by?: By) => {
     // One done move can be followed by a queued one.
     while (moves.has(id)) await moves.get(id)!.done;
-    const running = get(id).state === "online";
+    const { state, type, version } = get(id);
+    const running = state === "online";
     if (running) await stop(id);
     await wait(STEP * 3);
     const { backups } = get(id);
     // Old ones go only now that the new one is there.
-    change(id, { backups: backupsAfter(backup(Date.now(), backups[0]?.size ?? 0.6, automatic), backups, keeps.get(id) ?? KEEP, fewer.delete(id)) });
+    change(id, { backups: backupsAfter(backup(Date.now(), backups[0]?.size ?? 0.6, automatic, { type, version }), backups, keeps.get(id) ?? KEEP, fewer.delete(id)), restored: null });
     if (by) activity.add(by, { kind: "backupMade" }, get(id));
     if (running) void boot(id);
   };
 
   // A second press joins the backup that is being written.
   const backUp = (id: string, by?: By) => {
-    get(id);
+    notRestoring(id);
     let done = writing.get(id);
     if (!done) {
       schedules.cancelled(id);
@@ -693,8 +709,21 @@ export function createSample(changed = () => {}) {
     return done;
   };
 
+  /** Comes back once it has begun. */
+  const restore = (id: string, { id: backupId, at }: Backup, by: By, worked = true) => {
+    const restoring = { id: backupId, at };
+    change(id, { restoring });
+    setTimeout(() => {
+      // The dev tools can remove it meanwhile.
+      if (servers.find((s) => s.id === id)?.restoring !== restoring) return;
+      change(id, { restoring: null, restored: { of: at, worked } });
+      activity.add(by, { kind: worked ? "backupRestored" : "restoreFailed", of: at }, get(id));
+    }, STEP * 5);
+  };
+
   const restarting = new Set<string>();
   const restart = async (id: string, by?: By) => {
+    notRestoring(id);
     const first = !restarting.has(id);
     restarting.add(id);
     try {
@@ -719,6 +748,7 @@ export function createSample(changed = () => {}) {
   const schedules = createSchedules(TIME_ZONE, {
     get,
     isWriting: (id) => writing.has(id),
+    isRestoring: (id) => get(id).restoring !== null,
     count: (id, { action }, seconds) => countdowns.plan(get(id), action, seconds, "", () => run(id, action, "schedule")),
     act: (id, { action }) => void run(id, action, "schedule").catch(() => {}),
     setNext(id, nextJob) {
@@ -804,6 +834,8 @@ export function createSample(changed = () => {}) {
       discordBans: null,
       backups: [],
       backingUp: false,
+      restoring: null,
+      restored: null,
       map: null,
       countdown: null,
       maintenance: null,
@@ -1111,8 +1143,8 @@ export function createSample(changed = () => {}) {
     async removeServer(id) {
       const by = need("manage", id);
       const server = get(id);
-      const { name, state } = server;
-      if ((state !== "offline" && state !== "crashed") || writing.has(id)) throw new Error(`${name} is not stopped`);
+      const { name, state, restoring } = server;
+      if ((state !== "offline" && state !== "crashed") || writing.has(id) || restoring) throw new Error(`${name} is not stopped`);
       needPassword();
       servers = servers.filter((s) => s.id !== id);
       logs.delete(id);
@@ -1326,9 +1358,20 @@ export function createSample(changed = () => {}) {
     async createBackup(id) {
       await backUp(id, need("manage", id));
     },
+    async restoreBackup(id, backupId) {
+      const by = need("manage", id);
+      const { name, state, backups } = get(id);
+      const wanted = backups.find((b) => b.id === backupId);
+      if (!wanted) throw new Error("This backup is gone");
+      notRestoring(id);
+      if ((state !== "offline" && state !== "crashed") || writing.has(id) || moves.has(id)) throw new Error(`${name} is not stopped`);
+      needPassword();
+      restore(id, wanted, by);
+    },
     async deleteBackup(id, backupId) {
       const by = need("manage", id);
       const { backups } = get(id);
+      notRestoring(id);
       needPassword();
       const gone = backups.find((b) => b.id === backupId);
       change(id, { backups: backups.filter((b) => b !== gone) });
@@ -1518,6 +1561,8 @@ export function createSample(changed = () => {}) {
     /** A crashed one comes back by itself. */
     start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
     backUp: (id: string) => backUp(id),
+    /** The newest backup, as if the owner did it. */
+    failRestore: (id: string) => restore(id, get(id).backups[0], accounts.find((a) => a.id === owner)!, false),
     /** As if someone else did it. */
     act: (name: string, deed: Deed, id?: string) => activity.add(named(name) ?? { id: name, name }, deed, id === undefined ? undefined : get(id)),
     addServer,

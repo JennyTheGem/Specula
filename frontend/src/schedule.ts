@@ -9,7 +9,7 @@ export const JOB_ACTIONS = ["backup", "restart"] as const satisfies JobAction[];
 /** Days go from 1, Monday, to 7. The time is HH:MM in the host's time zone. Wait is how many seconds before that players are told, 0 for never. */
 export type Job = { id: string; action: JobAction; days: number[]; time: string; on: boolean; wait: number };
 /** Something else was under way, the server or Specula did not run. */
-export type SkipReason = "countdown" | "backup" | "stopped" | "missed";
+export type SkipReason = "countdown" | "backup" | "restore" | "stopped" | "missed";
 /** A job whose last run did not happen. */
 export type Skipped = { job: string; at: number; why: SkipReason };
 

@@ -179,6 +179,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Backing up.** Comes from `Server.backingUp`, so it survives a reload. The backups pane shows `BackingUp` (spinner and line) above its list, its button is disabled with the reason as tooltip, `StateText` adds it after the state. The power switch spins until the copy is done, Start and Remove are disabled.
 
+**Restoring a backup.** Runs in the same line and with the same parts held (`isHeld`), from `Server.restoring`. A button that is off in every row for one reason has that reason once, as a line above the list, and each button points to it with `aria-describedby`. `RestoreEnd` in the shell tells the end on every page to whoever saw it run, the line in the pane (`Server.restored`) to everyone who comes later.
+
 **Roles.** What someone's role does not allow is not shown at all: no button, no menu entry, no pane, no link. Dashed stays for what is not possible right now. Ask `useCan`, and check that the board still fills its width without the part.
 
 **Feedback.** What can be taken back shows at once, the toast comes with the answer. When it fails the row is back in its place and the toast has Try again. Everything else shows that it runs on the button that was pressed, on every row that has it. A row without that button gets the spinner over its face, after 150 ms. The power switch moves once the server really changed. A question closes and its button shows what runs, a form stays open with a loading button, so nothing typed is lost. The second click of a double click does nothing where something leaves or changes at once under the pointer: the lists and the buttons on a player's page. A mistake in a field says so under it.

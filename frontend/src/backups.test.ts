@@ -5,7 +5,7 @@ import { backupsAfter } from "./backups";
 
 const HOUR = 60 * 60_000;
 const NOW = Date.UTC(2026, 11, 27, 12);
-const made = (hoursAgo: number, automatic = false): Backup => ({ id: `${automatic ? "a" : "h"}${hoursAgo}`, at: NOW - hoursAgo * HOUR, size: 1, automatic });
+const made = (hoursAgo: number, automatic = false): Backup => ({ id: `${automatic ? "a" : "h"}${hoursAgo}`, at: NOW - hoursAgo * HOUR, size: 1, automatic, ran: null });
 const nightly = (count: number) => Array.from({ length: count }, (_, i) => made(8 + i * 24, true));
 const ids = (backups: Backup[]) => backups.map(({ id }) => id);
 /** Presses the button this often, a minute apart. */

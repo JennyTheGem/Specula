@@ -41,6 +41,8 @@ const DEEDS: Deed[] = [
   { kind: "joinedByLink", player: "Mossfox", account: "mira" },
   { kind: "backupDeleted", of: 5 },
   { kind: "backupDownloaded", of: 5 },
+  { kind: "backupRestored", of: 5 },
+  { kind: "restoreFailed", of: 5 },
 ];
 const TYPED: Deed[] = [
   { kind: "command", text: "login S3CRET" },

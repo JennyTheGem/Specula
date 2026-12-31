@@ -64,7 +64,7 @@ export type Deed =
   | { kind: "linkEnded"; account: string }
   | { kind: "joinedByLink"; player: string; account: string }
   /** `of` is when the backup was made. */
-  | { kind: "backupDeleted" | "backupDownloaded"; of: number };
+  | { kind: "backupDeleted" | "backupDownloaded" | "backupRestored" | "restoreFailed"; of: number };
 export type ActivityKind = Deed["kind"];
 /** These are counted. Their entry stays where the first try was: a page asks by id for what is older, so one that moved would be missing or there twice. Whoever goes on gets the next entry on top. */
 export const COUNTED = new Set<ActivityKind>(["signInFailed", "passwordWrong", "codeMissing"]);
@@ -121,6 +121,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   backupMade: "backups",
   backupDeleted: "backups",
   backupDownloaded: "backups",
+  backupRestored: "backups",
+  restoreFailed: "backups",
   settingsSaved: "settings",
   crashRestart: "settings",
   maintenanceOn: "server",

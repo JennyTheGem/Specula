@@ -16,6 +16,7 @@ import LanguagePicker from "../components/LanguagePicker";
 import BanDialog from "../components/BanDialog";
 import PasswordDialog from "../components/PasswordDialog";
 import { useBot } from "../components/discord/useDiscord";
+import RestoreEnd from "../components/RestoreEnd";
 import ServerMenu from "../components/ServerMenu";
 import ServerTile from "../components/ServerTile";
 import WhenDialog from "../components/WhenDialog";
@@ -239,6 +240,7 @@ export default function Shell() {
       <WhenDialog />
       <BanDialog />
       <PasswordDialog />
+      <RestoreEnd />
     </AppShell>
   );
 }

@@ -146,8 +146,12 @@ export function createSampleDev() {
     load: { when: running, run: ({ id, memory }: Server) => sample.hands.change(id, { cpu: 97, memory: { ...memory, used: memory.limit * 0.95 } }) },
     restartNeeded: { when: (server: Server) => running(server) && !server.restartNeeded, run: ({ id }: Server) => sample.hands.change(id, { restartNeeded: true }) },
     backup: {
-      when: ({ backingUp }: Server) => !backingUp,
+      when: ({ backingUp, restoring }: Server) => !backingUp && !restoring,
       run: ({ id }: Server) => void sample.hands.backUp(id).catch(() => {}),
+    },
+    restoreFails: {
+      when: ({ state, backups, backingUp, restoring }: Server) => (state === "offline" || state === "crashed") && backups.length > 0 && !backingUp && !restoring,
+      run: ({ id }: Server) => sample.hands.failRestore(id),
     },
     accent: { when: () => true, run: ({ id, accent }: Server) => sample.hands.change(id, { accent: ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length] }) },
     crash: {
@@ -164,7 +168,7 @@ export function createSampleDev() {
     job: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, 20) },
     jobMissed: { when: ({ nextJob }: Server) => nextJob !== null, run: ({ id }: Server) => sample.hands.hurry(id, -5 * 60) },
     online: {
-      when: ({ state }: Server) => state !== "online" && state !== "starting",
+      when: ({ state, restoring }: Server) => state !== "online" && state !== "starting" && !restoring,
       run: ({ id }: Server) => void sample.hands.start(id).catch(() => {}),
     },
   };

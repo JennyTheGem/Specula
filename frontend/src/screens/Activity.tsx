@@ -96,6 +96,8 @@ function useWords() {
         return { text: t("activity.did.joinedByLink", { player: SLOT, account: entry.account }) };
       case "backupDeleted":
       case "backupDownloaded":
+      case "backupRestored":
+      case "restoreFailed":
         return { text: t(`activity.did.${entry.kind}`, { when: when(entry.of) }) };
       default:
         return { text: t(`activity.did.${entry.kind}`) };

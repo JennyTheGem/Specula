@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Server } from "../api";
 import RelativeTime from "./beyond/primitives/relativeTime";
 
-export default function StateText({ server: { state, since, backingUp } }: { server: Server }) {
+export default function StateText({ server: { state, since, backingUp, restoring } }: { server: Server }) {
   const { t } = useTranslation();
   return (
     <>
@@ -15,6 +15,7 @@ export default function StateText({ server: { state, since, backingUp } }: { ser
         </span>
       )}
       {backingUp && `, ${t("backingUp.beside")}`}
+      {restoring && `, ${t("restoring.beside")}`}
     </>
   );
 }

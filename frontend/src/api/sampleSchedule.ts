@@ -4,6 +4,7 @@ import type { Server } from "./types";
 type Hands = {
   get: (id: string) => Server;
   isWriting: (id: string) => boolean;
+  isRestoring: (id: string) => boolean;
   /** Starts the countdown of a run. */
   count: (id: string, run: Run, seconds: number) => void;
   /** Does it at once. */
@@ -28,7 +29,7 @@ type Plan = {
 };
 
 /** Runs the planned jobs of every server. */
-export function createSchedules(timeZone: string, { get, isWriting, count, act, setNext, skippedChanged }: Hands) {
+export function createSchedules(timeZone: string, { get, isWriting, isRestoring, count, act, setNext, skippedChanged }: Hands) {
   const plans = new Map<string, Plan>();
 
   /** Does or skips a run that has begun. False when it has to wait. */
@@ -47,6 +48,7 @@ export function createSchedules(timeZone: string, { get, isWriting, count, act, 
     if (online && begin < at ? now >= at : now - at > LATE) return over("missed");
     if (countdown) return over("countdown");
     if (isWriting(id)) return over("backup");
+    if (isRestoring(id)) return over("restore");
     if (online && at > now) {
       // Shorter when the server or the job came late.
       count(id, run, Math.ceil((at - now) / 1000));

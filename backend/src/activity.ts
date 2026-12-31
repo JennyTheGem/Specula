@@ -30,6 +30,8 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["joinedByLink", ["player", "account"]],
   ["backupDeleted", ["of"]],
   ["backupDownloaded", ["of"]],
+  ["backupRestored", ["of"]],
+  ["restoreFailed", ["of"]],
 ]);
 /** They hold what people typed, which can be a secret. The first call that needs one brings its rule from frontend/src/api/sampleActivity.ts along (commandText, unlinked). */
 const TYPED = new Set<ActivityKind>(["command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned"]);

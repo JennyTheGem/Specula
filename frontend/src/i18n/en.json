@@ -142,7 +142,7 @@
     "removeTitle": "Remove {{name}}?",
     "removeHint": "It leaves Specula. Its world and backups are kept.",
     "removed": "{{name}} is removed",
-    "removeFailed": "{{name}} was not removed. It has to be stopped, with no backup running.",
+    "removeFailed": "{{name}} was not removed. It has to be stopped, with no backup or restore running.",
     "reports_one": "{{count}} report",
     "reports_other": "{{count}} reports",
     "waiting_one": "{{count}} waiting",
@@ -478,13 +478,30 @@
     "downloadTitle": "Download this backup?",
     "downloadHint": "The backup from {{when}} has the whole world in it.",
     "downloadFailed": "The download did not start. Try again.",
-    "deleteFailed": "The backup was not deleted"
+    "deleteFailed": "The backup was not deleted",
+    "restore": "Restore",
+    "restoreName": "Restore the backup from {{when}}",
+    "restoreTitle": "Restore this backup?",
+    "restoreWorld": "{{name}} gets back the world from {{when}}. Everything built or collected since then is gone from the server.",
+    "restoreStays": "The whitelist, bans, operators and Minecraft settings stay as they are now. Permissions that mods keep themselves go back to how they were then.",
+    "restoreVersion": "Back then it ran {{then}}. It runs {{now}} now and stays on it.",
+    "restoreKept": "The world you replace is kept until the next backup is done or another one is restored.",
+    "restoreStopFirst": "To restore a backup, stop {{name}} first.",
+    "restored": "{{name}}: The backup from {{when}} is restored",
+    "restoreFailed": "{{name}}: The backup from {{when}} was not restored. The world is as it was.",
+    "lastRestored": "The backup from {{when}} is restored. The replaced world is kept until the next backup is done or another one is restored.",
+    "lastFailed": "The backup from {{when}} was not restored. The world is as it was."
   },
   "backingUp": {
     "label": "Backing up",
     "beside": "backing\u00a0up",
     "again": "A backup is already running",
     "remove": "{{name}} cannot be removed during a backup"
+  },
+  "restoring": {
+    "label": "Restoring the backup from {{when}}",
+    "beside": "restoring a\u00a0backup",
+    "remove": "{{name}} cannot be removed while a backup is restored"
   },
   "map": {
     "title": "World map",
@@ -685,6 +702,7 @@
       "countdownLong": "Countdown 10 min",
       "countdownCancel": "Cancel countdown",
       "backup": "Backup starts",
+      "restoreFails": "Restore fails",
       "job": "Job in 20 seconds",
       "jobMissed": "Job is missed",
       "lag": "Lag warning",
@@ -1056,6 +1074,7 @@
     "skipped": {
       "countdown": "Last run skipped, {{when}}: another countdown was running",
       "backup": "Last run skipped, {{when}}: another backup was running",
+      "restore": "Last run skipped, {{when}}: a backup was being restored",
       "stopped": "Last run skipped, {{when}}: the server was not running",
       "missed": "Last run skipped, {{when}}: Specula was not running"
     }
@@ -1425,6 +1444,8 @@
       "backupMade": "Made a backup",
       "backupDeleted": "Deleted the backup from {{when}}",
       "backupDownloaded": "Downloaded the backup from {{when}}",
+      "backupRestored": "Restored the backup from {{when}}",
+      "restoreFailed": "Could not restore the backup from {{when}}",
       "discordTokenSet": "Set the Discord bot token",
       "discordTokenReplaced": "Replaced the Discord bot token",
       "discordTokenRemoved": "Removed the Discord bot token",

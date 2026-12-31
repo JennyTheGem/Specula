@@ -32,8 +32,10 @@ const SERVER: Server = {
   reports: [{ id: "p", player: "Mossfox", discord: null, by: "finn", at: 1, text: "took my boat" }],
   discordBans: "Our server",
   discordNames: [{ player: "Mossfox", discord: "mossfox" }],
-  backups: [{ id: "b", at: 1, size: 1, automatic: true }],
+  backups: [{ id: "b", at: 1, size: 1, automatic: true, ran: { type: "Fabric", version: "1.21.11" } }],
   backingUp: true,
+  restoring: { id: "b", at: 1 },
+  restored: { of: 1, worked: true },
   map: "/map",
   countdown: { action: "restart", until: 9, message: "" },
   maintenance: { since: 1, always: { operators: true, admins: true } },
@@ -50,7 +52,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(filled(helper)).toEqual([...HELPER].sort());
   expect(filled(moderator)).toEqual([...MODERATOR].sort());
   expect(filled(admin)).toEqual(Object.keys(SERVER).sort());
-  const nothing = { backups: [], backingUp: false, commands: [], nextJob: null };
+  const nothing = { backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null };
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
   expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();

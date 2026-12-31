@@ -30,6 +30,8 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   discordNames: [],
   backups: [],
   backingUp: false,
+  restoring: null,
+  restored: null,
   map: null,
   countdown: null,
   maintenance: null,

@@ -25,7 +25,7 @@ import { useTitle } from "../useTitle";
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, online, maxPlayers, backingUp } = server;
+  const { id, name, state, online, maxPlayers, backingUp, restoring } = server;
   const { requests, reports } = waitingIn(server);
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
@@ -67,7 +67,7 @@ function ServerRow({ server }: { server: Server }) {
                     size="sm"
                     tone="ghost"
                     icon={<DrawnIcon icon={trash} dashed={!removable} />}
-                    label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : "servers.removeName", { name })}
+                    label={t(!stopped ? "servers.removeStopFirst" : backingUp ? "backingUp.remove" : restoring ? "restoring.remove" : "servers.removeName", { name })}
                     status={removing ? "loading" : "idle"}
                     disabled={!removing && !removable}
                     focusableWhenDisabled

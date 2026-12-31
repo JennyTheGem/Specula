@@ -12,8 +12,8 @@ export type NextJob = { action: JobAction; at: number; timeZone: string };
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
 export type Player = { name: string; joinedAt: number };
-/** Size in GB. */
-export type Backup = { id: string; at: number; size: number; automatic: boolean };
+/** Size in GB. ran: what the server ran then, null when nobody knows. */
+export type Backup = { id: string; at: number; size: number; automatic: boolean; ran: Pick<Server, "type" | "version"> | null };
 /** until is when it ends by itself, null for forever. */
 export type Ban = { player: string; until: number | null; reason: string; discord?: DiscordBan };
 /** The ban in the Discord server that goes with one in the game, missing without one. waiting: the bot has not done it yet. failed: it cannot be done or Discord did not let the bot, the ban in the game counts anyway. */
@@ -62,6 +62,10 @@ export type Server = {
   backups: Backup[];
   /** From the start of a backup until it is written or has failed. Always false without the right to manage. */
   backingUp: boolean;
+  /** The backup that is being restored, until it is done or has failed. Always null without the right to manage, as the next. */
+  restoring: Pick<Backup, "id" | "at"> | null;
+  /** How the last restore ended, `of` is when its backup was made. When it worked, the replaced world is kept as long as this is here: until the next backup or restore is done. */
+  restored: { of: number; worked: boolean } | null;
   /** The live map page, shown in a frame. Null while there is none. */
   map: string | null;
   /** One at a time, only on a running server. Everyone who sees the server sees it. */

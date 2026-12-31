@@ -71,6 +71,8 @@ const SURVIVAL: Server = {
   discordNames: [],
   backups: [],
   backingUp: false,
+  restoring: null,
+  restored: null,
   map: null,
   countdown: null,
   maintenance: null,

@@ -888,6 +888,25 @@ dt {
   clip-path: inset(50%);
 }
 
+/* The time matters most and stands at the end. */
+:root .backupRow .beyListRow__title {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.pane__hint {
+  padding: 0 var(--padding-lg) var(--padding-md);
+}
+
+/* A question of several short paragraphs. */
+.restoreQuestion > span {
+  display: block;
+}
+
+.restoreQuestion > span + span {
+  margin-block-start: var(--gap-sm);
+}
+
 .backingUp:not(:empty) {
   display: flex;
   align-items: center;

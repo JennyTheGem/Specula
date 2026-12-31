@@ -131,7 +131,7 @@ export type Api = {
   connect(onEvent: (event: ServerEvent) => void): () => void;
   /** The new server is stopped. */
   addServer(values: NewServer): Promise<void>;
-  /** Only a stopped server with no backup running. Its world and backups stay on disk. Asks. */
+  /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Asks. */
   removeServer(id: string): Promise<void>;
   /** These three settle once the server got there. */
   start(id: string): Promise<void>;
@@ -171,6 +171,8 @@ export type Api = {
   disallow(id: string, player: string): Promise<void>;
   /** A running server stops for it and starts again. Settles once the backup is written. */
   createBackup(id: string): Promise<void>;
+  /** Only on a stopped or crashed server without a backup or restore running, and it stays stopped. Answers once it has begun, the end comes with Server.restored. Until then no start, backup, deleted backup, removal or second restore. Asks. */
+  restoreBackup(id: string, backupId: string): Promise<void>;
   /** Asks. */
   deleteBackup(id: string, backupId: string): Promise<void>;
   /** An address that downloads the backup, once and soon. Asks. */

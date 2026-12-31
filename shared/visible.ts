@@ -31,6 +31,8 @@ const FIELDS: Fields = {
   discordNames: ["players", []],
   backups: ["manage", []],
   backingUp: ["manage", false],
+  restoring: ["manage", null],
+  restored: ["manage", null],
   map: "all",
   countdown: "all",
   maintenance: "all",

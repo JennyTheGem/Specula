@@ -151,6 +151,9 @@ export const copy = (text: string) => void attempt(() => copyText(text), { done:
 
 export const isStopped = ({ state }: Server) => state === "offline" || state === "crashed";
 
+/** Its files are being copied: no start, no removal and no other copy. */
+export const isHeld = ({ backingUp, restoring }: Server) => backingUp || restoring !== null;
+
 export const removeKey = ({ id }: Pick<Server, "id">) => `${id}/remove`;
 
 export async function removeServer(from: Element, { id, name }: Server) {

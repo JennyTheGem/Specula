@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { copy, holdFocus, removeServer, restart, start, stop } from "../actions";
+import { copy, holdFocus, isHeld, removeServer, restart, start, stop } from "../actions";
 import type { Server } from "../api";
 import { useCan } from "../store";
 import { useRemoval } from "../useRemoval";
@@ -17,12 +17,12 @@ type Props = { server: Server; onRemoved?: () => void; children: ReactElement };
 export default function ServerMenu({ server, onRemoved, children }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, address, backingUp } = server;
+  const { id, name, state, address } = server;
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
   const { stopped, powering, removing, removable } = useRemoval(server);
   const busy = powering || removing;
-  const noStart = backingUp || busy;
+  const noStart = isHeld(server) || busy;
   const noStop = state !== "online" || busy;
 
   // The server can leave while its menu has the focus.

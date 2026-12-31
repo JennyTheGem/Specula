@@ -40,6 +40,7 @@ test("every dangerous action fails without the password, changes nothing, and wo
     ["an admin loses the role", () => api.changeAccount("a2", { admin: false })],
     ["a removed admin", () => api.removeAccount("a4")],
     ["a backup's address", () => api.backupLink("survival", backup.id)],
+    ["a restored backup", () => api.restoreBackup("creative", hands.servers()[1].backups[0].id).then(() => vi.advanceTimersByTimeAsync(5000))],
     ["a deleted backup", () => api.deleteBackup("survival", backup.id)],
     ["fewer backups", () => api.saveSettings("survival", { general: { name: "Other" }, backups: { keep: 9 } })],
     ["another backup time", () => api.saveSettings("survival", { schedule: { jobs: [{ ...DAILY, time: "05:10" }] } })],
