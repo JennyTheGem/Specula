@@ -49,7 +49,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next)
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
 - `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (now)
-- `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
+- `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next, working on)
 - `put-a-backup-back` Backend: put a backup back (next)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
@@ -65,6 +65,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
 - `forms-say-which-account-they-are-for` A form says which account it is for, so nobody changes the next person's password (next)
 - `a-server-s-icon-in-specula-is-its-minecraft-icon` A server's icon in Specula is its Minecraft icon (now, working on)
+- `admins-for-single-servers` Admins for single servers (now)
+- `several-owners` Several owners under one main owner (now)
 
 ## 2. Phase 2: Hosting panel expansion
 

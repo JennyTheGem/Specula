@@ -678,7 +678,11 @@
           "At each start the backend joins the networks of the running servers again: a new backend container has lost them.",
           "The port is the next free one of the range. If another program has it at the start, the start fails and says so. The port never changes by itself.",
           "The loader settings of the image, from the row in shared/minecraftVersions.ts: FABRIC_LOADER_VERSION and FABRIC_LAUNCHER_VERSION, QUILT_LOADER_VERSION and QUILT_INSTALLER_VERSION, FORGE_VERSION, NEOFORGE_VERSION, PAPER_BUILD, PURPUR_BUILD. One that is left out becomes the newest, so the one of the type is always sent.",
-          "Each start writes Server.world (type and version the world runs on, null until then) and is refused with tooOld while the saved version is older than it."
+          "Each start writes Server.world (type and version the world runs on, null until then) and is refused with tooOld while the saved version is older than it.",
+          "Right before each start the backend looks with lstat that servers/<id> is a real folder: Docker follows a link that stays inside the volume, and the helper cannot see it.",
+          "When start says outdated (another template, or its network is gone): remove, create, start. When create says exists while state is null, half of one is left: remove first.",
+          "The least memory is LEAST_MEMORY (2 GB, shared/newServer.ts), the helper refuses less. The slider, the sample and the check of the setup still take 1 GB.",
+          "Nothing is made before Mojang's terms are in the table eula: the template always sends EULA=TRUE."
         ],
         "check": [
           "A test compares the whole request with a saved one, so no field changes without being seen.",
@@ -691,7 +695,10 @@
           "A made container has exact numbers for version, loader and installer, and an image by digest.",
           "Start a server, put a newer loader into the table, start it again: its log shows the same loader.",
           "1.20.1, 1.21.11 and 26.4.1 each start on a real machine, and so does Forge 1.12.2.",
-          "A world of 1.21.11 cannot be started with 1.20.1, also after a restored backup."
+          "A world of 1.21.11 cannot be started with 1.20.1, also after a restored backup.",
+          "servers/<id> is a link to '..': the start is refused, and Docker is not asked.",
+          "docker network prune while a server is stopped: its next start works.",
+          "The images for Java 8, 17 and 25 start with the template too, so far only 21 was tried."
         ]
       },
       "created": "2026-12-27",
@@ -995,7 +1002,9 @@
           "Each Minecraft server has its own network with only itself and the backend in it. RCON is never published.",
           "The backend's HOST is its fixed address in the front network, never 0.0.0.0. Correct that line in .env.example. The health check asks that address.",
           "The front network has gw_priority: 1. Without it Docker moves Specula's port into the first Minecraft network and the page is gone.",
-          "The install docs have one firewall line (DOCKER-USER) that blocks the metadata address (169.254, twice) for containers, where many providers hand out data of the VPS. They also say what a mod or an own jar can still reach: the internet and everything that listens on the VPS. And without HTTPS it can take the sign in of someone who opens a game port in the browser, because cookies do not know ports."
+          "The install docs have one firewall line (DOCKER-USER) that blocks the metadata address (169.254, twice) for containers, where many providers hand out data of the VPS. They also say what a mod or an own jar can still reach: the internet and everything that listens on the VPS. And without HTTPS it can take the sign in of someone who opens a game port in the browser, because cookies do not know ports.",
+          "Built (0.19.31): the helper in backend/src/docker and the backend's way to it, backend/src/dockerHelper.ts. Nothing uses it yet. An own jar is not in it, that comes with own-server-jar. Open: everything that needs the compose file or a real Minecraft server, and the metadata address and an older Docker on a VPS.",
+          "It runs with user 0:10001. Its socket folder belongs to root:10001 and the backend mounts it read-only."
         ],
         "check": [
           "With a pretend Docker behind the helper: create with Privileged, an image, a mount, an env or any unknown field is refused, and nothing arrives at Docker.",
@@ -2056,6 +2065,7 @@
       "body": "Backend and Minecraft servers write into the same folders, and neither may be root. Nobody said who owns them, and the quick repairs are a backend that runs as root or a folder open to everyone. A wrong mount can also start an empty new world, or follow a link that a bad mod put there.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T19:00:28.313Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -2080,7 +2090,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "which-minecraft-versions-and-images",
@@ -2849,6 +2859,57 @@
         ],
         "check": [
           "Upload an icon and save: nav, picker, list and the public pages show it without a reload. Remove it: the letters are back."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "admins-for-single-servers",
+      "section": 1,
+      "title": "Admins for single servers",
+      "body": "An admin can do everything on every server today. Someone who should run only one server fully cannot be given that.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "how": [
+          "Asked for by the owner on 2026-12-31. A role admin on a server, beside moderator and helper (Role in shared/contract.ts, RIGHTS in shared/access.ts). Owners and overall admins stay as they are, above it.",
+          "On that server they can do what an overall admin can: start, stop, console, backups, settings, mods, players, operators.",
+          "Only overall: adding and removing servers, memory and CPU limits, accounts and roles, the activity log, the token of the Discord bot, forgetting a player, what is about the whole install. The right to manage without a server never comes from a role.",
+          "Every place that asks for manage is looked at once: with a server or without, in the backend, the live events, visible.ts and the pages. What asks without a server but is needed on a server's page, such as the state of the bot, gets a smaller answer for them.",
+          "Giving it asks for the password as every higher role does (isRaise). Taking it away ends their sessions."
+        ],
+        "check": [
+          "Admin of Survival and helper on Creative: every call and event of both servers, each as a test. Creative gives no more than a helper gets.",
+          "They cannot add or remove a server, raise its memory, see accounts, or give themselves or anyone a role."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "note": "Decided 2026-12-31: the token of the Discord bot is only for the main owner, see several-owners."
+    },
+    {
+      "id": "several-owners",
+      "section": 1,
+      "title": "Several owners under one main owner",
+      "body": "Exactly one account is the owner today. The owner wants more than one, with one main owner nobody can remove.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "pointers": {
+        "depends": [
+          "admins-for-single-servers"
+        ],
+        "how": [
+          "Decided by the owner on 2026-12-31: the main owner is the one who did the setup. There are other owners below, as many as wanted.",
+          "The main owner is today's owner: the one row in the table owner stays as it is, with everything that protects it. Handing it over stays possible for the main owner alone, with the password in the same call, the old one becomes an owner. So does set-owner on the machine.",
+          "Another owner stands between main owner and admin: can do what an admin can, and no admin can change, remove or set a password for them. Only the main owner makes an admin with an own password an owner and takes it away again, each time with the password in the same call. No request carries a field for it. Owners cannot change each other. An owner can give up their own.",
+          "The token of the Discord bot is only for the main owner: set, change and remove. Other owners and admins see the state of the bot and pick its Discord server, and read who sets the token. Nobody ever gets the token itself back, not the main owner either."
+        ],
+        "check": [
+          "An owner, an admin and a server admin try each call on the main owner, on another owner and on the token: refused, also when the right was lost a moment before.",
+          "Hand over: exactly one main owner before and after, also when two calls come at once."
         ]
       },
       "created": "2026-12-31",
