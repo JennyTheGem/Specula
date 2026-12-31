@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { api } from "../api";
+import { problemText, waitOf } from "../problem";
 import { accountId, isHeldBack, passwordConfirmed, useAccount } from "../store";
 import { useSure } from "../sure";
+import { useWait } from "../useWait";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { alertCircle } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -12,6 +14,7 @@ import Dialog from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import PasswordInput from "./beyond/primitives/passwordInput";
 import { toast } from "./beyond/primitives/toast";
+import NextTry from "./NextTry";
 
 type Props = { busy: boolean; onBusy: () => void; onDone: () => void };
 
@@ -22,19 +25,23 @@ function Form({ busy, onBusy, onDone }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string>();
+  const { waiting, left: untilNext, start } = useWait(field);
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || waiting) return;
     field.current?.focus();
     if (!password) return setProblem(t("login.passwordMissing"));
     setProblem(undefined);
     onBusy();
     const from = accountId();
     const failed = (error?: unknown) => (typeof asked.failed === "function" ? asked.failed(error) : asked.failed);
-    const fail = (text: string, left = failed()) => {
+    const fail = (text: string, left = failed(), wait = 0) => {
       const now = useSure.getState();
-      if (now.open && now.asked === asked) setProblem(text);
+      if (now.open && now.asked === asked) {
+        if (wait) start(wait);
+        else setProblem(text);
+      }
       // Left meanwhile, with the back button. What was sent still has to say how it went.
       else if (left && accountId() === from) toast.error(left);
     };
@@ -50,16 +57,17 @@ function Form({ busy, onBusy, onDone }: Props) {
       }
     } catch (error) {
       const text = failed(error);
-      if (!isHeldBack(error)) fail(text ?? t("login.failed"), text);
+      if (accountId() === from && !isHeldBack(error)) fail(problemText(error, text), text, waitOf(error));
     }
     onDone();
   };
 
+  const error = waiting ? t("login.wait") : problem;
   return (
     <form className="stack" onSubmit={submit} noValidate>
       {/* Tells a password manager whose password it is. */}
       <input hidden readOnly name="username" autoComplete="username" value={name ?? ""} />
-      <Field label={t("confirm.password")} hint={problem ? undefined : t(asked.send ? "confirm.always" : "confirm.hint")} error={problem}>
+      <Field label={t("confirm.password")} hint={error ? undefined : t(asked.send ? "confirm.always" : "confirm.hint")} error={error}>
         <PasswordInput
           ref={field}
           autoFocus
@@ -74,11 +82,12 @@ function Form({ busy, onBusy, onDone }: Props) {
           capsLockLabel={t("login.caps")}
         />
       </Field>
+      <NextTry left={untilNext} />
       <Dialog.Actions>
         <Button tone="secondary" disabled={busy} onClick={() => asked.answer(false)}>
           {t("power.cancel")}
         </Button>
-        <Button type="submit" tone={asked.destructive ? "danger" : "primary"} status={busy ? "loading" : "idle"}>
+        <Button type="submit" tone={asked.destructive ? "danger" : "primary"} disabled={waiting} focusableWhenDisabled status={busy ? "loading" : "idle"}>
           {asked.confirmLabel ?? t("confirm.submit")}
         </Button>
       </Dialog.Actions>

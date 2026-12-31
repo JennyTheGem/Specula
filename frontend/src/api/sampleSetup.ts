@@ -1,4 +1,5 @@
 import { readSetupCode } from "../../../shared/setupCode.ts";
+import { ApiError } from "./confirm";
 import { stored } from "./sampleStore";
 import type { SetupAccess } from "./types";
 
@@ -38,7 +39,7 @@ export function createSampleSetup() {
       return access();
     },
     need() {
-      if (!access().accepted) throw new Error("The setup code is missing");
+      if (!access().accepted) throw new ApiError("forbidden");
     },
     forget: () => store.set(null),
   };

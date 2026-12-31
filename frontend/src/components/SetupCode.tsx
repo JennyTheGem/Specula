@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SETUP_CODE_LENGTH } from "../../../shared/setupCode.ts";
 import { api, sampleSetupCode } from "../api";
-import { clockText } from "../countdown";
+import { problemText } from "../problem";
 import { setSession } from "../store";
+import { useWait } from "../useWait";
 import Alert from "./beyond/primitives/alert";
 import Badge from "./beyond/primitives/badge";
 import Button from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
 import OtpInput from "./beyond/primitives/otpInput";
-import { announce } from "./beyond/state/announce";
 import CopyText from "./beyond/text/copyText";
+import NextTry from "./NextTry";
 
 type Props = {
   /** How long no code counts, in ms. */
@@ -26,26 +27,14 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<"codeShort" | "codeWrong">();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => performance.now());
-  const [until, setUntil] = useState(now + waitFor);
-  const waiting = until > now;
-
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => {
-      const at = performance.now();
-      setNow(at);
-      if (at >= until) announce(t("setup.codeAgain"), "polite", field.current);
-    }, 250);
-    return () => clearInterval(timer);
-  }, [waiting, until, t]);
+  const { waiting, left, start } = useWait(field, waitFor);
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy || waiting) return;
-    setFailed(false);
+    setFailed(undefined);
     setProblem(undefined);
     if (code.length < SETUP_CODE_LENGTH) {
       setProblem("codeShort");
@@ -56,20 +45,18 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
     try {
       const { accepted, waitFor: wait } = await api.sendSetupCode(code);
       if (accepted) return await onAccepted();
-      const at = performance.now();
-      setNow(at);
-      setUntil(at + wait);
+      start(wait);
       field.current?.focus();
       // Someone may have corrected it meanwhile.
       if (field.current?.value !== code) return;
       if (wait === 0) setProblem("codeWrong");
       // After the input has placed its own caret: back to the first cell, so typing it again replaces it.
       queueMicrotask(() => field.current?.setSelectionRange(0, 1));
-    } catch {
+    } catch (error) {
       // Set up somewhere else meanwhile: nothing is left to ask for.
       const session = await api.session().catch(() => null);
       if (session && session.status !== "setup") setSession(session);
-      else setFailed(true);
+      else setFailed(problemText(error));
     } finally {
       setBusy(false);
     }
@@ -85,7 +72,7 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
         </p>
       </div>
       <form className="stack" onSubmit={submit} noValidate>
-        {failed && <Alert tone="danger">{t("login.failed")}</Alert>}
+        {failed && <Alert tone="danger">{failed}</Alert>}
         <Field label={t("setup.code")} hint={error ? undefined : t("setup.codeHint")} error={error && t(`setup.${error}`)}>
           <OtpInput
             className="codeInput"
@@ -105,11 +92,7 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
         <Button type="submit" tone="solid" size="lg" fullWidth disabled={waiting} focusableWhenDisabled status={busy ? "loading" : "idle"}>
           {t("setup.next")}
         </Button>
-        {waiting && (
-          <p className="meta" role="timer">
-            {t("setup.codeLeft", { time: clockText(Math.ceil((until - now) / 1000)) })}
-          </p>
-        )}
+        <NextTry left={left} />
       </form>
       {sampleSetupCode && (
         <p className="meta sampleNote">

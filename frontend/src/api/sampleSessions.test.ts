@@ -70,7 +70,7 @@ test("a new password ends the others, counts as typed, and keeps when this sessi
   const [{ signedInAt }] = await api.sessions();
   expect(await settle(api.changePassword("wrong", "long enough"))).toBeNull();
   expect(await settle(api.changePassword("", "long enough"))).toBeNull();
-  expect(await settle(api.changePassword("old password", "short"))).toMatchObject({ message: "The password is too short" });
+  expect(await settle(api.changePassword("old password", "short"))).toMatchObject({ message: "invalid" });
   expect(await ids()).toHaveLength(4);
   expect(events()).toEqual([]);
   // The question for the password would be a second one.

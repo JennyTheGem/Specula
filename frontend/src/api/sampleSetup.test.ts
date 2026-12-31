@@ -16,8 +16,8 @@ const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((er
 test("without the code there is no setup and no way around it", async () => {
   const api = createSampleApi();
   expect(await api.setupAccess()).toEqual({ accepted: false, waitFor: 0 });
-  expect(await settle(api.setupInfo())).toContain("code is missing");
-  expect(await settle(api.finishSetup(VALUES))).toContain("code is missing");
+  expect(await settle(api.setupInfo())).toBe("forbidden");
+  expect(await settle(api.finishSetup(VALUES))).toBe("forbidden");
   expect(await settle(api.signIn("admin", "long enough"))).toBeNull();
   await api.signOut();
   expect(await api.session()).toEqual({ status: "setup" });
@@ -30,11 +30,11 @@ test("a right code counts in any spelling, survives a reload and works for one s
   expect(await settle(api.setupInfo())).toHaveProperty("versions");
   expect(await settle(api.finishSetup(VALUES))).toMatchObject({ status: "signedIn", account: { name: "owner" } });
 
-  expect(await settle(api.sendSetupCode(SAMPLE_SETUP_CODE))).toBe("Already set up");
-  expect(await settle(api.finishSetup(VALUES))).toBe("Already set up");
+  expect(await settle(api.sendSetupCode(SAMPLE_SETUP_CODE))).toBe("forbidden");
+  expect(await settle(api.finishSetup(VALUES))).toBe("forbidden");
   // What was accepted does not open another setup.
   localStorage.removeItem("specula-sample-session");
-  expect(await settle(api.finishSetup(VALUES))).toContain("code is missing");
+  expect(await settle(api.finishSetup(VALUES))).toBe("forbidden");
 });
 
 test("five wrong codes at once make everyone wait, a reload too, then it goes on", async () => {

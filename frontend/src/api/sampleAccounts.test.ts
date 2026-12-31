@@ -72,10 +72,10 @@ test("a change of nothing does not ask, and a wrong field is told before the que
   hands.expirePassword();
   for (const values of [{}, { admin: false }, { servers: {} }, { servers: { survival: "moderator", modded: null, gone: "helper" } }] as AccessChanges[]) expect([values, await change("a2", values)]).toEqual([values, undefined]);
   const add = (name: string, password: string) => settle(api.addAccount({ name, password, admin: false, servers: {} }));
-  expect(await add("MIRA", NEXT)).toMatchObject({ message: "MIRA exists already" });
-  expect(await add("nils", "short")).toMatchObject({ message: "The password is too short" });
+  expect(await add("MIRA", NEXT)).toMatchObject({ message: "taken" });
+  expect(await add("nils", "short")).toMatchObject({ message: "invalid" });
   expect(await add("nils", NEXT)).toBeInstanceOf(ConfirmError);
-  expect(await change("a2", { password: "short" })).toMatchObject({ message: "The password is too short" });
+  expect(await change("a2", { password: "short" })).toMatchObject({ message: "invalid" });
   expect(await api.accounts()).toHaveLength(5);
 });
 

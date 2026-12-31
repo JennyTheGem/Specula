@@ -468,7 +468,12 @@ export function createSample(changed = () => {}) {
   const needPassword = () => {
     if (confirmedFor() === 0) throw new ConfirmError();
   };
-  const isRightPassword = (password: unknown) => typeof password === "string" && password !== "" && password !== "wrong";
+  const isRightPassword = (password: unknown) => {
+    // To see what the pages say to these answers.
+    if (password === "wait") throw new ApiError("wait", 20_000);
+    if (password === "busy") throw new ApiError("busy");
+    return typeof password === "string" && password !== "" && password !== "wrong";
+  };
 
   const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
     const account = accounts.find((a) => a.id === id);
@@ -531,9 +536,13 @@ export function createSample(changed = () => {}) {
   const realTarget = (id: string, name: string) => {
     if (!isServerName(name) || players.info(get(id), name, true)?.name !== name) realName(name);
   };
+  const realPassword = (password: string, name: string) => {
+    if (!isPassword(password, name)) throw new ApiError("invalid");
+    if (password === "password123") throw new ApiError("tooCommon");
+  };
   const realAccount = (name: string, password: string) => {
-    if (!isUserName(name)) throw new Error("Not an account name");
-    if (!isPassword(password, name)) throw new Error("The password is too short");
+    if (!isUserName(name)) throw new ApiError("invalid");
+    realPassword(password, name);
   };
   const realServer = (values: NewServer, others: Server[]) => {
     const wrong = (["name", "type", "version", "memory"] as const).find((key) => !CHECKS[key](values[key]));
@@ -895,7 +904,7 @@ export function createSample(changed = () => {}) {
     return account ? enter(account) : { status: "signedOut" };
   };
   const needNoAdmin = () => {
-    if (savedName() !== null) throw new Error("Already set up");
+    if (savedName() !== null) throw new ApiError("forbidden");
   };
   const needSetup = () => {
     needNoAdmin();
@@ -959,7 +968,7 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const account = someone(signedIn());
       if (account.id !== before) throw new Error("Another session started");
-      if (!isPassword(next, account.name)) throw new Error("The password is too short");
+      realPassword(next, account.name);
       if (!isRightPassword(current)) return wrongPassword(account);
       if (next === current) throw new SamePasswordError();
       sessions.endOthers(account.id);
@@ -975,6 +984,8 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const by = need("manage");
       if (by.id !== before) throw new Error("Another session started");
+      if (name === "Nobody") throw new ApiError("noSuchPlayer");
+      if (name === "MojangDown") throw new ApiError("mojangDown");
       if (name !== null && accounts.some(({ id, minecraftName }) => id !== by.id && minecraftName && same(name)(minecraftName))) return false;
       if ((by.minecraftName ?? null) === name) return true;
       accounts = accounts.map((a) => (a.id === by.id ? { ...a, minecraftName: name ?? undefined } : a));
@@ -1052,7 +1063,7 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const by = need("manage");
       realAccount(name, password);
-      if (named(name)) throw new Error(`${name} exists already`);
+      if (named(name)) throw new ApiError("taken");
       needPassword();
       const added = { id: `a${nextAccount++}`, name, admin, servers: realRoles(roles), ownPassword: false };
       accounts = [...accounts, added];
@@ -1062,7 +1073,7 @@ export function createSample(changed = () => {}) {
     async changeAccount(id, { password, admin, servers: roles = {} }) {
       await wait(400);
       const { own, other } = someoneElse(id);
-      if (password !== undefined && !isPassword(password, other.name)) throw new Error("The password is too short");
+      if (password !== undefined) realPassword(password, other.name);
       // Roles on servers that are gone do not count.
       const given = Object.entries(roles).filter(([server, role]) => servers.some((s) => s.id === server) && roleOn(other.servers, server) !== role);
       const after = { admin: admin ?? other.admin, servers: Object.fromEntries(Object.entries({ ...other.servers, ...Object.fromEntries(given) }).filter((one): one is [string, Role] => one[1] !== null)) };

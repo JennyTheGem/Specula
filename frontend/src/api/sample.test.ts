@@ -92,7 +92,7 @@ test("the setup leaves one stopped server, and works once", async () => {
   await done;
   expect(hands.servers().map(({ id, state }) => [id, state])).toEqual([["creative", "offline"]]);
   expect((await api.accounts()).map((a) => a.name)).toEqual(["admin"]);
-  await expect(api.finishSetup(values)).rejects.toThrow("Already set up");
+  await expect(api.finishSetup(values)).rejects.toThrow("forbidden");
 });
 
 test("a session that started in the meantime beats a setup and a sign in", async () => {
@@ -102,7 +102,7 @@ test("a session that started in the meantime beats a setup and a sign in", async
   const setupDone = api.finishSetup({ user: "owner", password: "long enough", discordToken: "", eula: true, server: { name: "New", type: "Fabric", version: "26.4.1", memory: 2 } }).catch((error: Error) => error.message);
   hands.saveSession("admin");
   await vi.advanceTimersByTimeAsync(5000);
-  expect(await setupDone).toBe("Already set up");
+  expect(await setupDone).toBe("forbidden");
   expect(hands.servers()).toHaveLength(3);
 
   hands.saveSession("");
@@ -288,8 +288,8 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   const settle = async (work: Promise<unknown>) => (await Promise.all([work.catch((error: Error) => error.message), vi.advanceTimersByTimeAsync(500)]))[0];
   const access = { admin: false, servers: { modded: "helper", constructor: "helper" } } as const;
   await settle(api.confirmPassword("long enough"));
-  expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toContain("exists");
-  expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toContain("too short");
+  expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toBe("taken");
+  expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toBe("invalid");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "long enough" }))).toBeUndefined();
   const [admin, , jonas, , , nils] = await api.accounts();
   expect(nils).toMatchObject({ name: "nils", admin: false, servers: { modded: "helper" } });

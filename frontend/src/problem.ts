@@ -1,0 +1,16 @@
+import { ApiError, NotBuiltError } from "./api";
+import i18n from "./i18n";
+
+/** What a failed call says to people. otherwise: for a failure with no reason they could use. */
+export function problemText(error: unknown, otherwise = i18n.t(error instanceof ApiError ? "players.failed" : "login.failed")) {
+  if (error instanceof NotBuiltError) return i18n.t("load.notBuilt");
+  if (!(error instanceof ApiError)) return otherwise;
+  if (["busy", "wait"].includes(error.code)) return i18n.t("login.busy");
+  return ["unreachable", "late", "broken"].includes(error.code) ? i18n.t("login.failed") : otherwise;
+}
+
+/** The text for a new password that the backend refused, undefined when it was about something else. */
+export const passwordProblem = (error: unknown) => (!(error instanceof ApiError) ? undefined : error.code === "tooCommon" ? i18n.t("setup.passwordCommon") : error.code === "invalid" ? i18n.t("setup.passwordError") : undefined);
+
+/** How many ms the next try has to wait, 0 when the error is about something else. */
+export const waitOf = (error: unknown) => (error instanceof ApiError && error.code === "wait" ? Math.max(1000, error.waitFor) : 0);

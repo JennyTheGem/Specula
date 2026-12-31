@@ -36,9 +36,11 @@ export default function OwnPassword() {
         <p>{t("ownPassword.why")}</p>
       </div>
       <ChangePasswordForm busy={saving || leaving} onBusy={setSaving} currentHint={t("ownPassword.currentHint")}>
-        <Button type="submit" tone="solid" size="lg" fullWidth disabled={leaving} status={saving ? "loading" : "idle"}>
-          {t("account.change")}
-        </Button>
+        {(waiting) => (
+          <Button type="submit" tone="solid" size="lg" fullWidth disabled={leaving || waiting} focusableWhenDisabled status={saving ? "loading" : "idle"}>
+            {t("account.change")}
+          </Button>
+        )}
       </ChangePasswordForm>
       <div className="signedInAs meta">
         <span>{t("ownPassword.signedInAs", { name })}</span>
