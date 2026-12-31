@@ -1,12 +1,13 @@
+import type { AlwaysJoin } from "../../shared/server.ts";
 import { plain, type Announce } from "./countdown";
 import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 import { isPlayerName, MAX_REASON, samePlayer } from "./playerName";
 
+export type { AlwaysJoin } from "../../shared/server.ts";
+
 /** Who can join during maintenance, and what everyone else reads. An empty message means the standard one. */
 export type MaintenancePlan = { players: string[]; message: string };
-/** Who gets in without being picked: the operators of the Minecraft server, and the admins of Specula by the Minecraft name in their account. */
-export type AlwaysJoin = { operators: boolean; admins: boolean };
 /** operators and admins are all there are, also while they do not get in. The language is the one the game's chat uses. */
 export type Maintenance = MaintenancePlan & { always: AlwaysJoin; operators: string[]; admins: string[]; language: Announce["language"] };
 

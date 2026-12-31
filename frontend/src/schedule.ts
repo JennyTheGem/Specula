@@ -1,16 +1,17 @@
+import type { JobAction } from "../../shared/server.ts";
 import { WAITS } from "./countdown";
+
+export type { JobAction, NextJob } from "../../shared/server.ts";
 
 // The form and the backend ask the same questions.
 
-export const JOB_ACTIONS = ["backup", "restart"] as const;
-export type JobAction = (typeof JOB_ACTIONS)[number];
+export const JOB_ACTIONS = ["backup", "restart"] as const satisfies JobAction[];
 /** Days go from 1, Monday, to 7. The time is HH:MM in the host's time zone. Wait is how many seconds before that players are told, 0 for never. */
 export type Job = { id: string; action: JobAction; days: number[]; time: string; on: boolean; wait: number };
 /** Something else was under way, the server or Specula did not run. */
 export type SkipReason = "countdown" | "backup" | "stopped" | "missed";
 /** A job whose last run did not happen. */
 export type Skipped = { job: string; at: number; why: SkipReason };
-export type NextJob = { action: JobAction; at: number; timeZone: string };
 
 export const sameTimes = (a: Job, b: Job | undefined) => a.on === b?.on && a.time === b.time && a.days.join() === b.days.join();
 /** Whether backups run at other times than before. Each can push out the oldest one, so that needs the password. */

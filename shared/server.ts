@@ -1,0 +1,104 @@
+// A server and the live data about it, for the pages and the backend.
+import type { PlannedAction } from "./activity.ts";
+import type { ServerType } from "./contract.ts";
+
+/** The message is the admin's own line, empty when there is none. */
+export type Countdown = { action: PlannedAction; until: number; message: string };
+/** Who gets in without being picked: the operators of the Minecraft server, and the admins of Specula by the Minecraft name in their account. */
+export type AlwaysJoin = { operators: boolean; admins: boolean };
+export type JobAction = "backup" | "restart";
+export type NextJob = { action: JobAction; at: number; timeZone: string };
+
+export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
+
+export type Player = { name: string; joinedAt: number };
+/** Size in GB. */
+export type Backup = { id: string; at: number; size: number; automatic: boolean };
+/** until is when it ends by itself, null for forever. */
+export type Ban = { player: string; until: number | null; reason: string; discord?: DiscordBan };
+/** The ban in the Discord server that goes with one in the game, missing without one. waiting: the bot has not done it yet. failed: it cannot be done or Discord did not let the bot, the ban in the game counts anyway. */
+export type DiscordBan = "waiting" | "done" | "failed";
+/** discord is null when it came from a link the team made: nobody has proven who they are. Several can carry the same name. */
+export type JoinRequest = { id: string; name: string; discord: string | null; at: number; note?: string };
+/** Someone wrote it with /report in Discord. player is who it is about, always the Minecraft name. discord: they picked this Discord person, whom discordNames ties to the player, null when they typed the name. by is the Discord name of who wrote it. Names and text come from strangers. */
+export type Report = { id: string; player: string; discord: string | null; by: string; at: number; text: string };
+/** An invite link the team made, without its address: that was there once. It leaves the list when it is ended, used up or over. by is the name of an account. direct: whoever uses it is on the whitelist at once, else they send a request. */
+export type JoinLink = { id: string; by: string; at: number; until: number; uses: number; used: number; direct: boolean };
+/** A command for a button above the command line. */
+export type SavedCommand = { id: string; name: string; command: string };
+
+export type Server = {
+  id: string;
+  name: string;
+  type: ServerType;
+  version: string;
+  address: string;
+  /** #rrggbb, in place of everyone's own accent while this server is open. Null keeps theirs. */
+  accent: string | null;
+  state: ServerState;
+  /** When it entered this state. */
+  since: number;
+  restartAfterCrash: boolean;
+  /** True while a saved type, version, memory, cpu or Minecraft setting differs from what runs. Those stay as they run until it stops or starts, maxPlayers too. */
+  restartNeeded: boolean;
+  maxPlayers: number;
+  /** In GB. */
+  memory: { used: number; limit: number };
+  /** Percent of the server's CPU cap. */
+  cpu: number;
+  online: Player[];
+  whitelist: string[];
+  banned: Ban[];
+  requests: JoinRequest[];
+  /** The open invite links, newest first. Null while ServerSettings.join.links is off. Always empty without the right for players. */
+  links: JoinLink[] | null;
+  /** Open ones, newest first. Null while /report does not work for the server and none is open, and always without the right for players. */
+  reports: Report[] | null;
+  /** The name of the Discord server where a ban can count too. Null while that is off or the bot cannot do it, and always without the right for players. */
+  discordBans: string | null;
+  /** Who joined through a Discord link. Stays when they leave the whitelist. */
+  discordNames: { player: string; discord: string }[];
+  /** Newest first. */
+  backups: Backup[];
+  /** From the start of a backup until it is written or has failed. Always false without the right to manage. */
+  backingUp: boolean;
+  /** The live map page, shown in a frame. Null while there is none. */
+  map: string | null;
+  /** One at a time, only on a running server. Everyone who sees the server sees it. */
+  countdown: Countdown | null;
+  /** Since when only some can join, and which groups do without being picked. In any state, and a restart does not end it. Everyone who sees the server sees it. */
+  maintenance: { since: number; always: AlwaysJoin } | null;
+  /** Shared by everyone with the console. Always empty without the right to manage. */
+  commands: SavedCommand[];
+  /** The first of the planned jobs. Always null without the right to manage. */
+  nextJob: NextJob | null;
+};
+
+export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
+
+export type ServerEvent =
+  | { type: "server"; server: Server }
+  | { type: "log"; serverId: string; lines: LogLine[] }
+  | { type: "removed"; serverId: string }
+  /** Its settings changed, load them again. Admins only. */
+  | { type: "settings"; serverId: string }
+  /** Where this account is signed in changed, load it again. */
+  | { type: "sessions" }
+  /** The activity log has a new entry, load its newest again. Admins only. */
+  | { type: "activity" }
+  /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. Admins only. */
+  | { type: "discord" }
+  /** This account is the owner now, the last owner became an admin. Sessions go on. Also sent at the start, so a reconnect never misses it. Admins only. */
+  | { type: "owner"; id: string }
+  /** An account was added, changed or removed, load them again. Admins only. */
+  | { type: "accounts" }
+  /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */
+  | { type: "password"; own: boolean }
+  /** The Minecraft name of this account changed. Also sent at the start, as owner. Admins only. */
+  | { type: "minecraftName"; name: string | null }
+  /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
+  | { type: "ended" }
+  /** Everything there was at the start has been sent. */
+  | { type: "ready" }
+  /** No live data comes, at the start or later. The last one: nothing more until the page connects again, then everything and ready. */
+  | { type: "lost" };

@@ -4,10 +4,8 @@ import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 
 export { ACTIONS, type PlannedAction } from "../../shared/activity.ts";
+export type { Countdown } from "../../shared/server.ts";
 export { plain, plainLines } from "../../shared/text.ts";
-
-/** The message is the admin's own line, empty when there is none. */
-export type Countdown = { action: PlannedAction; until: number; message: string };
 
 /** What the players of one server read. Steps are seconds before the end. An empty text means the standard one. */
 export type Announce = { language: "en" | "de"; steps: number[]; start: string; countdown: string; cancelled: string };
