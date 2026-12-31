@@ -2352,8 +2352,7 @@
       "title": "See who is an operator in the game, and take it away",
       "body": "An operator in the game passes the whitelist and can unban, whatever their role in Specula is. That stays when their account is removed or gets a smaller role, and no page shows it.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-31T17:06:19.437Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "depends": [
@@ -2376,7 +2375,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The players page has a pane Operators for whoever manages the server, each can be taken away there, in every player menu and on the player's page. Whoever stops being an overall admin can lose operator in the same step. On sample data, the backend part is backend-operators."
     },
     {
       "id": "admin-action-audit-log",
@@ -2997,6 +2997,30 @@
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "note": "CLAUDE.md 12.5 KB instead of 75, 12 files in docs/agents. A script found every old line exactly once, 12 typical tasks find their files."
+    },
+    {
+      "id": "backend-operators",
+      "section": 1,
+      "title": "Backend: operators from Minecraft's own list",
+      "body": "The page shows Server.operators and can take operator away. The real backend always sends an empty list and has no call for it yet.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "how": [
+          "The rules are in docs/agents/players.md, Operators.",
+          "Server.operators from ops.json by id, read at least once a minute and after each command. An entry with an odd name is shown by its id.",
+          "deop sends the player's name of today, then looks into ops.json by id. While the server is off it writes the file, during a restore it waits.",
+          "A limit for repeated calls, and the log entry deopped in the same change.",
+          "When an admin's Minecraft name changes, send the event accounts too: the accounts page hears it only through settings now."
+        ],
+        "check": [
+          "A name such as @a in ops.json is never sent as a command.",
+          "An admin of one server gets operators only there, moderators and helpers never."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
     },
     {
       "id": "server-properties-editor",

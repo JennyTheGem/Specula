@@ -55,7 +55,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
 - `own-server-jar` Own server jar: upload any Minecraft server (next)
 - `fingerprint-check-for-server-jars` Fingerprint check for server jars (next)
-- `ops-management` See who is an operator in the game, and take it away (next, working on)
 - `admin-action-audit-log` Backend: the activity log (now)
 - `github-settings-that-are-still-open` GitHub settings that are still open (now)
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
@@ -68,6 +67,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `admins-for-single-servers` Admins for single servers (now, working on)
 - `several-owners` Several owners under one main owner (now, working on)
 - `backend-server-icon` Backend: a server's icon has its own address (next)
+- `backend-operators` Backend: operators from Minecraft's own list (next)
 
 ## 2. Phase 2: Hosting panel expansion
 
