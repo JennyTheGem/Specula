@@ -1465,12 +1465,14 @@ html:has(.saveBar) {
 
 /* A value that is only shown. */
 .settings__fact {
-  gap: var(--gap-lg);
+  flex-wrap: wrap;
+  gap: var(--gap-2xs) var(--gap-lg);
 }
 
+/* A long value, such as a seed on a phone, goes below instead of squeezing the text. */
 .settings__fact dt {
   display: grid;
-  flex: 1;
+  flex: 1 1 11rem;
   gap: var(--gap-2xs);
   color: var(--color-foreground);
 }
