@@ -6,6 +6,7 @@ import type { Access, AccessChanges, Account, OpenSession, Role } from "../../sh
 import { accountOf, askAgain } from "./auth/gate.ts";
 import { bodyOf, tryOnce, TYPED, withPassword } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
+import { namesChanged } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
 
 /** Where the own account is signed in. */
@@ -49,7 +50,7 @@ const CHANGES = { body: { type: "object", additionalProperties: false, propertie
 
 /** The accounts of everyone, for admins. */
 export function accounts(app: FastifyInstance, parts: Parts) {
-  const { db, passwords, sessions, log, clock } = parts;
+  const { db, passwords, sessions, log, live, clock } = parts;
   const ids = db.prepare<[], string>("SELECT id FROM accounts ORDER BY rowid").pluck();
   const isTaken = db.prepare<[string]>("SELECT 1 FROM accounts WHERE name = ?");
   const isServer = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -89,6 +90,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, ?, ?, 0, ?)").run(id, name, hash, Number(admin), clock());
       const roles = realRoles(servers);
       for (const [server, role] of roles) setRole.run(id, server, role);
+      live.send({ type: "accounts" });
       log.add(me, accountAdded(name, { admin, servers: Object.fromEntries(roles) }));
     });
     return reply.code(204).send();
@@ -136,6 +138,8 @@ export function accounts(app: FastifyInstance, parts: Parts) {
         forget(id);
       }
       end({ account: id });
+      live.send({ type: "accounts" });
+      if (before.minecraftName !== undefined && !after.admin) namesChanged(parts);
       log.add(me, accountChanged(name, changed, after));
     });
     return reply.code(204).send();
@@ -144,11 +148,13 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   app.delete<{ Params: { id: string } }>("/api/accounts/:id", { config: { access: "admin" } }, async (request, reply) => {
     sessions.change(({ end }) => {
       const { account: me } = askAgain(parts, request);
-      const { id, name, admin } = someoneElse(me, request.params.id);
+      const { id, name, admin, minecraftName } = someoneElse(me, request.params.id);
       if (admin) askAgain(parts, request, { confirmed: true });
       // Before the account takes them along, or nobody hears of it.
       end({ account: id });
       db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+      live.send({ type: "accounts" });
+      if (minecraftName !== undefined) namesChanged(parts);
       log.add(me, { kind: "accountRemoved", account: name });
     });
     return reply.code(204).send();
@@ -171,6 +177,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       db.prepare("UPDATE owner SET account = ? WHERE id = 1").run(next.id);
       // While they were the owner it counted for nothing, so it can be 0.
       db.prepare("UPDATE accounts SET admin = 1 WHERE id = ?").run(me.id);
+      live.send({ type: "owner", id: next.id });
       log.add(me, { kind: "handedOver", account: next.name });
     });
   });

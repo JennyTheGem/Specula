@@ -112,6 +112,8 @@ test("without a session there is one ended, and the answer is over", async () =>
     const { answer, text, over } = await page.listen();
     await settle();
     expect([answer.statusCode, text(), over()]).toEqual([200, 'data: {"type":"ended"}\n\n', true]);
+    // Whole at once and no stream, which would hold more memory for someone who never reads it.
+    expect(answer.headers["content-length"]).toBe("24");
   }
 });
 
@@ -179,6 +181,24 @@ test("a new password ends every other session, and what the own browser has open
   expect((await page.listen()).heard().at(-1)).toEqual({ type: "ready" });
 });
 
+test("what is open with the old token ends too when the browser is gone before the answer to its new password", async () => {
+  const { app, as } = await filled();
+  app.addHook("preHandler", async ({ raw, routeOptions }) => {
+    if (routeOptions.url !== "/api/session/password") return;
+    raw.socket.destroy();
+    await new Promise((resolve) => raw.socket.once("close", resolve));
+  });
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  onTestFinished(() => app.close());
+  const page = await as("mira");
+  const { over } = await page.listen();
+  const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  const headers = { origin, "x-specula": "1", "content-type": "application/json", cookie: [...page.cookies].map((pair) => pair.join("=")).join("; ") };
+  await expect(fetch(`${origin}/api/session/password`, { method: "POST", headers, body: JSON.stringify({ current: PASSWORD, next: "another-long-one" }) })).rejects.toThrow();
+  // Without a look: that clock stands still here.
+  await expect.poll(over).toBe(true);
+});
+
 test("a session that is over by its age ends within one look", async () => {
   const { time, hear } = await filled();
   const { heard, over } = await hear("jonas");
@@ -226,6 +246,115 @@ test("what another process writes counts within one look", async () => {
   expect([silent(), helper.over()]).toEqual([ENDED, true]);
   expect([moderator.heard().at(-1), moderator.over()]).toEqual([{ type: "password", own: false }, true]);
   expect([told(), admin.over()]).toEqual([[{ type: "accounts" }, { type: "activity" }], false]);
+});
+
+test("an event that comes before the next look goes only to those who may still hear it", async () => {
+  const { hear, fill, other, parts } = await onDisk();
+  const zoe = await fill.account("zoe", { admin: true });
+  const pages = [await hear("olivia"), await hear("adam"), await hear("zoe")];
+  const before = pages.map(({ heard }) => heard().length);
+  other.exec("DELETE FROM sessions WHERE account = (SELECT id FROM accounts WHERE name = 'adam')");
+  other.prepare("UPDATE accounts SET admin = 0 WHERE id = ?").run(zoe);
+  parts.live.send({ type: "accounts" });
+  await settle();
+  expect(pages.map(({ heard, over }, i) => [heard().slice(before[i]), over()])).toEqual([[[{ type: "accounts" }], false], [ENDED, true], [[], false]]);
+});
+
+test("every change tells the open pages of those it is for, once", async () => {
+  const { as, open, ids, parts } = await filled({ outside: async () => Buffer.from(JSON.stringify({ name: "Mossfox", id: "0".repeat(32) })) });
+  const pages = { olivia: await as("olivia"), adam: await as("adam"), mira: await as("mira") };
+  const { olivia, adam, mira } = pages;
+  const streams = await Promise.all(Object.values(pages).map((page) => page.listen()));
+  const phone = open();
+  const [accounts, activity, sessions] = [{ type: "accounts" }, { type: "activity" }, { type: "sessions" }];
+  const settings = ["survival", "creative"].map((serverId) => ({ type: "settings", serverId }));
+  const lotte = () => parts.db.prepare<[], string>("SELECT id FROM accounts WHERE name = 'lotte'").pluck().get();
+  const both = [...settings, activity];
+  /** What happens, and what olivia, adam and mira hear of it. */
+  const changes: [string, () => Promise<{ statusCode: number }>, unknown[][]][] = [
+    ["a sign in", () => phone.signIn("mira"), [[activity], [activity], [sessions]]],
+    ["a sign out", () => phone.send("DELETE", "/api/session"), [[activity], [activity], [sessions]]],
+    ["a wrong password", () => phone.signIn("mira", "wrong"), [[activity], [activity], []]],
+    ["another one, which only counts up", () => phone.signIn("mira", "wrong"), [[activity], [activity], []]],
+    ["a name nobody has", () => phone.signIn("nobody", "wrong"), [[activity], [activity], []]],
+    ["a wrong password in a question", () => mira.send("POST", "/api/session/confirm", { password: "wrong" }), [[activity], [activity], []]],
+    ["the right one", () => mira.send("POST", "/api/session/confirm", { password: PASSWORD }), [[], [], []]],
+    ["the other sessions, without any", () => mira.send("DELETE", "/api/sessions"), [[], [], []]],
+    ["a new account", () => olivia.send("POST", "/api/accounts", { name: "lotte", password: PASSWORD, admin: false, servers: {} }), [[accounts, activity], [accounts, activity], []]],
+    ["the same name again", () => olivia.send("POST", "/api/accounts", { name: "lotte", password: PASSWORD, admin: false, servers: {} }), [[], [], []]],
+    ["a role", () => adam.send("PATCH", `/api/accounts/${lotte()}`, { servers: { creative: "helper" } }), [[accounts, activity], [accounts, activity], []]],
+    ["the same role again", () => adam.send("PATCH", `/api/accounts/${lotte()}`, { servers: { creative: "helper" } }), [[], [], []]],
+    ["an account goes", () => adam.send("DELETE", `/api/accounts/${lotte()}`), [[accounts, activity], [accounts, activity], []]],
+    ["a Minecraft name", () => adam.send("PUT", "/api/session/minecraftName", { name: "Mossfox" }), [both, [{ type: "minecraftName", name: "Mossfox" }, ...both], []]],
+    ["the same again", () => adam.send("PUT", "/api/session/minecraftName", { name: "Mossfox" }), [[], [], []]],
+    ["none any more", () => adam.send("PUT", "/api/session/minecraftName", { name: null }), [both, [{ type: "minecraftName", name: null }, ...both], []]],
+    ["a hand over", () => olivia.send("POST", "/api/owner", { id: ids.adam, password: PASSWORD }), Array(2).fill([{ type: "owner", id: ids.adam }, activity]).concat([[]])],
+  ];
+  const refused = new Set(["the same name again"]);
+  for (const [what, act, expected] of changes) {
+    const before = streams.map(({ heard }) => heard().length);
+    const { statusCode } = await act();
+    expect([what, statusCode < 300]).toEqual([what, !refused.has(what)]);
+    // Also not once more with the next look.
+    await later();
+    expect([what, ...streams.map(({ heard }, i) => heard().slice(before[i]))]).toEqual([what, ...expected]);
+  }
+});
+
+test("an own password is told to that account, and to the admins as a changed account", async () => {
+  const { as } = await filled();
+  const [admin, page] = [await (await as("adam")).listen(), await as("mira")];
+  const [mine, before] = [await page.listen(), admin.heard().length];
+  await page.send("POST", "/api/session/password", { current: PASSWORD, next: "another-long-one" });
+  await settle();
+  expect(mine.heard().slice(-2)).toEqual([{ type: "ready" }, { type: "password", own: true }]);
+  expect(admin.heard().slice(before)).toEqual([{ type: "accounts" }, { type: "activity" }]);
+});
+
+test("a Minecraft name that goes with the role or the account changes the settings of every server", async () => {
+  const { as, ids, fill, parts } = await filled();
+  const olivia = await as("olivia");
+  const zoe = await fill.account("zoe", { admin: true });
+  const name = (id: string, name: string, digit: string) => parts.db.prepare("UPDATE accounts SET minecraftName = ?, minecraftUuid = ? WHERE id = ?").run(name, digit.repeat(36), id);
+  name(ids.adam, "Mossfox", "1");
+  name(zoe, "Birkenrinde", "2");
+  const { heard } = await olivia.listen();
+  const expected = [{ type: "accounts" }, ...["survival", "creative"].map((serverId) => ({ type: "settings", serverId })), { type: "activity" }];
+  for (const act of [() => olivia.send("PATCH", `/api/accounts/${ids.adam}`, { admin: false }), () => olivia.send("DELETE", `/api/accounts/${zoe}`)]) {
+    const before = heard().length;
+    expect((await act()).statusCode).toBe(204);
+    await settle();
+    expect(heard().slice(before)).toEqual(expected);
+  }
+});
+
+test("a change is told once it is written, and never when it threw", async () => {
+  const { hear, parts } = await filled();
+  const { heard } = await hear("olivia");
+  const before = heard().length;
+  const told = () => heard().slice(before);
+  const { sessions, live, log, db } = parts;
+  const work = () => {
+    live.send({ type: "accounts" });
+    log.add("server", { kind: "setUp" });
+  };
+  expect(() =>
+    sessions.change(() => {
+      work();
+      throw new Error("no");
+    }),
+  ).toThrow("no");
+  await settle();
+  expect(told()).toEqual([]);
+  const written: boolean[] = [];
+  sessions.change(() => {
+    work();
+    sessions.after(() => written.push(!db.inTransaction));
+  });
+  await settle();
+  expect(written).toEqual([true]);
+  expect(told()).toEqual([{ type: "accounts" }, { type: "activity" }]);
+  expect(() => db.transaction(() => live.send({ type: "accounts" }))()).toThrow("sessions.change");
 });
 
 test("someone who loses their rights while the stream opens gets only ended", async () => {

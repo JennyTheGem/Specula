@@ -39,6 +39,7 @@ export type Parts = {
 export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings }): Parts {
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
   const sessions = given.sessions ?? createSessions(db, clock);
+  const live = given.live ?? createLive({ db, config, sessions });
   return {
     clock,
     steady,
@@ -49,8 +50,8 @@ export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> &
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
     secrets: given.secrets ?? openSecretBox(db, config.secretKey),
-    log: given.log ?? createActivityLog(db, clock),
-    live: given.live ?? createLive({ db, config, sessions }),
+    log: given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" })),
+    live,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
   };

@@ -33,7 +33,8 @@ const FIELDS = new Map<ActivityKind, string[]>([
 /** They hold what people typed, which can be a secret. The first call that needs one brings its rule from frontend/src/api/sampleActivity.ts along (commandText, unlinked). */
 const TYPED = new Set<ActivityKind>(["command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned"]);
 
-export function createActivityLog(db: Db, clock: Clock): ActivityLog {
+/** added hears of every entry, also of one that only counts up. */
+export function createActivityLog(db: Db, clock: Clock, added = () => {}): ActivityLog {
   const forget = db.prepare("DELETE FROM activity WHERE at < ?");
   const serverName = db.prepare<[string], string>("SELECT name FROM servers WHERE id = ?").pluck();
   const insert = db.prepare("INSERT INTO activity (at, kind, account, name, server, serverName, details, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
@@ -61,7 +62,12 @@ export function createActivityLog(db: Db, clock: Clock): ActivityLog {
   });
 
   forget.run(clock() - KEPT);
-  return { add: (...entry) => void add.immediate(...entry) };
+  return {
+    add(...entry) {
+      add.immediate(...entry);
+      added();
+    },
+  };
 }
 
 const GROUP = `(${ACTIVITY_GROUPS.join("|")})`;

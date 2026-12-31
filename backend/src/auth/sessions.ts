@@ -60,8 +60,10 @@ export type Sessions = {
   knownBrowser(token: string | null, account: string): string | null;
   /** Runs work in one immediate transaction: read session, account, right and target again in it. The listeners hear of ended sessions once it is written, never when it threw. */
   change<T>(work: (changing: Changing) => T): T;
-  /** Hears the ids of ended sessions, right after they ended. Returns the way to stop. */
-  onEnd(listener: (ids: string[]) => void): () => void;
+  /** Hears the ids of ended sessions and their accounts, right after they ended. Returns the way to stop. */
+  onEnd(listener: (ids: string[], accounts: Set<string>) => void): () => void;
+  /** Runs work once the change around it is written and its ended sessions are told, never when it threw. Outside of one right away. */
+  after(work: () => void): void;
 };
 
 const hashOf = (token: string) => createHash("sha256").update(token).digest();
@@ -73,7 +75,9 @@ export function createSessions(db: Db, clock: Clock): Sessions {
   const ofAccount = db.prepare<[string], SessionRow>(`${ROW} WHERE account = ? ORDER BY usedAt DESC, signedInAt DESC, rowid DESC`);
   const touch = db.prepare("UPDATE sessions SET usedAt = ? WHERE id = ?");
   const known = db.prepare<[Buffer, string], { row: number; signedInAt: number }>("SELECT rowid AS row, signedInAt FROM knownBrowsers WHERE tokenHash = ? AND account = ?");
-  const listeners = new Set<(ids: string[]) => void>();
+  const listeners = new Set<Parameters<Sessions["onEnd"]>[0]>();
+  /** What waits for the change that runs. */
+  let waiting: (() => void)[] | null = null;
   /** When the last use could not be written. */
   let failedAt = -Infinity;
 
@@ -100,17 +104,23 @@ export function createSessions(db: Db, clock: Clock): Sessions {
   /** One immediate transaction. all runs a DELETE on sessions and collects who has to hear of it. */
   function write<T>(work: (tools: { all: (sql: string, ...values: unknown[]) => void }) => T): T {
     if (db.inTransaction) throw new Error("A change cannot run inside another transaction");
-    const ended: string[] = [];
-    const all = (sql: string, ...values: unknown[]) => void ended.push(...(db.prepare(`${sql} RETURNING id`).pluck().all(...values) as string[]));
-    const result = db.transaction(() => work({ all })).immediate();
-    if (ended.length) {
-      for (const listener of [...listeners]) {
-        try {
-          listener(ended);
-        } catch (error) {
-          // The change is written, and the others have to hear of it too.
-          process.emitWarning(error instanceof Error ? error : String(error));
-        }
+    const ended: { id: string; account: string }[] = [];
+    const all = (sql: string, ...values: unknown[]) => void ended.push(...(db.prepare(`${sql} RETURNING id, account`).all(...values) as typeof ended));
+    const later: (() => void)[] = [];
+    waiting = later;
+    let result: T;
+    try {
+      result = db.transaction(() => work({ all })).immediate();
+    } finally {
+      waiting = null;
+    }
+    const [ids, accounts] = [ended.map(({ id }) => id), new Set(ended.map(({ account }) => account))];
+    for (const tell of [...(ended.length ? [...listeners].map((listener) => () => listener(ids, accounts)) : []), ...later]) {
+      try {
+        tell();
+      } catch (error) {
+        // The change is written, and the others have to hear of it too.
+        process.emitWarning(error instanceof Error ? error : String(error));
       }
     }
     return result;
@@ -194,6 +204,12 @@ export function createSessions(db: Db, clock: Clock): Sessions {
     onEnd(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    after(work) {
+      if (waiting) return void waiting.push(work);
+      // It could still be undone.
+      if (db.inTransaction) throw new Error("What pages hear of belongs into sessions.change");
+      work();
     },
   };
 }

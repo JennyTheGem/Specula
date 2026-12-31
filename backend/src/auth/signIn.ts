@@ -109,6 +109,7 @@ export function signIn(app: FastifyInstance, parts: Parts) {
         if (before) end({ id: before.id });
         const { id, token } = open(stored.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
         const known = remember(stored.id, knownToken);
+        live.tell(stored.id, { type: "sessions" });
         log.add({ id: stored.id, name: stored.name }, { kind: "signIn" });
         return { token, known, answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, stored.id)! }) };
       });
@@ -153,6 +154,8 @@ export function signIn(app: FastifyInstance, parts: Parts) {
         forget(account.id);
         tokens = { session: renew(session.id), known: remember(account.id, cookies.read(request, "known")) };
         until = session.signedInAt + LASTS.session;
+        live.tell(account.id, { type: "password", own: true });
+        live.send({ type: "accounts" });
         log.add({ id: account.id, name: account.name }, { kind: "passwordChanged" });
       },
       async () => {
@@ -163,7 +166,8 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     );
     if (left === null) return null;
     // What is open with the old token ends once this browser can have the new one, or it would connect again with the old.
-    reply.raw.once("close", () => live.look());
+    if (reply.raw.destroyed) live.look();
+    else reply.raw.once("close", () => live.look());
     cookies.set(reply, "session", tokens.session, until - parts.clock());
     cookies.set(reply, "known", tokens.known);
     return left;

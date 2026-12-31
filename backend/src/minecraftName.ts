@@ -6,9 +6,14 @@ import type { Parts } from "./parts.ts";
 
 const BODY = { body: { type: "object", additionalProperties: false, required: ["name"], properties: { name: { type: ["string", "null"] } } } };
 
+/** A name came or went: who can join during maintenance is part of every server's settings. */
+export function namesChanged({ db, live }: Parts) {
+  for (const serverId of db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck().all()) live.send({ type: "settings", serverId });
+}
+
 /** An admin's own name in Minecraft. */
 export function minecraftName(app: FastifyInstance, parts: Parts) {
-  const { db, sessions, log, mojang } = parts;
+  const { db, sessions, log, live, mojang } = parts;
   const isTaken = db.prepare<[string, string | null, string]>("SELECT 1 FROM accounts WHERE (minecraftName = ? OR minecraftUuid = ?) AND id <> ?");
   const saved = db.prepare<[string], Player | { name: null; uuid: null }>("SELECT minecraftName AS name, minecraftUuid AS uuid FROM accounts WHERE id = ?");
   const save = db.prepare("UPDATE accounts SET minecraftName = ?, minecraftUuid = ? WHERE id = ?");
@@ -36,7 +41,8 @@ export function minecraftName(app: FastifyInstance, parts: Parts) {
         const before = saved.get(id)!;
         if (before.name === (player?.name ?? null) && before.uuid === (player?.uuid ?? null)) return true;
         save.run(player?.name ?? null, player?.uuid ?? null, id);
-        // For live.ts: minecraftName to this account, settings of every server to the admins. The second one also when a name goes with the role or the account.
+        live.tell(id, { type: "minecraftName", name: player?.name ?? null });
+        namesChanged(parts);
         log.add(account, player ? { kind: "minecraftNameSet", player: player.name } : { kind: "minecraftNameRemoved" });
         return true;
       });

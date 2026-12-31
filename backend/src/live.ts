@@ -28,13 +28,19 @@ type Stream = { out: Readable; response: ServerResponse; session: string; accoun
 type Opening = Pick<Stream, "session" | "account" | "token" | "response">;
 
 export type Live = {
-  /** Opens a stream with everything there is, null: for nobody who is signed in. */
-  open(who: Opening | null): Readable;
+  /** Tells every open page that may hear it. Inside a change it goes out once that is written, never when it threw. */
+  send(event: ServerEvent): void;
+  /** The same for the pages of one account. */
+  tell(account: string, event: ServerEvent): void;
+  /** Opens a stream with everything there is. null: for nobody who is signed in, that answer is only a text. */
+  open(who: Opening | null): Readable | string;
   /** Reads again whose streams may stay open, and ends the others. */
   look(): void;
   /** Ends all of them for good. */
   close(): void;
 };
+
+const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
 export function createLive({ db, config, sessions }: { db: Db; config: Config; sessions: Sessions }): Live {
@@ -48,7 +54,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
 
   const versionNow = () => db.pragma("data_version", { simple: true }) as number;
   const ownerNow = () => db.prepare<[], string>("SELECT account FROM owner").pluck().get();
-  const write = ({ out }: Pick<Stream, "out">, event: ServerEvent) => void out.push(`data: ${JSON.stringify(event)}\n\n`);
+  const write = ({ out }: Pick<Stream, "out">, event: ServerEvent) => void out.push(textOf(event));
 
   const forget = (stream: Stream) => {
     const was = streams.delete(stream);
@@ -90,7 +96,10 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
     write(stream, visible);
     if (stream.out.readableLength > MAX_WAITING && forget(stream)) stream.response.destroy();
   };
-  const toAll = (event: ServerEvent) => [...streams].forEach((stream) => deliver(stream, event));
+  const toAll = (event: ServerEvent) => {
+    if (event.type === "owner") owner = event.id;
+    for (const stream of [...streams]) deliver(stream, event);
+  };
 
   const look = () => {
     try {
@@ -119,18 +128,23 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
     }, LOOK).unref();
   };
 
-  sessions.onEnd((ids) => {
+  const tell = (account: string, event: ServerEvent) => {
+    for (const stream of [...streams]) if (stream.account === account) deliver(stream, event);
+  };
+
+  sessions.onEnd((ids, accounts) => {
     for (const stream of [...streams]) if (ids.includes(stream.session)) end(stream, { type: "ended" });
+    for (const account of accounts) tell(account, { type: "sessions" });
   });
 
   return {
+    send: (event) => sessions.after(() => toAll(event)),
+    tell: (account, event) => sessions.after(() => tell(account, event)),
     open(who) {
+      if (closed) return "";
+      // As a stream it takes four times the memory while a stranger does not read it.
+      if (!who) return textOf({ type: "ended" });
       const out = new Readable({ read() {} });
-      if (!who || closed) {
-        if (!closed) write({ out }, { type: "ended" });
-        out.push(null);
-        return out;
-      }
       const stream = { ...who, out };
       if (!timer) start();
       // First, so that an end from now on is heard. The gate has looked a moment ago.
