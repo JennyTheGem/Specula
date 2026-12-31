@@ -1,0 +1,14 @@
+# Reports
+
+`/report` in Discord, the report page and what the team sees. `src/` is `frontend/src/` here, with `screens/`, `components/` and `api/` in it.
+
+## How they work
+
+- Reports (decided 2026-12-31; contract: `Report`, `closeReport` in `src/api/types.ts`, `takesReports` in `api/discord.ts`, limits in `src/reports.ts`): with `/report` a player tells the team about someone. Each server has its switch, `ServerSettings.discord.report`, on at first, also for settings saved before it.
+  - Whom: a Minecraft name, or a Discord person whom Specula knows as a player of this server (`discordNames`), else the bot says to type the Minecraft name. With several players of that person it offers a choice. The report always names the player, and beside it which Discord person was picked. A name nobody here knows is taken too, and the bot does not say so.
+  - Only the reporter sees the bot's answer. At most 500 characters in 20 lines (`tidyReport` first, for both ways), 3 reports an hour for each Discord person, 100 open ones for each server, and they go after 30 days. Who is banned cannot report.
+  - The report page (`/report/:id`, `ServerSettings.report`, off at first, also for settings saved before it) is the same for players without Discord. Its reports have `from: "page"`: both names are only typed, so everywhere the writer is called unverified and never gets a face, a link or an @. The status page links to it with its own part, off at first, while both are on. No own background and no own texts.
+  - It never says whether a name is known or banned, or what becomes of the report: every name gets the same answer, also a banned one. At most 3 an hour for each address over all servers and 50 open ones for each server, counted apart from the 100 from Discord, so neither way can fill up the other. Both limits have the same words and keep what was typed.
+  - Its backend: checks names (`isPlayerName`) and text (`isReportText`) again, reads switch and limits in the transaction that writes the report, counts by `placesOf(request.address).one` (a home has a whole /64 of IPv6) and keeps that only for the hour, never beside the report. Page and answers are `no-store`, the page has `noindex`. They go after 30 days too.
+  - Moderators and admins see them with the name of who wrote it, helpers get neither them nor their number: `Server.reports` is null. It is null too while neither the command nor the page works and none is open. Switched off, the open ones stay until they are closed.
+  - Only Close closes a report, a kick or ban does not, and it is deleted then. The reported player never learns of it, unless they are on the team themselves: nothing of it goes into a reason, a message or a Discord channel, and the log says who closed one about whom, without the text and who wrote it.

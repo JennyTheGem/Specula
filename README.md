@@ -140,7 +140,7 @@ npm run hooks
 
 The last one, once per clone, makes git refuse commits and pushes with local paths, addresses, tokens or your own private words. Those go into `internal-terms.local`, one per line. The file stays on your computer and can be empty.
 
-[docs/design-system.md](docs/design-system.md) has the design rules. [CLAUDE.md](CLAUDE.md) has the architecture and the reasons behind it.
+[docs/design-system.md](docs/design-system.md) has the design rules. [CLAUDE.md](CLAUDE.md) has the rules for every change, [docs/agents](docs/agents) the architecture and the reasons behind it, one file for each part.
 
 ## License
 
