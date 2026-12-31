@@ -42,6 +42,22 @@ test("with a yes the secrets of the old key go, the accounts stay and the new ke
   openSecretBox(db, next);
 }, 30_000);
 
+test("it says how many have two-factor on before the question, and what they have to do after it", async () => {
+  const { path, file } = folder();
+  filled(file, newKey());
+  const next = newKey();
+  expect((await run(path, next, "no")).output).not.toContain("wo-factor");
+  const db = openDb(file);
+  onTestFinished(() => void db.close());
+  db.exec("INSERT INTO twoFactor VALUES ('a', 0); INSERT INTO secrets VALUES ('twoFactor a', x'00')");
+  expect((await run(path, next, "no")).output).toContain("1 account has two-factor sign in on");
+  db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('b', 'adam', 'x', 0, 0, 0); INSERT INTO twoFactor VALUES ('b', 0)");
+  const { code, output } = await run(path, next, "yes");
+  expect([code, output]).toEqual([0, expect.stringMatching(/2 accounts have two-factor sign in on.*Type "yes".*\n.*recovery code/)]);
+  expect(db.prepare("SELECT account FROM twoFactor ORDER BY account").pluck().all()).toEqual(["a", "b"]);
+  expect(read(file).purposes).toEqual(["check"]);
+}, 30_000);
+
 test("with the right key, a broken one or no database of this version it changes nothing", async () => {
   const { path, file } = folder();
   const key = newKey();
