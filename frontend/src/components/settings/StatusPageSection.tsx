@@ -14,6 +14,8 @@ import PageLink from "./PageLink";
 import StatusPreview from "./StatusPreview";
 import "./publicPages.css";
 
+const LISTED = { no: "statusPage.hint.names", yes: "statusPage.namesListed", always: "statusPage.namesAlwaysListed", untilRestart: "statusPage.namesListedUntilRestart" } as const;
+
 type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onChange"> & {
   server: Server;
   /** The map page, it says what strangers see on the map. */
@@ -23,10 +25,12 @@ type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onCha
   noBot?: boolean;
   /** The report page is public. */
   reportPage: boolean;
+  /** Whether Minecraft's own server list shows the names: "always" in a version that cannot hide them, "untilRestart" when they are off but the server may still run with them on. The switch for them says so while it is off. */
+  listed: keyof typeof LISTED;
 };
 
 /** What the public status page of one server shows, says and looks like. */
-export default function StatusPageSection({ server, map, whitelist, noBot, reportPage, saved, values, errors, onChange }: Props) {
+export default function StatusPageSection({ server, map, whitelist, noBot, reportPage, listed, saved, values, errors, onChange }: Props) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
   const { parts, texts, look, discord } = values;
@@ -44,6 +48,8 @@ export default function StatusPageSection({ server, map, whitelist, noBot, repor
 
   const hintOf = (part: (typeof STATUS_PARTS)[number]) => {
     if (part === "join" && !whitelist) return t(noBot ? "statusPage.joinNoBot" : "statusPage.joinUnused");
+    // Off here, Minecraft's own list may still show the names.
+    if (part === "names" && !parts.names) return t(LISTED[listed]);
     return t(part === "report" && !reportPage ? "statusPage.reportUnused" : `statusPage.hint.${part}`);
   };
 

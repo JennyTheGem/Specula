@@ -494,3 +494,66 @@ test("opening a public page with changes asks first", async () => {
   press("Leave");
   await vi.waitFor(() => expect(path()).toBe("/status/survival"));
 });
+
+test("the status page tells what the server list shows, and the Minecraft tab goes by the version in the draft", async () => {
+  const LISTED = "Show who is playing in the server list";
+  const listed = () => {
+    const names = within(screen.getByRole("region", { name: /^Status page/ })).getByRole("switch", { name: "Who is playing" });
+    if (names.getAttribute("aria-checked") === "true") fireEvent.click(names);
+    return document.body.textContent!.match(/server list (still shows the names|always shows the names in this version|can still show the names until the next restart)/)?.[1];
+  };
+  const toMinecraft = async () => {
+    fireEvent.click(tab(/^Minecraft/));
+    return screen.findByRole("switch", { name: LISTED });
+  };
+  const toPages = async () => {
+    fireEvent.click(tab(/^Pages/));
+    const fold = await screen.findByRole("button", { name: /^Status page/ });
+    if (fold.getAttribute("aria-expanded") === "false") fireEvent.click(fold);
+  };
+  await open("survival", "settings/pages");
+  await toPages();
+  expect(listed()).toBeUndefined();
+  fireEvent.click(await toMinecraft());
+  await toPages();
+  expect(listed()).toBe("still shows the names");
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  // Off only in the draft: the list still shows them.
+  fireEvent.click(await toMinecraft());
+  await toPages();
+  expect(listed()).toBe("still shows the names");
+  press("Save");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+  expect(listed()).toBeUndefined();
+  cleanup();
+
+  await api.addServer({ name: "Old", type: "Forge", version: "1.16.5", memory: 1 });
+  await open("old", "settings/pages");
+  await toPages();
+  expect(listed()).toBe("always shows the names in this version");
+  expect(screen.queryByRole("switch", { name: LISTED })).toBeNull();
+  fireEvent.click(tab(/^General/));
+  fireEvent.click(await screen.findByRole("combobox", { name: "Minecraft version" }));
+  fireEvent.click(await screen.findByRole("option", { name: /^1\.21\.8/ }));
+  expect((await toMinecraft()).getAttribute("aria-checked")).toBe("false");
+}, 60_000);
+
+test("names that are switched off can still be in the server list until the restart", async () => {
+  const hint = () => document.body.textContent!.match(/server list can still show the names until the next restart/)?.[0];
+  const now = () => useStore.getState().servers.find(({ id }) => id === "survival")!;
+  await api.saveSettings("survival", { game: { showPlayers: true } });
+  await api.restart("survival");
+  await open("survival", "settings/pages");
+  await vi.waitFor(() => expect(now()).toMatchObject({ state: "online", restartNeeded: false }), 20_000);
+  fireEvent.click(await screen.findByRole("button", { name: /^Status page/ }));
+  const names = await screen.findByRole("switch", { name: "Who is playing" });
+  if (names.getAttribute("aria-checked") === "true") fireEvent.click(names);
+  await act(() => api.saveSettings("survival", { game: { showPlayers: false } }));
+  await vi.waitFor(() => expect(hint()).toBeDefined());
+  expect(now().restartNeeded).toBe(true);
+  act(() => applyEvent({ type: "server", server: { ...now(), state: "crashed" } }));
+  expect(hint()).toBeUndefined();
+  act(() => applyEvent({ type: "server", server: { ...now(), state: "online", restartNeeded: false } }));
+  expect(hint()).toBeUndefined();
+}, 60_000);

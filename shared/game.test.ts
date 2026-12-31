@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { testIcon } from "./testIcon.ts";
-import { isGameValue, readGame } from "./game.ts";
+import { canBeOff, isGameValue, readGame } from "./game.ts";
 
 test("world rules: a percent, the rest is on or off, and no field of another section", () => {
   for (const [key, value] of [["sleepPercent", 0], ["sleepPercent", 100], ["keepInventory", true]] as const) expect([key, value, isGameValue("rules", key, value)]).toEqual([key, value, true]);
@@ -13,7 +13,7 @@ test("Minecraft settings: each field has its limits", () => {
   const right: [string, unknown][] = [
     ["maxPlayers", 1], ["maxPlayers", 1000], ["idleKick", 0], ["idleKick", 1440], ["spawnProtection", 0], ["spawnProtection", 1000],
     ["worldBorder", 16], ["worldBorder", 29_999_984], ["viewDistance", 3], ["viewDistance", 32], ["simulationDistance", 3], ["simulationDistance", 32],
-    ["messageTop", ""], ["messageTop", "ü".repeat(59)], ["messageBottom", "  §aGreen & <b>"], ["difficulty", "peaceful"], ["gameMode", "spectator"], ["pvp", false],
+    ["messageTop", ""], ["messageTop", "ü".repeat(59)], ["messageBottom", "  §aGreen & <b>"], ["difficulty", "peaceful"], ["gameMode", "spectator"], ["pvp", false], ["showPlayers", true], ["logAddresses", false], ["commandBlocks", true],
     ["icon", null], ["icon", testIcon()], ["resourcePack", ""], ["resourcePack", "https://packs.example.org/a%20b.zip?v=2"], ["resourcePack", `https://a.example.org/${"x".repeat(478)}`],
   ];
   const wrong: [string, unknown][] = [
@@ -23,14 +23,20 @@ test("Minecraft settings: each field has its limits", () => {
     ["messageTop", "x".repeat(60)], ["messageTop", "a\nonline-mode=false"], ["messageBottom", "a\rb"], ["messageBottom", "a\u2028b"], ["messageTop", 5],
     ["resourcePack", "http://packs.example.org/a.zip"], ["resourcePack", "https://"], ["resourcePack", "packs.example.org"], ["resourcePack", "javascript:alert(1)//https://a"],
     ["resourcePack", "https://a.example.org/a b.zip"], ["resourcePack", "https://a.example.org/a\nenable-rcon=true"], ["resourcePack", `https://a.example.org/${"x".repeat(479)}`],
-    ["icon", ""], ["icon", undefined], ["icon", "https://example.org/icon.png"], ["icon", testIcon().slice(0, -8)], ["difficulty", "extreme"], ["gameMode", "constructor"], ["pvp", "true"], ["whitelist", 1],
+    ["icon", ""], ["icon", undefined], ["icon", "https://example.org/icon.png"], ["icon", testIcon().slice(0, -8)], ["difficulty", "extreme"], ["gameMode", "constructor"], ["pvp", "true"], ["whitelist", 1], ["showPlayers", "false"], ["logAddresses", null], ["commandBlocks", 1],
     ["seed", "1"], ["hardcore", false], ["onlineMode", false], ["constructor", true], ["__proto__", true],
   ];
   for (const [key, value] of right) expect([key, value, isGameValue("game", key, value)]).toEqual([key, value, true]);
   for (const [key, value] of wrong) expect([key, value, isGameValue("game", key, value)]).toEqual([key, value, false]);
 });
 
-test("settings saved before there was an icon have none", () => {
-  expect(readGame({ pvp: true })).toEqual({ pvp: true, icon: null });
-  expect(readGame({ icon: testIcon() })).toEqual({ icon: testIcon() });
+test("settings saved before there was an icon have none, and the later switches are off", () => {
+  expect(readGame({ pvp: true })).toEqual({ pvp: true, icon: null, showPlayers: false, logAddresses: false, commandBlocks: false });
+  const all = { icon: testIcon(), showPlayers: true, logAddresses: true, commandBlocks: true };
+  expect(readGame(all)).toEqual(all);
+});
+
+test("names and addresses can be hidden only from the version on that knows it", () => {
+  expect(["1.12.2", "1.16.5", "1.18", "1.18.2", "26.4.1"].map((version) => canBeOff("showPlayers", version))).toEqual([false, false, true, true, true]);
+  expect(["1.20", "1.20.1", "1.20.2", "1.21.11", "26.3"].map((version) => canBeOff("logAddresses", version))).toEqual([false, false, true, true, true]);
 });

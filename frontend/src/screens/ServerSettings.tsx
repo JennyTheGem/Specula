@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
 
 import { versionChange } from "../../../shared/minecraftVersions.ts";
+import { isStopped } from "../actions";
 import type { Server, ServerSettings as Settings, SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
+import { canBeOff } from "../api/game";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
 import { confirm } from "../components/beyond/primitives/dialog";
@@ -71,6 +73,11 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
   const byLink = saved.join.links;
+  // One that is only switched off in the draft still shows them.
+  const shows = saved.game.showPlayers || valuesOf("game").showPlayers;
+  // Which setting waits for the restart is not known here.
+  const waits = server.restartNeeded && !isStopped(server);
+  const listed = !canBeOff("showPlayers", server.version) ? "always" : shows ? "yes" : waits ? "untilRestart" : "no";
   const joinNote = whitelist ? (byLink ? "hintBoth" : "hint") : byLink ? "hintLinks" : bot ? "unused" : "noBot";
 
   const { name, address } = changes.general ?? {};
@@ -159,7 +166,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>
-        <GameSection {...part("game")} discards={discards} />
+        <GameSection {...part("game")} version={next.version} discards={discards} />
         <RulesSection {...part("rules")} />
       </div>
       <div {...at("backups")}>
@@ -177,7 +184,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
             <JoinPageSection {...part("join")} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} reportPage={part("report").values.public} />
+            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} reportPage={part("report").values.public} listed={listed} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />

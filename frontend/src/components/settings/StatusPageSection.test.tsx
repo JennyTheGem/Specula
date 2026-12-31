@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -33,7 +33,7 @@ const media: Media = { url: "blob:1", kind: "image", name: "castle.png" };
 const seen = vi.fn<(page: StatusPage) => void>();
 const value = () => seen.mock.lastCall![0];
 
-function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE, reportPage = false }: { saved?: StatusPage; map?: MapPage; reportPage?: boolean }) {
+function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE, reportPage = false, listed = "no" }: { saved?: StatusPage; map?: MapPage; reportPage?: boolean; listed?: ComponentProps<typeof StatusPageSection>["listed"] }) {
   const [page, setPage] = useState(saved);
   const change = (patch: Partial<StatusPage>) => {
     seen({ ...page, ...patch });
@@ -41,7 +41,7 @@ function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE, reportPage 
   };
   return (
     <MemoryRouter>
-      <StatusPageSection whitelist reportPage={reportPage} map={map} server={server} saved={saved} values={page} errors={{}} onChange={change} />
+      <StatusPageSection whitelist reportPage={reportPage} listed={listed} map={map} server={server} saved={saved} values={page} errors={{}} onChange={change} />
     </MemoryRouter>
   );
 }
@@ -116,4 +116,20 @@ test("the link to the report page shows once both are on, and its switch says wh
   expect(link(on.container)).not.toBeNull();
   fireEvent.click(screen.getByRole("switch", { name: "Report a player" }));
   expect([value().parts.report, link(on.container)]).toEqual([false, null]);
+});
+
+test("the switch for names says when Minecraft's server list still shows them, only while it is off", () => {
+  const usual = "The names and faces of everyone online";
+  const still = usual + ". Minecraft's own server list still shows the names, its switch is on the Minecraft tab.";
+  const always = usual + ". Minecraft's own server list always shows the names in this version.";
+  const until = usual + ". Minecraft's own server list can still show the names until the next restart.";
+  for (const [listed, off] of [["no", usual], ["yes", still], ["always", always], ["untilRestart", until]] as const) {
+    render(<Page listed={listed} />);
+    const names = () => screen.getByRole("switch", { name: "Who is playing" });
+    const says = () => [off, usual].filter((text) => screen.queryByText(text));
+    expect([listed, names().getAttribute("aria-checked"), says()[0]]).toEqual([listed, "false", off]);
+    fireEvent.click(names());
+    expect([listed, screen.queryByText(usual) !== null, ...[still, always, until].map((text) => screen.queryByText(text))]).toEqual([listed, true, null, null, null]);
+    cleanup();
+  }
 });

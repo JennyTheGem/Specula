@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(id: string) {
+async function open(id: string, version = "26.4.1") {
   const { game } = await createSampleApi().settings(id);
   const sent = vi.fn<(patch: Partial<GameSettings>) => void>();
   function Page() {
@@ -32,7 +32,7 @@ async function open(id: string) {
       sent(patch);
       setDraft((now) => ({ ...now, ...patch }));
     };
-    return <GameSection server={{ name: "Survival", online: [] }} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
+    return <GameSection server={{ name: "Survival", online: [] }} version={version} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
   }
   render(<Page />);
   return sent;
@@ -120,7 +120,7 @@ test("a picture that takes long to draw loses to a remove and goes into the page
   vi.mocked(drawIcon).mockImplementation(() => new Promise((resolve) => draws.push(resolve)));
   const { game } = await createSampleApi().settings("survival");
   const [first, second] = [vi.fn(), vi.fn()];
-  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [] }} values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
+  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [] }} version="26.4.1" values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
   const { rerender, unmount } = render(page(first));
   const said = () => document.body.textContent;
 
@@ -157,4 +157,35 @@ test("a file that is no picture or too big says so and changes nothing", async (
   expect(drawIcon).not.toHaveBeenCalled();
   expect(shown()).toBeNull();
   expect(sent).not.toHaveBeenCalled();
+});
+
+const NAMES = "Show who is playing in the server list";
+const ADDRESSES = "Write IP addresses into the log";
+const BLOCKS = "Command blocks";
+const checked = (name: string) => screen.getByRole("switch", { name }).getAttribute("aria-checked");
+
+test("the server list, address and command block switches are off for old settings and send only their own key", async () => {
+  const sent = await open("survival");
+  expect([NAMES, ADDRESSES, BLOCKS].map(checked)).toEqual(["false", "false", "false"]);
+  for (const name of [NAMES, ADDRESSES, BLOCKS]) fireEvent.click(screen.getByRole("switch", { name }));
+  expect([NAMES, ADDRESSES, BLOCKS].map(checked)).toEqual(["true", "true", "true"]);
+  expect(sent.mock.calls).toEqual([[{ showPlayers: true }], [{ logAddresses: true }], [{ commandBlocks: true }]]);
+  cleanup();
+  await open("creative");
+  expect([NAMES, ADDRESSES, BLOCKS].map(checked)).toEqual(["false", "false", "true"]);
+});
+
+test("a version that cannot turn names or addresses off says so instead of a switch", async () => {
+  const fact = (name: string) => screen.getByText(name).closest("dl")?.textContent;
+  const sent = await open("survival", "1.16.5");
+  expect([NAMES, ADDRESSES].map((name) => screen.queryByRole("switch", { name }))).toEqual([null, null]);
+  expect(fact(NAMES)).toBe(NAMES + "This Minecraft version always shows the names in its server list. They can be hidden from 1.18 on.Always on");
+  expect(fact(ADDRESSES)).toBe(ADDRESSES + "This Minecraft version always writes the address of everyone who joins into its log. It can be left out from 1.20.2 on.Always on");
+  expect(checked(BLOCKS)).toBe("false");
+  expect(sent).not.toHaveBeenCalled();
+  cleanup();
+  await open("survival", "1.20.1");
+  expect(checked(NAMES)).toBe("false");
+  expect(screen.queryByRole("switch", { name: ADDRESSES })).toBeNull();
+  expect(fact(ADDRESSES)).toContain("Always on");
 });

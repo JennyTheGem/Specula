@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 
 import type { GameSettings, Server } from "../../api";
-import { DIFFICULTIES, GAME_MODES, LIMITS, MESSAGE_LENGTH, PACK_LENGTH } from "../../api/game";
+import { canBeOff, DIFFICULTIES, GAME_MODES, LIMITS, MESSAGE_LENGTH, OFF_FROM, PACK_LENGTH } from "../../api/game";
 import { MEDIA_MB } from "../../api/pageLook";
 import { drawIcon } from "../../drawIcon";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
@@ -18,6 +18,8 @@ import { gameError } from "./gameErrors";
 
 type Props = {
   server: Pick<Server, "name" | "online">;
+  /** The version in the draft, since both count from the next start. An old one always shows names and writes addresses (`canBeOff`). */
+  version: string;
   values: GameSettings;
   /** Numbers say what is wrong themselves, as soon as the field is left. */
   errors?: { [Key in keyof GameSettings]?: string };
@@ -138,7 +140,7 @@ function IconField({ icon, discards, onChange }: { icon: string | null; discards
   );
 }
 
-export default function GameSection({ server, values, errors = {}, onChange, discards }: Props) {
+export default function GameSection({ server, version, values, errors = {}, onChange, discards }: Props) {
   const { t } = useTranslation();
   const number = (key: Exclude<keyof typeof LIMITS, "sleepPercent">) => (
     <NumberField label={t(`game.${key}`)} hint={t(`game.${key}Hint`)} limits={LIMITS[key]} value={values[key]} error={gameError(t, "game", key, values[key])} onChange={(value) => onChange({ [key]: value })} />
@@ -146,6 +148,15 @@ export default function GameSection({ server, values, errors = {}, onChange, dis
   const toggle = (key: Exclude<KeysOf<boolean>, "hardcore">, hint?: string, disabled?: boolean) => (
     <SwitchField label={t(`game.${key}`)} hint={hint} value={values[key]} disabled={disabled} onChange={(on) => onChange({ [key]: on })} />
   );
+  // Where the version cannot turn it off, a switch would promise what does not happen.
+  const hideable = (key: keyof typeof OFF_FROM) =>
+    canBeOff(key, version) ? (
+      toggle(key, t(`game.${key}Hint`))
+    ) : (
+      <Fact label={t(`game.${key}`)} hint={t(`game.${key}Always`, { version: OFF_FROM[key] })}>
+        {t("game.alwaysOn")}
+      </Fact>
+    );
   const message = (key: "messageTop" | "messageBottom") => (
     <Field label={t(`game.${key}`)} error={errors[key]}>
       <Input value={values[key]} maxLength={MESSAGE_LENGTH} autoComplete="off" onChange={(e) => onChange({ [key]: e.target.value })} />
@@ -168,6 +179,7 @@ export default function GameSection({ server, values, errors = {}, onChange, dis
           <IconField icon={values.icon} discards={discards} onChange={(icon) => onChange({ icon })} />
           <MessagePreview server={server} values={values} />
         </div>
+        {hideable("showPlayers")}
         <div className="settings__block">
           <Field label={t("game.resourcePack")} hint={t("game.resourcePackHint")} error={errors.resourcePack}>
             <Input value={values.resourcePack} maxLength={PACK_LENGTH} placeholder="https://" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange({ resourcePack: e.target.value })} />
@@ -175,6 +187,7 @@ export default function GameSection({ server, values, errors = {}, onChange, dis
         </div>
         {toggle("resourcePackRequired", t("game.resourcePackRequiredHint"), !values.resourcePack.trim())}
         {number("idleKick")}
+        {hideable("logAddresses")}
       </section>
 
       <section className="settings" aria-labelledby="settings-world">
@@ -189,6 +202,7 @@ export default function GameSection({ server, values, errors = {}, onChange, dis
         {toggle("pvp")}
         {toggle("monsters", t("game.monstersHint"))}
         {toggle("nether", t("game.netherHint"))}
+        {toggle("commandBlocks", t("game.commandBlocksHint"))}
         {number("spawnProtection")}
         {number("worldBorder")}
         <Fact label={t("game.hardcore")} hint={t("game.hardcoreHint")}>

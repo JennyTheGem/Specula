@@ -1,3 +1,4 @@
+import { compareVersions } from "./minecraftVersions.ts";
 import { isServerIcon } from "./serverIcon.ts";
 
 /** What Minecraft reads when it starts, so a change applies after the next restart. */
@@ -9,11 +10,15 @@ export type GameSettings = {
   messageBottom: string;
   /** The picture beside them, as `isServerIcon` wants it. Null for none. */
   icon: string | null;
+  /** The names of those who play, in Minecraft's server list. Off, only their number is there. */
+  showPlayers: boolean;
   /** An https address, or empty for none. */
   resourcePack: string;
   resourcePackRequired: boolean;
   /** In minutes, 0 is never. */
   idleKick: number;
+  /** The IP address of everyone who joins, in the server's log. */
+  logAddresses: boolean;
   difficulty: "peaceful" | "easy" | "normal" | "hard";
   gameMode: "survival" | "creative" | "adventure" | "spectator";
   /** Everyone gets gameMode again on each join. */
@@ -21,6 +26,7 @@ export type GameSettings = {
   pvp: boolean;
   monsters: boolean;
   nether: boolean;
+  commandBlocks: boolean;
   /** Blocks around spawn, 0 is off. */
   spawnProtection: number;
   /** Blocks from the centre in each direction. */
@@ -47,8 +53,20 @@ export type WorldRules = {
 
 export type Game = { game: GameSettings; rules: WorldRules };
 
-/** A server saved before there was an icon has none. */
-export const readGame = <Saved extends object>(saved: Saved & { icon?: string | null }) => ({ ...saved, icon: saved.icon ?? null });
+/** What came later. A server saved before that does not have it. */
+type Added = Pick<GameSettings, "icon" | "showPlayers" | "logAddresses" | "commandBlocks">;
+export type SavedGame = Omit<GameSettings, keyof Added> & Partial<Added>;
+export const readGame = <Saved extends object>(saved: Saved & Partial<Added>) => ({
+  ...saved,
+  icon: saved.icon ?? null,
+  showPlayers: saved.showPlayers ?? false,
+  logAddresses: saved.logAddresses ?? false,
+  commandBlocks: saved.commandBlocks ?? false,
+});
+
+/** The first version where it can be off. Older ones always show the names, and always write the addresses. */
+export const OFF_FROM = { showPlayers: "1.18", logAddresses: "1.20.2" };
+export const canBeOff = (key: keyof typeof OFF_FROM, version: string) => compareVersions(version, OFF_FROM[key]) >= 0;
 
 export const LIMITS = {
   maxPlayers: { min: 1, max: 1000 },
@@ -80,15 +98,18 @@ const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, C
     messageTop: isLine,
     messageBottom: isLine,
     icon: (value) => value === null || isServerIcon(value),
+    showPlayers: isOn,
     resourcePack: isPack,
     resourcePackRequired: isOn,
     idleKick: within(LIMITS.idleKick),
+    logAddresses: isOn,
     difficulty: oneOf(DIFFICULTIES),
     gameMode: oneOf(GAME_MODES),
     forceGameMode: isOn,
     pvp: isOn,
     monsters: isOn,
     nether: isOn,
+    commandBlocks: isOn,
     spawnProtection: within(LIMITS.spawnProtection),
     worldBorder: within(LIMITS.worldBorder),
     viewDistance: within(LIMITS.viewDistance),

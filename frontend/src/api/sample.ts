@@ -17,7 +17,7 @@ import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError, TooOldError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
-import { isGameValue, readGame, type Game, type GameSettings, type WorldRules } from "./game";
+import { isGameValue, readGame, type Game, type GameSettings, type SavedGame, type WorldRules } from "./game";
 import { tidyNote, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
@@ -268,7 +268,7 @@ const firstJobs = (): [string, Job[]][] => [
   ["creative", [{ id: "j1", ...DAILY_BACKUP, days: [3, 7], wait: 0 }]],
 ];
 
-type StoredGame = { game: Omit<GameSettings, "maxPlayers" | "icon"> & Partial<Pick<GameSettings, "icon">>; rules: WorldRules };
+type StoredGame = { game: Omit<SavedGame, "maxPlayers">; rules: WorldRules };
 const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
   game: {
     whitelist: true,
@@ -296,7 +296,7 @@ const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = 
 const firstGames = () =>
   new Map([
     ["survival", newGame({ icon: SAMPLE_ICON, messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 }, { mobGriefing: false, sleepPercent: 50 })],
-    ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, spawnProtection: 0, seed: "2151901553968352745" }, { fireSpread: false, dayNight: false, weather: false, phantoms: false })],
+    ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, commandBlocks: true, spawnProtection: 0, seed: "2151901553968352745" }, { fireSpread: false, dayNight: false, weather: false, phantoms: false })],
     ["modded", newGame({ messageTop: "Modded hardcore", difficulty: "hard", hardcore: true, viewDistance: 8, simulationDistance: 6, seed: "8678942899319966093" })],
   ]);
 
