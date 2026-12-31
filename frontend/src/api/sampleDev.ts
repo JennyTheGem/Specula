@@ -92,11 +92,11 @@ export function createSampleDev() {
     sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
   };
 
-  const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string, from: Report["from"] = "discord") => {
+  const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string, from: Report["from"] = "discord", by = from === "page" ? "Waldkauz" : "haselmaus") => {
     const player = online[0]?.name ?? whitelist[0] ?? `Waldkauz${++count}`;
     // Every second one picks the Discord person.
     const discord = ++count % 2 || from === "page" ? null : (discordNames.find((known) => known.player === player)?.discord ?? null);
-    sample.hands.change(id, { reports: [{ id: `dev${count}`, from, player, discord, by: from === "page" ? "Waldkauz" : "haselmaus", at: Date.now(), text }, ...(reports ?? [])] });
+    sample.hands.change(id, { reports: [{ id: `dev${count}`, from, player, discord, by, at: Date.now(), text }, ...(reports ?? [])] });
   };
   const reporting = ({ reports }: Server) => reports !== null && countFrom(reports, "discord") < MAX_REPORTS;
 
@@ -134,6 +134,14 @@ export function createSampleDev() {
     },
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },
     report: { when: reporting, run: (server: Server) => report(server, "Pushed me into the lava at the spawn portal") },
+    reportTwo: {
+      when: reporting,
+      run(server: Server) {
+        const two = ["Kesselflicker", "Kesselhaus"];
+        sample.hands.change(server.id, { discordNames: [...server.discordNames.filter(({ player }) => !two.includes(player)), ...two.map((player) => ({ player, discord: "kessel.zwei" }))] });
+        report(server, "Opened my gate at night and let the cows out", "discord", "kessel.zwei");
+      },
+    },
     reportLong: { when: reporting, run: (server: Server) => report(server, `${"It started at the harbour and went on in my base. ".repeat(20)}`.slice(0, MAX_REPORT)) },
     reportPage: {
       when: ({ reports }: Server) => countFrom(reports, "page") < MAX_PAGE_REPORTS,

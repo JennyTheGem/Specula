@@ -28,5 +28,8 @@ export const countFrom = (reports: Report[] | null, from: Report["from"]) => (re
 /** Written on the report page under this Minecraft name. What a Discord person wrote never counts here, and a typed name is never one of Discord. */
 export const typedBy = ({ from, by }: Report, name: string) => from === "page" && samePlayer(by, name);
 
+/** The players of whoever wrote it. Nobody for the report page: a name typed there proves nothing, also when a player has it. */
+export const writersOf = ({ from, by }: Report, discordNames: Server["discordNames"]) => (from === "page" ? [] : discordNames.filter((known) => known.discord === by).map((known) => known.player));
+
 /** What waits for someone on a server's players page. */
 export const waitingIn = ({ requests, reports }: Pick<Server, "requests" | "reports">) => ({ requests: requests.length, reports: reports?.length ?? 0 });

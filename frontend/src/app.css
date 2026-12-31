@@ -737,6 +737,101 @@ dt {
   }
 }
 
+/* A name in a line of text. */
+.playerTag,
+.activityRow__link {
+  position: relative;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-track);
+  text-underline-offset: 0.2em;
+}
+
+/* The browser's own ring is near black here. */
+:is(.playerTag, .activityRow__link):focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-width);
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  :is(.playerTag, .activityRow__link):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.playerTag b {
+  color: var(--color-foreground);
+  font-weight: var(--weight-heading);
+}
+
+/* Between words: a wider ring lies over the comma. */
+.reportedBy .playerTag:focus-visible {
+  outline-offset: 0;
+}
+
+.reportedBy time {
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  /* Padding of a line of text moves nothing: 24px for a finger, the note keeps what is below. */
+  .reportedBy .playerTag {
+    padding-block: var(--padding-sm) var(--padding-xs);
+  }
+
+  .reportedBy:has(.playerTag) + .requestNote::after {
+    inset-block: var(--padding-xs) calc(-1 * var(--padding-sm));
+  }
+}
+
+.reportWho {
+  --line: 1.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--gap-sm) var(--gap-md);
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+  margin-block-end: var(--gap-sm);
+}
+
+/* As high as a face, a long name goes on below it. */
+.reportWho :is(dt, .playerTag > span:last-child) {
+  padding-block-start: calc((var(--line) - 1lh) / 2);
+}
+
+.reportWho dt {
+  color: var(--color-fg-secondary);
+}
+
+.reportWho dd {
+  display: grid;
+  grid-auto-rows: minmax(var(--line), auto);
+  align-items: center;
+  justify-items: start;
+  gap: var(--gap-sm);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.reportWho .playerTag {
+  display: flex;
+  gap: var(--gap-sm);
+  color: var(--color-fg-secondary);
+}
+
+.reportWho .playerTag > span:last-child {
+  min-inline-size: 0;
+}
+
+@media (pointer: coarse) {
+  .reportWho .playerTag::after {
+    content: "";
+    position: absolute;
+    inset: calc(-0.5 * var(--gap-sm)) 0;
+  }
+}
+
 .reportActs {
   display: flex;
   flex-wrap: wrap;

@@ -48,7 +48,6 @@ const noReports = () => {
 test("a moderator sees and closes reports, and a failed close brings it back", async () => {
   await open("mira");
   expect(rows()).toBe(2);
-  within(pane()!).getByText(/From @lena\.b/);
   let fail = () => {};
   const spy = vi.spyOn(api, "closeReport").mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error("no")))));
   fireEvent.click(closer("TinkerTom"));
@@ -65,8 +64,9 @@ test("a moderator sees and closes reports, and a failed close brings it back", a
 test("the text opens with everything in it, and a kick starts there", async () => {
   await open("mira");
   fireEvent.click(within(pane()!).getByRole("button", { name: /Took iron/ }));
-  const all = within(await screen.findByRole("dialog", { name: "Report about TinkerTom" }));
+  const all = within(await screen.findByRole("dialog", { name: "Report" }));
   all.getByText(/blue boat/);
+  all.getByRole("group", { name: "TinkerTom" });
   fireEvent.click(all.getByRole("button", { name: "Kick" }));
   const ask = await screen.findByRole("dialog", { name: "Kick TinkerTom?" });
   // Nothing of the report goes to the player.
@@ -76,7 +76,7 @@ test("the text opens with everything in it, and a kick starts there", async () =
 test("the search finds who was reported and who wrote it", async () => {
   await open("mira");
   const field = within(pane()!).getByLabelText("Search in Reports");
-  for (const [text, found] of [["tinker", 1], ["@kessel.k", 1], ["oxid", 1], ["nobody", 0]] as const) {
+  for (const [text, found] of [["tinker", 1], ["@kessel.k", 1], ["Kupfer", 1], ["lena_baut", 1], ["oxid", 1], ["nobody", 0]] as const) {
     fireEvent.change(field, { target: { value: text } });
     expect([text, rows()]).toEqual([text, found]);
   }
@@ -183,7 +183,7 @@ test("a report from the page never looks proven: no @, no link and no face for w
   expect(row.textContent).not.toContain("@");
   expect(within(row).queryByRole("link", { name: /Waldkauz/ })).toBeNull();
   fireEvent.click(within(row).getByRole("button", { name: /Broke the gate/ }));
-  within(await screen.findByRole("dialog", { name: "Report about Mossfox" })).getByText(/Nobody has checked that Waldkauz wrote this/);
+  within(await screen.findByRole("dialog", { name: "Report" })).getByText(/Nobody has checked that Waldkauz wrote this/);
   cleanup();
   await open("mira", "/servers/survival/players/Mossfox");
   await screen.findByRole("heading", { name: "Mossfox" });
@@ -191,4 +191,100 @@ test("a report from the page never looks proven: no @, no link and no face for w
   within(pane()!).getByText(/Nobody has checked that Waldkauz wrote this/);
   fireEvent.click(within(pane()!).getByRole("button", { name: "Close the report from the report page, unverified: Waldkauz" }));
   await waitFor(() => expect(dev!.servers()[0].reports).toHaveLength(2));
+});
+
+const line = (row: HTMLElement) => row.querySelector(".reportedBy")!.textContent;
+const tags = (inside: HTMLElement) => [...inside.querySelectorAll(".playerTag")].map((a) => [a.textContent, a.getAttribute("href")]);
+const page = (name: string) => `/servers/survival/players/${name}`;
+const openNote = async (row: HTMLElement) => {
+  fireEvent.click(row.querySelector(".requestNote")!);
+  return screen.findByRole("dialog", { name: "Report" });
+};
+
+test("the writer's name leads to their page, and does not open the note", async () => {
+  await open("mira");
+  const row = within(pane()!).getAllByRole("listitem")[0];
+  expect(line(row)).toMatch(/^Reported by lena_baut @lena\.b, /);
+  expect(tags(row)).toEqual([["lena_baut @lena.b", page("lena_baut")]]);
+  const note = await openNote(row);
+  expect([...note.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Player", "Reported by"]);
+  expect(tags(note)).toEqual([["TinkerTom", page("TinkerTom")], ["lena_baut @lena.b", page("lena_baut")]]);
+  fireEvent.keyDown(note, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(within(row).getByRole("link", { name: "lena_baut @lena.b" }));
+  await screen.findByRole("heading", { level: 1, name: "lena_baut" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  cleanup();
+  await open("mira");
+  fireEvent.click(within(await openNote(within(pane()!).getAllByRole("listitem")[0])).getByRole("link", { name: "lena_baut @lena.b" }));
+  await screen.findByRole("heading", { level: 1, name: "lena_baut" });
+});
+
+test("a click with a key held stays the browser's, in the note too", async () => {
+  await open("mira");
+  const note = await openNote(within(pane()!).getAllByRole("listitem")[0]);
+  const writer = within(note).getByRole("link", { name: "lena_baut @lena.b" });
+  const taken: string[] = [];
+  // Prevented here, jsdom cannot open anything.
+  const browser = (event: Event) => void (event.defaultPrevented ? taken.push("app") : event.preventDefault());
+  window.addEventListener("click", browser);
+  for (const key of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) fireEvent.click(writer, { [key]: true });
+  window.removeEventListener("click", browser);
+  expect(taken).toEqual([]);
+  expect(screen.getByRole("dialog", { name: "Report" })).toBe(note);
+});
+
+test("a writer with several players: no link in the row, all of them in the note", async () => {
+  await open("mira");
+  act(() => dev!.triggers.reportTwo.run(dev!.servers()[0]));
+  const row = within(pane()!).getAllByRole("listitem")[0];
+  expect(line(row)).toMatch(/^Reported by @kessel\.zwei, /);
+  expect(tags(row)).toEqual([]);
+  const note = await openNote(row);
+  within(note).getByText("@kessel.zwei plays here as");
+  expect(tags(note).slice(1)).toEqual([["Kesselflicker", page("Kesselflicker")], ["Kesselhaus", page("Kesselhaus")]]);
+});
+
+test("a writer without a player is only a Discord name", async () => {
+  await open("mira");
+  act(() => dev!.triggers.report.run(dev!.servers()[0]));
+  const row = within(pane()!).getAllByRole("listitem")[0];
+  expect(line(row)).toMatch(/^Reported by @haselmaus, /);
+  expect(tags(row)).toEqual([]);
+  const note = await openNote(row);
+  within(note).getByText("@haselmaus");
+  expect(tags(note)).toHaveLength(1);
+});
+
+// lena_baut is a player here, oxid and lena.b are Discord names of players.
+test.each(["lena_baut", "oxid", "mossfox"])("%s typed on the report page stays unverified, without link and face", async (by) => {
+  dev!.publicPage("reportPage", "survival");
+  expect(await api.report("survival", { by, player: "TinkerTom", text: "Something" })).toBe("sent");
+  await open("mira");
+  const row = within(pane()!).getAllByRole("listitem")[0];
+  expect(line(row)).toMatch(new RegExp(`^Report page, unverified: ${by}, `));
+  expect(tags(row)).toEqual([]);
+  const note = await openNote(row);
+  const who = note.querySelectorAll("dd")[1];
+  expect(who.textContent).toBe(`${by}, unverified`);
+  expect(who.querySelector("a, .playerFace")).toBeNull();
+  cleanup();
+  await open("mira", page("TinkerTom"));
+  await screen.findByRole("heading", { level: 1, name: "TinkerTom" });
+  expect(tags(pane()!)).toEqual([["lena_baut @lena.b", page("lena_baut")]]);
+});
+
+test("on a player's page the writer is a link, but never to the page itself", async () => {
+  await open("mira", page("TinkerTom"));
+  await screen.findByRole("heading", { level: 1, name: "TinkerTom" });
+  expect(tags(pane()!)).toEqual([["lena_baut @lena.b", page("lena_baut")]]);
+  cleanup();
+  // Haselmaus is known by their request, and reports themselves.
+  const [server] = dev!.servers();
+  await api.answerRequest("survival", "r1", true);
+  dev!.triggers.report.run({ ...dev!.servers()[0], online: [{ ...server.online[0], name: "Haselmaus" }] });
+  await open("mira", page("Haselmaus"));
+  await screen.findByRole("heading", { level: 1, name: "Haselmaus" });
+  expect(line(pane()!)).toMatch(/^Reported by Haselmaus @haselmaus, /);
+  expect(tags(pane()!)).toEqual([]);
 });

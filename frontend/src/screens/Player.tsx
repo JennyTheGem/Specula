@@ -18,6 +18,7 @@ import Pane from "../components/Pane";
 import { onlyOnce, useForget, usePlayer, useReport, useRequest, useWaits } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
+import { ReportedBy } from "../components/ReportWho";
 import ServerPage from "../components/ServerPage";
 import TimeLeft from "../components/TimeLeft";
 import { usePlaytime } from "../components/usePlaytime";
@@ -106,7 +107,7 @@ function Reports({ server, reports }: { server: Server; reports: Report[] }) {
             <div>
               <p className="playerMarks__said selectable">{report.text}</p>
               <p className="meta">
-                {t(report.from === "page" ? "reports.fromPage" : "reports.from", { name: report.by })}, <RelativeTime date={report.at} threshold={WEEK} />
+                <ReportedBy server={server} report={report} on={report.player} threshold={WEEK} />
               </p>
               {report.from === "page" && <p className="meta">{t("reports.typed", { name: report.by })}</p>}
               {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}

@@ -97,27 +97,6 @@
   font-weight: var(--weight-body);
 }
 
-.activityRow__link {
-  position: relative;
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--color-track);
-  text-underline-offset: 0.2em;
-}
-
-/* The browser's own ring is near black here. */
-.activityRow__link:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-width);
-  border-radius: var(--radius-sm);
-}
-
-@media (hover: hover) {
-  .activityRow__link:hover {
-    text-decoration-color: currentColor;
-  }
-}
-
 .activityList__older {
   margin: 0 var(--padding-xl) var(--padding-xl);
 }

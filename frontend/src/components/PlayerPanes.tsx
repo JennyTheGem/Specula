@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode, type SubmitEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { holdFocus, playerKey } from "../actions";
 import { api, type Server } from "../api";
 import { isPlayerName, playerPath, samePlayer } from "../playerName";
+import { writersOf } from "../reports";
 import { useCan, useRealServer, useWaiting } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { block, check, close, userRemove } from "./beyond/icons/plain";
@@ -23,6 +24,7 @@ import Pane from "./Pane";
 import PaneSearch from "./PaneSearch";
 import { onlyOnce, usePlayer, useReport, useRequest, type Act } from "./playerActions";
 import PlayerFace from "./PlayerFace";
+import { ReportedBy, ReportWho } from "./ReportWho";
 import TimeLeft from "./TimeLeft";
 
 type Row = {
@@ -96,9 +98,10 @@ function Rows({ serverId, rows, empty }: { serverId: string; rows: Row[]; empty:
 }
 
 /** One line in the row, all of it on a click. children and acts stand under it then. */
-function RequestNote({ title, note, acts, children }: { title: string; note: string; acts?: Act[]; children?: ReactNode }) {
+function RequestNote({ title, who, about, note, acts, children }: { title: string; /** Over the text. */ who?: ReactNode; /** Whom acts are for. */ about?: string; note: string; acts?: Act[]; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
+  const navigate = useNavigate();
 
   // Someone else can answer the request while the note is open.
   useEffect(() => {
@@ -108,6 +111,15 @@ function RequestNote({ title, note, acts, children }: { title: string; note: str
     return () => void requestAnimationFrame(() => button.isConnected || refocus());
   }, [open]);
 
+  // Closed first: a sheet that leaves with its page gives the focus to the first button there is.
+  const leave = (event: MouseEvent) => {
+    const to = (event.target as Element).closest("a")?.getAttribute("href");
+    if (!to || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    setOpen(false);
+    requestAnimationFrame(() => void navigate(to, { state: { toTitle: true } }));
+  };
+
   return (
     <Popover side="bottom" align="start" open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -116,10 +128,11 @@ function RequestNote({ title, note, acts, children }: { title: string; note: str
         </button>
       </Popover.Trigger>
       <Popover.Content title={title}>
+        {who && <div onClickCapture={leave}>{who}</div>}
         <p className="requestNote__all">{note}</p>
         {children}
         {acts && (
-          <div className="reportActs">
+          <div className="reportActs" role="group" aria-label={about}>
             {acts.map(({ id, label, icon, off, runs, danger, run }) => (
               <Popover.Close key={id} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled onClick={() => void (line.current && run(line.current))}>
                 {label}
@@ -204,11 +217,11 @@ export function ReportsPane({ server }: { server: Server }) {
         id: report.id,
         name: report.player,
         discord: discordOf(report.player),
-        also: report.by,
+        also: [report.by, ...writersOf(report, server.discordNames)].join("\n"),
         description: (
           <>
-            {t(report.from === "page" ? "reports.fromPage" : "reports.from", { name: report.by })}, <RelativeTime date={report.at} />
-            <RequestNote title={t("reports.about", { name: report.player })} note={report.text} acts={acts(report.player).slice(1)}>
+            <ReportedBy server={server} report={report} />
+            <RequestNote title={t("reports.one")} who={<ReportWho server={server} report={report} />} about={report.player} note={report.text} acts={acts(report.player).slice(1)}>
               {report.from === "page" && <p className="meta">{t("reports.typed", { name: report.by })}</p>}
               {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
             </RequestNote>
