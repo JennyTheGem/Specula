@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { isPassword, isUserName, roleOn } from "../access";
 import { attempt } from "../actions";
-import { api, type Access, type AccessChanges, type Account, type Role } from "../api";
+import { api, ApiError, type Access, type AccessChanges, type Account, type Role } from "../api";
 import i18n from "../i18n";
+import { passwordProblem } from "../problem";
 import { useStore } from "../store";
 import type { Question } from "../sure";
 import Button, { Switch } from "./beyond/primitives/button";
@@ -73,9 +74,14 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     if (busy) return;
     const wanted = account?.name ?? name.trim();
     const found = { name: nameError(wanted), password: isPassword(password, wanted) || (account && !password) ? undefined : t("setup.passwordError") };
-    flushSync(() => setErrors(found));
-    // It can be out of sight, far above the button.
-    if (found.name || found.password) return event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    const form = event.currentTarget;
+    const show = (errors: typeof found) => {
+      flushSync(() => setErrors(errors));
+      // It can be out of sight, far above the button.
+      form.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    };
+    show(found);
+    if (found.name || found.password) return;
     // A server can be gone since its role was picked.
     const picked = Object.entries(roles).filter(([id]) => servers.some((server) => server.id === id));
     const changes: Changes = { ...(admin !== undefined && { admin }), ...(picked.length && { servers: Object.fromEntries(picked) }), ...(password && { password }) };
@@ -86,13 +92,22 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
     // Someone else can have changed it since: the question is about what it is when it is asked.
     let now = account;
     const load = async () => void (now = (await onChanged())?.find((a) => a.id === account?.id) ?? now);
+    let refused: typeof found | undefined;
+    const failed = (error: unknown) => {
+      const password = passwordProblem(error);
+      const taken = !account && error instanceof ApiError && error.code === "taken";
+      if (!password && !taken) return t(account ? "accounts.changeFailed" : "accounts.addFailed");
+      refused = { name: taken ? t("accounts.nameTaken") : undefined, password };
+      return null;
+    };
     const saved = await attempt(() => work().finally(load), {
       done: t(account ? "accounts.changed" : "accounts.added", { name: wanted }),
-      failed: t(account ? "accounts.changeFailed" : "accounts.addFailed"),
+      failed,
       question: () => questionFor(wanted, now, changes),
     });
     onBusy(false);
     if (saved) onClose();
+    else if (refused) show(refused);
   };
 
   return (

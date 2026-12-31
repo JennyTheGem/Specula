@@ -138,3 +138,36 @@ test("the own password: a common one says so in its field, a wait counts down", 
   expect(heard(button)[0]).toBe("true");
   screen.getByRole("timer");
 });
+
+test("a new account: a common password and a name that was taken meanwhile are said in their fields", async () => {
+  open("/accounts");
+  await screen.findByText("mira");
+  await press("Add account");
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("User name"), { target: { value: "nils" } });
+  fireEvent.change(dialog.getByLabelText("Password"), { target: { value: "password123" } });
+  const add = () => fireEvent.click(dialog.getByRole("button", { name: "Add account" }));
+  // Its password was typed long ago.
+  const question = await (add(), Promise.race([dialog.findByText(COMMON), screen.findByRole("alertdialog")]));
+  expect(question.textContent).toMatch(COMMON);
+  expect(document.activeElement).toBe(dialog.getByLabelText("Password"));
+  fireEvent.change(dialog.getByLabelText("Password"), { target: { value: "long enough" } });
+  vi.spyOn(api, "addAccount").mockRejectedValueOnce(new ApiError("taken"));
+  add();
+  await dialog.findByText("Another account has this name");
+  expect(document.activeElement).toBe(dialog.getByLabelText("User name"));
+  expect(getToasts()).toEqual([]);
+});
+
+test("a Minecraft name that does not exist, and Mojang without an answer, are said in the field", async () => {
+  open("/account");
+  fireEvent.click(await screen.findByRole("button", { name: "Change name" }));
+  const field = screen.getByRole("textbox", { name: "Minecraft name" });
+  for (const [name, text] of [["Nobody", "There is no Minecraft account called Nobody"], ["MojangDown", "Mojang does not answer right now. Try again later."]]) {
+    fireEvent.change(field, { target: { value: name } });
+    fireEvent.submit(field.closest("form")!);
+    await screen.findByText(text);
+    expect(document.activeElement).toBe(field);
+  }
+  expect(getToasts()).toEqual([]);
+});

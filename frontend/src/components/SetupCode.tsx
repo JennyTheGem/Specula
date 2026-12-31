@@ -17,12 +17,14 @@ import NextTry from "./NextTry";
 type Props = {
   /** How long no code counts, in ms. */
   waitFor: number;
+  /** One was right already and does not count any more. */
+  over?: boolean;
   /** Settles once the setup is there. */
   onAccepted: () => Promise<void>;
 };
 
 /** Stands before the setup: only who can read the server's log gets past it. */
-export default function SetupCode({ waitFor, onAccepted }: Props) {
+export default function SetupCode({ waitFor, over, onAccepted }: Props) {
   const { t } = useTranslation();
   const field = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
@@ -72,6 +74,7 @@ export default function SetupCode({ waitFor, onAccepted }: Props) {
         </p>
       </div>
       <form className="stack" onSubmit={submit} noValidate>
+        {over && !failed && <Alert tone="warning">{t("setup.codeOver")}</Alert>}
         {failed && <Alert tone="danger">{failed}</Alert>}
         <Field label={t("setup.code")} hint={error ? undefined : t("setup.codeHint")} error={error && t(`setup.${error}`)}>
           <OtpInput

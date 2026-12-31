@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../../actions";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import { isPlayerName } from "../../playerName";
 import { accountId, applyEvent, useAccount, useRunning } from "../../store";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
@@ -38,9 +38,18 @@ function Form({ name, onDone }: { name?: string; onDone: () => void }) {
     };
     const wanted = value.trim();
     if (!isPlayerName(wanted)) return wrong(t("maintenance.noName"));
-    let free = true;
-    const worked = await run(KEY, "save", async () => (free = await send(wanted)), { done: () => (free ? t("account.playerSaved", { name: wanted }) : undefined), failed: t("account.playerFailed") });
-    if (!free) wrong(t("account.playerTaken", { name: wanted }));
+    let problem: string | undefined;
+    const work = async () => {
+      if (!(await send(wanted))) problem = t("account.playerTaken", { name: wanted });
+    };
+    const failed = (error: unknown) => {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "noSuchPlayer") problem = t("account.playerUnknown", { name: wanted });
+      if (code === "mojangDown") problem = t("account.mojangDown");
+      return problem ? null : t("account.playerFailed");
+    };
+    const worked = await run(KEY, "save", work, { done: () => (problem ? undefined : t("account.playerSaved", { name: wanted })), failed });
+    if (problem) wrong(problem);
     else if (worked) onDone();
   };
 

@@ -409,6 +409,7 @@
     "passwordHint": "10 bis 200 Zeichen",
     "passwordError": "Nimm 10 bis 200 Zeichen, davon mindestens 8 neben dem Benutzernamen",
     "passwordCommon": "Dieses Passwort nutzen viele, es ist leicht zu erraten. Wähl ein anderes.",
+    "refused": "Specula hat den Namen oder das Passwort nicht angenommen. Ändere sie und versuch es noch einmal.",
     "strength": "Passwortstärke",
     "weak": "Schwach",
     "fair": "Mittel",
@@ -462,6 +463,7 @@
     "codeWait": "Fünf falsche Codes. Warte kurz, bevor du es noch einmal versuchst.",
     "codeLeft": "Nächster Versuch in {{time}}",
     "codeAgain": "Du kannst es jetzt wieder versuchen",
+    "codeOver": "Dein Einrichtungscode gilt nicht mehr. Gib den aus dem Log noch einmal ein. Alles, was du eingetragen hast, ist noch da.",
     "codeSample": "Hier lautet der Code"
   },
   "backups": {
@@ -1336,6 +1338,8 @@
     "playerSaved": "Dein Minecraft-Name ist {{name}}",
     "playerFailed": "Dein Minecraft-Name wurde nicht gespeichert",
     "playerTaken": "{{name}} gehört schon zu einem anderen Konto",
+    "playerUnknown": "Es gibt kein Minecraft-Konto namens {{name}}",
+    "mojangDown": "Mojang antwortet gerade nicht. Versuch es später noch einmal.",
     "playerRemoved": "Dein Minecraft-Name ist entfernt",
     "playerRemoveFailed": "Dein Minecraft-Name wurde nicht entfernt",
     "sessions": "Wo du angemeldet bist",

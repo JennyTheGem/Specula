@@ -409,6 +409,7 @@
     "passwordHint": "10 to 200 characters",
     "passwordError": "Use 10 to 200 characters, at least 8 besides the user name",
     "passwordCommon": "Many people use this password, so it is easy to guess. Choose another one.",
+    "refused": "Specula did not accept this name or password. Change them and try again.",
     "strength": "Password strength",
     "weak": "Weak",
     "fair": "Fair",
@@ -462,6 +463,7 @@
     "codeWait": "Five wrong codes. Wait a moment before you try again.",
     "codeLeft": "Next try in {{time}}",
     "codeAgain": "You can try again now",
+    "codeOver": "Your setup code no longer counts. Enter the one from the log again. Everything you typed is still here.",
     "codeSample": "The code here is"
   },
   "backups": {
@@ -1336,6 +1338,8 @@
     "playerSaved": "Your Minecraft name is {{name}}",
     "playerFailed": "Your Minecraft name was not saved",
     "playerTaken": "Another account already uses {{name}}",
+    "playerUnknown": "There is no Minecraft account called {{name}}",
+    "mojangDown": "Mojang does not answer right now. Try again later.",
     "playerRemoved": "Your Minecraft name is removed",
     "playerRemoveFailed": "Your Minecraft name was not removed",
     "sessions": "Where you are signed in",
