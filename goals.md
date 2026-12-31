@@ -64,10 +64,9 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (next)
 - `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (next)
-- `choose-the-message-channel` Choose the Discord channel the bot writes its messages in (next)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Put mods and plugins on a server: upload, switch off, delete (next)
-- `server-icon` Server icon: the picture in Minecraft's server list (next)
+- `server-icon` Server icon: the picture in Minecraft's server list (next, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 

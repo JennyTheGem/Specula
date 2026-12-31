@@ -2544,7 +2544,7 @@
       "title": "Choose the Discord channel the bot writes its messages in",
       "body": "The bot makes its own channel for messages about start, stop, crash and backup. Whoever has one for that already wants them there.",
       "phase": "next",
-      "status": "planned",
+      "status": "done",
       "size": "M",
       "scope": [
         "frontend",
@@ -2570,7 +2570,8 @@
         "specula:bot-auto-creates-needed-discord-channels"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Page on sample data since 0.18.2: a channel picker on the server's Discord page, the bot's own channel stays the default, an open one warns, a gone one says so. The bot and backend part belongs to discord-status-notifications-crash-backup-start, rules in CLAUDE.md under Status notifications."
     },
     {
       "id": "quick-search-with-ctrl-k",
@@ -2629,6 +2630,7 @@
       "body": "The two lines in Minecraft's server list can be set, the picture beside them cannot. Without one every server shows the same grey default.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T00:16:22.495Z",
       "size": "S",
       "pointers": {
         "depends": [
