@@ -47,13 +47,13 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
 - `a-full-disk-takes-nobody-down` A full disk takes nobody down (next)
 - `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next)
-- `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next, working on)
+- `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next)
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
 - `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (now)
 - `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
 - `which-minecraft-versions-and-images` Which Minecraft versions, Java and images a server gets (next)
 - `put-a-backup-back` Backend: put a backup back (next)
-- `rcon-sends-one-command-at-a-time` RCON sends one command at a time and trusts no answer (next)
+- `rcon-sends-one-command-at-a-time` RCON sends one command at a time and trusts no answer (next, working on)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
 - `own-server-jar` Own server jar: upload any Minecraft server (next)
@@ -67,7 +67,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
 - `invite-links-without-an-end` Invite links with a name, and ones that never expire (now, working on)
-- `note-of-a-request-can-be-required` The note of a join request: required, optional or not asked, for each link too (now)
+- `note-of-a-request-can-be-required` The note of a join request: required, optional or not asked, for each link too (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 
@@ -99,8 +99,9 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `me-in-discord-your-own-playtime-and-stats` /me in Discord: your own playtime and stats (later)
 - `a-player-hears-when-their-ban-is-over` A player hears when their ban is over (later)
 - `backend-ban-from-discord` Backend and bot: ban in Discord together with the ban in the game (later)
+- `public-api` Public API: keys so own scripts can use Specula (later)
 - Plus 2 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
 
-- Plus 4 way later, 5 maybe: `upgo list --section 3 --phase wayLater,maybe`
+- Plus 5 way later, 5 maybe: `upgo list --section 3 --phase wayLater,maybe`

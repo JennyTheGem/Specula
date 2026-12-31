@@ -1469,7 +1469,8 @@
         "specula:discord-page-set-change-and-check-the-bot-and"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "On main since 2026-12-31 (0.19.14): the backend half, a port of its own with BOT_SECRET, the stream with the token, the bot's report about itself. Left: the bot itself (it still reads DISCORD_TOKEN), join links, channels, and the check in Docker."
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -1946,7 +1947,6 @@
       "body": "Specula stores Discord names, visits and addresses, partly without an end. If a copy of the disk gets out, everyone who ever played is in it. A player can ask to be deleted, and today there is no way to do that.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T12:05:29.230Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1975,7 +1975,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Forget this player is built on sample data (0.19.15). Left: its backend, the daily cleanup, the two addresses for privacy policy and imprint, docs/privacy.md. For the backend: forgetPlayer answers unknown for a name nobody knows. Requests and Discord reports of the same Discord person go too, since their name is in them. Operators and the console stay, those are Minecraft's files. When a forgotten player's ban ends later, that log entry keeps the name for its 90 days. A name only typed on the report page has a page for admins, but no link leads there."
     },
     {
       "id": "releases-are-built-by-github-from-a-version-tag",
@@ -2152,6 +2153,7 @@
       "body": "Minecraft closes the RCON line when two commands arrive together or one is too long, and then runs none of them, so a ban can be lost. A bad mod can also answer without end and fill Specula's memory for all servers. This has to be there before the first command is sent.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T14:49:23.516Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -2174,7 +2176,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "backgrounds-are-uploaded-safely",
@@ -2715,6 +2717,7 @@
       "body": "Asked for by the owner on 2026-12-31. Today a server only asks for a note or does not, and it can always be left empty. The team wants to decide per link too whether someone has to write something.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-31T15:43:23.064Z",
       "size": "M",
       "pointers": {
         "files": [
@@ -3820,6 +3823,73 @@
       "updated": "2026-12-31"
     },
     {
+      "id": "public-api",
+      "section": 2,
+      "title": "Public API: keys so own scripts can use Specula",
+      "body": "Scripts, shops, websites and other bots can use Specula with a key instead of a browser session. Only after the core runs real servers, since a public API must not change all the time.",
+      "phase": "later",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "backend/src/auth/gate.ts",
+          "backend/src/http/shield.ts",
+          "backend/src/auth/sessions.ts",
+          "backend/src/activity.ts"
+        ],
+        "depends": [
+          "connect-frontend-to-backend and real server control"
+        ],
+        "trap": [
+          "A key is a new way in: off at first, a limit for each key, can be ended at once, making one asks for the password. A key never manages accounts, two-factor, ownership, secrets or other keys, and never gets more than its maker still may. The console is a right of its own, since a command can do anything. Every change lands in the activity log with the key's name, never the key.",
+          "What asks a person for a password gets no API call. So there is none for settings, mods, the server log (players' addresses), the activity log, adding or removing servers, and downloading, deleting or restoring backups.",
+          "The key is only read from the Authorization header, never from an address. Without https no key works from outside, only while Specula is reached from this computer alone."
+        ],
+        "how": [
+          "An admin makes a key with a name, chosen servers, chosen rights and an end date or none. The key is shown once and stored only as a hash. A versioned address of its own with documented calls, separate from the calls of the pages, which may keep changing.",
+          "Key: 32 random bytes (newToken) with specula_ in front, only the SHA-256 is stored. Decided 2026-12-31: it ends on a chosen date, however far away, or never. The form has 90 days picked at first. The list shows which keys never end and when each was last used, so a forgotten one is noticed. It is never changed, only ended. Rights ticked one by one: status, join requests, players, start and stop, make a backup, console.",
+          "Making one goes through withPassword every time, with the code when two-factor is on. Any admin can end any key at once, without a password.",
+          "Lock: routes below /api/v1 with an access of their own, { key: right }, in gate.ts. The start stops when a v1 route has none, or another route has it. request.me stays null for a key, so every route of the pages refuses it, and v1 never reads a cookie.",
+          "shield.ts: v1 needs no Origin and no x-specula, and refuses a call that has an Origin, so no key ends up in a web page. The checks of Host, proxy and JSON stay.",
+          "Each call reads key, end date, server, its switch and what the maker may do now. A change reads them again in its transaction, a command also right before it is sent.",
+          "Missing, wrong, ended and expired keys get the same 401. A server that is not the key's answers like an unknown one.",
+          "Each server has its switch in its settings, off at first.",
+          "60 calls a minute for each key, 10 of them changes, one command at a time. Wrong keys count in the limit for strangers.",
+          "Keys end for good, in the same transaction, when their maker is no admin any more, is removed, or gets a new password or a two-factor reset from an admin or the script. Copies of Specula's own database hold no keys. An expired one is deleted, so a clock that is set back does not revive it.",
+          "Answers have their own written list of fields, never a whole Server. Changes use the same functions as the pages. The log says who and with which key.",
+          "Steps, each one commit or more: 1. table, make, list, end, log. 2. the lock, limits, and reading servers. 3. tab API keys beside Accounts and the switch per server. 4. requests, whitelist, kick, ban. 5. start, stop, restart, backup (backupsAfter counts them as by hand). 6. console, then docs/api.md. Steps 4 to 6 need real server control.",
+          "Every commit gets /coderev and /security-review first. After step 6 someone with fresh eyes attacks a running copy of the whole API, and a real finding stops the release."
+        ],
+        "check": [
+          "A key without the right, for another server, ended or expired is refused, and so is one whose maker lost the right.",
+          "Every v1 route with every kind of key: right, without the right, other server, ended, expired, maker demoted, switch off. The list of v1 routes is written out in a test. Each test fails without its lock.",
+          "A key on every route of the pages and a session cookie on every v1 route: all refused.",
+          "The key is ended or its maker demoted while a call waits: nothing changes, nothing reaches RCON.",
+          "A search through the database, the log, errors and all later answers does not find a test key.",
+          "Call 61 in a minute gets 429 while another key goes on. An expired key stays dead when the clock is set back.",
+          "The examples in docs/api.md run with curl, Node and Python against the built app, on Windows and Linux.",
+          "A key without an end still works years later with a set clock, and still stops at once when it is ended, its maker is demoted or the switch goes off."
+        ],
+        "options": [
+          "Open: keys with the console only with fixed IP addresses, since a command can make anyone operator (suggested), or like every other key.",
+          "Open: a change of the own password ends the own keys too and says so before (suggested), or they go on.",
+          "Open: steps 1 to 3 before real server control, or everything after it (suggested, until then a key only reads placeholder data)."
+        ]
+      },
+      "related": [
+        "specula:public-pages-have-a-limit-for-strangers",
+        "specula:specula-copies-its-own-database",
+        "specula:personal-data-is-kept-short-and-can-be-deleted",
+        "specula:admin-action-audit-log"
+      ],
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
       "id": "mod-manager-modrinth-curseforge-integration",
       "section": 3,
       "title": "Mod manager (Modrinth/CurseForge integration)",
@@ -4008,6 +4078,35 @@
         "check": [
           "A world with a base and far explored land: the base is unchanged, the unused files are gone, and walking there makes new land.",
           "One chunk above the limit, or one broken file: that region stays."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "specula-plugins",
+      "section": 3,
+      "title": "Plugins for Specula itself, so others can extend it",
+      "body": "Others can add features to Specula without changing its code. This is about Specula, not about plugins on a Minecraft server (that is mod-and-plugin-upload).",
+      "phase": "wayLater",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "depends": [
+          "public-api"
+        ],
+        "trap": [
+          "Never load foreign code into the backend or the pages: it could read every secret and session. An admin sees which rights a plugin wants before it gets them."
+        ],
+        "how": [
+          "A plugin is a program of its own, in its own container, that uses the public API with its own key and hears events it may hear. An own page of it could show in a sandboxed frame like the map. Decide the details before building."
+        ],
+        "check": [
+          "A plugin cannot read the database, secrets or a server it has no right for, and removing it ends its key."
         ]
       },
       "created": "2026-12-31",
