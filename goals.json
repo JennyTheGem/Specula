@@ -977,6 +977,7 @@
       "body": "Whoever may make containers owns the whole VPS. So the backend, which strangers can reach, never talks to Docker itself: a small helper of ours does, and it knows only our Minecraft servers. A bad mod sits in one network with the backend, so it must find neither the sign in nor another server there.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T17:38:24.645Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1007,7 +1008,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "security-check-before-the-first-release",
@@ -1535,6 +1536,7 @@
       "body": "A bad mod can put a link into its world folder. A backend that follows it reads and overwrites Specula's own database and the other servers. Checking first and opening after is not enough, the mod can swap the folder in between, and four pipes or one huge file make all of Specula hang.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T17:38:25.751Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -1559,7 +1561,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "specula-trusts-only-its-own-proxy",
@@ -2759,6 +2761,7 @@
       "body": "Wished for on 2026-12-31: a link for one evening for a whole group. Today only a link without an end has no limit.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-31T17:38:23.941Z",
       "size": "S",
       "pointers": {
         "files": [
@@ -2786,8 +2789,7 @@
       "title": "Reports show at a glance who reported whom, and both lead to their page",
       "body": "In the list of reports it is easy to mix up who was reported and who wrote it, and the Discord name of the writer leads nowhere.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T15:50:43.679Z",
+      "status": "done",
       "size": "S",
       "scope": [
         "frontend"
@@ -2801,7 +2803,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Reported by with the player as a link, only for a writer Specula knows from Discord; both people in the opened note. A name from the report page stays unverified, without link."
     },
     {
       "id": "forms-say-which-account-they-are-for",
