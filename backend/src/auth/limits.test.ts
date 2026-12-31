@@ -32,6 +32,7 @@ function limits() {
 const from = (address: string, name = "owner"): Who => ({ address, name });
 const known = (knownBrowser: string, account = "owner"): Who => ({ knownBrowser, account });
 const inside = (session: string, account = "owner"): Who => ({ session, account });
+const code = (codeOf: string, browser: string | null = null, kind: "app" | "recovery" = "app"): Who => ({ codeOf, browser, code: kind });
 const v4 = (i: number) => `198.51.${100 + (i >> 8)}.${i & 255}`;
 const doubling = (count: number, longest: number) => Array.from({ length: count }, (_, i) => Math.min(SECOND * 2 ** i, longest));
 
@@ -208,6 +209,60 @@ test("a session waits alone and is over after 20 wrong ones in a row", () => {
   expect(attempt(inside("s3"), "finished")).toBe("finished");
   for (let i = 0; i < 19; i++, pass(300 * SECOND)) expect(attempt(inside("s3"))).toBe("wrong");
   expect(attempt(inside("s3"))).toBe("over");
+});
+
+test("codes have 5 free, then a minute that doubles up to an hour, a known browser for itself", () => {
+  const { attempt, waits, pass } = limits();
+  expect(waits(() => code("owner"), 14)).toEqual([0, 0, 0, 0, ...[1, 2, 4, 8, 16, 32, 60, 60, 60, 60].map((minutes) => minutes * 60 * SECOND)]);
+  expect([attempt(code("owner")), attempt(code("owner"))]).toEqual(["wrong", HOUR]);
+  expect([attempt(code("owner", "browser")), attempt(code("mira")), attempt(known("browser")), attempt(from("192.0.2.1"))]).toEqual(Array(4).fill("wrong"));
+  // The right password in between clears nothing.
+  expect([attempt(from("192.0.2.2"), "right"), attempt(code("owner"))]).toEqual(["right", HOUR]);
+  pass(24 * HOUR);
+  expect(attempt(code("owner"))).toBe("wrong");
+});
+
+test("a recovery code works while codes wait, and that finished sign in clears the wrong codes and passwords", () => {
+  const { attempt } = limits();
+  for (let i = 0; i < 5; i++) attempt(code("owner"));
+  for (let i = 0; i < 10; i++) attempt(from(v4(i)));
+  expect([attempt(code("owner")), attempt(from(v4(0)))]).toEqual([60 * SECOND, SECOND]);
+  expect(attempt(code("owner", null, "recovery"))).toBe("wrong");
+  expect([attempt(code("owner")), attempt(from(v4(0)))]).toEqual([60 * SECOND, SECOND]);
+  expect(attempt(code("owner", null, "recovery"), "finished")).toBe("finished");
+  expect([attempt(code("owner")), attempt(from(v4(0)))]).toEqual(["wrong", "wrong"]);
+});
+
+test("a sign in that needs no code any more clears the wrong codes of the old app, the right password alone does not", () => {
+  const { attempt } = limits();
+  for (let i = 0; i < 5; i++) attempt(code("owner"));
+  expect([attempt(from("192.0.2.1", "mira"), "finished"), attempt(from("192.0.2.1"), "right"), attempt(code("owner"))]).toEqual(["finished", "right", 60 * SECOND]);
+  expect([attempt(from("192.0.2.1"), "finished"), attempt(code("owner"))]).toEqual(["finished", "wrong"]);
+});
+
+test("a finished code in a known browser clears that browser and leaves the wait of strangers", () => {
+  const { attempt } = limits();
+  for (const who of [code("owner"), code("owner", "browser"), known("browser")]) for (let i = 0; i < 4; i++) attempt(who);
+  expect(attempt(code("owner", "browser"), "finished")).toBe("finished");
+  for (const who of [code("owner", "browser"), known("browser")]) expect([1, 2, 3, 4, 5].map(() => attempt(who))).toEqual(Array(5).fill("wrong"));
+  expect([attempt(code("owner")), attempt(code("owner"))]).toEqual(["wrong", 60 * SECOND]);
+});
+
+test("a question for both in a session counts for both, a recovery code waits only as a password does", () => {
+  const { attempt, pass } = limits();
+  const both = (kind: "app" | "recovery"): Who => ({ session: "s", account: "owner", code: kind });
+  for (let i = 0; i < 5; i++) expect(attempt(both("app"))).toBe("wrong");
+  expect([attempt(both("app")), attempt(both("recovery"))]).toEqual([60 * SECOND, SECOND]);
+  pass(SECOND);
+  expect(attempt(both("recovery"), "finished")).toBe("finished");
+  expect(attempt(both("app"))).toBe("wrong");
+  // Never more than 20, whatever was typed.
+  for (let i = 0; i < 18; i++) {
+    pass(HOUR);
+    expect(attempt(both(i % 2 ? "app" : "recovery"))).toBe("wrong");
+  }
+  pass(HOUR);
+  expect(attempt(both("app"))).toBe("over");
 });
 
 test("a try that never ends counts as wrong, and holds its address up for a minute only", () => {

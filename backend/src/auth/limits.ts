@@ -1,8 +1,13 @@
 import { isIP } from "node:net";
 import type { Clock } from "../parts.ts";
 
-/** Who tries a password. A sign in from a known browser counts for that browser only, one from an open session for that session only, but all of one account take turns. account alone: a hash for someone else. It has a turn of its own, or a copy of a session could hold up every check of the person with it. A stranger names no account, or they could hold up the person and see when they sign in. */
-export type Who = { address: string; name: string } | { knownBrowser: string; account: string } | { session: string; account: string } | { account: string };
+/** A code of the app has a million values, so wrong ones wait long. A recovery code cannot be guessed and never waits. */
+export type Code = "app" | "recovery";
+
+/** Who tries a password. A sign in from a known browser counts for that browser only, one from an open session for that session only, but all of one account take turns. account alone: a hash for someone else. It has a turn of its own, or a copy of a session could hold up every check of the person with it. A stranger names no account, or they could hold up the person and see when they sign in. code in a session: the question asks for both, and a wrong try counts for both, or the wait would tell which one was right. */
+export type Who = { address: string; name: string } | { knownBrowser: string; account: string } | { session: string; account: string; code?: Code } | { account: string } | CodeStep;
+/** The code after the right password of a sign in. codeOf: the name of the account. browser: the key of a known one, or of a setup that waits for its first code. */
+type CodeStep = { codeOf: string; browser: string | null; code: Code };
 
 /** How a try ended. wrong: stays counted. right: the password was right, but the sign in goes on. finished: signed in, which also clears the counter of the account, or of the known browser it came from, or confirmed, which clears the session's. none: no try at all, such as a full queue or an error of scrypt. */
 export type Outcome = "wrong" | "right" | "finished" | "none";
@@ -30,11 +35,13 @@ const LAST = 20;
 /** With fewer wrong ones than this an address waits for an account at most from its own last one. */
 const FEW = 3;
 
-/** How many wrong ones are free. After them the wait starts at a second and doubles up to longest. */
-type Rule = { free: number; longest: number };
-const ONE: Rule = { free: 5, longest: 5 * MINUTE };
-const NET: Rule = { free: 50, longest: 5 * MINUTE };
-const ACCOUNT: Rule = { free: 10, longest: 30 * SECOND };
+/** How many wrong ones are free. After them the wait starts at first and doubles up to longest. */
+type Rule = { free: number; first: number; longest: number };
+const ONE: Rule = { free: 5, first: SECOND, longest: 5 * MINUTE };
+const NET: Rule = { free: 50, first: SECOND, longest: 5 * MINUTE };
+const ACCOUNT: Rule = { free: 10, first: SECOND, longest: 30 * SECOND };
+/** Only who knows the password can cause this wait. */
+const CODE: Rule = { free: 5, first: MINUTE, longest: 60 * MINUTE };
 
 /** last: when the last wrong one was. */
 type Counter = { wrong: number; last: number };
@@ -47,7 +54,7 @@ const shortOf = (name: string) => copyOf(name.slice(0, 100).toLowerCase());
 /** Counts in memory. steady is the monotonic clock. */
 export function createLimits(steady: Clock): Limits {
   // The one whose last try is oldest comes first. Each kind on its own, or invented names push out the addresses, which then count as fresh.
-  const kept = { session: new Map<string, Counter>(), browser: new Map<string, Counter>(), address: new Map<string, Counter>(), net: new Map<string, Counter>(), name: new Map<string, Counter>() };
+  const kept = { session: new Map<string, Counter>(), browser: new Map<string, Counter>(), address: new Map<string, Counter>(), net: new Map<string, Counter>(), name: new Map<string, Counter>(), code: new Map<string, Counter>() };
   /** The try of each address and account, and the hash of each account, that has no answer yet. */
   const running = new Map<string, { since: number }>();
 
@@ -55,24 +62,36 @@ export function createLimits(steady: Clock): Limits {
     const found = counters.get(key);
     return found && now - found.last < FORGOTTEN ? found : { wrong: 0, last: -Infinity };
   };
-  const waitOf = ({ wrong, last }: Counter, { free, longest }: Rule, now: number) =>
-    wrong < free ? 0 : last + Math.min(SECOND * 2 ** (wrong - free), longest) - now;
+  const waitOf = ({ wrong, last }: Counter, { free, first, longest }: Rule, now: number) =>
+    wrong < free ? 0 : last + Math.min(first * 2 ** (wrong - free), longest) - now;
 
   return {
     begin(who) {
       const now = steady();
       // The first one is whoever tries.
       const rules: [counters: Map<string, Counter>, key: string, rule: Rule][] = [];
+      /** What a finished one clears beside its own rules. */
+      const clears: [counters: Map<string, Counter>, key: string][] = [];
       let turn: string;
-      if ("address" in who) {
+      if ("codeOf" in who) {
+        const key = who.browser ?? shortOf(who.codeOf);
+        turn = `code ${key}`;
+        if (who.code === "app") rules.push([kept.code, key, CODE]);
+        clears.push([kept.code, key], [who.browser === null ? kept.name : kept.browser, key]);
+      } else if ("address" in who) {
         const { one, net } = placesOf(who.address);
         turn = `address ${one}`;
         rules.push([kept.address, one, ONE], [kept.name, shortOf(who.name), ACCOUNT]);
         if (net) rules.push([kept.net, net, NET]);
+        // Finished without a code: two-factor was turned off, and what was typed for the old app is over.
+        clears.push([kept.code, shortOf(who.name)]);
       } else {
         turn = `account ${who.account}`;
-        if ("session" in who) rules.push([kept.session, who.session, ONE]);
-        else if ("knownBrowser" in who) rules.push([kept.browser, who.knownBrowser, ONE]);
+        if ("session" in who) {
+          rules.push([kept.session, who.session, ONE]);
+          if (who.code === "app") rules.push([kept.code, who.session, CODE]);
+          if (who.code) clears.push([kept.code, who.session]);
+        } else if ("knownBrowser" in who) rules.push([kept.browser, who.knownBrowser, ONE]);
         else turn = `hash ${who.account}`;
       }
       const used = rules.map(([counters, key, rule]) => ({ counters, key, rule, counter: find(counters, key, now) }));
@@ -116,6 +135,7 @@ export function createLimits(steady: Clock): Limits {
             if (outcome === "finished" && (rule === ACCOUNT || !("address" in who))) counter.wrong = 0;
             if (counter.wrong === 0 && counters.get(key) === counter) counters.delete(key);
           });
+          if (outcome === "finished") for (const [counters, key] of clears) counters.delete(key);
           return { over: false };
         },
       };
