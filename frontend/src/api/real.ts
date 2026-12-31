@@ -46,6 +46,9 @@ export const createRealApi = (): Api => ({
 
   connect,
 
+  settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
+  saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
+
   face: () => null,
   status: none,
   map: none,
@@ -68,8 +71,6 @@ export const createRealApi = (): Api => ({
   maintenance: notBuilt,
   startMaintenance: notBuilt,
   endMaintenance: notBuilt,
-  settings: notBuilt,
-  saveSettings: notBuilt,
   command: notBuilt,
   saveCommand: notBuilt,
   removeCommand: notBuilt,

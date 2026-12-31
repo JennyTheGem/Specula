@@ -6,7 +6,7 @@ import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
   "addServer", "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
-  "removeServer", "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "saveSettings", "setDiscordToken", "setRestartAfterCrash", "settings", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
+  "removeServer", "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "setDiscordToken", "setRestartAfterCrash", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -57,6 +57,8 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["giveOwner", () => api.giveOwner("a1", "pw"), "POST", "/api/owners", { id: "a1", password: "pw" }],
   ["takeOwner", () => api.takeOwner("a1", "pw"), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
   ["giveUpOwner", () => api.giveUpOwner("pw"), "POST", "/api/owners/giveUp", { password: "pw" }],
+  ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
+  ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
   ["activity", () => api.activity({}), "GET", "/api/activity?"],
   ["activity", () => api.activity({ server: "a&b", person: "p1", groups: ["accounts", "server"] }, "7"), "GET", "/api/activity?server=a%26b&person=p1&groups=accounts%2Cserver&before=7"],
 ];

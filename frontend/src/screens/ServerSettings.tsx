@@ -11,6 +11,7 @@ import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
 import { confirm } from "../components/beyond/primitives/dialog";
 import Skeleton from "../components/beyond/primitives/skeleton";
+import DiscordLine from "../components/discord/DiscordLine";
 import { useDiscord } from "../components/discord/useDiscord";
 import Failed from "../components/Failed";
 import GeneralSettings from "../components/GeneralSettings";
@@ -46,6 +47,9 @@ const useTab = () => {
   return { tab: TABS.find(({ path }) => path === tab) ?? TABS[0], known: TABS.some(({ path }) => path === tab) };
 };
 
+/** What a section that is not there yet is called, in a tab with others that are. */
+const TITLES = { general: "settings.server.general", maintenance: "maintenance.title", game: "settings.server.minecraft", rules: "game.rules" } as const;
+
 type FormProps = { server: Server; host: SetupInfo; saved: Settings; onSaved: (settings: Settings) => void };
 
 function Form({ server, host, saved, onSaved }: FormProps) {
@@ -68,13 +72,13 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const findsWrong = useRef(false);
   const [discards, setDiscards] = useState(0);
   const servers = useStore((s) => s.servers);
-  const { bot } = useDiscord();
+  const { bot, hasBot } = useDiscord();
   // Until the bot is there nothing says it is missing.
   const whitelist = bot === undefined || takesRequests(bot, saved.discord);
 
   const byLink = saved.join.links;
   // One that is only switched off in the draft still shows them.
-  const shows = saved.game.showPlayers || valuesOf("game").showPlayers;
+  const shows = saved.game?.showPlayers || valuesOf("game").showPlayers;
   // Which setting waits for the restart is not known here.
   const waits = server.restartNeeded && !isStopped(server);
   const listed = !canBeOff("showPlayers", server.version) ? "always" : shows ? "yes" : waits ? "untilRestart" : "no";
@@ -127,7 +131,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     const { world } = server;
     const asks = moves && versionChange(world, next) === "ask";
     const fewer = changes.backups !== undefined && changes.backups.keep! < saved.backups.keep;
-    const plans = plansBackups(changes.schedule?.jobs ?? [], saved.schedule.jobs);
+    const plans = plansBackups(changes.schedule?.jobs ?? [], saved.schedule?.jobs ?? []);
     const hints = [
       asks && (world === "unknown" ? t("settings.server.worldUnknown") : t("settings.server.changeToHint", { from: `${world?.type} ${world?.version}` })),
       asks && t("settings.server.changeToBackup"),
@@ -153,43 +157,70 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     errors: isChecked(section) ? errors[section] : {},
     onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
   });
-  const fold = (section: "join" | "status" | "map" | "report") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
+  const fold = (section: "join" | "status" | "map" | "report") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section), missing: !saved[section] });
   // Hidden, not gone: a number that is half typed stays too.
   const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
+  // The backend gets its sections one by one, and leaves out those it does not have.
+  const missing = (...sections: (keyof Settings)[]) => {
+    const gone = sections.filter((section) => !saved[section]);
+    if (gone.length === 0) return null;
+    if (gone.length === sections.length)
+      return (
+        <div className="settingsNotice">
+          <Failed trying={false} />
+        </div>
+      );
+    return gone.map((section) => (
+      <section key={section} className="settings" aria-labelledby={`settings-${section}`}>
+        <h2 id={`settings-${section}`}>{t(TITLES[section as keyof typeof TITLES])}</h2>
+        <Failed trying={false} />
+      </section>
+    ));
+  };
 
   return (
     <form ref={form} className="settingsForm" onSubmit={save} noValidate>
       <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map((one) => ({ to: to(one.path), label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
-        <GeneralSettings {...part("general")} />
-        <MaintenanceSection {...part("maintenance")} />
-        <RemoveSection server={server} />
+        {saved.general && <GeneralSettings {...part("general")} />}
+        {missing("general", "maintenance")}
+        {!saved.general && !hasBot && (
+          <div className="settings">
+            <DiscordLine serverId={id} />
+          </div>
+        )}
+        {saved.maintenance && <MaintenanceSection {...part("maintenance")} />}
+        {saved.general && <RemoveSection server={server} />}
       </div>
       <div {...at("minecraft")}>
-        <GameSection {...part("game")} version={next.version} discards={discards} />
-        <RulesSection {...part("rules")} />
+        {saved.game && <GameSection {...part("game")} version={next.version ?? server.version} discards={discards} />}
+        {missing("game", "rules")}
+        {saved.rules && <RulesSection {...part("rules")} />}
       </div>
       <div {...at("backups")}>
-        <BackupsSection {...part("backups")} />
+        {missing("backups")}
+        {saved.backups && <BackupsSection {...part("backups")} />}
       </div>
       <div {...at("schedule")}>
-        <ScheduleSection {...part("schedule")} />
+        {missing("schedule")}
+        {saved.schedule && <ScheduleSection {...part("schedule")} />}
       </div>
       <div {...at("countdown")}>
-        <AnnounceSection {...part("announce")} />
+        {missing("announce")}
+        {saved.announce && <AnnounceSection {...part("announce")} />}
       </div>
       <div {...at("pages")}>
         <Accordion className="pageFolds" type="multiple" level={2} value={openPages} onValueChange={setOpenPages}>
           <PageFold {...fold("join")} title={t("joinPage.title")} note={t(`joinPage.${joinNote}`)}>
             <JoinPageSection {...part("join")} whitelist={whitelist} />
           </PageFold>
-          <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
+          <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status?.public ? "statusPage.isPublic" : "statusPage.isOff")}>
             <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} reportPage={part("report").values.public} listed={listed} />
           </PageFold>
-          <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
+          <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map?.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />
           </PageFold>
-          <PageFold {...fold("report")} title={t("reportPage.title")} note={t(saved.report.public ? "statusPage.isPublic" : "statusPage.isOff")}>
+          <PageFold {...fold("report")} title={t("reportPage.title")} note={t(saved.report?.public ? "statusPage.isPublic" : "statusPage.isOff")}>
             <ReportPageSection {...part("report")} />
           </PageFold>
         </Accordion>

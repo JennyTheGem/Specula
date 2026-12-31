@@ -1276,6 +1276,10 @@ dt {
   margin-block-end: var(--padding-lg);
 }
 
+.settingsForm .settingsNotice {
+  padding-block-start: var(--padding-lg);
+}
+
 .settingsForm :is(.beyInput, .beySelect, .beySlider):not(:where(.publicPage *)) {
   inline-size: 18rem;
   max-inline-size: 100%;
@@ -1289,6 +1293,21 @@ dt {
 :root .saveBar.beySticky {
   margin-block-start: auto;
   padding-inline: var(--padding-xl) var(--save-bar-end, max(var(--padding-xl), 100% - 44rem - var(--padding-xl)));
+}
+
+/* What a page of this version cannot do yet: its name and arrow are dim, the reason stays readable. */
+.pageFolds .beyAccordion__trigger.deactive {
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+.pageFolds .deactive :is(.pageFold__title > :first-child, .beyAccordion__icon) {
+  opacity: 0.5;
+}
+
+/* As the switch for high contrast has it everywhere. */
+html[data-high-contrast] .pageFolds .deactive :is(.pageFold__title > :first-child, .beyAccordion__icon) {
+  opacity: 0.65;
 }
 
 .saveBar > p {

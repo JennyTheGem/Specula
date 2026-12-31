@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type PageLook, type PublicPageName } from "../../api";
+import { api, NotBuiltError, type PageLook, type PublicPageName } from "../../api";
 import { MEDIA_ACCEPT, MEDIA_MB } from "../../api/pageLook";
 import DrawnIcon from "../beyond/icons/DrawnIcon";
 import { image, imageAdd, trash, video } from "../beyond/icons/plain";
@@ -38,7 +38,7 @@ type Props = {
 /** The background of a public page, and where its form stands. */
 export default function LookFields({ serverId, page, value, formLabel, onChange }: Props) {
   const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"joinPage.uploadFailed" | "load.notBuilt" | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const zone = useRef<HTMLLabelElement>(null);
   const { background, form } = value;
@@ -53,17 +53,17 @@ export default function LookFields({ serverId, page, value, formLabel, onChange 
 
   const upload = async ([file]: File[]) => {
     if (!file) return;
-    setFailed(false);
+    setFailed(null);
     try {
       change({ background: await api.uploadBackground(serverId, page, file) });
     } catch (error) {
-      setFailed(true);
+      setFailed(error instanceof NotBuiltError ? "load.notBuilt" : "joinPage.uploadFailed");
       throw error;
     }
   };
   const remove = () => {
     zone.current?.querySelector("button")?.focus();
-    setFailed(false);
+    setFailed(null);
     change({ background: null });
   };
 
@@ -74,7 +74,7 @@ export default function LookFields({ serverId, page, value, formLabel, onChange 
       <Field
         label={t("joinPage.background")}
         hint={t("joinPage.backgroundHint", { size: MEDIA_MB })}
-        error={failed ? t("joinPage.uploadFailed") : background && broken === background.url ? t("joinPage.broken") : undefined}
+        error={failed ? t(failed) : background && broken === background.url ? t("joinPage.broken") : undefined}
       >
         <FileDropZone
           ref={zone}
@@ -93,7 +93,7 @@ export default function LookFields({ serverId, page, value, formLabel, onChange 
             return reason === "count" ? t("joinPage.oneFile") : t(reason === "size" ? "joinPage.tooBig" : "joinPage.wrongType", { name: file.name, size: MEDIA_MB });
           }}
           onFiles={upload}
-          onReject={() => setFailed(false)}
+          onReject={() => setFailed(null)}
         />
       </Field>
       {background && (
