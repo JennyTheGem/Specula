@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { address, MAGIC, part, pngParts, testIcon } from "../../../shared/testIcon.ts";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -516,6 +517,42 @@ test("Minecraft settings: admins only, checked again, and only what is sent chan
   for (const name of ["mira", "jonas"]) {
     as(name);
     expect(await save("survival", { game: { pvp: false } })).toBe("Not allowed");
+  }
+});
+
+test("the server icon: checked again, waits for the restart, can go, and is never in the log", async () => {
+  const { api, get } = setup();
+  const save = saver(api);
+  const iconOf = async (id: string) => (await api.settings(id)).game.icon;
+  expect(await iconOf("survival")).toBeNull();
+  const { head, data, end } = pngParts();
+  const wide = pngParts(65);
+  const png = (...parts: number[][]) => address([...MAGIC, ...parts.flat()]);
+  const wrong = [address([0xff, 0xd8, 0xff, 0xe0], "image/jpeg"), png(wide.head, wide.data, end), png(head, part("tEXt", [65, 0, 66]), data, end), png(head, part("eXIf", [77, 77]), data, end), png(head, part("IDAT", Array<number>(25_000).fill(1)), end), png(head, data, end, [1]), "rubbish", "", 5, undefined];
+  for (const icon of wrong) expect(await save("survival", { game: { pvp: false, icon } })).toBe("icon is not valid");
+  expect((await api.settings("survival")).game).toMatchObject({ icon: null, pvp: true });
+
+  expect(await save("survival", { game: { icon: testIcon() } })).toBe("saved");
+  expect(get("survival").restartNeeded).toBe(true);
+  expect(await iconOf("survival")).toBe(testIcon());
+  await save("survival", { game: { icon: null } });
+  expect(get("survival").restartNeeded).toBe(false);
+  await save("survival", { game: { icon: testIcon() } });
+  const restarted = api.restart("survival");
+  await vi.advanceTimersByTimeAsync(10_000);
+  await restarted;
+  expect(get("survival").restartNeeded).toBe(false);
+  expect(await iconOf("survival")).toBe(testIcon());
+
+  await save("creative", { game: { icon: testIcon([1, 2, 3]) } });
+  expect(get("creative").restartNeeded).toBe(false);
+  expect(await iconOf("creative")).toBe(testIcon([1, 2, 3]));
+  const log = JSON.stringify(await api.activity({}));
+  expect(log).toContain("settingsSaved");
+  expect(log).not.toContain("base64");
+  for (const name of ["mira", "jonas"]) {
+    as(name);
+    expect(await save("survival", { game: { icon: null } })).toBe("Not allowed");
   }
 });
 

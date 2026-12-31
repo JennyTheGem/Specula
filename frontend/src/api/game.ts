@@ -1,3 +1,5 @@
+import { isServerIcon } from "../../../shared/serverIcon.ts";
+
 /** What Minecraft reads when it starts, so a change applies after the next restart. */
 export type GameSettings = {
   maxPlayers: number;
@@ -5,6 +7,8 @@ export type GameSettings = {
   /** The two lines in Minecraft's server list. */
   messageTop: string;
   messageBottom: string;
+  /** The picture beside them, as `isServerIcon` wants it. Null for none. */
+  icon: string | null;
   /** An https address, or empty for none. */
   resourcePack: string;
   resourcePackRequired: boolean;
@@ -43,6 +47,9 @@ export type WorldRules = {
 
 export type Game = { game: GameSettings; rules: WorldRules };
 
+/** A server saved before there was an icon has none. */
+export const readGame = <Saved extends object>(saved: Saved & { icon?: string | null }) => ({ ...saved, icon: saved.icon ?? null });
+
 export const LIMITS = {
   maxPlayers: { min: 1, max: 1000 },
   idleKick: { min: 0, max: 1440 },
@@ -72,6 +79,7 @@ const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, C
     whitelist: isOn,
     messageTop: isLine,
     messageBottom: isLine,
+    icon: (value) => value === null || isServerIcon(value),
     resourcePack: isPack,
     resourcePackRequired: isOn,
     idleKick: within(LIMITS.idleKick),

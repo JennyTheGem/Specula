@@ -1,12 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { testIcon } from "../../../../shared/testIcon.ts";
 import type { GameSettings } from "../../api";
 import { createSampleApi } from "../../api/sample";
+import { drawIcon } from "../../drawIcon";
 import i18n from "../../i18n";
 import { gameErrors } from "./gameErrors";
 import GameSection from "./GameSection";
+
+vi.mock("../../drawIcon", () => ({ drawIcon: vi.fn() }));
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -28,7 +32,7 @@ async function open(id: string) {
       sent(patch);
       setDraft((now) => ({ ...now, ...patch }));
     };
-    return <GameSection server={{ name: "Survival", accent: null, online: [] }} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
+    return <GameSection server={{ name: "Survival", online: [] }} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
   }
   render(<Page />);
   return sent;
@@ -85,4 +89,72 @@ test("seed and hardcore are only shown, and hardcore holds the difficulty", asyn
   expect(screen.getByText("8678942899319966093").closest("dd")).not.toBeNull();
   expect(screen.queryByLabelText("Hardcore")).toBeNull();
   expect(screen.getByRole("combobox", { name: /Difficulty/ })).toHaveProperty("disabled", true);
+});
+
+const choose = async (file: File) => {
+  const input = screen.getByRole("button", { name: /Choose a picture/ }).parentElement!.querySelector("input")!;
+  await act(async () => void fireEvent.change(input, { target: { files: [file] } }));
+};
+const shown = () => screen.getByRole("figure").querySelector("img")?.getAttribute("src") ?? null;
+
+test("a picked icon shows in the preview and can be removed, with focus staying on the button", async () => {
+  const sent = await open("survival");
+  const remove = () => screen.getByRole("button", { name: "Remove the server icon" });
+  expect(shown()).toBeNull();
+  expect(screen.getByRole("img", { name: "No server icon" })).toBeTruthy();
+  expect(remove().getAttribute("aria-disabled")).toBe("true");
+  vi.mocked(drawIcon).mockResolvedValue(testIcon());
+  await choose(new File(["x"], "sheep.png"));
+  expect(shown()).toBe(testIcon());
+  expect(screen.getByRole("img", { name: "Server icon" })).toBeTruthy();
+  remove().focus();
+  fireEvent.click(remove());
+  expect(shown()).toBeNull();
+  expect(document.activeElement).toBe(remove());
+  await waitFor(() => expect(document.body.textContent).toContain("Server icon removed"));
+  expect(sent.mock.calls).toEqual([[{ icon: testIcon() }], [{ icon: null }]]);
+});
+
+test("a picture that takes long to draw loses to a remove and goes into the page as it is by then", async () => {
+  const draws: ((icon: string) => void)[] = [];
+  vi.mocked(drawIcon).mockImplementation(() => new Promise((resolve) => draws.push(resolve)));
+  const { game } = await createSampleApi().settings("survival");
+  const [first, second] = [vi.fn(), vi.fn()];
+  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [] }} values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
+  const { rerender, unmount } = render(page(first));
+  const said = () => document.body.textContent;
+
+  await choose(new File(["x"], "sheep.png"));
+  fireEvent.click(screen.getByRole("button", { name: "Remove the server icon" }));
+  await act(async () => draws[0](testIcon()));
+  await waitFor(() => expect(said()).toContain("Server icon removed"));
+  expect(first.mock.calls).toEqual([[{ icon: null }]]);
+  expect(said()).not.toContain("Server icon chosen");
+
+  await choose(new File(["x"], "sheep.png"));
+  rerender(page(second));
+  await act(async () => draws[1](testIcon()));
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second.mock.calls).toEqual([[{ icon: testIcon() }]]);
+  await waitFor(() => expect(said()).toContain("Server icon chosen"));
+
+  await choose(new File(["x"], "sheep.png"));
+  unmount();
+  await act(async () => draws[2](testIcon()));
+  expect(second).toHaveBeenCalledTimes(1);
+});
+
+test("a file that is no picture or too big says so and changes nothing", async () => {
+  const sent = await open("survival");
+  vi.mocked(drawIcon).mockRejectedValue(new Error("no picture"));
+  await choose(new File(["x"], "notes.txt"));
+  expect(screen.getByText("notes.txt does not work as a picture. Try a PNG or JPEG.")).toBeTruthy();
+  vi.mocked(drawIcon).mockClear();
+  const big = new File(["x"], "big.png");
+  Object.defineProperty(big, "size", { value: 20_000_001 });
+  await choose(big);
+  expect(screen.getByText("big.png is over 20 MB")).toBeTruthy();
+  expect(drawIcon).not.toHaveBeenCalled();
+  expect(shown()).toBeNull();
+  expect(sent).not.toHaveBeenCalled();
 });

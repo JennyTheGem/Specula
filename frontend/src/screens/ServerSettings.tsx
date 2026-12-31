@@ -59,6 +59,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   }
   const [openPages, setOpenPages] = useState<string[]>([]);
   const findsWrong = useRef(false);
+  const [discards, setDiscards] = useState(0);
   const servers = useStore((s) => s.servers);
   const { bot } = useDiscord();
   // Until the bot is there nothing says it is missing.
@@ -133,7 +134,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         <RemoveSection server={server} />
       </div>
       <div {...at("minecraft")}>
-        <GameSection {...part("game")} />
+        <GameSection {...part("game")} discards={discards} />
         <RulesSection {...part("rules")} />
       </div>
       <div {...at("backups")}>
@@ -163,6 +164,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
         busy={busy}
         onDiscard={() => {
           discard();
+          setDiscards((n) => n + 1);
           setChecked([]);
         }}
         base={base}

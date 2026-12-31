@@ -1,21 +1,29 @@
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { GameSettings, Server } from "../../api";
 import { DIFFICULTIES, GAME_MODES, LIMITS, MESSAGE_LENGTH, PACK_LENGTH } from "../../api/game";
+import { MEDIA_MB } from "../../api/pageLook";
+import { drawIcon } from "../../drawIcon";
+import DrawnIcon from "../beyond/icons/DrawnIcon";
+import { imageAdd, server as serverDrawing, trash } from "../beyond/icons/plain";
+import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
+import FileButton from "../beyond/primitives/fileButton";
 import Input from "../beyond/primitives/input";
 import Select from "../beyond/primitives/select";
-import ServerTile from "../ServerTile";
+import { announce } from "../beyond/state/announce";
 import { NumberField, SwitchField } from "./fields";
 import { gameError } from "./gameErrors";
 
 type Props = {
-  server: Pick<Server, "name" | "accent" | "online">;
+  server: Pick<Server, "name" | "online">;
   values: GameSettings;
   /** Numbers say what is wrong themselves, as soon as the field is left. */
   errors?: { [Key in keyof GameSettings]?: string };
   onChange: (patch: Partial<GameSettings>) => void;
+  /** Goes up with every Discard. */
+  discards?: number;
 };
 type KeysOf<Value> = { [Key in keyof GameSettings]: GameSettings[Key] extends Value ? Key : never }[keyof GameSettings];
 
@@ -34,14 +42,20 @@ function Fact({ label, hint, children }: { label: string; hint: string; children
 // Minecraft's own colour codes, such as §a. The preview leaves them out.
 const plain = (message: string) => message.replace(/§./gu, "");
 
-function MessagePreview({ server, values: { messageTop, messageBottom, maxPlayers } }: Pick<Props, "server" | "values">) {
+function MessagePreview({ server, values: { icon, messageTop, messageBottom, maxPlayers } }: Pick<Props, "server" | "values">) {
   const { t } = useTranslation();
   const { name, online } = server;
   return (
     <figure className="serverEntry">
       <figcaption className="meta">{t("game.preview")}</figcaption>
       <div>
-        <ServerTile server={server} />
+        {icon ? (
+          <img className="serverEntry__icon" src={icon} alt={t("game.icon")} />
+        ) : (
+          <span className="serverEntry__icon">
+            <DrawnIcon icon={serverDrawing} label={t("game.iconDefault")} size="2rem" play="off" />
+          </span>
+        )}
         <div>
           <span className="serverEntry__name">
             <span>{name}</span>
@@ -55,7 +69,76 @@ function MessagePreview({ server, values: { messageTop, messageBottom, maxPlayer
   );
 }
 
-export default function GameSection({ server, values, errors = {}, onChange }: Props) {
+function IconField({ icon, discards, onChange }: { icon: string | null; discards?: number; onChange: (icon: string | null) => void }) {
+  const { t } = useTranslation();
+  const [error, setError] = useState<string>();
+  const [dropped, setDropped] = useState(false);
+  const [seen, setSeen] = useState(discards);
+  if (seen !== discards) {
+    setSeen(discards);
+    setError(undefined);
+  }
+
+  // A big picture takes a moment: it goes into the page as it is by then, or nowhere once this one is closed, discarded or the icon was removed.
+  const latest = useRef(onChange);
+  useLayoutEffect(() => {
+    latest.current = onChange;
+  });
+  const turn = useRef(0);
+  useEffect(() => () => void turn.current++, [discards]);
+
+  const pick = async ([file]: File[]) => {
+    if (!file) return;
+    setError(undefined);
+    setDropped(false);
+    const mine = ++turn.current;
+    const tooBig = file.size > MEDIA_MB * 1_000_000;
+    try {
+      if (tooBig) throw new Error("Too big");
+      const drawn = await drawIcon(file);
+      if (mine !== turn.current) return setDropped(true);
+      latest.current(drawn);
+      announce(t("game.iconChosen"));
+    } catch (problem) {
+      if (mine !== turn.current) return setDropped(true);
+      setError(t(tooBig ? "joinPage.tooBig" : "game.iconFailed", { name: file.name, size: MEDIA_MB }));
+      throw problem;
+    }
+  };
+  const remove = () => {
+    turn.current++;
+    setError(undefined);
+    onChange(null);
+    announce(t("game.iconRemoved"));
+  };
+
+  return (
+    <Field label={t("game.icon")} hint={t("game.iconHint")} error={error} layout="inline">
+      <div className="iconField">
+        <FileButton
+          accept="image/*"
+          enforce={false}
+          value={[]}
+          showPicked={false}
+          icon={<DrawnIcon icon={imageAdd} />}
+          noneLabel=""
+          chosenLabel={() => ""}
+          clearedLabel=""
+          successLabel=""
+          errorLabel=""
+          // No tick for a picture that nobody wants any more.
+          status={dropped ? "idle" : undefined}
+          onChange={pick}
+        >
+          {t("game.iconChoose")}
+        </FileButton>
+        <Button tone="ghost" shape="square" label={t("game.iconRemove")} disabled={!icon} focusableWhenDisabled icon={<DrawnIcon icon={trash} dashed={!icon} />} onClick={remove} />
+      </div>
+    </Field>
+  );
+}
+
+export default function GameSection({ server, values, errors = {}, onChange, discards }: Props) {
   const { t } = useTranslation();
   const number = (key: Exclude<keyof typeof LIMITS, "sleepPercent">) => (
     <NumberField label={t(`game.${key}`)} hint={t(`game.${key}Hint`)} limits={LIMITS[key]} value={values[key]} error={gameError(t, "game", key, values[key])} onChange={(value) => onChange({ [key]: value })} />
@@ -82,6 +165,7 @@ export default function GameSection({ server, values, errors = {}, onChange }: P
         <div className="settings__block">
           {message("messageTop")}
           {message("messageBottom")}
+          <IconField icon={values.icon} discards={discards} onChange={(icon) => onChange({ icon })} />
           <MessagePreview server={server} values={values} />
         </div>
         <div className="settings__block">

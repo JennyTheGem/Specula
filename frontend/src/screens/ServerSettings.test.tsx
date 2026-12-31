@@ -2,10 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { testIcon } from "../../../shared/testIcon.ts";
 import { api, dev } from "../api";
 import App from "../App";
+import { drawIcon } from "../drawIcon";
 import i18n from "../i18n";
 import { applyEvent, signOut, useStore } from "../store";
+
+vi.mock("../drawIcon", () => ({ drawIcon: vi.fn() }));
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -53,6 +57,46 @@ test("only changed fields are sent, and the others follow what is saved elsewher
   await act(() => api.setRestartAfterCrash("creative", true));
   await vi.waitFor(() => expect(crash().getAttribute("aria-checked")).toBe("true"));
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("a picture still being drawn is gone after Discard, and after Save it is the next change", async () => {
+  const draws: { resolve: (icon: string) => void; reject: (problem: Error) => void }[] = [];
+  vi.mocked(drawIcon).mockImplementation(() => new Promise((resolve, reject) => draws.push({ resolve, reject })));
+  await open("creative", "settings/minecraft");
+  const line = screen.getByLabelText<HTMLInputElement>("Second line");
+  const choose = screen.getByRole("button", { name: /Choose a picture/ });
+  const input = choose.parentElement!.querySelector("input")!;
+  const pick = () => act(async () => void fireEvent.change(input, { target: { files: [new File(["x"], "sheep.png")] } }));
+  const icon = () => screen.queryByRole("img", { name: "Server icon" });
+  const bar = () => screen.queryByRole("button", { name: "Save" });
+
+  for (const end of [() => draws[0].resolve(testIcon()), () => draws[1].reject(new Error("no picture"))]) {
+    line.focus();
+    fireEvent.change(line, { target: { value: "Hello" } });
+    await pick();
+    press("Discard");
+    await act(async () => end());
+    expect([bar(), icon(), screen.queryByText(/does not work as a picture/)]).toEqual([null, null, null]);
+    expect(choose.dataset.beyStatus).toBeUndefined();
+    await vi.waitFor(() => expect(document.activeElement).toBe(line));
+  }
+
+  // The message about a file that was refused before goes too.
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await pick();
+  await act(async () => draws[2].reject(new Error("no picture")));
+  expect(choose.getAttribute("aria-invalid")).toBe("true");
+  press("Discard");
+  // The text stays in the page while its space closes.
+  await vi.waitFor(() => expect(choose.getAttribute("aria-invalid")).toBeNull());
+
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await pick();
+  press("Save");
+  await vi.waitFor(() => expect(bar()).toBeNull());
+  await act(async () => draws[3].resolve(testIcon()));
+  expect(icon()).not.toBeNull();
+  expect(bar()).not.toBeNull();
 });
 
 test("after saving, focus goes back to where the person was", async () => {
@@ -416,7 +460,7 @@ test("the status page is saved the same way, and a wrong invite unfolds it, each
   // An upload that failed further up is not what stops the save.
   vi.spyOn(api, "uploadBackground").mockRejectedValue(new Error("no"));
   fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
-  fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "sky.png", { type: "image/png" })] } });
+  fireEvent.change(screen.getByRole("region", { name: /^Whitelist page/ }).querySelector("input[type=file]")!, { target: { files: [new File(["x"], "sky.png", { type: "image/png" })] } });
   await screen.findByText("This file did not work. Try another one.");
   fireEvent.click(fold());
   const page = within(screen.getByRole("region", { name: /^Status page/ }));

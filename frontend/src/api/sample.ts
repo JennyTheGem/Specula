@@ -14,7 +14,7 @@ import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
-import { isGameValue, type Game, type GameSettings, type WorldRules } from "./game";
+import { isGameValue, readGame, type Game, type GameSettings, type WorldRules } from "./game";
 import { MAX_NOTE, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
@@ -243,7 +243,7 @@ const firstJobs = (): [string, Job[]][] => [
   ["creative", [{ id: "j1", ...DAILY_BACKUP, days: [3, 7], wait: 0 }]],
 ];
 
-type StoredGame = { game: Omit<GameSettings, "maxPlayers">; rules: WorldRules };
+type StoredGame = { game: Omit<GameSettings, "maxPlayers" | "icon"> & Partial<Pick<GameSettings, "icon">>; rules: WorldRules };
 const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
   game: {
     whitelist: true,
@@ -604,7 +604,7 @@ export function createSample(changed = () => {}) {
   const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
     const { type, version, memory, maxPlayers } = get(id);
-    return { general: { type, version, memory: memory.limit, cpu: cores.get(id) ?? null }, game: { ...gameOf(id).game, maxPlayers } };
+    return { general: { type, version, memory: memory.limit, cpu: cores.get(id) ?? null }, game: { ...readGame(gameOf(id).game), maxPlayers } };
   };
   const settingsOf = (id: string): ServerSettings => {
     const { name, accent, address, restartAfterCrash } = get(id);

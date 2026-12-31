@@ -1023,7 +1023,7 @@ dt {
   font-weight: var(--weight-heading);
 }
 
-.accentField {
+:is(.accentField, .iconField) {
   display: flex;
   align-items: center;
   gap: var(--gap-sm);
@@ -1377,6 +1377,12 @@ html:has(.saveBar) {
   inline-size: 100%;
 }
 
+/* The message can have a file's name in it. */
+.settings__block .beyField__error > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A server as Minecraft lists it. */
 .serverEntry {
   display: grid;
@@ -1399,6 +1405,19 @@ html:has(.saveBar) {
   min-inline-size: 0;
 }
 
+.serverEntry__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  image-rendering: pixelated;
+}
+
+span.serverEntry__icon {
+  background: var(--fill-subtle);
+}
+
 .serverEntry__name {
   display: flex;
   justify-content: space-between;
@@ -1406,6 +1425,11 @@ html:has(.saveBar) {
   color: var(--color-foreground);
   font-weight: var(--weight-heading);
   overflow-wrap: anywhere;
+}
+
+/* The player count stays on one line beside a long name. */
+.serverEntry__name > .meta {
+  white-space: nowrap;
 }
 
 /* Both lines keep their place when they are empty, and spaces count. */
