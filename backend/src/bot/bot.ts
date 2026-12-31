@@ -100,8 +100,9 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
     },
     report(report) {
       const { state, tokenSetAt } = report;
-      if (saved.get()?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
-      if (report.state === "online") save.run(plain(report.name, BOT_LIMITS.userName), report.applicationId, JSON.stringify(readGuilds(report)), tokenSetAt);
+      const row = saved.get();
+      if (row?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
+      if (report.state === "online") save.run(plain(report.name, BOT_LIMITS.userName), report.applicationId, JSON.stringify(readGuilds(report, () => JSON.parse(row.guilds))), tokenSetAt);
       if (stream) stream.report = { state, tokenSetAt };
     },
     seen() {

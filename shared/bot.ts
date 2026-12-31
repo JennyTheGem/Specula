@@ -30,8 +30,8 @@ export type DiscordBot = {
   guilds: Guild[];
 };
 
-/** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. */
-export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[] });
+/** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. away: ids of Discord servers with an outage that the bot is in and knows nothing of, so what was last seen of them stays. */
+export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[]; away: string[] });
 
 /** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
 export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, report: 4 * 1024 * 1024 };

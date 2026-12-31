@@ -25,7 +25,7 @@ export const REPORT = {
     body: {
       anyOf: [
         object({ tokenSetAt, state: { enum: ["starting", "refused"] } }),
-        object({ tokenSetAt, state: { const: "online" }, name: NAME, applicationId: ID, guilds: GUILDS }),
+        object({ tokenSetAt, state: { const: "online" }, name: NAME, applicationId: ID, guilds: GUILDS, away: { type: "array", maxItems: BOT_LIMITS.guilds, items: ID } }),
       ],
     },
   },
@@ -34,10 +34,14 @@ export const REPORT = {
 const once = (all: { id: string }[]) => new Set(all.map(({ id }) => id)).size === all.length;
 const nameOf = (name: string) => plain(name, BOT_LIMITS.name);
 
-/** As it is kept: names in one line and no longer than Discord has them. Refuses an id that is there twice. */
-export function readGuilds({ guilds }: Extract<BotReport, { state: "online" }>): BotGuild[] {
-  if (![guilds, guilds.flatMap(({ channels }) => channels), guilds.flatMap(({ roles }) => roles)].every(once)) throw new Refusal("invalid");
-  return guilds.map((guild) => ({
+/** As it is kept: names in one line and no longer than Discord has them, and those with an outage as saved has them. Refuses an id that is there twice. */
+export function readGuilds({ guilds, away }: Extract<BotReport, { state: "online" }>, saved: () => BotGuild[]): BotGuild[] {
+  // No more of them than one report can bring, or they add up.
+  let room = BOT_LIMITS.report;
+  const kept = away.length === 0 ? [] : saved().filter((guild) => away.includes(guild.id) && (room -= Buffer.byteLength(JSON.stringify(guild))) >= 0);
+  const all = [...guilds, ...kept].slice(0, BOT_LIMITS.guilds);
+  if (![all, all.flatMap(({ channels }) => channels), all.flatMap(({ roles }) => roles)].every(once)) throw new Refusal("invalid");
+  return all.map((guild) => ({
     ...guild,
     name: nameOf(guild.name),
     channels: guild.channels.map((channel) => ({ ...channel, name: nameOf(channel.name), category: channel.category === null ? null : nameOf(channel.category) })),

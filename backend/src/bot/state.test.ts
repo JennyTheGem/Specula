@@ -19,7 +19,7 @@ const guild = (what: Partial<BotGuild> = {}): BotGuild => ({
   roles: [{ id: id(4), name: "Member", canGive: true, power: false }],
   ...what,
 });
-const online = (what: object = {}) => ({ tokenSetAt: 1000, state: "online", name: "Specula", applicationId: id(9), guilds: [guild()], ...what });
+const online = (what: object = {}) => ({ tokenSetAt: 1000, state: "online", name: "Specula", applicationId: id(9), guilds: [guild()], away: [], ...what });
 
 /** A door with a token that was stored at 1000. ask sends a report, put one after the pause is over. connect opens the stream of the bot. */
 function filled(db: Db = openDb(":memory:"), token: string | null = "a.bot.token") {
@@ -91,6 +91,36 @@ test("another token forgets the old bot, a late report of it counts for nothing,
   expect(seen()).toBeNull();
 });
 
+test("a Discord server with an outage stays as it was last seen, one that is gone does not", async () => {
+  const { time, set, ask, put, seen } = filled();
+  const names = () => seen()!.guilds.map(({ name }) => name);
+  const [one, two, three] = [1, 2, 3].map((n) => guild({ id: id(100 * n), name: `Discord server ${n}`, channels: [{ id: id(100 * n + 1), name: "general", category: null, open: true }], roles: [] }));
+  await put(online({ guilds: [one, two, three] }));
+  // One it was never told of says nothing.
+  expect(await put(online({ guilds: [three], away: [one.id, id(400)] }))).toEqual(OK);
+  expect(seen()!.guilds).toEqual([three, one]);
+  // It reads all that is saved, so the next one waits long.
+  expect(await ask(online())).toEqual(wait(REPORT_PAUSE));
+  expect(await put(online({ guilds: [one, two], away: [three.id] }))).toEqual(OK);
+  expect(names()).toEqual(["Discord server 1", "Discord server 2", "Discord server 3"]);
+  expect(await put(online({ guilds: [one], away: [one.id] }))).toEqual(INVALID);
+  expect(names()).toHaveLength(3);
+  // Another token is another bot.
+  time.now = 2000;
+  set("another.bot.token");
+  expect(await put(online({ tokenSetAt: 2000, guilds: [], away: [one.id] }))).toEqual(OK);
+  expect(names()).toEqual([]);
+});
+
+test("what stays of outages does not add up", async () => {
+  const { put, seen } = filled();
+  const name = "\u{1F98A}".repeat(100);
+  // 8 of them are nearly one full report.
+  const all = many(48, (n) => guild({ id: id(100 + n), channels: many(BOT_LIMITS.channels, (c) => ({ ...channel, id: String(10n ** 19n + BigInt(1000 * n + c)), name, category: name })), roles: [] }));
+  for (let n = 0; n < 48; n += 8) expect(await put(online({ guilds: all.slice(n, n + 8), away: all.slice(0, n).map(({ id }) => id) }))).toEqual(OK);
+  expect(Buffer.byteLength(JSON.stringify(seen()!.guilds))).toBeLessThanOrEqual(2 * BOT_LIMITS.report);
+}, 20_000);
+
 const [channel] = guild().channels;
 const [role] = guild().roles;
 const many = <T,>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, n) => make(n));
@@ -112,6 +142,9 @@ test.each<[string, object | string]>([
     [`${JSON.stringify(id)} as channel`, online({ guilds: [{ ...guild(), channels: [{ ...channel, id }] }] })],
     [`${JSON.stringify(id)} as role`, online({ guilds: [{ ...guild(), roles: [{ ...role, id }] }] })],
   ]),
+  ["outages as text", online({ away: id(1) })],
+  ["an outage that is no id", online({ away: ["1"] })],
+  ["too many outages", online({ away: many(BOT_LIMITS.guilds + 1, (n) => id(100 + n)) })],
   ["servers of its own", online({ guilds: [{ ...guild(), servers: ["survival"] }] })],
   ["an unknown field of a channel", online({ guilds: [guild({ channels: [{ ...channel, topic: "x" } as never] })] })],
   ["an unknown field of a role", online({ guilds: [guild({ roles: [{ ...role, color: 1 } as never] })] })],

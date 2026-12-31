@@ -70,14 +70,16 @@ export function buildDoor({ config, bot, steady }: Parts, options: FastifyServer
     coming?.destroy();
     coming = raw;
   };
-  const onSend = async ({ raw }: FastifyRequest, { statusCode }: FastifyReply) => {
+  const onSend = async ({ raw, body }: FastifyRequest, { statusCode }: FastifyReply) => {
     // One that waits or never came whole was not read.
     if (raw !== coming) return;
     coming = undefined;
     if (raw.errored) return;
     const refused = statusCode >= 400 && statusCode < 500 && statusCode !== STATUS.oldToken;
-    const size = Number(raw.headers["content-length"] ?? BOT_LIMITS.report);
-    nextReport = steady() + REPORT_PAUSE * (refused ? 1 : size / BOT_LIMITS.report);
+    // With an outage all that is saved is read too, however short the report.
+    const isLong = refused || (body as { away?: string[] }).away?.length;
+    const size = Number((!isLong && raw.headers["content-length"]) || BOT_LIMITS.report);
+    nextReport = steady() + (REPORT_PAUSE * size) / BOT_LIMITS.report;
   };
   door.put<{ Body: BotReport }>("/state", { ...REPORT, onRequest, onSend }, async (request, reply) => {
     bot.report(request.body);
