@@ -70,7 +70,6 @@ export async function testDiscord(port = 0) {
     bots: new Map<string, RawGuild[]>(),
     /** The token of every try, at the http side and at the gateway. */
     asked: [] as string[],
-    askedAt: [] as number[],
     logins: [] as string[],
     intents: [] as number[],
     goodbyes: 0,
@@ -163,7 +162,7 @@ export async function testDiscord(port = 0) {
       if (!it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
       const refused = it.refuse(call);
       const done = refused && refused !== "cut" ? refused : change(token, call);
-      await wait(it.slowAnswer);
+      if (it.slowAnswer) await wait(it.slowAnswer);
       if (refused === "cut") return void request.socket.destroy();
       if (done && "status" in done && done.status === 429) {
         const { retryAfter = 0.2, global } = done;
@@ -174,8 +173,7 @@ export async function testDiscord(port = 0) {
       return answer(200, done ?? {});
     }
     it.asked.push(token);
-    it.askedAt.push(performance.now());
-    await wait(it.slow);
+    if (it.slow) await wait(it.slow);
     if (it.broken) return answer(it.broken, { message: `Broken for ${token}`, code: 0 });
     if (!it.late && !it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
     answer(200, { url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`, shards: 1, session_start_limit: { total: 1000, remaining: 1000, reset_after: 1000, max_concurrency: 1 } });
@@ -199,7 +197,9 @@ export async function testDiscord(port = 0) {
     };
     sessions.add(mine);
     socket.on("close", () => sessions.delete(mine));
-    setTimeout(() => write({ op: 10, d: { heartbeat_interval: 41_250 } }), it.slowHello);
+    const hello = () => write({ op: 10, d: { heartbeat_interval: 41_250 } });
+    if (it.slowHello) setTimeout(hello, it.slowHello);
+    else hello();
 
     let rest = Buffer.alloc(0);
     socket.on("data", (bytes) => {

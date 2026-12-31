@@ -40,10 +40,10 @@ function readWanted(line: string): Wanted {
   return { token, tokenSetAt, channels, remove, own };
 }
 
-/** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. Tests give a shorter second. */
-export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted) => void, second = 1000): Backend {
+/** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. */
+export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted) => void): Backend {
   const headers = { authorization: `Bearer ${secret}` };
-  const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * second));
+  const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   let closed = false;
   let stop = new AbortController();
   let isOpen = false;
@@ -54,7 +54,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
   let telling = false;
 
   async function put(path: string, body: string) {
-    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * second) });
+    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * 1000) });
     const { status } = answer;
     if (status === 429) return { status, waitFor: Number(((await answer.json()) as { waitFor?: number }).waitFor) };
     await answer.body?.cancel();
@@ -71,7 +71,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
       try {
         const { status, waitFor } = await put("state", mine);
         if (waitFor !== undefined) {
-          await sleep(Math.min(waitFor / second || wait, LONGEST_WAIT));
+          await sleep(Math.min(waitFor / 1000 || wait, LONGEST_WAIT));
           continue;
         }
         const refused = [400, 413].includes(status);
@@ -102,7 +102,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
       stop = new AbortController();
       const { signal } = stop;
       let opened = Infinity;
-      const silence = setTimeout(() => stop.abort(), SILENCE * second);
+      const silence = setTimeout(() => stop.abort(), SILENCE * 1000);
       let problem: unknown;
       try {
         const answer = await fetch(`${url}/stream`, { headers, redirect: "error", signal });
@@ -128,7 +128,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
         isOpen = false;
       }
       if (closed) return;
-      if (performance.now() - opened >= STEADY * second) wait = 1;
+      if (performance.now() - opened >= STEADY * 1000) wait = 1;
       if ((problem as { status?: number } | undefined)?.status === 401) {
         once("secret", () => complain("BOT_SECRET is another one than the backend has: the bot needs the same one."));
         wait = LONGEST_WAIT;

@@ -3,7 +3,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { BotReport, OwnReport, Wanted } from "../../shared/bot.ts";
+import { settle, tick, until } from "../../shared/testTime.ts";
 import { connectBackend } from "./backend.ts";
+import { stopTime } from "./testTime.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
 const SECRET = Buffer.alloc(32, "door").toString("base64");
@@ -12,13 +14,13 @@ const line = (tokenSetAt: number | null) => `${JSON.stringify(all(tokenSetAt))}\
 const starting = (tokenSetAt: number): BotReport => ({ tokenSetAt, state: "starting" });
 type Answer = (response: ServerResponse, request: IncomingMessage) => void;
 
-/** A made up backend. second is how long one takes for the bot, in ms. */
-async function backend({ second = 10, stream = (response) => void response.write(line(1)), state = (response) => void response.writeHead(204).end() }: { second?: number; stream?: Answer; state?: Answer } = {}) {
-  const it = { stream, state, opened: [] as number[], streams: [] as ServerResponse[], bodies: [] as string[], urls: [] as (string | undefined)[], wrong: 0, wanted: [] as Wanted[] };
+/** A made up backend. The time of the bot stands still until a test moves it. */
+async function backend({ stream = (response) => void response.write(line(1)), state = (response) => void response.writeHead(204).end() }: { stream?: Answer; state?: Answer } = {}) {
+  const time = stopTime();
+  const it = { stream, state, streams: [] as ServerResponse[], bodies: [] as string[], urls: [] as (string | undefined)[], wrong: 0, wanted: [] as Wanted[], heard: 0 };
   const server = createServer(async (request, response) => {
     if (request.headers.authorization !== `Bearer ${SECRET}`) it.wrong++;
     if (request.url === "/stream") {
-      it.opened.push(performance.now());
       it.streams.push(response);
       return it.stream(response, request);
     }
@@ -31,72 +33,78 @@ async function backend({ second = 10, stream = (response) => void response.write
   await once(server, "listening");
   const log: string[] = [];
   for (const name of ["log", "error"] as const) vi.spyOn(console, name).mockImplementation((...all) => void log.push(all.join(" ")));
+  // Counts what reaches the bot, an empty line shows nowhere else.
+  const { fetch } = globalThis;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (...asked) => {
+    const answer = await fetch(...asked);
+    const count = new TransformStream<Uint8Array, Uint8Array>({ transform: (part, to) => ((it.heard += part.length), to.enqueue(part)) });
+    return answer.body ? new Response(answer.body.pipeThrough(count), answer) : answer;
+  });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const bot = connectBackend({ secret: SECRET, url }, (wanted) => it.wanted.push(wanted), second);
+  const bot = connectBackend({ secret: SECRET, url }, (wanted) => it.wanted.push(wanted));
   onTestFinished(() => {
     bot.close();
     server.closeAllConnections();
     server.close();
   });
-  return Object.assign(it, { bot, logged: () => log, told: () => it.bodies.map((body) => JSON.parse(body)) });
+  /** Writes into the newest stream and waits until the bot has it. */
+  const write = async (text: string) => {
+    const before = it.heard;
+    it.streams.at(-1)!.write(text);
+    await until(() => it.heard === before + text.length);
+    await tick();
+  };
+  const opened = () => it.streams.length;
+  /** The pauses in seconds, each with a new stream at its end and none before. */
+  const opensAfter = async (...pauses: number[]) => {
+    for (const seconds of pauses) await time.pause(seconds * 1000, opened);
+  };
+  return Object.assign(it, time, { bot, write, opened, opensAfter, logged: () => log, told: () => it.bodies.map((body) => JSON.parse(body)) });
 }
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** A stream that does not end by itself. */
-const alive: Answer = (response) => {
-  response.write(line(1));
-  const beat = setInterval(() => response.write("\n"), 50);
-  response.on("close", () => clearInterval(beat));
-};
 
 test("lines come in pieces or several at once, empty ones are only a sign of life", async () => {
-  const { wanted, streams, wrong, logged } = await backend({
-    async stream(response) {
-      const text = `${line(null)}\n\n${line(1)}${line(2)}`;
-      for (const part of [text.slice(0, 9), text.slice(9, 40), text.slice(40)]) {
-        response.write(part);
-        await wait(20);
-      }
-    },
-  });
-  await expect.poll(() => wanted).toEqual([null, 1, 2].map(all));
-  expect([streams.length, wrong, logged()]).toEqual([1, 0, ["Connected to the backend."]]);
+  const it = await backend({ stream: (response) => response.flushHeaders() });
+  await until(it.opened);
+  const text = `${line(null)}\n\n${line(1)}${line(2)}`;
+  for (const part of [text.slice(0, 9), text.slice(9, 40), text.slice(40)]) await it.write(part);
+  expect(it.wanted).toEqual([null, 1, 2].map(all));
+  expect([it.opened(), it.wrong, it.logged()]).toEqual([1, 0, ["Connected to the backend."]]);
 });
 
 test("it waits longer each time, and starts from the beginning after a stream of 30 seconds", async () => {
-  const second = 25;
-  const it = await backend({ second, stream: (response) => void response.writeHead(500).end() });
-  await expect.poll(() => it.opened.length, { timeout: 5000 }).toBe(8);
-  const gaps = () => it.opened.slice(1).map((at, n) => Math.round((at - it.opened[n]) / second));
+  const it = await backend({ stream: (response) => void response.writeHead(500).end() });
   // 30 at most.
-  for (const [n, least] of [1, 2, 4, 8, 16, 30, 30].entries()) expect([n, gaps()[n] >= least && gaps()[n] < least + 6]).toEqual([n, true]);
+  await it.opensAfter(1, 2, 4, 8, 16, 30, 30);
   // Two bots with one secret end each other's stream at once.
   it.stream = (response) => void response.end(line(1));
-  await expect.poll(() => it.opened.length, { timeout: 5000 }).toBe(10);
-  expect(gaps()[8]).toBeGreaterThanOrEqual(30);
-  it.stream = (response) => {
-    response.write(line(1));
-    setTimeout(() => response.end(), 32 * second);
-  };
-  await expect.poll(() => it.opened.length, { timeout: 5000 }).toBe(12);
-  expect(gaps()[10]).toBeLessThan(40);
+  await it.opensAfter(30, 30);
+  it.stream = (response) => void response.write(line(1));
+  await it.opensAfter(30);
+  await until(() => it.wanted.length === 3);
+  await it.pass(32_000);
+  it.streams.at(-1)!.end();
+  await it.opensAfter(1);
+  expect([it.opened(), it.wrong]).toEqual([12, 0]);
   expect(it.logged().slice(0, 3)).toEqual(["The backend cannot be reached, the bot goes on trying (Error, status 500).", "Connected to the backend.", "The backend ended the connection, the bot goes on trying."]);
 });
 
 test("with another secret it says so once and asks every 30 seconds", async () => {
   const it = await backend({ stream: (response) => void response.writeHead(401).end() });
-  await expect.poll(() => it.opened.length, { timeout: 5000 }).toBe(4);
-  for (const n of [1, 2, 3]) expect(it.opened[n] - it.opened[n - 1]).toBeGreaterThan(280);
+  await it.opensAfter(30, 30, 30);
   expect(it.logged()).toEqual(["BOT_SECRET is another one than the backend has: the bot needs the same one."]);
 });
 
 test("a stream without a sign of life is over after 45 seconds, an empty line keeps it", async () => {
   const it = await backend();
-  const beat = setInterval(() => it.streams[0]?.write("\n"), 100);
-  onTestFinished(() => clearInterval(beat));
-  await wait(900);
-  expect(it.opened).toHaveLength(1);
-  clearInterval(beat);
-  await expect.poll(() => it.opened.length).toBe(2);
+  await until(() => it.wanted.length);
+  for (let n = 0; n < 3; n++) {
+    await it.pass(44_999);
+    await it.write("\n");
+  }
+  await it.pass(44_999);
+  expect([it.opened(), it.logged().length]).toEqual([1, 1]);
+  await it.pass(1);
+  await it.opensAfter(1);
 });
 
 test.each([
@@ -108,120 +116,123 @@ test.each([
   ["null", "null\n"],
   ["a line without an end", "x".repeat(1024 * 1024 + 1)],
 ])("%s ends the stream, changes nothing and is not in the log", async (_, text) => {
-  const it = await backend({ second: 100, stream: (response) => void response.write(text) });
-  await expect.poll(() => it.opened.length).toBeGreaterThan(1);
+  const it = await backend({ stream: (response) => void response.write(text) });
+  await it.opensAfter(1);
   expect(it.wanted).toEqual([]);
   expect(it.logged().join()).not.toMatch(/made-up-mark|xxx/);
 });
 
 test("it goes nowhere else, also when the answer sends it there", async () => {
   const it = await backend({ stream: (response) => void response.writeHead(307, { location: "/elsewhere" }).end() });
-  await expect.poll(() => it.opened.length).toBeGreaterThan(1);
+  await it.opensAfter(1);
   expect(it.logged()).toEqual(["The backend cannot be reached, the bot goes on trying (TypeError)."]);
   expect(it.bodies).toEqual([]);
 });
 
 test("a report goes nowhere else either, and one without an answer is tried again after 30 seconds", async () => {
-  const at: number[] = [];
   const it = await backend({
-    stream: alive,
     state(response) {
-      at.push(performance.now());
-      if (at.length === 1) response.writeHead(307, { location: "/elsewhere" }).end();
+      if (it.bodies.length === 1) response.writeHead(307, { location: "/elsewhere" }).end();
       // The second one gets none.
-      if (at.length === 3) response.writeHead(204).end();
+      if (it.bodies.length === 3) response.writeHead(204).end();
     },
   });
+  const reports = () => it.bodies.length;
   it.bot.tell(starting(1));
-  await expect.poll(() => at.length, { timeout: 5000 }).toBe(3);
-  expect([new Set(it.urls), it.wrong]).toEqual([new Set(["/state"]), 0]);
-  expect(at[2] - at[1]).toBeGreaterThan(300);
-  expect(at[2] - at[1]).toBeLessThan(900);
+  await it.pause(1000, reports);
+  await it.pass(29_000);
+  expect(reports()).toBe(2);
+  await it.pass(1000);
+  await it.pause(2000, reports);
+  await it.pass(1000);
+  expect([it.bodies.length, new Set(it.urls), it.wrong]).toEqual([3, new Set(["/state"]), 0]);
   expect(it.logged()).toEqual(["Connected to the backend.", "The backend did not take what the bot told, it tries again (TypeError)."]);
 });
 
 test("it tells the newest state, never two at once, and again after each opening", async () => {
   const held: ServerResponse[] = [];
-  const it = await backend({ second: 100, state: (response) => void held.push(response) });
+  const it = await backend({ state: (response) => void held.push(response) });
   for (const n of [1, 2, 3]) it.bot.tell(starting(n));
-  await expect.poll(() => held.length).toBe(1);
+  await until(() => held.length);
   expect(it.told()).toEqual([starting(3)]);
   for (const n of [4, 5]) it.bot.tell(starting(n));
-  await wait(50);
+  await settle();
   expect(held).toHaveLength(1);
   held[0].writeHead(204).end();
-  await expect.poll(() => it.told()).toEqual([starting(3), starting(5)]);
+  await it.becomes(it.told, [starting(3), starting(5)]);
   // One that is under way when a new stream opens counted for the old one.
   it.streams[0].end();
-  await expect.poll(() => it.opened.length).toBe(2);
-  await expect.poll(() => it.wanted.length).toBe(2);
+  await it.opensAfter(1);
+  await until(() => it.wanted.length === 2);
   held[1].writeHead(204).end();
-  await expect.poll(() => it.told()).toEqual([starting(3), starting(5), starting(5)]);
+  await it.becomes(it.told, [starting(3), starting(5), starting(5)]);
   held[2].writeHead(204).end();
   // The same again is nothing new.
   it.bot.tell(starting(5));
-  await wait(50);
+  await settle();
   expect(it.bodies).toHaveLength(3);
   // But a new stream has heard nothing.
   it.streams[1].end();
-  await expect.poll(() => it.bodies.length).toBe(4);
+  await it.opensAfter(2);
+  await until(() => it.bodies.length === 4);
   held[3].writeHead(204).end();
   it.bot.tell(null);
   it.streams[2].end();
-  await expect.poll(() => it.wanted.length).toBe(4);
-  await wait(50);
+  await it.opensAfter(4);
+  await until(() => it.wanted.length === 4);
+  await settle();
   expect(it.bodies).toHaveLength(4);
 });
 
 test("it tells nothing without a stream", async () => {
   const it = await backend({ stream: (response) => void response.writeHead(500).end() });
   it.bot.tell(starting(1));
-  await wait(100);
+  await it.opensAfter(1, 2, 4);
   expect(it.bodies).toEqual([]);
 });
 
 test("after waitFor it tries again, after another failure with growing waits, a refused one or one about an older token never", async () => {
-  const at: number[] = [];
-  const answers = [[429, { waitFor: 200 }], [500, {}], [500, {}], [500, {}], [204, ""]] as [number, object][];
+  const answers = [[429, { waitFor: 10_000 }], [500, {}], [500, {}], [500, {}], [204, ""]] as [number, object][];
   const it = await backend({
-    second: 20,
-    stream: alive,
     state(response) {
-      at.push(performance.now());
       const [status, body] = answers.shift() ?? [400, { error: "invalid" }];
       response.writeHead(status, { "content-type": "application/json" }).end(status === 204 ? undefined : JSON.stringify(body));
     },
   });
+  const reports = () => it.bodies.length;
   it.bot.tell(starting(1));
-  await expect.poll(() => at.length).toBe(5);
-  const gaps = at.slice(1).map((time, n) => time - at[n]);
-  for (const [n, least] of [200, 20, 40, 80].entries()) expect(gaps[n]).toBeGreaterThanOrEqual(least - 2);
+  for (const seconds of [10, 1, 2, 4]) await it.pause(seconds * 1000, reports);
+  expect(reports()).toBe(5);
   it.bot.tell(starting(2));
-  await expect.poll(() => at.length).toBe(6);
-  await wait(100);
-  expect(at).toHaveLength(6);
   // Another one is tried.
-  answers.push([413, { error: "invalid" }], [409, { error: "oldToken" }]);
-  for (const n of [7, 8]) {
-    it.bot.tell(starting(n));
-    await expect.poll(() => at.length).toBe(n);
-    await wait(100);
-    expect(at).toHaveLength(n);
+  for (const n of [6, 7, 8]) {
+    if (n === 7) answers.push([413, { error: "invalid" }], [409, { error: "oldToken" }]);
+    if (n > 6) it.bot.tell(starting(n));
+    await until(() => reports() === n);
+    await settle();
+    await it.write("\n");
+    await it.pass(5000);
+    expect(reports()).toBe(n);
   }
   expect(it.logged().slice(1)).toEqual(["The backend did not take what the bot told, it tries again (Error, status 500).", ...[400, 413].map((status) => `The backend refused what the bot told about its Discord servers (Error, status ${status}).`)]);
 });
 
 test("a channel is told until the backend answers, and nobody knows when the stream ends before", async () => {
   const answers = [500, 204, 400, 409];
-  const it = await backend({ second: 20, stream: alive, state: (response) => void response.writeHead(answers.shift() ?? 500).end() });
-  await expect.poll(() => it.wanted.length).toBe(1);
+  const it = await backend({ state: (response) => void response.writeHead(answers.shift() ?? 500).end() });
+  await until(() => it.wanted.length);
   const report: OwnReport = { tokenSetAt: 1, id: "1".repeat(18), place: null };
-  expect([await it.bot.keep(report), await it.bot.keep(report), await it.bot.keep(report)]).toEqual(["kept", "refused", "refused"]);
+  const first = it.bot.keep(report);
+  await it.pause(1000, () => it.bodies.length);
+  expect([await first, await it.bot.keep(report), await it.bot.keep(report)]).toEqual(["kept", "refused", "refused"]);
   expect([it.told(), new Set(it.urls)]).toEqual([Array(4).fill(report), new Set(["/channels"])]);
   const last = it.bot.keep(report);
-  await expect.poll(() => it.bodies.length).toBeGreaterThan(4);
+  const tries = () => it.bodies.length - 4;
+  for (const seconds of [1, 2]) await it.pause(seconds * 1000, tries);
   it.stream = (response) => void response.writeHead(500).end();
   it.streams[0].end();
+  await until(() => it.logged().includes("The backend ended the connection, the bot goes on trying."));
+  await it.pass(4000);
   expect(await last).toBe("lost");
   expect(it.logged().filter((line) => line.startsWith("The backend did not take"))).toHaveLength(2);
 });

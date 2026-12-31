@@ -1,13 +1,19 @@
+import { Client, DefaultRestOptions } from "discord.js";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { samePlace, type BotReport, type OwnPlace, type OwnReport, type Wanted } from "../../shared/bot.ts";
+import { tick, until } from "../../shared/testTime.ts";
 import { statusName, type Kept } from "./channels.ts";
 import { createDiscord } from "./discord.ts";
 import { testDiscord, testGuild, testId, type RawChannel } from "./testDiscord.ts";
+import { stopTime } from "./testTime.ts";
 
 const [TOKEN, OTHER] = ["one", "two"].map((name) => `made-up-${name}.of-the.bot-token`);
 const [ONE, TWO] = [testId(1000), testId(2000)];
 const [BOT, APP, OTHER_APP] = [1, 8, 7].map(testId);
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** In ms: more than the bot gathers changes for. */
+const LOOK = 3000;
+/** In ms, longer than the bot needs for anything it does by itself, limits of Discord aside. */
+const SLOW = 10_000;
 /** View Channels, Connect, Send Messages and Manage Channels, and everyone has nothing. */
 const INVITE = 1051664n;
 const closedGuild = (n: number) => {
@@ -17,13 +23,26 @@ const closedGuild = (n: number) => {
 };
 type Server = { guild: string | null; log?: boolean; status?: boolean; name?: string };
 
-/** The real discord.js at a made up Discord, and a backend that keeps ids as bot/channels.ts there does. */
-async function started(servers: Record<string, Server> = { survival: { guild: ONE } }, second = 20) {
+/** The real discord.js at a made up Discord, and a backend that keeps ids as bot/channels.ts there does. The time of all three stands still until a test moves it. */
+async function started(servers: Record<string, Server> = { survival: { guild: ONE } }) {
+  const time = stopTime();
   const discord = await testDiscord();
   discord.bots.set(TOKEN, [closedGuild(1), closedGuild(2)]);
   const log: string[] = [];
   for (const name of ["log", "error", "warn"] as const) vi.spyOn(console, name).mockImplementation((...all) => void log.push(all.join(" ")));
   const reports: BotReport[] = [];
+  let packets = 0;
+  const { login } = Client.prototype;
+  vi.spyOn(Client.prototype, "login").mockImplementation(function (this: Client, token) {
+    this.on("raw", () => void packets++);
+    return login.call(this, token);
+  });
+  /** Calls to Discord that have no answer yet, and news of the backend on their way. */
+  let open = 0;
+  const makeRequest: typeof DefaultRestOptions.makeRequest = (...call) => {
+    open++;
+    return DefaultRestOptions.makeRequest(...call).finally(() => open--);
+  };
   const it = {
     servers,
     /** What the bot was asked for so far. */
@@ -50,11 +69,19 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
     },
     /** All is calm for a while. */
     async settled() {
-      await expect.poll(() => reports.at(-1)?.state).toBe("online");
-      for (let calls = -1; calls !== discord.calls.length + it.told.length; ) {
-        calls = discord.calls.length + it.told.length;
-        await wait(120);
+      await time.becomes(() => reports.at(-1)?.state, "online", LOOK);
+      const done = () => (open ? NaN : discord.calls.length + it.told.length);
+      for (let before = NaN; before !== done(); ) {
+        before = done();
+        await time.pass(LOOK);
       }
+    },
+    /** Comes back once the bot heard of something that happens in Discord. */
+    async heard(happens: () => unknown) {
+      const before = packets;
+      happens();
+      await until(() => packets > before);
+      await tick();
     },
     async change(servers: Record<string, Server>) {
       it.servers = servers;
@@ -81,14 +108,21 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
       if (old) it.stored.delete(old);
       it.stored.set(id, { ...place, application: it.application });
     }
-    setTimeout(it.send, 5);
+    // It comes while the bot goes on with the next one, whatever the time does.
+    open++;
+    void tick().then(() => {
+      open--;
+      it.send();
+    });
     return "kept";
   };
-  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep }, discord.options, second);
+  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep }, { rest: { ...discord.options.rest, makeRequest } });
   let bot = make();
   onTestFinished(async () => {
-    await bot.close();
+    const closed = bot.close();
+    // A call without an answer would hold it up.
     discord.close();
+    await closed;
   });
   const restart = async () => {
     await bot.close();
@@ -96,7 +130,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
     it.send();
     await it.settled();
   };
-  return Object.assign(it, { discord, log, reports, restart, bot: () => bot });
+  return Object.assign(it, time, { discord, log, reports, restart, bot: () => bot });
 }
 const both = { survival: { guild: ONE }, creative: { guild: ONE } };
 const overwrite = (id: string, allow: number, deny: number) => ({ id, type: id === BOT ? 1 : 0, allow: String(allow), deny: String(deny) });
@@ -125,7 +159,8 @@ test("a second server shares the category, and nothing is made again after a res
   await it.restart();
   it.send();
   it.discord.drop(4000);
-  await wait(700);
+  await it.becomes(() => it.discord.logins.length, 3, 700);
+  await it.settled();
   it.tokenSetAt = 2;
   it.send();
   await it.settled();
@@ -180,13 +215,12 @@ test("one that somebody deleted is made again at the next change or login, never
   it.send();
   await it.settled();
   const [log, status] = [it.idOf("log"), it.idOf("status")];
-  it.discord.remove(log);
-  it.discord.remove(status);
+  for (const id of [log, status]) await it.heard(() => it.discord.remove(id));
   // Also when the backend only connects again.
   it.send();
   await it.settled();
   it.discord.drop(4000);
-  await wait(700);
+  await it.becomes(() => it.discord.logins.length, 2, 700);
   await it.settled();
   expect(it.made()).toHaveLength(5);
   await it.change({ ...both, creative: { guild: ONE, name: "Mossy" } });
@@ -196,8 +230,7 @@ test("one that somebody deleted is made again at the next change or login, never
   expect([it.made().slice(7), it.deleted()]).toEqual([["1 🔴 survival: offline"], []]);
   // One that had to go is only forgotten.
   const gone = it.idOf("status");
-  it.discord.remove(gone);
-  await wait(50);
+  await it.heard(() => it.discord.remove(gone));
   await it.change({ creative: both.creative });
   expect([it.deleted(), it.stored.has(gone), it.stored.has(it.idOf("log"))]).toEqual([[], false, true]);
 });
@@ -275,9 +308,9 @@ test.each([
   ["and the backend hears of it only later", 2, "lost" as const],
 ])("a status channel nobody wants any more %s does not stay", async (_, calls, answer) => {
   const it = await started({ survival: { guild: ONE, log: false } });
-  it.discord.slowAnswer = 150;
+  it.discord.slowAnswer = SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(calls);
+  await it.becomes(() => it.made().length, calls, calls * SLOW);
   it.answer = answer;
   await it.change({});
   await it.settled();
@@ -290,22 +323,25 @@ test.each([
 
 test("a log channel nobody wants any more while Discord makes it stays as its own", async () => {
   const it = await started({ survival: { guild: ONE, status: false } });
-  it.discord.slowAnswer = 150;
+  it.discord.slowAnswer = SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(2);
-  await it.change({});
-  await it.restart();
-  await wait(100);
+  await it.becomes(() => it.made().length, 2, 2 * SLOW);
+  it.servers = {};
+  it.send();
+  await it.pass(LOOK);
+  const again = it.restart();
+  await it.becomes(() => it.told.length, 2, SLOW);
+  await again;
   expect([it.deleted(), [...it.stored.values()].map(({ kind }) => kind), new Set(it.offered())]).toEqual([[], ["category", "log"], new Set(["general"])]);
 });
 
 test("slow answers make nothing twice, however often something changes", async () => {
   const it = await started(both);
-  it.discord.slowAnswer = 100;
+  it.discord.slowAnswer = 5000;
   for (let n = 0; n < 15; n++) {
     it.servers = { ...both, creative: { guild: ONE, name: `Mossy ${n}` } };
     it.send();
-    await wait(40);
+    await it.pass(2000);
   }
   await it.settled();
   await it.settled();
@@ -317,10 +353,10 @@ test("one that is needed again while the one before it is deleted stays", async 
   it.send();
   await it.settled();
   const [first, second] = [it.idOf("status"), it.idOf("status", "creative")];
-  it.discord.slowAnswer = 200;
+  it.discord.slowAnswer = SLOW;
   it.servers = {};
   it.send();
-  await expect.poll(() => it.deleted()).toEqual([first]);
+  await it.becomes(it.deleted, [first]);
   await it.change({ creative: { guild: ONE } });
   await it.settled();
   expect([it.deleted(), it.idOf("status", "creative"), it.made().length]).toEqual([[first], second, 5]);
@@ -331,27 +367,29 @@ test("a limit of Discord is waited for, and nothing is there twice", async () =>
   let calls = 0;
   it.discord.refuse = () => (++calls % 2 ? { status: 429, code: 0 } : undefined);
   it.send();
-  await expect.poll(() => it.stored.size, { timeout: 5000 }).toBe(3);
+  await it.becomes(() => it.stored.size, 3, SLOW);
   expect([calls, it.discord.channelsOf(ONE).length, count(it.log)]).toEqual([6, 4, []]);
 });
 
-const LONG_LIMIT = { status: 429, code: 20028, retryAfter: 1.5 };
+/** In ms. */
+const LIMIT = 90_000;
+const LONG_LIMIT = { status: 429, code: 20028, retryAfter: LIMIT / 1000 };
 const isOnline = (report?: BotReport) => report?.state === "online" && report;
 
 test("a long limit in one Discord server holds up nothing else, and nobody asks there again before it is over", async () => {
   const it = await started({ survival: { guild: ONE }, lobby: { guild: TWO } });
   it.discord.refuse = ({ path }) => (path.includes(ONE) ? LONG_LIMIT : undefined);
   it.send();
-  await expect.poll(() => it.made(), { timeout: 700 }).toEqual(["1 Minecraft", "2 Minecraft", "2 lobby-log", "2 🔴 lobby: offline"]);
+  await it.becomes(it.made, ["1 Minecraft", "2 Minecraft", "2 lobby-log", "2 🔴 lobby: offline"], SLOW);
   const joined = closedGuild(3);
   it.discord.bots.get(TOKEN)!.push(joined);
   it.discord.send("GUILD_CREATE", joined);
   it.discord.remove(testId(1003));
-  await expect.poll(() => { const last = isOnline(it.reports.at(-1)); return last && [last.guilds.length, last.guilds[0].channels]; }, { timeout: 300 }).toEqual([3, []]);
+  await it.becomes(() => { const last = isOnline(it.reports.at(-1)); return last && [last.guilds.length, last.guilds[0].channels]; }, [3, []], LOOK);
   for (let n = 0; n < 5; n++) await it.change({ ...it.servers, creative: { guild: ONE, name: `Mossy ${n}` } });
   expect(it.made()).toHaveLength(4);
   it.discord.refuse = () => undefined;
-  await expect.poll(() => it.stored.size, { timeout: 3000 }).toBe(8);
+  await it.becomes(() => it.stored.size, 8, LIMIT);
   expect([it.made().length, count(it.log)]).toEqual([9, []]);
 });
 
@@ -364,22 +402,19 @@ test("a limit for everything holds up every Discord server", async () => {
 });
 
 test.each([
-  [null, 1],
-  [3_000_000, 0],
-])("after a limit of %s seconds it asks again, but not in a loop", async (retryAfter, least) => {
-  const timer = vi.spyOn(globalThis, "setTimeout");
-  onTestFinished(() => timer.mockRestore());
-  const it = await started(undefined, 200);
+  [null, 3, 999],
+  [3_000_000, 0, SLOW],
+])("after a limit of %s seconds it asks again, but not in a loop", async (retryAfter, more, calm) => {
+  const it = await started();
   it.discord.refuse = () => ({ ...LONG_LIMIT, retryAfter });
   it.send();
-  await expect.poll(() => it.made().length).toBeGreaterThan(0);
-  const before = it.made().length;
-  await wait(700);
-  const more = it.made().length - before;
-  // A second is 200 ms here.
-  expect([more >= least, more < 6]).toEqual([true, true]);
+  const tries = () => it.made().length;
+  await it.becomes(tries, 1);
+  for (let n = 0; n < more; n++) await it.pause(1000, tries);
+  await it.pass(calm);
+  expect(tries()).toBe(1 + more);
   // Node takes a longer one for none at all.
-  expect(Math.max(...timer.mock.calls.map(([, ms = 0]) => ms))).toBeLessThan(2 ** 31);
+  expect(Math.max(...vi.mocked(setTimeout).mock.calls.map(([, ms = 0]) => ms))).toBeLessThan(2 ** 31);
 });
 
 test.each<[string, (it: Awaited<ReturnType<typeof started>>) => void]>([
@@ -391,11 +426,12 @@ test.each<[string, (it: Awaited<ReturnType<typeof started>>) => void]>([
   it.discord.applications.set(OTHER, OTHER_APP);
   it.discord.refuse = () => LONG_LIMIT;
   it.send();
-  await expect.poll(() => it.made().length).toBe(1);
+  await it.settled();
+  expect(it.made()).toHaveLength(1);
   it.discord.refuse = () => undefined;
   stop(it);
   it.send();
-  await wait(2000);
+  await it.drift(LIMIT + SLOW, 5000);
   expect([it.made(), it.discord.channelsOf(ONE).map(({ name }) => name)]).toEqual([["1 Minecraft"], ["general"]]);
 });
 
@@ -407,34 +443,30 @@ test("a status channel that is needed again during a limit stays", async () => {
   await it.change({ survival: { guild: ONE, status: false } });
   it.discord.refuse = () => undefined;
   await it.change({ survival: { guild: ONE } });
-  await wait(1800);
+  await it.drift(LIMIT + SLOW, 5000);
   expect([it.deleted().length, it.stored.size, it.discord.channelsOf(ONE).length]).toEqual([1, 3, 4]);
 });
 
 test("while Discord takes long to make one, the bot still tells how it is", async () => {
   const it = await started();
-  it.discord.slowAnswer = 800;
+  it.discord.slowAnswer = 4 * SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(1);
+  await it.becomes(() => it.made().length, 1);
   const joined = closedGuild(3);
   it.discord.bots.get(TOKEN)!.push(joined);
   it.discord.send("GUILD_CREATE", joined);
-  await expect.poll(() => { const last = isOnline(it.reports.at(-1)); return last && last.guilds.length; }, { timeout: 300 }).toBe(3);
+  await it.becomes(() => { const last = isOnline(it.reports.at(-1)); return last && last.guilds.length; }, 3, LOOK);
   it.discord.closesWith = 4000;
   it.discord.drop(4000);
-  await expect.poll(() => it.reports.at(-1)?.state, { timeout: 300 }).toBe("starting");
+  await it.becomes(() => it.reports.at(-1)?.state, "starting", LOOK);
   expect(it.told).toEqual([]);
 });
 
 test("an answer that takes longer than 15 seconds is waited for", async () => {
-  const real = setTimeout;
-  // Every wait of 10 seconds and more is 100 times shorter.
-  vi.spyOn(globalThis, "setTimeout").mockImplementation(((what: () => void, ms = 0) => real(what, ms < 10_000 ? ms : ms / 100)) as typeof setTimeout);
-  onTestFinished(() => void vi.mocked(setTimeout).mockRestore());
   const it = await started({ survival: { guild: ONE, log: false } });
-  it.discord.slowAnswer = 400;
+  it.discord.slowAnswer = 40_000;
   it.send();
-  await expect.poll(() => it.stored.size, { timeout: 3000 }).toBe(2);
+  await it.becomes(() => it.stored.size, 2, 100_000);
   expect([it.made().length, count(it.log)]).toEqual([2, []]);
 });
 
@@ -445,7 +477,7 @@ test("one that Discord makes while the connection is gone is not made twice", as
     return undefined;
   };
   it.send();
-  await expect.poll(() => it.stored.size, { timeout: 4000 }).toBe(3);
+  await it.becomes(() => it.stored.size, 3, SLOW);
   expect(it.made()).toEqual(["1 Minecraft", "1 survival-log", "1 🔴 survival: offline"]);
 });
 
@@ -455,7 +487,7 @@ test.each<["cut" | { status: number; code: number }]>([["cut"], [{ status: 500, 
   it.discord.refuse = () => end;
   it.send();
   await it.settled();
-  await wait(500);
+  await it.drift(3 * SLOW, 1000);
   expect(it.made()).toEqual(["1 Minecraft"]);
   expect(count(it.log)).toHaveLength(1);
 });
@@ -469,11 +501,11 @@ test.each<[string, (it: Awaited<ReturnType<typeof started>>) => void]>([
   }],
 ])("%s the rest is not made and not deleted", async (_, stop) => {
   const it = await started();
-  it.discord.slowAnswer = 200;
+  it.discord.slowAnswer = SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(1);
+  await it.becomes(() => it.made().length, 1);
   stop(it);
-  await wait(600);
+  await it.drift(3 * SLOW, 500);
   expect([it.made(), it.deleted(), it.told.length]).toEqual([["1 Minecraft"], [], 1]);
 });
 
@@ -504,9 +536,8 @@ test("a Discord server with an outage is left alone until it is back", async () 
   await it.settled();
   const status = it.idOf("status");
   const guild = it.discord.bots.get(TOKEN)![0];
-  it.discord.send("GUILD_DELETE", { id: ONE, unavailable: true });
-  it.discord.remove(it.idOf("log"));
-  await wait(50);
+  await it.heard(() => it.discord.send("GUILD_DELETE", { id: ONE, unavailable: true }));
+  await it.heard(() => it.discord.remove(it.idOf("log")));
   await it.change({ survival: { guild: ONE, status: false }, creative: { guild: ONE } });
   expect([it.made().length, it.deleted(), it.stored.size]).toEqual([3, [], 3]);
   it.discord.send("GUILD_CREATE", guild);
@@ -519,9 +550,7 @@ test("its own channels are never told as ones to pick, also those no server need
   it.send();
   await it.settled();
   await it.change({});
-  await wait(100);
   await it.restart();
-  await wait(100);
   // The bot can write in its log channel.
   expect(it.discord.channelsOf(ONE).map(({ name }) => name)).toContain("survival-log");
   expect(new Set(it.offered())).toEqual(new Set(["general"]));
@@ -529,36 +558,35 @@ test("its own channels are never told as ones to pick, also those no server need
 
 test("while Discord makes one it is not told as one to pick, and those others make meanwhile are told later", async () => {
   const it = await started({ survival: { guild: ONE, status: false } });
-  it.discord.slowAnswer = 200;
+  it.discord.slowAnswer = SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(2);
-  it.discord.add(ONE, "other", 0);
+  await it.becomes(() => it.made().length, 2, 2 * SLOW);
+  await it.heard(() => it.discord.add(ONE, "other", 0));
   await it.settled();
-  await it.settled();
-  await wait(100);
   expect([it.stored.size, new Set(it.offered())]).toEqual([2, new Set(["general", "other"])]);
 });
 
 test("one that others made while Discord refused the bot's is told too", async () => {
   const it = await started();
-  it.discord.slowAnswer = 200;
+  it.discord.slowAnswer = SLOW;
   it.discord.refuse = () => ({ status: 403, code: 50013 });
   it.send();
-  await expect.poll(() => it.made().length).toBe(1);
+  await it.becomes(() => it.made().length, 1);
   it.discord.add(ONE, "other", 0);
-  await expect.poll(() => it.offered(), { timeout: 1000 }).toContain("other");
+  await it.becomes(() => it.offered().includes("other"), true, 2 * SLOW);
 });
 
 test("a bot that stops tells of the channel it is making first", async () => {
   const it = await started();
-  it.discord.slowAnswer = 200;
+  it.discord.slowAnswer = SLOW;
   it.send();
-  await expect.poll(() => it.made().length).toBe(1);
-  await it.bot().close();
-  expect([it.told.length, it.stored.size, it.made().length]).toEqual([1, 1, 1]);
+  await it.becomes(() => it.made().length, 1);
+  const closed = it.bot().close().then(() => [it.told.length, it.stored.size, it.made().length]);
+  await it.pass(SLOW);
+  expect(await closed).toEqual([1, 1, 1]);
   it.tokenSetAt = 2;
   it.send();
-  await wait(100);
+  await it.pass(LOOK);
   expect(it.discord.logins).toEqual([TOKEN]);
 });
 
