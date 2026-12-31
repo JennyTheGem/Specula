@@ -54,7 +54,7 @@ npm workspaces: `frontend`, `backend`, `bot`. Run from the root.
 
 Backend and bot run as TypeScript directly in Node (22.18+), so no enums or other syntax that needs compiling, and imports end in `.ts`. Their `build` is only the type check.
 
-`npm run dev` adds a `SECRET_KEY` to `.env` when it has none (`npm run make-key`). With a lost key `npm run forget-secrets` deletes what it locked and takes the new one.
+`npm run dev` adds a `SECRET_KEY` and a `BOT_SECRET` to `.env` when it has none (`npm run make-key`). With a lost key `npm run forget-secrets` deletes what it locked and takes the new one.
 
 A lost password: `npm run reset-password <name>`. A lost owner: `npm run set-owner <name>`, only to an admin. Both work while Specula runs. A new command on the machine goes through `command` or `accountCommand` in `backend/src/cli/command.ts`.
 
@@ -75,6 +75,9 @@ Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit 
 - The live data is one stream for each tab, GET `/api/events` (`live.ts`). Who may hear an event is read when it is sent, never kept. A change tells the pages with `live.send` (everyone who may hear it) or `live.tell` (one account) inside `sessions.change`: it goes out once that is written. The log and ended sessions tell by themselves. What a server is comes only from `serverOf` in `servers.ts`.
 - What is stored encrypted goes through `parts.secrets` into the table `secrets` and nowhere else.
 - A call to another host goes only through `parts.outside` (`outside.ts`), a new host gets its line in `HOSTS` there. Mojang is asked only through `parts.mojang`, which has the limit of 30 lookups a minute for the whole install.
+- The Discord bot has a door of its own (`bot/door.ts`, `BOT_PORT`): a second app, every call needs `BOT_SECRET` before its body or route is looked at. Its routes never go on the web port, none of the web ones there.
+- What the bot has to do is one line with all of it (`Wanted` in `shared/bot.ts`), built again after `bot.changed()` inside `sessions.change` and every 5 seconds. Its token is stored only through `bot.setToken` and leaves only there.
+- What the bot reports (`bot/state.ts`) is checked like anything from outside, and only counts with the `tokenSetAt` of the token that is stored now. `bot.seen()` has it for the pages: without an open stream it is offline.
 - Tests get a filled app and a browser with cookies from `testAccounts.ts`.
 
 ## Every action answers at once
@@ -105,7 +108,7 @@ Everything runs on both (decided 2026-12-27): installing, building, developing, 
 - Components are **copied** into `frontend/src/components/beyond` with the CLI, never linked: no hardlinks, symlinks, path aliases or imports into the BeyondUI repo. Add one from `frontend/` with `beyondui add <name>`.
 - Commit `frontend/.beyondui/base.json`, `update` merges from it. Style through the CSS variables in `src/app.css` before editing a copy.
 - German and English from the start: every visible text goes through `t()`, with the key in both `src/i18n/en.json` and `de.json` (a test compares them).
-- Rules and types both sides need live once in `shared/` (`access.ts`, `activity.ts`, `contract.ts`, `server.ts`, `visible.ts`, `device.ts`, `text.ts`, `playerName.ts`, `newServer.ts`, `setupCode.ts`, `serverIcon.ts`). Files in `src` pass most of them on, the last three are imported from there. It imports nothing from outside, and the backend never imports from `frontend`.
+- Rules and types both sides need live once in `shared/` (`access.ts`, `activity.ts`, `bot.ts`, `contract.ts`, `server.ts`, `visible.ts`, `device.ts`, `text.ts`, `playerName.ts`, `newServer.ts`, `setupCode.ts`, `serverIcon.ts`). Files in `src` pass most of them on, the last three are imported from there. It imports nothing from outside, and the backend never imports from `frontend`.
 - Rights: `shared/access.ts` says who may do what, for the backend, for the pages (`useCan` in `store.ts`) and for `sample.ts`. What a role may not do is not shown. `shared/visible.ts` says what each account gets of a server and which live events: a new field of `Server` or a new event needs its line there, or it reaches nobody.
 - Pages get data only through `src/api`: `types.ts` is the contract, `sample.ts` the stand-in, `index.ts` picks one. `connect()` feeds `src/store.ts`, pages read from there.
 - Server settings (`screens/ServerSettings.tsx`): one key of `ServerSettings` in `types.ts` per section, one component with `SectionProps` per section. The page keeps only what someone changed and sends only that, everything else follows the saved values. The backend checks every field again (`CHECKS` in `sample.ts`, shared rules in `serverRules.ts`). Its tabs are links below `/servers/:id/settings` and share one draft and one Save bar: a new tab is a line in `TABS` and its content in `Form`. Loading, draft and saving are in `settingsDraft.ts`, which the Discord page uses too.
