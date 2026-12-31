@@ -40,7 +40,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-checks-every-player-name-before-a` Backend checks every name and text before a command, file or log (next)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend, and gets only what it needs (next, working on)
 - `the-real-map-software-must-handle-touch-and` The real map software must handle touch and zoom itself (next)
-- `everything-in-a-server-s-folder-is-untrusted` Everything in a server's folder is untrusted (next, working on)
 - `the-map-runs-shut-off-from-specula` The map runs shut off from Specula (next)
 - `a-session-that-ends-closes-everything-it-has` A session that ends closes everything it has open (next)
 - `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next)

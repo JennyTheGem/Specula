@@ -466,11 +466,12 @@
           "Not enough space: the server is never stopped, every open admin page shows why, also after a reload and for a planned one.",
           "A backup of a real server, unpacked: the RCON password is in no file. From inside a Minecraft container the backups cannot be seen.",
           "HEAD, then GET: the file comes. Second GET, no cookie, another admin's session, after 61 seconds: 404.",
-          "Start with an empty database: the files are still there and in the list."
+          "Start with an empty database: the files are still there and in the list.",
+          "A link, a pipe and a file nobody may read in a real world: the backup leaves them out, and the page says how many could not be read."
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "player-list-kick-ban-teleport-gamemode-toggle",
@@ -1535,8 +1536,7 @@
       "title": "Everything in a server's folder is untrusted",
       "body": "A bad mod can put a link into its world folder. A backend that follows it reads and overwrites Specula's own database and the other servers. Checking first and opening after is not enough, the mod can swap the folder in between, and four pipes or one huge file make all of Specula hang.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-31T17:38:25.751Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
@@ -1561,7 +1561,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "serverFiles.ts and openSafely.ts: read, readList, readMap, write, remove, walkStopped. Tried on Linux and Windows, with an attacker process and as user 10001. Its checks with backup, restore, stats and whitelist belong to those goals. A real container follows with the Docker setup."
     },
     {
       "id": "specula-trusts-only-its-own-proxy",
@@ -2140,7 +2141,8 @@
           "server.properties, whitelist.json, ops.json, banned-players.json, banned-ips.json and the own server jar come from the present folder, not from the backup. If one of the first five is missing, the backend writes its own from SQLite, and nobody is an operator.",
           "When all is unpacked: rename part to new, the present folder to old, new into its place. When Specula starts and the server's folder is missing, new goes in, it was complete by then. Anything else half done is deleted. No server starts before that.",
           "The old folder stays until the next good backup or the next restore, and the page says so.",
-          "The call answers at once, the server shows that it is being restored, and the end comes with the live data. The server stays stopped."
+          "The call answers at once, the server shows that it is being restored, and the end comes with the live data. The server stays stopped.",
+          "Moving and deleting whole folders comes into backend/src/serverFiles.ts, nowhere else."
         ],
         "check": [
           "Ban a player, remove an operator, restore an older backup: both are still out.",
@@ -2636,7 +2638,8 @@
           "Upload in parts, with the code and checks of the own server jar: .jar only, at most 100 MB. Names follow the rule of the file manager goal. The same name asks before it replaces.",
           "Uploading, replacing, switching and deleting work only while the server is stopped. Uploading and replacing ask for the password after 10 minutes, as for an own jar, deleting too.",
           "The form says: this is a program that runs on your machine, take it only from the page of its maker. It offers a backup first, since a new mod can change the world for good.",
-          "Each change is in the activity log with the file name, never its content."
+          "Each change is in the activity log with the file name, never its content.",
+          "backend/src/serverFiles.ts changes only the top folder so far: listing one folder with a limit, and upload, rename and delete inside mods or plugins, are built there, for a stopped server."
         ],
         "check": [
           "A Fabric mod and a Paper plugin, each uploaded, load at the next start on a real machine. Switched off they do not.",
