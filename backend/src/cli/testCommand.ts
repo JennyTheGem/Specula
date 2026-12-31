@@ -41,7 +41,7 @@ export function withAccounts(file: string) {
   const db = openDb(file);
   const add = db.prepare("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES (?, ?, 'x', ?, 1, 0)");
   for (const [id, name, admin] of [["o", "olivia", 0], ["a", "adam", 1], ["m", "Mira.K-1_x", 0], ["h", "--help", 0]]) add.run(id, name, admin);
-  db.exec("INSERT INTO owner VALUES (1, 'o'); INSERT INTO servers VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL); INSERT INTO roles VALUES ('m', 'survival', 'moderator')");
+  db.exec("INSERT INTO owner VALUES (1, 'o'); INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL); INSERT INTO roles VALUES ('m', 'survival', 'moderator')");
   return db;
 }
 export const lastEntry = (db: ReturnType<typeof openDb>) => db.prepare("SELECT kind, account, name, details FROM activity ORDER BY id DESC").get();

@@ -1,7 +1,8 @@
-import type { ComponentProps } from "react";
+import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { NewServer, ServerType, SetupInfo } from "../api";
+import { isUnsafe, useVersionPick } from "../versionPick";
 import Alert from "./beyond/primitives/alert";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
@@ -39,18 +40,42 @@ export function MemoryField({ host, value, others, onChange, layout }: MemoryPro
 export default function ServerFields({ host, value, onChange, nameError, others = 0 }: Props) {
   const { t } = useTranslation();
   const edit = (patch: Partial<NewServer>) => onChange({ ...value, ...patch });
+  const { follow, forget, note } = useVersionPick(value);
+  const noteId = useId();
   return (
     <>
       <Field label={t("setup.serverName")} error={nameError}>
         <Input value={value.name} maxLength={32} autoComplete="off" onChange={(e) => edit({ name: e.target.value })} />
       </Field>
-      <div className="pair">
-        <Field label={t("servers.type")}>
-          <Select value={value.type} options={host.types.map((type) => ({ value: type, label: type }))} onValueChange={(type) => edit({ type: type as ServerType })} />
-        </Field>
-        <Field label={t("setup.version")}>
-          <Select value={value.version} options={host.versions.map((version) => ({ value: version, label: version }))} onValueChange={(version) => edit({ version })} />
-        </Field>
+      <div className="versionPick">
+        <div className="pair">
+          <Field label={t("servers.type")}>
+            <Select
+              value={value.type}
+              options={host.types.map((type) => ({ value: type, label: type }))}
+              onValueChange={(picked) => {
+                const type = picked as ServerType;
+                const version = follow(type, host.versions[type]);
+                if (version !== undefined) edit({ type, version });
+              }}
+            />
+          </Field>
+          <Field label={t("setup.version")}>
+            <Select
+              value={value.version}
+              aria-describedby={noteId}
+              options={host.versions[value.type].map((version) => ({ value: version, label: version, hint: isUnsafe(version) ? t("setup.versionUnsafe") : undefined }))}
+              onValueChange={(version) => {
+                forget();
+                edit({ version });
+              }}
+            />
+          </Field>
+        </div>
+        {/* Always there, so nothing below it moves. */}
+        <p id={noteId} role="status" className="beyField__hint">
+          {note(t)}
+        </p>
       </div>
       <MemoryField host={host} value={value.memory} others={others} onChange={(memory) => edit({ memory })} />
     </>

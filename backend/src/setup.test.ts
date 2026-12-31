@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { offeredVersions, SERVER_TYPES, TABLE } from "../../shared/minecraftVersions.ts";
 import { SETUP_LETTERS } from "../../shared/setupCode.ts";
 import { buildApp } from "./app.ts";
+import { migrate, migrations } from "./db.ts";
 import { MOST_SLOW, startSetup } from "./setup.ts";
 import { browser, filledApp, openLimits, PASSWORD } from "./testAccounts.ts";
 import { testParts } from "./testParts.ts";
@@ -151,7 +153,7 @@ test("the setup hears about the machine only after the code, in whole GB that ar
   expect(await page.call("GET", "/api/setup/info")).toEqual(NO);
   await send(code, undefined, page.cookies);
   const [status, info] = await page.call("GET", "/api/setup/info");
-  expect([status, info]).toEqual([200, { hostMemory: expect.any(Number), hostCores: availableParallelism(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, types: ["Fabric", "NeoForge", "Forge", "Vanilla"], versions: ["26.4.1", "1.21.11", "1.20.1"] }]);
+  expect([status, info]).toEqual([200, { hostMemory: expect.any(Number), hostCores: availableParallelism(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, types: ["Fabric", "Quilt", "NeoForge", "Forge", "Paper", "Purpur", "Vanilla"], versions: offeredVersions() }]);
   const { hostMemory } = info as { hostMemory: number };
   expect(Number.isInteger(hostMemory) && hostMemory * 2 ** 30 <= totalmem() && (hostMemory + 1) * 2 ** 30 > totalmem()).toBe(true);
 });
@@ -274,8 +276,9 @@ test("without the code the setup saves nothing, and what is wrong is refused bef
     ...["nonsense", "a.b", "a.b.c d", `${"a".repeat(200)}.b.c`, null].map((discordToken) => ({ discordToken })),
     ...[false, "true", 1, null, undefined].map((eula) => ({ eula })),
     ...["", "  ", "x".repeat(33), "a\nb", 1].map((name) => server({ name })),
-    ...["Paper", "fabric", "__proto__", "constructor", null].map((type) => server({ type })),
-    ...["LATEST", "26.4.1 ", "1.8", "__proto__"].map((version) => server({ version })),
+    ...["Bukkit", "fabric", "__proto__", "constructor", null, 1, ["Fabric"], {}].map((type) => server({ type })),
+    ...["LATEST", "26.4.1 ", "1.20.1 ", "1.16.5", "1.8", "25w44a", "https://example.org/a.jar", "__proto__", "constructor", "", null, 26.3, ["26.4.1"], { a: "26.4.1" }].map((version) => server({ version })),
+    ...[["Paper", "26.4.1"], ["Vanilla", "1.12.2"], ["__proto__", "constructor"]].map(([type, version]) => server({ type, version })),
     ...[0, -1, 1e9, 1.5, "4", null, Math.floor(totalmem() / 2 ** 30) + 1].map((memory) => server({ memory })),
     ...[{ owner: true }, { id: "a" }, { setup: {} }, { server: null }, { server: [] }, server({ env: {} }), server({ id: "a" })],
   ];
@@ -291,7 +294,7 @@ test("a server's name is only ever text, and its id is new, also beside a folder
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(join(folder, "servers", "b-drop-table-servers"), { recursive: true });
   const { parts, accepted } = fresh({ config: { dataDir: folder } });
-  parts.db.exec("INSERT INTO servers VALUES ('b-drop-table-servers-2', 'Gone', 'Fabric', '1.21.11', 4, 0, 1)");
+  parts.db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES ('b-drop-table-servers-2', 'Gone', 'Fabric', '1.21.11', 4, 0, 1)");
   const name = "<b>'); DROP TABLE servers;--";
   expect((await (await accepted()).send("POST", "/api/setup", { ...VALUES, server: { ...VALUES.server, name } })).statusCode).toBe(200);
   expect(parts.db.prepare("SELECT id, name FROM servers WHERE removedAt IS NULL").all()).toEqual([{ id: "b-drop-table-servers-3", name }]);
@@ -302,4 +305,34 @@ test("sign ins of strangers before the setup run no scrypt", async () => {
   const work = [vi.spyOn(parts.passwords, "check"), vi.spyOn(parts.passwords, "checkNothing"), vi.spyOn(parts.passwords, "hash")];
   for (const name of ["olivia", "admin", ""]) expect((await open().signIn(name)).body).toBe("null");
   for (const each of work) expect(each).not.toHaveBeenCalled();
+});
+
+const runs = ({ db }: Parts) => db.prepare("SELECT type, version, loader, installer FROM servers").all();
+
+test("the setup saves exactly the loader and installer of the table, for every type", async () => {
+  for (const type of SERVER_TYPES) {
+    const [version] = offeredVersions()[type];
+    const { parts, accepted } = fresh();
+    expect((await (await accepted()).send("POST", "/api/setup", { ...VALUES, server: { ...VALUES.server, type, version } })).statusCode).toBe(200);
+    const { loader, installer } = TABLE[type][version];
+    expect(runs(parts)).toEqual([{ type, version, loader, installer }]);
+  }
+});
+
+test("a line that is not offered any more makes no new server, and a newer loader changes no saved one", async () => {
+  const line = TABLE.Fabric["26.4.1"];
+  const before = { ...line };
+  onTestFinished(() => void Object.assign(line, before));
+  const { parts, accepted } = fresh();
+  const page = await accepted();
+  line.offered = false;
+  expect(await page.call("POST", "/api/setup", VALUES)).toEqual([400, { error: "invalid" }]);
+  line.offered = true;
+  expect((await page.send("POST", "/api/setup", VALUES)).statusCode).toBe(200);
+  Object.assign(line, { loader: "9.9.9", installer: "9.9.9" });
+  // As after an update of Specula.
+  migrate(parts.db, migrations);
+  startSetup(parts);
+  await browser(buildApp(parts)).signIn("olivia");
+  expect(runs(parts)).toEqual([{ type: "Fabric", version: "26.4.1", loader: before.loader, installer: before.installer }]);
 });

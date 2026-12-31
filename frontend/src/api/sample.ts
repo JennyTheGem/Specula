@@ -1,4 +1,5 @@
-import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../../shared/newServer.ts";
+import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
+import { newServerId } from "../../../shared/newServer.ts";
 import { eventFor } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../access";
@@ -14,7 +15,7 @@ import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../sched
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
-import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError, TooOldError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
 import { isGameValue, readGame, type Game, type GameSettings, type WorldRules } from "./game";
 import { tidyNote, type JoinPage } from "./joinPage";
@@ -63,7 +64,7 @@ export const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * l
 export const CHAT = ["anyone near spawn?", "need 12 more iron", "the bridge is done", "who took my boat", "sleep pls", "brb dinner"];
 
 const FABRIC: Backup["ran"] = { type: "Fabric", version: "26.4.1" };
-const backup = (at: number, size: number, automatic = true, ran = FABRIC): Backup => ({
+const backup = (at: number, size: number, automatic = true, ran: Backup["ran"] = FABRIC): Backup => ({
   id: `${new Date(at).toISOString().slice(0, 19).replaceAll(":", "-")}.txt`,
   at,
   size,
@@ -85,6 +86,7 @@ function samples(now: number): Omit<Server, "mods">[] {
       name: "Survival",
       type: "Fabric",
       version: "26.4.1",
+      world: { type: "Fabric", version: "26.4.1" },
       address: "survival.example.org",
       accent: null,
       state: "online",
@@ -137,6 +139,7 @@ function samples(now: number): Omit<Server, "mods">[] {
       name: "Creative",
       type: "Fabric",
       version: "26.4.1",
+      world: { type: "Fabric", version: "26.4.1" },
       address: "creative.example.org",
       accent: "#8b5ef4",
       state: "offline",
@@ -171,6 +174,7 @@ function samples(now: number): Omit<Server, "mods">[] {
       name: "Modded",
       type: "Fabric",
       version: "1.20.1",
+      world: { type: "Fabric", version: "1.20.1" },
       address: "modded.example.org",
       accent: null,
       state: "crashed",
@@ -232,7 +236,8 @@ const CHECKS: Record<keyof ServerSettings["general"], (value: unknown) => boolea
   accent: (value) => value === null || isAccent(value),
   address: (value) => typeof value === "string" && isAddress(value),
   type: (value) => SERVER_TYPES.includes(value as ServerType),
-  version: (value) => MINECRAFT_VERSIONS.includes(value as string),
+  // Which type has it is asked together with the type.
+  version: (value) => typeof value === "string",
   memory: (value) => isWhole(value, HOST_MEMORY),
   cpu: (value) => value === null || isWhole(value, HOST_CORES),
   restartAfterCrash: (value) => typeof value === "boolean",
@@ -560,7 +565,16 @@ export function createSample(changed = () => {}) {
   const realServer = (values: NewServer, others: Server[]) => {
     const wrong = (["name", "type", "version", "memory"] as const).find((key) => !CHECKS[key](values[key]));
     if (wrong) throw new Error(`${wrong} is not valid`);
+    if (!versionRow(values.type, values.version)?.offered) throw new Error("version is not valid");
     if (nameProblem(values.name, others)) throw new Error("The name is empty, too long or taken");
+  };
+  /** What runs or is saved stays allowed, also once it is not offered any more. */
+  const realChange = (id: string, general: SettingsChanges["general"] = {}) => {
+    if (general.type === undefined && general.version === undefined) return;
+    const saved = settingsOf(id).general;
+    const { type, version } = { ...saved, ...general };
+    const known = [saved, get(id)].some((one) => one.type === type && one.version === version);
+    if ((!known && !versionRow(type, version)?.offered) || versionChange(get(id).world, { type, version }) === "older") throw new Error("version is not valid");
   };
   const someoneElse = (id: string) => {
     const own = need("manage");
@@ -593,6 +607,7 @@ export function createSample(changed = () => {}) {
     const old = get(id);
     const server = { ...old, ...patch };
     server.mods = mods.of(server);
+    if (["starting", "online"].includes(server.state)) server.world = { type: server.type, version: server.version };
     const interrupted = server.state !== "online" && server.countdown !== null;
     if (interrupted) {
       countdowns.end(id);
@@ -686,6 +701,7 @@ export function createSample(changed = () => {}) {
     move(id, "online", async () => {
       // Only now: it can have waited for a stop.
       notRestoring(id);
+      if (versionChange(get(id).world, settingsOf(id).general) === "older") throw new TooOldError();
       change(id, { ...takeWaiting(id), state: "starting", since: Date.now() });
       const { type, version } = get(id);
       log(id, line(`Loading Minecraft ${version} with ${type}`, "info", "main"));
@@ -699,7 +715,7 @@ export function createSample(changed = () => {}) {
       }
       log(id, line('Done (4.213s)! For help, type "help"'), line("RCON running on 0.0.0.0:25575", "info", "RCON Listener"));
       const { memory } = get(id);
-      change(id, { state: "online", since: Date.now(), cpu: 22, map: mapOf(id), memory: { ...memory, used: memory.limit * 0.35 } });
+      change(id, { state: "online", since: Date.now(), cpu: 22, map: versionRow(type, version)?.map ? mapOf(id) : null, memory: { ...memory, used: memory.limit * 0.35 } });
     }, by);
 
   const stop = (id: string, by?: By) =>
@@ -721,13 +737,13 @@ export function createSample(changed = () => {}) {
   const writeBackup = async (id: string, automatic: boolean, by?: By) => {
     // One done move can be followed by a queued one.
     while (moves.has(id)) await moves.get(id)!.done;
-    const { state, type, version } = get(id);
+    const { state } = get(id);
     const running = state === "online";
     if (running) await stop(id);
     await wait(STEP * 3);
-    const { backups } = get(id);
+    const { backups, world } = get(id);
     // Old ones go only now that the new one is there.
-    change(id, { backups: backupsAfter(backup(Date.now(), backups[0]?.size ?? 0.6, automatic, { type, version }), backups, keeps.get(id) ?? KEEP, fewer.delete(id)), restored: null });
+    change(id, { backups: backupsAfter(backup(Date.now(), backups[0]?.size ?? 0.6, automatic, world === "unknown" ? null : world), backups, keeps.get(id) ?? KEEP, fewer.delete(id)), restored: null });
     if (by) activity.add(by, { kind: "backupMade" }, get(id));
     if (running) void boot(id);
   };
@@ -750,13 +766,15 @@ export function createSample(changed = () => {}) {
   };
 
   /** Comes back once it has begun. */
-  const restore = (id: string, { id: backupId, at }: Backup, by: By, worked = true) => {
+  const restore = (id: string, { id: backupId, at, ran }: Backup, by: By, worked = true) => {
     const restoring = { id: backupId, at };
-    change(id, { restoring });
+    const { world } = get(id);
+    // Already now: what gets saved meanwhile is for the world that is put back.
+    change(id, { restoring, world: ran ?? "unknown" });
     setTimeout(() => {
       // The dev tools can remove it meanwhile.
       if (servers.find((s) => s.id === id)?.restoring !== restoring) return;
-      change(id, { restoring: null, restored: { of: at, worked } });
+      change(id, { restoring: null, restored: { of: at, worked }, ...(!worked && { world }) });
       activity.add(by, { kind: worked ? "backupRestored" : "restoreFailed", of: at }, get(id));
     }, STEP * 5);
   };
@@ -877,6 +895,7 @@ export function createSample(changed = () => {}) {
       name: name.trim(),
       type,
       version,
+      world: null,
       address: `${id}.example.org`,
       accent: null,
       state: "offline",
@@ -1054,7 +1073,7 @@ export function createSample(changed = () => {}) {
         hostCores: HOST_CORES,
         timeZone: TIME_ZONE,
         types: SERVER_TYPES,
-        versions: MINECRAFT_VERSIONS,
+        versions: offeredVersions(),
       };
     },
     async finishSetup(values) {
@@ -1293,6 +1312,7 @@ export function createSample(changed = () => {}) {
       const stopped = ["offline", "crashed"].includes(state);
       const wrong = Object.entries({ general, game, rules, maintenance, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
+      realChange(id, general);
       const checked = pages.check(id, { join, status, map, report });
       const tied = wanted && discord.check(id, wanted);
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });

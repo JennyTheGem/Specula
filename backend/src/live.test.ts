@@ -52,6 +52,7 @@ const SURVIVAL: Server = {
   name: "survival",
   type: "Fabric",
   version: "1.21.11",
+  world: null,
   address: "",
   accent: null,
   state: "offline",

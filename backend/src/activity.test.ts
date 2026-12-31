@@ -17,7 +17,7 @@ type Row = { id: number; at: number; kind: string; account: string | null; name:
 /** A log with a clock to move. */
 function filled(db = openDb(":memory:")) {
   const time = { now: Date.UTC(2026, 11, 27) };
-  db.exec("INSERT INTO servers VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL)");
+  db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL)");
   const rows = () => db.prepare<[], Row>("SELECT * FROM activity ORDER BY id").all();
   return { db, time, log: createActivityLog(db, () => time.now), rows };
 }

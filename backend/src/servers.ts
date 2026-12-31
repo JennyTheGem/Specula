@@ -11,6 +11,7 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   name,
   type,
   version,
+  world: null,
   address: publicUrl === null ? "" : new URL(publicUrl).hostname,
   accent: null,
   state: "offline",

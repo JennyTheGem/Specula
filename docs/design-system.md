@@ -175,6 +175,8 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Buttons.** `solid` once per screen, for the one thing a gate page is for. `primary` for the answer that is waited for, `secondary` for a pane's action, `ghost` for icons in rows and heads. A button stands where its group ends: beside the title, at the right edge of its row or pane, or directly below the text or field it belongs to, at the same left edge. Never after a text of limited width: in a wide pane it floats in the middle there. That goes for the buttons of a pane, bar, row or form. An empty state keeps icon, title, sentence and button together in the middle. Something that deletes or throws people out asks first and names what happens.
 
+**Type and version** (`useVersionPick`). The versions follow the type. A type without the picked version gets the next older one, and the hint under the fields says so in the same line, so nothing moves. Going back to the first type brings the first version back. What the world is too new for stays in the list, disabled, with its reason. When a save also needs the password, both are one question.
+
 **Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it.
 
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.

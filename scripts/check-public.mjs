@@ -44,10 +44,13 @@ const rules = (terms) => [
 // The upgo schema URL is fine to publish.
 const allowed = (file, line) => file === "goals.json" && /^\s*"\$schema":/.test(line);
 
+// NeoForge's versions have four numbers like an address.
+const withoutLoader = (file, line) => (file === "shared/minecraftVersions.ts" ? line.replace(/\{ loader: "[\d.]+"/, "") : line);
+
 export function checkText(text, file, terms = []) {
   const all = rules(terms);
   return text.split("\n").flatMap((line, i) =>
-    allowed(file, line) ? [] : all.filter((r) => r.re.test(line)).map((r) => ({ file, line: i + 1, id: r.id, message: r.message })),
+    allowed(file, line) ? [] : all.filter((r) => r.re.test(withoutLoader(file, line))).map((r) => ({ file, line: i + 1, id: r.id, message: r.message })),
   );
 }
 

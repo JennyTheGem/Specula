@@ -161,6 +161,26 @@ test("keeping fewer backups asks, a cancel keeps the draft, and raising it does 
   expect(await saved()).toBe(12);
 });
 
+test("another version and fewer backups in one save are one question, with the password in it", async () => {
+  open("/servers/creative/settings");
+  fireEvent.click(await screen.findByRole("combobox", { name: "Type" }, { timeout: 5000 }));
+  fireEvent.click(screen.getByRole("option", { name: "Quilt" }));
+  const keep = screen.getByLabelText<HTMLInputElement>("Keep the newest backups");
+  fireEvent.change(keep, { target: { value: "4" } });
+  fireEvent.blur(keep);
+  const save = vi.spyOn(api, "saveSettings");
+  press("Save");
+  const ask = await question("Change to Quilt 26.4.1?");
+  for (const text of [/may not go back to Fabric 26.4.1/, /"Back up now" on the General tab/, /deletes the oldest ones/]) ask.getByText(text);
+  expect(ask.queryByText(/Each planned backup/)).toBeNull();
+  ask.type("long enough");
+  press("Save", ask);
+  await closed();
+  await vi.waitFor(() => expect(server("creative")!.type).toBe("Quilt"), 5000);
+  expect([save.mock.calls.length, (await api.settings("creative")).backups.keep]).toEqual([1, 4]);
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+});
+
 test("making someone an admin asks, and a cancel leaves the form as it was", async () => {
   open("/accounts");
   fireEvent.click(await screen.findByRole("button", { name: "Edit mira" }));

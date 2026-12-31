@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { versionChange } from "../../../shared/minecraftVersions.ts";
 import { isHeld, isStopped, run } from "../actions";
 import { api, type Backup, type Server } from "../api";
 import { backupTime } from "../backups";
@@ -42,7 +43,8 @@ export default function BackupsPane({ server }: { server: Server }) {
           <span>{t("backups.restoreWorld", { name, when: when(at) })}</span>
           <span>{t("backups.restoreStays")}</span>
           {server.mods && <span>{t("backups.restoreMods", { kind: modKind(server) })}</span>}
-          {ran && ranText(ran) !== ranText(server) && <span>{t("backups.restoreVersion", { then: ranText(ran), now: ranText(server) })}</span>}
+          {ran && ranText(ran) !== ranText(server) && <span>{t(versionChange(ran, server) === "older" ? "backups.restoreNewer" : "backups.restoreVersion", { then: ranText(ran), now: ranText(server), version: ran.version })}</span>}
+          {!ran && <span>{t("backups.restoreUnknown", { now: ranText(server) })}</span>}
           <span>{t("backups.restoreKept")}</span>
         </span>
       ),

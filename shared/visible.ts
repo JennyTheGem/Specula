@@ -12,6 +12,7 @@ const FIELDS: Fields = {
   name: "all",
   type: "all",
   version: "all",
+  world: ["manage", null],
   address: "all",
   accent: "all",
   state: "all",

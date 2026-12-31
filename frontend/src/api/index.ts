@@ -35,7 +35,7 @@ export const dev = sample?.dev ?? null;
 export const sampleSetupCode: string | null = isSample ? SAMPLE_SETUP_CODE : null;
 
 export { isSample } from "./devSource";
-export { ApiError, ConfirmError, MustChangePasswordError, NotBuiltError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+export { ApiError, ConfirmError, MustChangePasswordError, NotBuiltError, NotOwnPasswordError, SamePasswordError, TooOldError } from "./confirm";
 export type * from "./activity";
 export type * from "./discord";
 export type * from "./game";

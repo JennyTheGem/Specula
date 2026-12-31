@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 
 import type { Server, ServerSettings, ServerType, SetupInfo } from "../api";
+import { compareVersions, versionChange } from "../../../shared/minecraftVersions.ts";
 import { useStore } from "../store";
+import { isUnsafe, useVersionPick, versionFor, versionsOf } from "../versionPick";
 import BackupButton from "./BackupButton";
 import Alert from "./beyond/primitives/alert";
 import { Switch } from "./beyond/primitives/button";
@@ -27,8 +29,13 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
   const { hasBot } = useDiscord();
-  // An old version can be off the list by now.
-  const versions = [...new Set([...host.versions, saved.version])];
+  const { follow, forget, note } = useVersionPick(values);
+  const listed = (type: ServerType) => versionsOf(host, type, saved, server);
+  const types = [...new Set([...host.types, server.type, saved.type])];
+  // It can have run on something else than what is saved.
+  const { world } = server;
+  const ran = world === "unknown" ? null : world;
+  const changed = values.type !== saved.type || values.version !== saved.version;
   const cores = Array.from({ length: host.hostCores }, (_, i) => i + 1);
 
   return (
@@ -42,13 +49,41 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
         <Input value={values.address} maxLength={255} inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange({ address: e.target.value })} />
       </Field>
       <Field label={t("servers.type")} layout="inline">
-        <Select value={values.type} options={host.types.map((value) => ({ value, label: value }))} onValueChange={(type) => onChange({ type: type as ServerType })} />
+        <Select
+          value={values.type}
+          options={types.map((type) => {
+            const none = versionFor(listed(type), values.version, ran?.version) === undefined;
+            return { value: type, label: type, disabled: none, hint: none ? t("settings.server.typeTooOld", { version: ran?.version }) : undefined };
+          })}
+          onValueChange={(picked) => {
+            const type = picked as ServerType;
+            const version = follow(type, listed(type), ran?.version);
+            if (version !== undefined) onChange({ type, version });
+          }}
+        />
       </Field>
-      <Field label={t("setup.version")} layout="inline">
-        <Select value={values.version} options={versions.map((value) => ({ value, label: value }))} onValueChange={(version) => onChange({ version })} />
+      <Field label={t("setup.version")} hint={<span role="status">{note(t)}</span>} error={errors.version} layout="inline">
+        <Select
+          value={values.version}
+          options={listed(values.type).map((version) => {
+            const older = versionChange(world, { type: values.type, version }) === "older";
+            return { value: version, label: version, disabled: older, hint: older ? t("settings.server.versionOlder") : isUnsafe(version) ? t("setup.versionUnsafe") : undefined };
+          })}
+          onValueChange={(version) => {
+            forget();
+            onChange({ version });
+          }}
+        />
       </Field>
-      <Alert tone="warning" open={values.version !== saved.version} action={<BackupButton server={server} />}>
-        {t("settings.server.versionWarning")}
+      <Alert tone="warning" open={changed && versionChange(world, values) === "ask"} action={<BackupButton server={server} />}>
+        {[
+          world === "unknown" && t("settings.server.worldUnknown"),
+          ran && compareVersions(values.version, ran.version) > 0 && t("settings.server.versionWarning"),
+          ran && values.type !== ran.type && t("settings.server.typeWarning"),
+          t("settings.server.backUpFirst"),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       </Alert>
       <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
       <Field label={t("settings.server.cpu")} layout="inline">

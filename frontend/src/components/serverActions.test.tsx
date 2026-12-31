@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev, type Server } from "../api";
+import { api, dev, TooOldError, type Server } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, useStore } from "../store";
@@ -161,6 +161,14 @@ test("start: the switch spins at once, a second press sends nothing, and it move
   await waiting[0].no();
   expect([isBusy(toggle), toggle.getAttribute("aria-checked")]).toEqual([false, "false"]);
   expect(said()).toEqual(["Creative did not start"]);
+});
+
+test("a start with a version older than the world says why it did not work", async () => {
+  open("/servers/creative");
+  const toggle = await power("Creative");
+  vi.spyOn(api, "start").mockRejectedValue(new TooOldError());
+  await act(async () => void fireEvent.click(toggle));
+  expect(said()).toEqual(["Creative did not start: its version is older than its world. Pick a newer one in the settings."]);
 });
 
 test("restart: its own button spins at once, the switch only when it takes a while", async () => {

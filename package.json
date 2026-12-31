@@ -1,6 +1,6 @@
 {
   "name": "specula",
-  "version": "0.19.23",
+  "version": "0.19.24",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/JennyTheGem/Specula",
   "private": true,
@@ -27,7 +27,8 @@
     "set-owner": "npm run -s set-owner -w @specula/backend --",
     "check:public": "node scripts/check-public.mjs",
     "hooks": "node scripts/hooks.mjs",
-    "bump": "node scripts/bump.mjs"
+    "bump": "node scripts/bump.mjs",
+    "minecraft-versions": "node scripts/minecraft-versions.mjs"
   },
   "overrides": {
     "@fastify/static": {

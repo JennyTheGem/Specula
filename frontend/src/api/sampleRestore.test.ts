@@ -45,14 +45,14 @@ test.each(["offline", "crashed"] as const)("a %s server: it answers at once, sho
   expect(get().restoring).toEqual({ id: old.id, at: old.at });
   expect(look("admin")).toMatchObject({ restoring: { id: old.id }, restored: null });
   await pass(5000);
-  expect(look("admin")).toEqual({ ...before, restored: { of: old.at, worked: true } });
+  expect(look("admin")).toEqual({ ...before, world: old.ran, restored: { of: old.at, worked: true } });
   expect((await log())[0]).toMatchObject({ kind: "backupRestored", of: old.at, by: { name: "admin" }, server: { id: "creative" } });
   // The next backup takes the place of the replaced world.
   void api.createBackup("creative");
   expect(get().restored).not.toBeNull();
   await pass(5000);
   expect(get().restored).toBeNull();
-  expect(get().backups[0].ran).toEqual({ type: "Fabric", version: "26.4.1" });
+  expect(get().backups[0].ran).toEqual(old.ran);
 });
 
 test("a failed one leaves everything as it was", async () => {

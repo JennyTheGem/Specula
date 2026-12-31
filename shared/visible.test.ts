@@ -15,6 +15,7 @@ const SERVER: Server = {
   name: "Survival",
   type: "Fabric",
   version: "1.21.11",
+  world: { type: "Fabric", version: "1.21.8" },
   address: "mc.example.org",
   accent: "#336699",
   state: "online",
@@ -54,7 +55,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(filled(helper)).toEqual([...HELPER].sort());
   expect(filled(moderator)).toEqual([...MODERATOR].sort());
   expect(filled(admin)).toEqual(Object.keys(SERVER).sort());
-  const nothing = { backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
+  const nothing = { world: null, backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
   expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], joinNote: null, reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();

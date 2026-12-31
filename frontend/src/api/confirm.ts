@@ -30,6 +30,14 @@ export class SamePasswordError extends Error {
   }
 }
 
+/** A start with an older version than the world ran on: versionChange in shared/minecraftVersions.ts. */
+export class TooOldError extends Error {
+  readonly code = "tooOld";
+  constructor() {
+    super("The version is older than the world");
+  }
+}
+
 /** This version of Specula cannot do it yet, so trying again does not help. */
 export class NotBuiltError extends Error {
   readonly code = "notBuilt";
@@ -58,6 +66,7 @@ const OWN = new Map<unknown, () => Error>([
   ["mustChangePassword", () => new MustChangePasswordError()],
   ["notOwnPassword", () => new NotOwnPasswordError()],
   ["same", () => new SamePasswordError()],
+  ["tooOld", () => new TooOldError()],
 ]);
 
 /** The error for what the backend answered. */

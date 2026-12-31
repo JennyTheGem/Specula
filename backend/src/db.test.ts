@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
-import { migrate, openDb } from "./db.ts";
+import { migrate, migrations, openDb } from "./db.ts";
 
 const version = (db: ReturnType<typeof openDb>) => db.pragma("user_version", { simple: true });
 
@@ -55,6 +55,28 @@ test("a step that leaves a row pointing to nothing changes nothing", () => {
   migrate(db, [first]);
   expect(() => migrate(db, [first, "DELETE FROM a"])).toThrow(/b points to a/);
   expect([version(db), all(db, "a"), db.pragma("foreign_keys", { simple: true })]).toEqual([1, 1, 1]);
+});
+
+test("servers from before get the loader of their version, and one without a line keeps everything but has none", () => {
+  const db = empty();
+  const at = migrations.findIndex((sql) => sql.includes("ADD COLUMN loader"));
+  migrate(db, migrations.slice(0, at));
+  const old = [["Fabric", "26.4.1"], ["Fabric", "1.20.1"], ["NeoForge", "1.21.11"], ["NeoForge", "1.20.1"], ["NeoForge", "26.4.1"], ["Forge", "1.21.11"], ["Forge", "1.20.1"], ["Forge", "26.4.1"], ["Vanilla", "26.4.1"]];
+  for (const [type, version] of old) db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES (?, 'One', ?, ?, 4, 7)").run(`${type} ${version}`, type, version);
+  migrate(db, migrations);
+  expect(db.prepare("SELECT type, version, loader, installer FROM servers ORDER BY rowid").raw().all()).toEqual([
+    ["Fabric", "26.4.1", "0.20.1", "2.0.1"],
+    ["Fabric", "1.20.1", "0.20.1", "2.0.1"],
+    ["NeoForge", "1.21.11", "21.11.48", null],
+    ["NeoForge", "1.20.1", "47.1.106", null],
+    ["NeoForge", "26.4.1", null, null],
+    ["Forge", "1.21.11", "61.2.7", null],
+    ["Forge", "1.20.1", "47.4.32", null],
+    ["Forge", "26.4.1", null, null],
+    ["Vanilla", "26.4.1", null, null],
+  ]);
+  expect(db.prepare("SELECT count(*) FROM servers WHERE name = 'One' AND memory = 4 AND createdAt = 7 AND removedAt IS NULL").pluck().get()).toBe(old.length);
+  expect(() => db.exec("UPDATE servers SET loader = ''")).toThrow(/constraint/);
 });
 
 test("refuses a database from a newer Specula", () => {
@@ -124,7 +146,7 @@ function filled() {
   const db = openDb(":memory:");
   addAccount(db, "a", "mira");
   addAccount(db, "b", "jonas");
-  db.exec("INSERT INTO owner VALUES (1, 'a'); INSERT INTO servers VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL)");
+  db.exec("INSERT INTO owner VALUES (1, 'a'); INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0, NULL)");
   return db;
 }
 

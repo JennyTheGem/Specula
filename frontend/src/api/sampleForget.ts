@@ -21,6 +21,7 @@ const FIELDS: { [Field in keyof Server]: "stays" | ((value: Server[Field], is: (
   name: "stays",
   type: "stays",
   version: "stays",
+  world: "stays",
   address: "stays",
   accent: "stays",
   state: "stays",

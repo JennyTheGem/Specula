@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
 
+import { versionChange } from "../../../shared/minecraftVersions.ts";
 import type { Server, ServerSettings as Settings, SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
+import { confirm } from "../components/beyond/primitives/dialog";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import { useDiscord } from "../components/discord/useDiscord";
 import Failed from "../components/Failed";
@@ -28,12 +30,14 @@ import RulesSection from "../components/settings/RulesSection";
 import ScheduleSection from "../components/settings/ScheduleSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
 import StatusPageSection from "../components/settings/StatusPageSection";
-import { areJobs } from "../schedule";
+import { areJobs, plansBackups } from "../schedule";
 import { isAddress, isKeep, KEEP_LIMITS, nameProblem } from "../serverRules";
 import { useSavedSettings, useSettingsDraft } from "../settingsDraft";
 import { TABS, type Tab } from "../settingsTabs";
 import { useStore } from "../store";
+import { askSure } from "../sure";
 import { useTitle } from "../useTitle";
+import { canChangeTo } from "../versionPick";
 
 const useTab = () => {
   const { tab = "" } = useParams();
@@ -70,11 +74,14 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const joinNote = whitelist ? (byLink ? "hintBoth" : "hint") : byLink ? "hintLinks" : bot ? "unused" : "noBot";
 
   const { name, address } = changes.general ?? {};
+  const next = valuesOf("general");
+  const moves = changes.general?.type !== undefined || changes.general?.version !== undefined;
   const wrongName = name === undefined ? undefined : nameProblem(name, servers.filter((s) => s.id !== id));
   const errors: { [Section in keyof Settings]: { [Key in keyof Settings[Section]]?: string } } = {
     general: {
       name: wrongName && t(wrongName),
       address: address === undefined || isAddress(address) ? undefined : t("settings.server.addressError"),
+      version: moves && !canChangeTo(host, server, saved.general, next) ? t("settings.server.versionGone") : undefined,
     },
     game: gameErrors(t, "game", changes.game),
     rules: gameErrors(t, "rules", changes.rules),
@@ -110,8 +117,24 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     setChecked([...TABS]);
     if (wrong) setOpenPages((now) => [...now, ...wrong.sections.filter(hasError)]);
     if (wrong) return void (wrong !== tab && navigate(to(wrong.path)));
+    const { world } = server;
+    const asks = moves && versionChange(world, next) === "ask";
     const fewer = changes.backups !== undefined && changes.backups.keep! < saved.backups.keep;
-    if (await send({ title: t(fewer ? "settings.server.keepFewer" : "settings.server.planBackups"), description: t(fewer ? "settings.server.keepFewerHint" : "settings.server.planBackupsHint"), confirmLabel: t("accounts.save") })) setChecked([]);
+    const plans = plansBackups(changes.schedule?.jobs ?? [], saved.schedule.jobs);
+    const hints = [
+      asks && (world === "unknown" ? t("settings.server.worldUnknown") : t("settings.server.changeToHint", { from: `${world?.type} ${world?.version}` })),
+      asks && t("settings.server.changeToBackup"),
+      fewer && t("settings.server.keepFewerHint"),
+      (plans || (!asks && !fewer)) && t("settings.server.planBackupsHint"),
+    ];
+    const question = {
+      title: asks ? t("settings.server.changeTo", { to: `${next.type} ${next.version}` }) : t(fewer ? "settings.server.keepFewer" : "settings.server.planBackups"),
+      description: <span className="restoreQuestion">{hints.map((hint) => hint && <span key={hint}>{hint}</span>)}</span>,
+      confirmLabel: t("accounts.save"),
+    };
+    // With the password in it when those need it, so there is never a second one.
+    if (asks && !(await (fewer || plans ? askSure(question) : confirm({ ...question, cancelLabel: t("power.cancel") })))) return;
+    if (await send(question)) setChecked([]);
   };
 
   const isChecked = (section: keyof Settings) => checked.some(({ sections }) => (sections as readonly string[]).includes(section));

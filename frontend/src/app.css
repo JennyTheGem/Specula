@@ -1584,6 +1584,10 @@ span.serverEntry__icon {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gap-lg);
 }
+.versionPick {
+  display: grid;
+  gap: var(--gap-xs);
+}
 /* On the smallest phones half the width is less than a select wants. */
 .pair .beySelect {
   min-width: 0;

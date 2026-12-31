@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { address, MAGIC, part, pngParts, testIcon } from "../../../shared/testIcon.ts";
+import { TooOldError } from "./confirm";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
@@ -392,7 +393,7 @@ test("settings: admins only, and every field is checked again", async () => {
   const wrong: object[] = [
     { name: "  " }, { name: "SURVIVAL" }, { name: "x".repeat(33) }, { name: 5 },
     { address: "" }, { address: "https://a.example.org" }, { address: "a b" }, { address: "a.example.org:0" }, { address: "a.example.org:70000" },
-    { type: "Paper" }, { version: "1.0" }, { memory: 0 }, { memory: 17 }, { memory: 2.5 }, { memory: "4" }, { cpu: 0 }, { cpu: 9 },
+    { type: "Paper" }, { type: "Bukkit" }, { type: "constructor" }, { type: ["Fabric"] }, { version: "1.0" }, { version: "26.4.1 " }, { version: "1.21.11" }, { version: ["26.4.1"] }, { type: "Forge", version: "1.12.2" }, { memory: 0 }, { memory: 17 }, { memory: 2.5 }, { memory: "4" }, { cpu: 0 }, { cpu: 9 },
     { restartAfterCrash: "yes" }, { image: "x" }, { constructor: "x" },
   ];
   for (const fields of wrong) expect([fields, await save("creative", { address: "new.example.org", ...fields })]).not.toContain("saved");
@@ -419,7 +420,11 @@ test("a right that is lost while saving counts", async () => {
 });
 
 test("only type, version, memory and cpu of a running server wait for a restart", async () => {
-  const { api, get } = setup();
+  const { api, hands } = createSample();
+  const get = (id: string) => hands.servers().find((s) => s.id === id)!;
+  const before = { type: "Fabric", version: "1.21.11" } as const;
+  hands.change("survival", before);
+  hands.change("creative", { ...before, world: before });
   const save = async (id: string, general: SettingsChanges["general"]) => {
     const work = api.saveSettings(id, { general });
     await vi.advanceTimersByTimeAsync(500);
@@ -427,9 +432,9 @@ test("only type, version, memory and cpu of a running server wait for a restart"
   };
   await save("survival", { name: "Main", address: "main.example.org", restartAfterCrash: false, memory: 6 });
   expect(get("survival")).toMatchObject({ name: "Main", restartNeeded: false });
-  for (const change of [{ type: "Forge" }, { version: "1.21.11" }, { memory: 8 }, { cpu: null }] as const) {
+  for (const change of [{ type: "Forge" }, { version: "26.3" }, { memory: 8 }, { cpu: null }] as const) {
     expect(await save("survival", change)).toMatchObject(change);
-    expect(get("survival")).toMatchObject({ restartNeeded: true, type: "Fabric", version: "26.4.1", memory: { limit: 6 } });
+    expect(get("survival")).toMatchObject({ restartNeeded: true, ...before, memory: { limit: 6 } });
     const restarted = api.restart("survival");
     await vi.advanceTimersByTimeAsync(10_000);
     await restarted;
@@ -438,26 +443,142 @@ test("only type, version, memory and cpu of a running server wait for a restart"
     const { type, version } = get("survival");
     if (!("memory" in change || "cpu" in change)) expect({ type, version }).toMatchObject(change);
     await vi.advanceTimersByTimeAsync(0);
-    await save("survival", { type: "Fabric", version: "26.4.1", memory: 6, cpu: 4 });
+    // A world that ran on something newer cannot go back by itself.
+    hands.change("survival", before);
+    await save("survival", { memory: 6, cpu: 4 });
     const back = api.restart("survival");
     await vi.advanceTimersByTimeAsync(10_000);
     await back;
   }
-  await save("creative", { version: "1.21.11", memory: 5 });
-  expect(get("creative")).toMatchObject({ restartNeeded: false, version: "1.21.11", memory: { limit: 5 } });
+  await save("creative", { version: "26.3", memory: 5 });
+  expect(get("creative")).toMatchObject({ restartNeeded: false, version: "26.3", memory: { limit: 5 } });
+});
+
+test("type and version are checked together, and what the server runs stays allowed", async () => {
+  const { api, hands } = createSample();
+  const get = (id: string) => hands.servers().find((s) => s.id === id)!;
+  const world = { type: "NeoForge", version: "26.4.1" } as const;
+  hands.change("creative", { version: "1.21.8", world: { type: "Fabric", version: "1.21.8" } });
+  hands.change("modded", { ...world, world });
+  const save = saver(api);
+  // Paper has no 26.4.1, whichever of the two comes first.
+  expect(await save("creative", { general: { type: "Paper", version: "26.4.1" } })).toContain("version");
+  expect(await save("creative", { general: { version: "1.21.4" } })).toContain("version");
+  expect(await save("creative", { general: { type: "Paper" } })).toBe("saved");
+  expect(await save("creative", { general: { version: "26.4.1" } })).toContain("version");
+  expect(get("creative")).toMatchObject({ type: "Paper", version: "1.21.8" });
+  // One that is in no list keeps running, and its other settings can be saved.
+  expect(await save("modded", { general: { type: "NeoForge", version: "26.4.1", memory: 5 } })).toBe("saved");
+  expect(await save("modded", { general: { type: "Forge" } })).toContain("version");
+  expect(await save("modded", { general: { type: "Vanilla" } })).toBe("saved");
+});
+
+test("what counts for older is what the world ran on, not what was saved since", async () => {
+  const { api, hands } = createSample();
+  const get = () => hands.servers().find((s) => s.id === "creative")!;
+  const save = saver(api);
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const old = { type: "Fabric", version: "1.21.11" } as const;
+  hands.change("creative", { ...old, world: old, backups: get().backups.map((one) => ({ ...one, ran: old })) });
+  // Never started on it, so it can be taken back.
+  expect([await save("creative", { general: { version: "26.4.1" } }), await save("creative", { general: { version: "1.21.11" } })]).toEqual(["saved", "saved"]);
+  await save("creative", { general: { version: "26.4.1" } });
+  void api.start("creative");
+  await wait(8000);
+  void api.stop("creative");
+  await wait(8000);
+  expect(get()).toMatchObject({ state: "offline", world: { type: "Fabric", version: "26.4.1" } });
+  expect(await save("creative", { general: { version: "1.21.11" } })).toContain("version");
+  // The world of a backup is as old as the backup.
+  void api.restoreBackup("creative", get().backups[1].id);
+  await wait(8000);
+  expect(get()).toMatchObject({ version: "26.4.1", world: old, restored: { worked: true } });
+  expect(await save("creative", { general: { version: "1.21.11" } })).toBe("saved");
+});
+
+test("a backup tells what its world ran on, and no way of restoring one starts an older version on a newer world", async () => {
+  const { api, hands } = createSample();
+  const get = () => hands.servers().find((s) => s.id === "creative")!;
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const to = (version: string) => saver(api)("creative", { general: { version } });
+  const start = async () => {
+    const ended = api.start("creative").then(() => "started", (error: Error) => error);
+    await wait(8000);
+    return ended;
+  };
+  const stop = async () => {
+    void api.stop("creative");
+    await wait(8000);
+  };
+  const [old, now] = ["1.21.11", "26.4.1"].map((version) => ({ type: "Fabric", version }) as const);
+  hands.change("creative", { ...old, world: old });
+  // Saved, but it never ran on it.
+  await to(now.version);
+  void api.createBackup("creative");
+  await wait(8000);
+  expect(get().backups[0].ran).toEqual(old);
+  expect(await start()).toBe("started");
+  await stop();
+  void api.createBackup("creative");
+  await wait(8000);
+  const [newest, first] = get().backups;
+  expect([newest.ran, first.ran]).toEqual([now, old]);
+
+  // What gets saved while one is put back is for its world, and then it fails.
+  hands.change("creative", { backups: [first, newest] });
+  hands.failRestore("creative");
+  expect(await to(old.version)).toBe("saved");
+  await wait(8000);
+  expect(get()).toMatchObject({ ...old, world: now, restored: { worked: false } });
+  expect(await start()).toBeInstanceOf(TooOldError);
+  expect(get()).toMatchObject({ state: "offline", world: now });
+  expect((await api.activity({})).entries[0].kind).not.toBe("started");
+
+  // One of an older world fits.
+  void api.restoreBackup("creative", first.id);
+  await wait(8000);
+  expect(await start()).toBe("started");
+  await stop();
+  // One of a newer world does not, until a newer version is saved.
+  void api.restoreBackup("creative", newest.id);
+  await wait(8000);
+  expect([await start(), await to(now.version), await start()]).toEqual([expect.any(TooOldError), "saved", "started"]);
+  await stop();
+
+  hands.change("creative", { backups: [{ ...first, ran: null }] });
+  void api.restoreBackup("creative", first.id);
+  await wait(8000);
+  expect(get().world).toBe("unknown");
+  void api.createBackup("creative");
+  await wait(8000);
+  expect(get().backups[0].ran).toBeNull();
+});
+
+test("only a version that has a map gets one", async () => {
+  const { api, hands } = createSample();
+  const map = async (type: Server["type"], version: string) => {
+    hands.change("creative", { type, version, world: null, state: "offline", map: null });
+    void api.start("creative");
+    await vi.advanceTimersByTimeAsync(8000);
+    const { state, map } = hands.servers().find((s) => s.id === "creative")!;
+    return [state, map !== null];
+  };
+  expect([await map("Forge", "1.20.1"), await map("Forge", "1.12.2"), await map("Quilt", "26.3"), await map("Vanilla", "26.3")]).toEqual([["online", true], ["online", false], ["online", false], ["online", false]]);
 });
 
 test("a change that is taken back needs no restart", async () => {
-  const { api, get } = setup();
+  const { api, hands } = createSample();
+  const get = (id: string) => hands.servers().find((s) => s.id === id)!;
+  hands.change("survival", { version: "26.3" });
   const save = async (general: SettingsChanges["general"]) => {
     const work = api.saveSettings("survival", { general });
     await vi.advanceTimersByTimeAsync(500);
     return (await work).general;
   };
-  await save({ version: "1.21.11", cpu: null });
-  await save({ version: "26.4.1" });
+  await save({ version: "26.4.1", cpu: null });
+  await save({ version: "26.3" });
   expect(get("survival").restartNeeded).toBe(true);
-  expect(await save({ cpu: 4 })).toMatchObject({ version: "26.4.1", cpu: 4 });
+  expect(await save({ cpu: 4 })).toMatchObject({ version: "26.3", cpu: 4 });
   expect(get("survival").restartNeeded).toBe(false);
 });
 
@@ -483,14 +604,15 @@ test("a change of the settings is told to admins only", async () => {
 test("what waits for a restart outlives a crash", async () => {
   const { api, hands } = createSample();
   const server = () => hands.servers().find((s) => s.id === "survival")!;
-  const saved = api.saveSettings("survival", { general: { version: "1.21.11" } });
+  hands.change("survival", { version: "1.21.11" });
+  const saved = api.saveSettings("survival", { general: { version: "26.3" } });
   await vi.advanceTimersByTimeAsync(500);
   await saved;
   hands.change("survival", { state: "crashed" });
   const started = api.start("survival");
   await vi.advanceTimersByTimeAsync(5000);
   await started;
-  expect(server()).toMatchObject({ state: "online", version: "1.21.11", restartNeeded: false });
+  expect(server()).toMatchObject({ state: "online", version: "26.3", restartNeeded: false });
 });
 
 /** Saves and waits until it is through. */

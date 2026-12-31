@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { isUserName } from "../../shared/access.ts";
 import type { NewServer, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../shared/contract.ts";
-import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../shared/newServer.ts";
+import { offeredVersions, SERVER_TYPES, versionRow, type VersionRow } from "../../shared/minecraftVersions.ts";
+import { newServerId } from "../../shared/newServer.ts";
 import { isBotToken, nameProblem } from "../../shared/text.ts";
 import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
 import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
@@ -28,16 +29,16 @@ const VALUES = {
     password: TYPED,
     discordToken: TYPED,
     eula: { const: true },
-    server: object({ name: TYPED, type: { enum: SERVER_TYPES }, version: { enum: MINECRAFT_VERSIONS }, memory: { type: "integer", minimum: 1 } }),
+    server: object({ name: TYPED, type: TYPED, version: TYPED, memory: { type: "integer", minimum: 1 } }),
   }),
 };
 
-/** Writes a new server, which is stopped. Its container is made later. Returns its id. */
-function addServer({ db, clock, config }: Parts, { name, type, version, memory }: NewServer): string {
+/** Writes a new server, which is stopped. Its container is made later, with the loader and installer that are saved here. Returns its id. */
+function addServer({ db, clock, config }: Parts, { name, type, version, memory }: NewServer, { loader, installer }: VersionRow): string {
   const known = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ?");
   // A folder that is there holds the world of another one.
   const id = newServerId(name, (id) => known.get(id) !== undefined || existsSync(join(config.dataDir, "servers", id)));
-  db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES (?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, memory, clock());
+  db.prepare("INSERT INTO servers (id, name, type, version, loader, installer, memory, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, loader, installer, memory, clock());
   return id;
 }
 
@@ -88,12 +89,14 @@ export function setup(app: FastifyInstance, parts: Parts) {
     hostCores: availableParallelism(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     types: SERVER_TYPES,
-    versions: MINECRAFT_VERSIONS,
+    versions: offeredVersions(),
   }));
 
   app.post<{ Body: SetupValues }>("/api/setup", { config: { access: "setup" }, schema: VALUES }, async (request, reply): Promise<SignedIn> => {
     const { user, password, discordToken, server } = request.body;
     if (!isUserName(user) || nameProblem(server.name, []) || server.memory > hostMemory() || (discordToken && !isBotToken(discordToken))) throw new Refusal("invalid");
+    const row = versionRow(server.type, server.version);
+    if (!row?.offered) throw new Refusal("invalid");
     const problem = passwords.problem(password, user);
     if (problem) throw new Refusal(problem);
     // One at a time for the whole setup.
@@ -111,7 +114,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
         bot.setToken(discordToken);
         log.add(me, { kind: "discordTokenSet" });
       }
-      log.add(me, { kind: "serverAdded" }, addServer(parts, server));
+      log.add(me, { kind: "serverAdded" }, addServer(parts, server, row));
       forgetSetup(db);
       const { id, token } = open(me.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
       return { session: token, known: remember(me.id, cookies.read(request, "known")), answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, me.id)! }) };

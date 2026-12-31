@@ -1,4 +1,4 @@
-import { api, ConfirmError, NotBuiltError, type Server } from "./api";
+import { api, ConfirmError, NotBuiltError, TooOldError, type Server } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
@@ -144,12 +144,14 @@ export async function attemptInRow(from: Element, work: () => Promise<unknown>, 
 
 export const powerKey = ({ id }: Server) => `${id}/power`;
 
-export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: i18n.t("power.startFailed", { name: server.name }) });
+const notStarted = (key: "startFailed" | "restartFailed", { name }: Server) => (error: unknown) => i18n.t(error instanceof TooOldError ? "power.tooOld" : `power.${key}`, { name });
+
+export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: notStarted("startFailed", server) });
 
 /** These two can ask first. */
 export const stop = (server: Server) => askWhen(server, "stop", () => run(powerKey(server), "stop", () => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) }));
 
-export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: i18n.t("power.restartFailed", { name: server.name }) }));
+export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: notStarted("restartFailed", server) }));
 
 export const copy = (text: string) => void attempt(() => copyText(text), { done: i18n.t("menu.copied"), failed: i18n.t("menu.copyFailed") });
 

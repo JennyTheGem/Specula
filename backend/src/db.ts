@@ -168,6 +168,24 @@ export const migrations = [
   INSERT INTO bot (id, tokenSetAt)
     SELECT 1, coalesce((SELECT max(at) FROM activity WHERE kind = 'discordTokenSet'), unixepoch() * 1000) FROM secrets WHERE purpose = 'botToken';
   `,
+  // Exactly what the type adds to Minecraft, from the table in shared/minecraftVersions.ts when the server was made. No newer table changes it.
+  // Both are null for Vanilla. For another type no loader means that its version was never in the table: it needs another one before it can start.
+  `
+  ALTER TABLE servers ADD COLUMN loader TEXT CHECK (loader <> '');
+  ALTER TABLE servers ADD COLUMN installer TEXT CHECK (installer <> '');
+  UPDATE servers SET loader = known.loader, installer = known.installer
+    FROM (
+      SELECT 'Fabric' AS type, '26.4.1' AS version, '0.20.1' AS loader, '2.0.1' AS installer
+      UNION ALL VALUES
+        ('Fabric', '1.21.11', '0.20.1', '2.0.1'),
+        ('Fabric', '1.20.1', '0.20.1', '2.0.1'),
+        ('NeoForge', '1.21.11', '21.11.48', NULL),
+        ('NeoForge', '1.20.1', '47.1.106', NULL),
+        ('Forge', '1.21.11', '61.2.7', NULL),
+        ('Forge', '1.20.1', '47.4.32', NULL)
+    ) AS known
+    WHERE servers.type = known.type AND servers.version = known.version;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

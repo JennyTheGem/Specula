@@ -275,7 +275,7 @@ test("an upload belongs to who began it and to the type it was for", async () =>
   expect(String((await half(() => hands.change("creative", { type: "Paper" as Server["type"] }), true, MOD)).error)).toContain("changed meanwhile");
   expect(names()).toEqual([]);
   hands.change("creative", { type: "Fabric" });
-  expect(String((await half(() => api.saveSettings("creative", { general: { type: "NeoForge" } }))).error)).toContain("changed meanwhile");
+  expect(String((await half(() => api.saveSettings("creative", { general: { type: "Quilt" } }))).error)).toContain("changed meanwhile");
   expect(names()).not.toContain("new-lamps.jar");
   const entries = (await api.activity({})).entries;
   expect(entries.slice(0, entries.findIndex(({ id }) => id === last)).map(({ kind }) => kind)).toEqual(["settingsSaved"]);

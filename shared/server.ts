@@ -13,7 +13,7 @@ export type NextJob = { action: JobAction; at: number; timeZone: string };
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 
 export type Player = { name: string; joinedAt: number };
-/** Size in GB. ran: what the server ran then, null when nobody knows. */
+/** Size in GB. ran: Server.world as it was then, which is not always what was saved. Null when nobody knows. */
 export type Backup = { id: string; at: number; size: number; automatic: boolean; ran: Pick<Server, "type" | "version"> | null };
 /** until is when it ends by itself, null for forever. */
 export type Ban = { player: string; until: number | null; reason: string; discord?: DiscordBan };
@@ -35,6 +35,8 @@ export type Server = {
   name: string;
   type: ServerType;
   version: string;
+  /** What its world ran on last, for versionChange. After a change on a stopped server or a restored backup that is something else than type and version until the next start. Null when it never ran, unknown after a restored backup without `ran`. */
+  world: Pick<Server, "type" | "version"> | "unknown" | null;
   address: string;
   /** #rrggbb, in place of everyone's own accent while this server is open. Null keeps theirs. */
   accent: string | null;

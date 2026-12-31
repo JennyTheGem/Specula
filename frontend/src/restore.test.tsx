@@ -55,6 +55,23 @@ test("it asks with the time, what goes and stays, and both versions only when th
   await waitFor(() => expect(send).toHaveBeenCalledWith("creative", real().backups[1].id));
 });
 
+test("a backup of a newer world says that the server needs that version first", async () => {
+  open("/servers/creative");
+  const [newest] = await buttons();
+  tell({ version: "1.21.11" });
+  fireEvent.click(newest);
+  expect((await screen.findByRole("alertdialog", { name: "Restore this backup?" })).textContent).toContain("Back then it ran Fabric 26.4.1, which is newer than Fabric 1.21.11. It only starts again once you pick 26.4.1 or newer in its settings.");
+});
+
+test("a backup that nobody knows the version of says what the next start can do", async () => {
+  open("/servers/creative");
+  const [newest] = await buttons();
+  const [first, ...others] = real().backups;
+  tell({ backups: [{ ...first, ran: null }, ...others] });
+  fireEvent.click(newest);
+  expect((await screen.findByRole("alertdialog", { name: "Restore this backup?" })).textContent).toContain("Nobody knows which version it ran back then. If that was newer than Fabric 26.4.1, the next start can break this world.");
+});
+
 test("it says that the mods go back too, and nothing of them for Vanilla", async () => {
   open("/servers/creative");
   const ask = async () => {

@@ -16,6 +16,11 @@ test("finds what must not go public", () => {
   expect(ids(["", "home", "someone"].join("/"))).toEqual(["home-path"]);
   expect(ids(`mail me${at}mail.com or me${at}a.b.org`)).toEqual(["email"]);
   expect(ids(["runs on 10", "1", "2", "3:8080"].join("."))).toEqual(["ip"]);
+  // A version of NeoForge, and only in the table.
+  const four = [26, 1, 2, 130].join(".");
+  const inFile = (file, line) => checkText(line, file).map((p) => p.id);
+  const line = `"26.1.2": { loader: "${four}", installer`;
+  expect([inFile("shared/minecraftVersions.ts", line), inFile("shared/minecraftVersions.ts", `host: "${four}"`), inFile("shared/minecraftVersions.ts", `${line} "${four}"`), inFile("frontend/src/a.ts", line)]).toEqual([[], ["ip"], ["ip"], ["ip"]]);
   expect(ids(["M".repeat(26), "G".repeat(6), "x".repeat(38)].join("."))).toEqual(["secret"]);
   expect(ids("about Secret Thing", ["secret thing"])).toEqual(["private-term"]);
   expect(ids("by andré_x", ["andré"])).toEqual(["private-term"]);

@@ -139,7 +139,7 @@ export type Api = {
   addServer(values: NewServer): Promise<void>;
   /** Only a stopped server with no backup or restore running. Its world and backups stay on disk. Asks. */
   removeServer(id: string): Promise<void>;
-  /** These three settle once the server got there. */
+  /** These three settle once the server got there. A start fails with a TooOldError while the version is older than Server.world: a restore can end like that, also one that failed. */
   start(id: string): Promise<void>;
   stop(id: string): Promise<void>;
   restart(id: string): Promise<void>;
@@ -156,7 +156,7 @@ export type Api = {
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
   settings(id: string): Promise<ServerSettings>;
-  /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
+  /** Checks every field again, saves all of them or none, and returns what is saved now. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
   /** Tidied by tidyCommand. lineProblem has the limits. */
   command(id: string, text: string): Promise<void>;
