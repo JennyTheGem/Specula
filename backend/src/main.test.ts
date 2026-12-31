@@ -1,20 +1,21 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { connect } from "node:net";
+import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { expect, onTestFinished, test } from "vitest";
-import { SECRET_KEY } from "./testParts.ts";
+import { BOT_SECRET, SECRET_KEY } from "./testParts.ts";
 
 /** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. */
 async function run(env: Record<string, string> = {}, given?: string) {
   const folder = given ?? mkdtempSync(join(tmpdir(), "specula-main-"));
   const signal = 'data:text/javascript,process.once("message", (name) => { process.disconnect(); process.emit(name); }); process.channel.unref();';
   const child = spawn(process.execPath, ["--import", signal, fileURLToPath(new URL("main.ts", import.meta.url))], {
-    env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, ...env },
+    env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", ...env },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
   let output = "";
@@ -102,6 +103,54 @@ test("each start says one new code in a line of its own, a failed one ends no co
   await expect.poll(hash).toBeUndefined();
   expect(fourth.output()).not.toContain("Setup code");
 }, 60_000);
+
+/** With the door open too. */
+async function runWithDoor(env: Record<string, string> = {}) {
+  const all = await run({ BOT_SECRET, ...env });
+  const doorPort = () => Number(all.output().match(/listening at http:\/\/127\.0\.0\.1:(\d+)/g)?.[1]?.split(":").at(-1));
+  await expect.poll(doorPort).toBeGreaterThan(0);
+  return { ...all, doorPort: doorPort() };
+}
+/** A private address that no machine has. Whole ones are refused in this public repo. */
+const NOT_HERE = ["10", "254", "253", "252"].join(".");
+const asBot = { headers: { authorization: `Bearer ${BOT_SECRET}` } };
+
+test("the bot has a port of its own, and neither port has a route of the other", async () => {
+  const { port, doorPort } = await runWithDoor();
+  const status = async (port: number, path: string, more = {}) => (await fetch(`http://127.0.0.1:${port}${path}`, more)).status;
+  for (const path of ["/", "/api/health", "/api/session"]) expect([await status(doorPort, path), await status(doorPort, path, asBot)], path).toEqual([401, 404]);
+  expect(await status(port, "/api/health")).toBe(200);
+}, 30_000);
+
+test("a taken port for the bot stops the start, and no code is made", async () => {
+  const taken = createServer().listen(0, "127.0.0.1");
+  onTestFinished(() => void taken.close());
+  await once(taken, "listening");
+  const { ended, output } = await run({ BOT_SECRET, BOT_PORT: String((taken.address() as AddressInfo).port) });
+  expect(await ended).not.toBe(0);
+  expect(output()).toContain("EADDRINUSE");
+  expect(codesIn(output())).toEqual([]);
+}, 30_000);
+
+test("without a secret for the bot nothing opens for it, and one line says so", async () => {
+  const { output } = await run();
+  await expect.poll(() => codesIn(output())).toHaveLength(1);
+  expect(output().match(/listening at/g)).toHaveLength(1);
+  expect(output().match(/^BOT_SECRET is empty, .+\.$/gm)).toHaveLength(1);
+}, 30_000);
+
+test.each([
+  ["a broken secret for the bot", { ["BOT_SECRET"]: BOT_SECRET.slice(1) }, /^BOT_SECRET is not 32 bytes in base64: .+\.$/],
+  ["SECRET_KEY for the bot", { ["BOT_SECRET"]: SECRET_KEY }, /^BOT_SECRET is the same as SECRET_KEY.+\.$/],
+  ["every address for the bot", { BOT_HOST: "0.0.0.0" }, /^BOT_HOST has to be the one IP address.+\.$/],
+  ["an address of another machine for the bot", { ["BOT_SECRET"]: BOT_SECRET, BOT_HOST: NOT_HERE }, /^BOT_HOST has to be an IP address of this machine.+\.$/],
+  ["an address of another machine", { HOST: "192.0.2.7", PUBLIC_URL: "http://192.0.2.7", ALLOW_PLAIN_HTTP: "yes" }, /^HOST has to be an IP address of this machine.+\.$/],
+])("%s stops the start with one plain sentence", async (_, env: Record<string, string>, sentence) => {
+  const { ended, output } = await run(env);
+  expect(await ended).toBe(1);
+  // Without what the web app says when it opens first.
+  expect(output().replace(/^\{.*\n/gm, "").trim()).toMatch(sentence);
+}, 30_000);
 
 test("a wrong setting stops the start with one plain sentence", async () => {
   const { ended, output } = await run({ PORT: "many" });

@@ -13,11 +13,11 @@ const NONCE = 12;
 const TAG = 16;
 
 /** The 32 bytes of a key, or a StartError with this advice behind it. */
-export function keyFrom(typed: string, advice: string) {
+export function keyFrom(typed: string, advice: string, name = "SECRET_KEY") {
   const key = Buffer.from(typed, "base64");
   // Node reads broken base64 too, so it has to give the same text again.
   if (key.length === 32 && key.toString("base64") === typed) return key;
-  throw new StartError(`SECRET_KEY is ${typed ? "not 32 bytes in base64" : "missing"}: ${advice}`);
+  throw new StartError(`${name} is ${typed ? "not 32 bytes in base64" : "missing"}: ${advice}`);
 }
 
 /** Nonce, tag, then the locked text. */

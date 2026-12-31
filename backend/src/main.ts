@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { buildApp } from "./app.ts";
+import { buildDoor } from "./bot/door.ts";
 import { readConfig, StartError } from "./config.ts";
 import { openDb } from "./db.ts";
 import { LOGGER } from "./http/shield.ts";
@@ -13,11 +14,15 @@ function start() {
   const config = readConfig(process.env);
   const db = openDb(join(config.dataDir, "specula.db"));
   const parts = createParts({ config, db });
-  return { config, db, parts, app: buildApp(parts, { logger: LOGGER }) };
+  return { config, db, parts, app: buildApp(parts, { logger: LOGGER }), door: buildDoor(parts, { logger: LOGGER }) };
 }
 
+const notHere = (name: string) => (error: NodeJS.ErrnoException) => {
+  throw error.code === "EADDRNOTAVAIL" ? new StartError(`${name} has to be an IP address of this machine, such as 127.0.0.1.`) : error;
+};
+
 try {
-  const { config, db, parts, app } = start();
+  const { config, db, parts, app, door } = start();
   const leave = (code: number) => {
     db.close();
     process.exit(code);
@@ -26,7 +31,7 @@ try {
     process.once(signal, () => {
       // A connection that never ends keeps the app from closing.
       setTimeout(leave, LONGEST_END, 0);
-      app.close().then(
+      Promise.all([app.close(), door?.close()]).then(
         () => leave(0),
         (error: unknown) => {
           app.log.error(error);
@@ -35,7 +40,14 @@ try {
       );
     });
   }
-  await app.listen({ port: config.port, host: config.host });
+  await app.listen({ port: config.port, host: config.host }).catch(notHere("HOST"));
+  if (door) {
+    await door.listen({ port: config.botPort, host: config.botHost }).catch(async (error) => {
+      // Open, it would keep the process alive.
+      await app.close();
+      notHere("BOT_HOST")(error);
+    });
+  } else console.log('BOT_SECRET is empty, so the Discord bot cannot connect. "npm run make-key" adds one.');
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);

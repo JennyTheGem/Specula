@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 
-const STATUS = {
+export const STATUS = {
   invalid: 400,
   tooCommon: 400,
   same: 400,

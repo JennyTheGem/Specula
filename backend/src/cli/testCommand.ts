@@ -18,7 +18,7 @@ type Given = { DATA_DIR: string; ["SECRET_KEY"]?: string; typed?: string | null 
 /** The real command in a process of its own. */
 export async function runCommand(name: string, args: string[], { typed = null, ...env }: Given) {
   const child = spawn(process.execPath, [fileURLToPath(new URL(`${name}.ts`, import.meta.url)), ...args], {
-    env: { ...process.env, HOST: "", PORT: "", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", ["SECRET_KEY"]: "", ...env },
+    env: { ...process.env, HOST: "", PORT: "", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", ["SECRET_KEY"]: "", BOT_PORT: "", BOT_HOST: "", ["BOT_SECRET"]: "", ...env },
   });
   let output = "";
   let asked = false;
