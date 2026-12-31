@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { ApiError, NotBuiltError } from "./confirm";
+import { createRealApi } from "./real";
+import type { Api, SetupValues } from "./types";
+
+const NOT_BUILT = [
+  "addServer", "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "disallow", "discord", "endLink", "endMaintenance", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
+  "removeServer", "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "saveSettings", "setDiscordToken", "setRestartAfterCrash", "settings", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
+];
+
+const api = createRealApi();
+let answer: unknown;
+const send = vi.fn<typeof fetch>(async () => (answer === undefined ? new Response(null, { status: 204 }) : new Response(JSON.stringify(answer))));
+beforeEach(() => {
+  answer = null;
+  send.mockClear();
+  vi.stubGlobal("fetch", send);
+  vi.stubGlobal("EventSource", class { close() {} });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+test("what the backend cannot do yet is this list, and it asks for nothing and makes nothing up", async () => {
+  const found: string[] = [];
+  for (const key of Object.keys(api) as (keyof Api)[]) {
+    send.mockClear();
+    const work = (api[key] as (...args: unknown[]) => unknown)(key === "activity" || key === "connect" ? () => {} : "x", "x");
+    const error = await Promise.resolve(work).catch((error: unknown) => error);
+    if (error instanceof NotBuiltError) {
+      found.push(key);
+      expect(send, key).not.toHaveBeenCalled();
+    }
+  }
+  expect(found.toSorted()).toEqual(NOT_BUILT);
+});
+
+const values: SetupValues = { user: "nora", password: "long enough", discordToken: "", eula: true, server: { name: "One", type: "Fabric", version: "26.4.1", memory: 2 } };
+const calls: [name: string, work: () => Promise<unknown>, method: string, address: string, body?: object][] = [
+  ["session", () => api.session(), "GET", "/api/session"],
+  ["signIn", () => api.signIn("nora", "pw"), "POST", "/api/session", { name: "nora", password: "pw" }],
+  ["confirmPassword", () => api.confirmPassword("pw"), "POST", "/api/session/confirm", { password: "pw" }],
+  ["signOut", () => api.signOut(), "DELETE", "/api/session"],
+  ["sessions", () => api.sessions(), "GET", "/api/sessions"],
+  ["endSession", () => api.endSession("a/b"), "DELETE", "/api/sessions/a%2Fb"],
+  ["endOtherSessions", () => api.endOtherSessions(), "DELETE", "/api/sessions"],
+  ["changePassword", () => api.changePassword("old", "new"), "POST", "/api/session/password", { current: "old", next: "new" }],
+  ["setMinecraftName", () => api.setMinecraftName(null), "PUT", "/api/session/minecraftName", { name: null }],
+  ["setupAccess", () => api.setupAccess(), "GET", "/api/setup"],
+  ["sendSetupCode", () => api.sendSetupCode("K7QM"), "POST", "/api/setup/code", { code: "K7QM" }],
+  ["setupInfo", () => api.setupInfo(), "GET", "/api/setup/info"],
+  ["finishSetup", () => api.finishSetup(values), "POST", "/api/setup", values],
+  ["accounts", () => api.accounts(), "GET", "/api/accounts"],
+  ["addAccount", () => api.addAccount({ name: "nora", password: "pw", admin: true, servers: {} }), "POST", "/api/accounts", { name: "nora", password: "pw", admin: true, servers: {} }],
+  ["changeAccount", () => api.changeAccount("a?1", { servers: { one: null } }), "PATCH", "/api/accounts/a%3F1", { servers: { one: null } }],
+  ["removeAccount", () => api.removeAccount("a1"), "DELETE", "/api/accounts/a1"],
+  ["handOver", () => api.handOver("a1", "pw"), "POST", "/api/owner", { id: "a1", password: "pw" }],
+  ["activity", () => api.activity({}), "GET", "/api/activity?"],
+  ["activity", () => api.activity({ server: "a&b", person: "p1", groups: ["accounts", "server"] }, "7"), "GET", "/api/activity?server=a%26b&person=p1&groups=accounts%2Cserver&before=7"],
+];
+
+test.each(calls)("%s goes to its address", async (_, work, method, address, body) => {
+  answer = { anything: 1 };
+  expect(await work()).toEqual(answer);
+  expect(send).toHaveBeenCalledOnce();
+  const [to, init] = send.mock.lastCall!;
+  expect([to, init?.method, init?.body === undefined ? undefined : JSON.parse(String(init.body))]).toEqual([address, method, body]);
+});
+
+test("the answers are those of the contract: null for a wrong password, a boolean for a name, nothing for a change", async () => {
+  expect(await api.signIn("nora", "pw")).toBeNull();
+  expect(await api.confirmPassword("pw")).toBeNull();
+  expect(await api.changePassword("old", "new")).toBeNull();
+  expect(await api.handOver("a1", "pw")).toBeNull();
+  answer = false;
+  expect(await api.setMinecraftName("Mossfox")).toBe(false);
+  answer = undefined;
+  expect(await api.endOtherSessions()).toBeUndefined();
+});
+
+test("nothing public is there yet, no player has a face, and an id that leads elsewhere is no id", async () => {
+  expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one"), api.face("Mossfox")]).toEqual([null, null, null, null, null]);
+  expect(await api.invite("one")).toEqual({ status: "expired" });
+  await expect(api.removeAccount("..")).rejects.toBeInstanceOf(ApiError);
+  expect(send).not.toHaveBeenCalled();
+});

@@ -6,7 +6,7 @@ import { instant } from "./actions";
 import App from "./App";
 import { api, dev, type ServerEvent } from "./api";
 import i18n from "./i18n";
-import { reconnect, useStore } from "./store";
+import { accountNow, reconnect, useStore } from "./store";
 
 const LINE = "No live data right now. What you see can be old.";
 let sends: ((event: ServerEvent) => void)[];
@@ -35,6 +35,8 @@ async function open(path: string) {
   await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
 }
 const again = () => screen.getByRole("button", { name: "Try again" });
+/** Before the live data is taken up again it asks who is signed in. */
+const asked = () => act(async () => {});
 
 // First: the fake clock below stops the animation frames for good.
 test("on the map the focus goes to its title when the line leaves", async () => {
@@ -53,6 +55,7 @@ test("one line says that no live data comes, on any page, and what was typed is 
   screen.getByText(LINE);
   fireEvent.click(again());
   fireEvent.click(again());
+  await asked();
   expect(sends).toHaveLength(2);
   expect(again().getAttribute("aria-busy")).toBe("true");
   const { real: servers, logs } = useStore.getState();
@@ -96,6 +99,7 @@ test("a tab nobody looks at lets go of its live data after 10 seconds, and takes
     return stop;
   });
   act(() => reconnect());
+  await asked();
   const resend = (to: number) => act(() => [...servers.map((server) => ({ type: "server", server }) as const), { type: "log", serverId: "survival", lines: logs.survival } as const, { type: "ready" } as const].forEach((event) => sends[to](event)));
   resend(1);
   const hidden = vi.spyOn(document, "hidden", "get");
@@ -117,6 +121,7 @@ test("a tab nobody looks at lets go of its live data after 10 seconds, and takes
   expect(sends).toHaveLength(2);
   look(false);
   look(false);
+  await asked();
   expect(sends).toHaveLength(3);
   expect(screen.queryByText(LINE)).toBeNull();
   resend(2);
@@ -129,7 +134,61 @@ test("a tab nobody looks at lets go of its live data after 10 seconds, and takes
   await act(() => vi.advanceTimersByTimeAsync(10_000));
   cleanup();
   look(false);
+  await asked();
   expect(sends).toHaveLength(3);
+});
+
+test.each([true, false])("someone else signed in while a tab had no live data: it is theirs now, and nothing of the last account stays. It was complete before: %s", async (loaded) => {
+  await open("/activity");
+  await screen.findAllByText(/Signed in/);
+  act(() => useStore.setState({ loaded }));
+  localStorage.setItem("specula-sample-session", "jonas");
+  act(() => reconnect());
+  await asked();
+  expect(accountNow()?.name).toBe("jonas");
+  expect(useStore.getState()).toMatchObject({ servers: [], logs: {}, loaded: false });
+  expect(screen.queryByText(/Signed in/)).toBeNull();
+  // One stream for the new account, none that would have come as the old one.
+  expect(sends).toHaveLength(2);
+});
+
+test("a tab that hears nothing leaves with the sign out in another tab, also while nobody looks at it", async () => {
+  await open("/activity");
+  await screen.findAllByText(/Signed in/);
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  localStorage.setItem("specula-sample-session", "");
+  const other = new BroadcastChannel("specula-session");
+  other.postMessage(null);
+  await screen.findByRole("button", { name: "Sign in" });
+  other.close();
+  expect(screen.queryByText(/Signed in/)).toBeNull();
+  expect(useStore.getState()).toMatchObject({ session: { status: "signedOut" }, servers: [], ended: true });
+});
+
+test("without an answer about who is signed in there is no live data, and the line says so", async () => {
+  await open("/settings");
+  vi.spyOn(api, "session").mockRejectedValue(new Error("no connection"));
+  act(() => reconnect());
+  await asked();
+  screen.getByText(LINE);
+  expect(sends).toHaveLength(1);
+});
+
+test("an own new password takes up the live data again at once: the session has a new cookie, and the old one ends its stream", async () => {
+  await open("/account");
+  fireEvent.click(await screen.findByRole("button", { name: "Change password" }));
+  fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "long enough" } });
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another long one" } });
+  const { changePassword } = api;
+  vi.spyOn(api, "changePassword").mockImplementation(async (...values) => {
+    const left = await changePassword(...values);
+    sends[0]({ type: "lost" });
+    return left;
+  });
+  fireEvent.submit(screen.getByLabelText("New password").closest("form")!);
+  await vi.waitFor(() => expect(sends).toHaveLength(2));
+  act(() => sends[1]({ type: "ready" }));
+  expect(screen.queryByText(LINE)).toBeNull();
 });
 
 test("another account never sees what the last one had", async () => {
@@ -152,6 +211,7 @@ test("what still waits stays over a new connection, and what was answered stays 
   act(() => sends[0]({ type: "lost" }));
   act(() => void rename("First", () => new Promise((resolve) => (answer = resolve))));
   act(() => reconnect());
+  await asked();
   resend(1);
   expect(shown().name).toBe("First");
   await act(async () => answer());
@@ -160,6 +220,7 @@ test("what still waits stays over a new connection, and what was answered stays 
   await act(() => vi.advanceTimersByTimeAsync(12_000));
   expect(shown().name).toBe("Second");
   act(() => reconnect());
+  await asked();
   resend(2);
   // The backend never told about it: then it is not so.
   await act(() => vi.advanceTimersByTimeAsync(6000));

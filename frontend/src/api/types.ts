@@ -88,7 +88,7 @@ export type Invite = { status: "open"; server: string; accent: string | null; di
 /** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
 export type JoinAnswer = { server: string; accent: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });
 
-/** Everything the pages need from the backend. sample.ts fills it until the real one exists. A call without the right for it fails, see access.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
+/** Everything the pages need from the backend: real.ts asks it, sample.ts plays it. A call without the right for it fails, see access.ts, and how a call can fail is in confirm.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {
   session(): Promise<Session>;
   /** Null when the name or password is wrong. */

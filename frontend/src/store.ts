@@ -136,8 +136,30 @@ let fedFor: string | undefined;
 /** Starts clean, so a reconnect never doubles the log. What the same account had stays until the new data is complete: an open form keeps what was typed. */
 function feed() {
   const account = accountId();
-  let early: ServerEvent[] | null = useStore.getState().loaded && fedFor === account ? [] : null;
-  fedFor = account;
+  if (fedFor !== account) {
+    fedFor = account;
+    useStore.setState(EMPTY);
+    return listen();
+  }
+  // The live data does not say whose it is, and someone else can have signed in in this browser meanwhile.
+  let stop: (() => void) | undefined;
+  let over = false;
+  askWho().then(
+    () => {
+      if (!over && accountId() === account) stop = listen();
+    },
+    () => {
+      if (!over) applyEvent({ type: "lost" });
+    },
+  );
+  return () => {
+    over = true;
+    stop?.();
+  };
+}
+
+function listen() {
+  let early: ServerEvent[] | null = useStore.getState().loaded ? [] : null;
   if (!early) useStore.setState(EMPTY);
   return api.connect((event) => {
     // With someone else's password nothing more comes, ready neither.
@@ -207,13 +229,30 @@ onMustChangePassword(async () => {
   if (accountNow()?.ownPassword) await readAgain();
 });
 
+const askWho = async () => void ((await readAgain()) || (await readAgain()));
 // It asks instead of believing it: an answer that comes late can be about the session before this one.
-onSignedOut(async () => void ((await readAgain()) || (await readAgain())));
+onSignedOut(askWho);
+
+// A tab without live data hears nothing of a session that ends, and would go on showing what it has.
+const tabs = new BroadcastChannel("specula-session");
+tabs.onmessage = () => void (accountId() && askWho().catch(() => {}));
+/** For the other tabs of this browser. */
+const tellTabs = () => tabs.postMessage(null);
 
 /** The page for an own password is up instead of what was asked for: no message about that. */
 export const isHeldBack = (error: unknown) => error instanceof MustChangePasswordError && accountNow()?.ownPassword === false;
 
+/** False when the name or the password is wrong. */
+export async function signIn(name: string, password: string) {
+  const session = await api.signIn(name, password);
+  if (!session) return false;
+  setSession(session);
+  tellTabs();
+  return true;
+}
+
 export async function signOut() {
   await api.signOut();
   startSession({ status: "signedOut" });
+  tellTabs();
 }

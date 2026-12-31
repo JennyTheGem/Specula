@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "./api";
-import { accountNow, readAgain, setSession, useStore } from "./store";
+import { accountNow, connect, readAgain, setSession, signIn, signOut, useStore } from "./store";
 
 beforeEach(async () => {
   localStorage.setItem("specula-sample-session", "owner");
@@ -43,4 +43,29 @@ test("the sign in page still says so after several calls at once, and after a la
   await api.sessions().catch(() => {});
   await readAgain();
   expect(useStore.getState().ended).toBe(true);
+});
+
+test("a sign out and a sign in tell the other tabs of this browser, a wrong password does not", async () => {
+  const other = new BroadcastChannel("specula-session");
+  const heard = vi.fn();
+  other.onmessage = heard;
+  await signOut();
+  await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
+  expect(await signIn("jonas", "wrong")).toBe(false);
+  expect(await signIn("jonas", "long enough")).toBe(true);
+  expect(accountNow()?.name).toBe("jonas");
+  await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+  other.close();
+});
+
+test("live data is not taken up again when someone else is signed in by then", async () => {
+  const live = vi.spyOn(api, "connect");
+  connect()();
+  expect(live).toHaveBeenCalledOnce();
+  localStorage.setItem("specula-sample-session", "jonas");
+  const stop = connect();
+  await vi.waitFor(() => expect(accountNow()?.name).toBe("jonas"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(live).toHaveBeenCalledOnce();
+  stop();
 });

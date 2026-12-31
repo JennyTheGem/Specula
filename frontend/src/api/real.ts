@@ -1,0 +1,88 @@
+import { call, path } from "./call";
+import { NotBuiltError } from "./confirm";
+import { connect } from "./stream";
+import type { Api } from "./types";
+
+/** The backend cannot do this yet. The test has the list, whoever builds one takes it off there. */
+const notBuilt = () => Promise.reject(new NotBuiltError());
+/** What cannot exist yet, such as a public page. */
+const none = () => Promise.resolve(null);
+
+/** The backend. What it does not have yet fails with a NotBuiltError and is never made up. */
+export const createRealApi = (): Api => ({
+  session: () => call("GET", "/api/session"),
+  signIn: (name, password) => call("POST", "/api/session", { name, password }),
+  confirmPassword: (password) => call("POST", "/api/session/confirm", { password }),
+  signOut: () => call("DELETE", "/api/session"),
+  sessions: () => call("GET", "/api/sessions"),
+  endSession: async (id) => call("DELETE", path`/api/sessions/${id}`),
+  endOtherSessions: () => call("DELETE", "/api/sessions"),
+  changePassword: (current, next) => call("POST", "/api/session/password", { current, next }),
+  setMinecraftName: (name) => call("PUT", "/api/session/minecraftName", { name }),
+
+  setupAccess: () => call("GET", "/api/setup"),
+  sendSetupCode: (code) => call("POST", "/api/setup/code", { code }),
+  setupInfo: () => call("GET", "/api/setup/info"),
+  finishSetup: (values) => call("POST", "/api/setup", values),
+
+  accounts: () => call("GET", "/api/accounts"),
+  addAccount: (values) => call("POST", "/api/accounts", values),
+  changeAccount: async (id, values) => call("PATCH", path`/api/accounts/${id}`, values),
+  removeAccount: async (id) => call("DELETE", path`/api/accounts/${id}`),
+  handOver: (id, password) => call("POST", "/api/owner", { id, password }),
+  activity({ server, person, groups }, before) {
+    const asked = Object.entries({ server, person, groups: groups?.join(), before }).filter((one): one is [string, string] => one[1] !== undefined);
+    return call("GET", `/api/activity?${new URLSearchParams(asked)}`);
+  },
+
+  connect,
+
+  face: () => null,
+  status: none,
+  map: none,
+  joinAnswer: none,
+  reportPage: none,
+  invite: () => Promise.resolve({ status: "expired" }),
+
+  discord: notBuilt,
+  setDiscordToken: notBuilt,
+  removeDiscordToken: notBuilt,
+  addServer: notBuilt,
+  removeServer: notBuilt,
+  start: notBuilt,
+  stop: notBuilt,
+  restart: notBuilt,
+  plan: notBuilt,
+  cancelPlan: notBuilt,
+  announce: notBuilt,
+  setRestartAfterCrash: notBuilt,
+  maintenance: notBuilt,
+  startMaintenance: notBuilt,
+  endMaintenance: notBuilt,
+  settings: notBuilt,
+  saveSettings: notBuilt,
+  command: notBuilt,
+  saveCommand: notBuilt,
+  removeCommand: notBuilt,
+  player: notBuilt,
+  playHours: notBuilt,
+  kick: notBuilt,
+  ban: notBuilt,
+  unban: notBuilt,
+  allow: notBuilt,
+  disallow: notBuilt,
+  uploadMod: notBuilt,
+  switchMod: notBuilt,
+  removeMod: notBuilt,
+  createBackup: notBuilt,
+  restoreBackup: notBuilt,
+  deleteBackup: notBuilt,
+  backupLink: notBuilt,
+  answerRequest: notBuilt,
+  closeReport: notBuilt,
+  report: notBuilt,
+  makeLink: notBuilt,
+  endLink: notBuilt,
+  uploadBackground: notBuilt,
+  requestJoin: notBuilt,
+});

@@ -30,6 +30,14 @@ export class SamePasswordError extends Error {
   }
 }
 
+/** This version of Specula cannot do it yet, so trying again does not help. */
+export class NotBuiltError extends Error {
+  readonly code = "notBuilt";
+  constructor() {
+    super("The backend cannot do this yet");
+  }
+}
+
 const REFUSALS = ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "wait", "busy", "mojangDown"] as const;
 /** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. The rest is what the backend refuses. */
 export type ApiErrorCode = (typeof REFUSALS)[number] | "unreachable" | "late" | "broken" | "failed";

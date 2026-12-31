@@ -99,7 +99,7 @@ test("without live data the page says so instead of loading forever", async () =
   expect(loading()).toBeNull();
   fireEvent.click(chip("Try again"));
   expect(busy()).toBe(true);
-  expect(connect).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(connect).toHaveBeenCalledTimes(2));
 });
 
 test("the newest day comes first, names lead on, and what is gone is only text", async () => {
