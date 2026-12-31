@@ -1,4 +1,4 @@
-import { checkServerDiscord, DEFAULT_SERVER_DISCORD, isBotToken, type DiscordBot, type Guild, type ServerDiscord } from "./discord";
+import { channelIn, checkServerDiscord, DEFAULT_SERVER_DISCORD, isBotToken, type Channel, type DiscordBot, type Guild, type ServerDiscord } from "./discord";
 
 export const BOT_KINDS = ["online", "starting", "offline", "refused", "alone", "none"] as const;
 /** alone: online, but in no Discord server. none: without a token. */
@@ -9,9 +9,15 @@ type Kept = Omit<DiscordBot, "guilds"> & { guilds: Omit<Guild, "servers">[] };
 const DAY = 86_400_000;
 const LOGIN = 1500;
 // Discord's ids never start with a zero, so these are nobody's.
+const channel = (id: number, name: string, category: string | null, open: boolean): Channel => ({ id: String(id).padStart(18, "0"), name, category, open });
 const GUILDS = [
-  { id: "000000000000000001", name: "Mossfox & Friends", mayBan: true },
-  { id: "000000000000000002", name: "Creative Corner", mayBan: false },
+  {
+    id: "000000000000000001",
+    name: "Mossfox & Friends",
+    mayBan: true,
+    channels: [channel(101, "welcome", null, true), channel(102, "general", "Community", true), channel(103, "minecraft", "Community", true), channel(104, "team", "Team", false), channel(105, "server-log", "Team", false)],
+  },
+  { id: "000000000000000002", name: "Creative Corner", mayBan: false, channels: [channel(201, "general", null, true)] },
 ];
 const SEEN = { name: "Specula", applicationId: "000000000000000000", guilds: GUILDS };
 export const TOKEN_AGE = 58 * DAY;
@@ -59,6 +65,12 @@ export function createSampleDiscord(now: number, changed: () => void) {
     /** Takes Discord's right to ban from the bot, or gives it back, in every Discord server. */
     allowBans() {
       if (bot) put({ ...bot, guilds: bot.guilds.map((guild) => ({ ...guild, mayBan: !bot!.guilds[0].mayBan })) });
+    },
+    hasChannel: (id: string) => channelIn(read(), of(id)) !== undefined,
+    /** Someone deletes the picked channel in Discord. */
+    loseChannel(id: string) {
+      const gone = of(id).channel;
+      if (bot) put({ ...bot, guilds: bot.guilds.map((guild) => ({ ...guild, channels: guild.channels.filter((one) => one.id !== gone) })) });
     },
     /** Turns /report on or off. Without a Discord server it gets one. */
     allowReports(id: string) {

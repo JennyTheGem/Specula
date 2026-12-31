@@ -697,7 +697,8 @@
       "reportLong": "Long report",
       "reportsOff": "Reports on or off",
       "discordBanFails": "Discord ban fails",
-      "discordBansOff": "Bot may ban or not"
+      "discordBansOff": "Bot may ban or not",
+      "channelGone": "Channel is gone"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1280,7 +1281,15 @@
       "ban": "Ban in Discord too",
       "banHint": "Moderators and admins get a box for it when they ban a player whose Discord name is known. It counts in the whole Discord server.",
       "mayNotBan": "The bot may not ban anyone there yet.",
-      "giveBan": "Give it the right in Discord"
+      "giveBan": "Give it the right in Discord",
+      "channel": "Channel",
+      "channelHint": "Is one missing? Let the bot see it and write in it.",
+      "ownChannel": "The bot's own channel",
+      "ownChannelHint": "The bot makes it. At first only admins of the Discord server can read it.",
+      "channelLeft": "No longer available",
+      "channelGone": "This channel is gone, or the bot may not write in it any more. Nothing is posted until you pick another one.",
+      "channelOpen": "Everyone in the Discord server can read this channel.",
+      "channelOpenCrash": "Everyone in the Discord server can read this channel, so they also see when the server crashed."
     }
   },
   "activity": {

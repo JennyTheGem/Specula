@@ -138,6 +138,79 @@ test("a Discord server the bot has left can be let go and picked again, the sele
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
 });
 
+test("a channel for the messages can be picked, an open one warns, and one that is gone says so", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  const picker = () => screen.getByRole("combobox", { name: "Channel" });
+  const pick = async (name: string) => {
+    fireEvent.click(picker());
+    fireEvent.click(await screen.findByRole("option", { name }));
+  };
+  await screen.findByText(/At first only admins/);
+  expect(picker().textContent).toContain("The bot's own channel");
+  await pick("#server-log");
+  expect(screen.queryByText(/Everyone in the Discord server/)).toBeNull();
+  await pick("#general");
+  screen.getByText(/they also see when the server crashed/);
+  fireEvent.click(screen.getByRole("switch", { name: "Server crashed" }));
+  screen.getByText("Everyone in the Discord server can read this channel.");
+  fireEvent.click(screen.getByRole("switch", { name: "Server crashed" }));
+  fireEvent.click(button("Save"));
+  await vi.waitFor(() => expect(sent.mock.calls).toEqual([["survival", { discord: { channel: "000000000000000102" } }]]));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), { timeout: 3000 });
+  act(() => dev!.triggers.channelGone.run(dev!.servers()[0]));
+  await screen.findByText(/Nothing is posted until you pick another one/);
+  expect(picker().textContent).toContain("No longer available");
+  await pick("The bot's own channel");
+  expect(screen.queryByText(/Nothing is posted until/)).toBeNull();
+  // It can be put back, as the saved one.
+  await pick("No longer available");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+});
+
+test("another Discord server has its own channels, and going back brings the saved one back", async () => {
+  await api.saveSettings("survival", { discord: { channel: "000000000000000105" } });
+  open();
+  const pick = async (box: string, name: string) => {
+    fireEvent.click(await screen.findByRole("combobox", { name: box }));
+    fireEvent.click(await screen.findByRole("option", { name }));
+  };
+  await pick("Discord server", "Creative Corner");
+  const picker = screen.getByRole("combobox", { name: "Channel" });
+  expect(picker.textContent).toContain("The bot's own channel");
+  fireEvent.click(picker);
+  expect(within(await screen.findByRole("listbox", { name: "Channel" })).getAllByRole("option").map((one) => one.textContent)).toEqual(["The bot's own channel", "#general"]);
+  fireEvent.keyDown(picker, { key: "Escape" });
+  await pick("Discord server", "Mossfox & Friends");
+  expect(screen.getByRole("combobox", { name: "Channel" }).textContent).toContain("#server-log");
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+});
+
+test("a channel another admin saves does not show up in the other Discord server picked here", async () => {
+  open();
+  fireEvent.click(await screen.findByRole("combobox", { name: "Discord server" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Creative Corner" }));
+  const status = screen.getByRole("switch", { name: "Status channel" });
+  await act(() => api.saveSettings("survival", { discord: { channel: "000000000000000102", status: false } }));
+  await vi.waitFor(() => expect(status.getAttribute("aria-checked")).toBe("false"));
+  expect(screen.getByRole("combobox", { name: "Channel" }).textContent).toContain("The bot's own channel");
+  expect(screen.queryByText(/Nothing is posted until/)).toBeNull();
+});
+
+test("a channel picked but not saved is let go when another admin changes the Discord server", async () => {
+  open();
+  const picker = () => screen.getByRole("combobox", { name: "Channel" });
+  await screen.findByText(/At first only admins/);
+  fireEvent.click(picker());
+  fireEvent.click(await screen.findByRole("option", { name: "#general" }));
+  button("Save");
+  await act(() => api.saveSettings("survival", { discord: { guild: "000000000000000002" } }));
+  await vi.waitFor(() => expect(screen.getByRole("combobox", { name: "Discord server" }).textContent).toContain("Creative Corner"));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull(), { timeout: 3000 });
+  expect(picker().textContent).toContain("The bot's own channel");
+  expect(screen.queryByText(/Nothing is posted until/)).toBeNull();
+});
+
 test("each Discord server names its Minecraft servers, an empty one leads to their pages", async () => {
   const { path } = open("/servers/modded/discord");
   const rows = within(await screen.findByRole("list", { name: "Discord servers" })).getAllByRole("listitem");

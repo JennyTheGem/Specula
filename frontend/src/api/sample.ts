@@ -1543,6 +1543,8 @@ export function createSample(changed = () => {}) {
     showBot: discord.show,
     allowReports: discord.allowReports,
     allowDiscordBans: discord.allowBans,
+    hasChannel: discord.hasChannel,
+    loseChannel: discord.loseChannel,
     setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
     /** Nobody hears from this sample again. */
     end() {

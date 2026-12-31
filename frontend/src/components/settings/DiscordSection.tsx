@@ -1,7 +1,8 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
-import { BOT_EVENTS, inviteUrl, isIn } from "../../api/discord";
+import { BOT_EVENTS, channelIn, inviteUrl, isIn } from "../../api/discord";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
@@ -9,7 +10,7 @@ import Select from "../beyond/primitives/select";
 import type { SectionProps } from "../GeneralSettings";
 import { SwitchField } from "./fields";
 
-// No Discord server has this id.
+// No Discord server and no channel has this id.
 const NONE = "none";
 
 type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
@@ -23,6 +24,14 @@ type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
 export default function DiscordSection({ saved, values, onChange, bot, onBot }: Props) {
   const { t } = useTranslation();
   const { guild, whitelist, report, ban, events, status } = values;
+  // Picked here and not saved, and the shown Discord server has no such channel.
+  const lost = values.channel !== saved.channel && values.channel !== null && !channelIn(bot, values);
+  const kept = lost ? saved.channel : values.channel;
+  // What Save gives: another Discord server does not take the saved channel along.
+  const channel = guild !== saved.guild && kept === saved.channel ? null : kept;
+  useEffect(() => {
+    if (lost) onChange({ channel: saved.channel });
+  }, [lost, onChange, saved.channel]);
 
   const toBot = (text: string, link: string) => (
     <p className="settings__row settings__more">
@@ -44,7 +53,7 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     return (
       <>
         <Field label={t("discord.server.guild")} hint={t("discord.server.guildHint")} layout="inline">
-          <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next })} />
+          <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next, channel: next === saved.guild ? saved.channel : null })} />
         </Field>
         {guild === null && toBot(t("discord.server.pick"), t("discord.server.addBot"))}
         {guild !== null && !there && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
@@ -68,6 +77,19 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
     );
   };
 
+  const picked = channelIn(bot, { guild, channel });
+  const channels = () => {
+    const there = bot?.guilds.find(({ id }) => id === guild)?.channels ?? [];
+    const categories = [null, ...there.map(({ category }) => category)];
+    // The saved one stays to pick, also while another is.
+    const gone = guild === saved.guild && !channelIn(bot, saved) ? saved.channel : null;
+    return [
+      { value: NONE, label: t("discord.server.ownChannel") },
+      ...(gone ? [{ value: gone, label: t("discord.server.channelLeft") }] : []),
+      ...there.toSorted((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category)).map(({ id, name, category }) => ({ value: id, label: `#${name}`, group: category ?? undefined })),
+    ];
+  };
+
   return (
     <>
       <div className="settings">
@@ -81,6 +103,10 @@ export default function DiscordSection({ saved, values, onChange, bot, onBot }: 
       {isIn(bot, guild) && (
         <section className="settings" aria-labelledby="settings-discord-events">
           <h3 id="settings-discord-events">{t("discord.server.events")}</h3>
+          <Field label={t("discord.server.channel")} hint={t(channel === null ? "discord.server.ownChannelHint" : "discord.server.channelHint")} layout="inline">
+            <Select value={channel ?? NONE} options={channels()} onValueChange={(next) => onChange({ channel: next === NONE ? null : next })} />
+          </Field>
+          {channel !== null && (!picked || picked.open) && <Alert tone="warning">{t(!picked ? "discord.server.channelGone" : events.crashed ? "discord.server.channelOpenCrash" : "discord.server.channelOpen")}</Alert>}
           {BOT_EVENTS.map((event) => (
             <SwitchField key={event} label={t(`discord.server.event.${event}`)} value={events[event]} onChange={(on) => onChange({ events: { ...events, [event]: on } })} />
           ))}

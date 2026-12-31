@@ -87,6 +87,28 @@ test("a server is tied only to a Discord server the bot is in, several can share
   expect((await api.settings("survival")).discord.guild).toBe(first.id);
 });
 
+test("messages go only to a channel the bot named, one that is gone stays, and another Discord server ends it", async () => {
+  const { api, hands, settle, guilds } = setup();
+  const [first, second] = await guilds();
+  const save = (discord: object) => settle(api.saveSettings("survival", { discord }));
+  const saved = async () => (await api.settings("survival")).discord.channel;
+  expect(await saved()).toBeNull();
+  for (const channel of ["999", "#general", second.channels[0].id, undefined, 7]) expect(await save({ channel })).toBeInstanceOf(Error);
+  expect(await saved()).toBeNull();
+  const { id } = first.channels[1];
+  expect(await save({ channel: id })).toMatchObject({ discord: { channel: id } });
+  hands.loseChannel("survival");
+  expect((await guilds())[0].channels.map((one) => one.id)).not.toContain(id);
+  expect(await save({ status: false })).toMatchObject({ discord: { channel: id, status: false } });
+  // Another one and back: it is not there to pick.
+  await save({ channel: null });
+  expect(await save({ channel: id })).toBeInstanceOf(Error);
+  await save({ channel: first.channels[2].id });
+  expect(await save({ guild: second.id })).toMatchObject({ discord: { guild: second.id, channel: null } });
+  expect(await save({ guild: first.id, channel: first.channels[2].id })).toMatchObject({ discord: { channel: first.channels[2].id } });
+  expect(await save({ guild: null })).toMatchObject({ discord: { guild: null, channel: null } });
+});
+
 test("the status page tells strangers about /whitelist only while the bot takes it", async () => {
   const { api, hands, settle } = setup();
   const parts = { players: true, since: true, address: true, version: true, names: false, uptime: false, map: false, join: true };
