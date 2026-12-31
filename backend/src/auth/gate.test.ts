@@ -29,6 +29,7 @@ const LINES: Record<string, string> = {
   "POST /api/accounts": "signedOut forbidden forbidden in in - signedOut",
   "PATCH /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
   "DELETE /api/accounts/:id": "signedOut forbidden forbidden unknown unknown - signedOut",
+  "DELETE /api/accounts/:id/two-factor": "signedOut forbidden forbidden unknown unknown - signedOut",
   "POST /api/owner": "signedOut forbidden forbidden forbidden in - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden - in",
   "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden - forbidden",

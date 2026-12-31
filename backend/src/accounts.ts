@@ -5,6 +5,7 @@ import { accountAdded, accountChanged, changedParts } from "../../shared/activit
 import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
 import { questionOf, tryOnce, TYPED, withPassword, type Typed } from "./auth/signIn.ts";
+import { turnOff } from "./auth/twoFactor.ts";
 import { Refusal } from "./http/errors.ts";
 import { namesChanged } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
@@ -156,6 +157,22 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       live.send({ type: "accounts" });
       if (minecraftName !== undefined) namesChanged(parts);
       log.add(me, { kind: "accountRemoved", account: name });
+    });
+    return reply.code(204).send();
+  });
+
+  /** For someone who lost their app and the recovery codes. */
+  app.delete<{ Params: { id: string } }>("/api/accounts/:id/two-factor", { config: { access: "admin" } }, async (request, reply) => {
+    sessions.change(({ end, forget }) => {
+      const { account: me } = askAgain(parts, request);
+      const { id, name, twoFactor } = someoneElse(me, request.params.id);
+      if (!twoFactor) return;
+      askAgain(parts, request, { confirmed: true });
+      turnOff(db, id);
+      end({ account: id });
+      forget(id);
+      live.send({ type: "accounts" });
+      log.add(me, { kind: "twoFactorReset", account: name });
     });
     return reply.code(204).send();
   });
