@@ -1,0 +1,48 @@
+import type { FastifyInstance } from "fastify";
+import { askAgain } from "./auth/gate.ts";
+import type { Parts } from "./parts.ts";
+import { serverNow } from "./servers.ts";
+import { isObject, readSettings, saveSettings, SECTIONS, type Settings, type SettingsChanges } from "./settings.ts";
+
+/** Exactly the fields of a value, so an unknown one is refused at any depth. What each can hold is asked in saveSettings. */
+const fieldsOf = (value: unknown): object => {
+  if (!isObject(value)) return {};
+  return { type: "object", additionalProperties: false, required: Object.keys(value), properties: Object.fromEntries(Object.entries(value).map(([key, one]) => [key, fieldsOf(one)])) };
+};
+const CHANGES = {
+  // The longest texts in both languages fit, also with every letter escaped.
+  bodyLimit: 16 * 1024,
+  schema: {
+    body: {
+      type: "object",
+      additionalProperties: false,
+      properties: Object.fromEntries(Object.entries(SECTIONS).map(([name, { first }]) => [name, { ...fieldsOf(first), required: [] }])),
+    },
+  },
+};
+const ADDRESS = "/api/servers/:server/settings";
+type Asked = { Params: { server: string }; Body: SettingsChanges };
+
+/** The settings of one server. */
+export function serverSettings(app: FastifyInstance, parts: Parts) {
+  const { db, config, sessions, log, live, bot } = parts;
+
+  app.get<Asked>(ADDRESS, { config: { access: { right: "manage" } } }, async ({ params }): Promise<Settings> => readSettings(db, params.server));
+
+  app.patch<Asked>(ADDRESS, { config: { access: { right: "manage" } }, ...CHANGES }, async (request): Promise<Settings> => {
+    const { server } = request.params;
+    return sessions.change(() => {
+      const { account } = askAgain(parts, request);
+      // Who may change only some of it is asked here.
+      const { joinNote, links } = serverNow(db, config, server);
+      const saved = saveSettings(db, server, request.body, bot.seen());
+      if (saved.length === 0) return readSettings(db, server);
+      if (saved.includes("discord")) bot.changed();
+      live.send({ type: "settings", serverId: server });
+      const now = serverNow(db, config, server);
+      if (now.joinNote !== joinNote || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
+      log.add(account, { kind: "settingsSaved", tabs: [...new Set(saved.map((name) => SECTIONS[name].tab))] }, server);
+      return readSettings(db, server);
+    });
+  });
+}

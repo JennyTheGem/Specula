@@ -12,6 +12,7 @@ import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { owners } from "./owners.ts";
 import type { Parts } from "./parts.ts";
+import { serverSettings } from "./serverSettings.ts";
 import { setup } from "./setup.ts";
 
 /** Without them Fastify turns "true" into true and drops unknown fields without a word. */
@@ -38,6 +39,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   minecraftName(app, parts);
   accounts(app, parts);
   owners(app, parts);
+  serverSettings(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

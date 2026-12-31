@@ -45,6 +45,9 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { join }:
   mods: null,
 });
 
+const THERE = "SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
-export const allServers = (db: Db, config: Config): Server[] =>
-  db.prepare<[], Row>("SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all().map((row) => serverOf(row, readSettings(db, row.id), config));
+export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), config));
+
+/** One of them, for an event about it. It has to be there. */
+export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), config);
