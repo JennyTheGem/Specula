@@ -14,7 +14,7 @@ import { allServers } from "./servers.ts";
 /** How often session, account and owner of every open stream are read again. */
 export const LOOK = 5000;
 /** Every so many looks a comment keeps the connection open. */
-const BEATS = 4;
+export const BEATS = 4;
 /** So many streams of one account can be open, one more closes its oldest. */
 export const MAX_STREAMS = 50;
 /** A stream with more bytes waiting is cut. */
@@ -39,6 +39,14 @@ export type Live = {
   /** Ends all of them for good. */
   close(): void;
 };
+
+/** Whether nobody can hear it any more. Not every such stream closes by itself. */
+export const isLost = ({ response }: Pick<Stream, "response">) => response.writableEnded || response.req.socket.destroyed;
+/** Sends what is left and ends it. Someone who never reads would keep it open. */
+export function finish({ out, response }: Pick<Stream, "out" | "response">) {
+  out.push(null);
+  setTimeout(() => response.writableFinished || response.destroy(), LAST).unref();
+}
 
 const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
@@ -67,13 +75,8 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
   const end = (stream: Stream, last?: ServerEvent) => {
     if (!forget(stream)) return;
     if (last) write(stream, last);
-    stream.out.push(null);
-    // Someone who never reads would keep it open.
-    setTimeout(() => stream.response.writableFinished || stream.response.destroy(), LAST).unref();
+    finish(stream);
   };
-
-  /** Whether nobody can hear it any more. Not every such stream closes by itself. */
-  const isLost = ({ response }: Stream) => response.writableEnded || response.req.socket.destroyed;
 
   /** Whose stream it is, as they are now. Null when it had to end. */
   const listener = (stream: Stream): Account | null => {
