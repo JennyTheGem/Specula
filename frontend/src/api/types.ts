@@ -12,12 +12,14 @@ import type { JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
 import type { Language } from "./pageTexts";
 import type { Media, PageLook } from "./pageLook";
+import type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
 export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { Backup, Ban, DiscordBan, JoinLink, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
 export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
+export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 
 /** A kick or a ban that happened. The reason can be empty. until and lifted are for bans: lifted is null while it lasts, its by is null when the time ran out. */
 export type PlayerMark = { action: "kick" | "ban"; at: number; by: string; reason: string; until?: number | null; lifted?: { at: number; by: string | null } | null };
@@ -69,6 +71,8 @@ export type ServerSettings = Game & {
   status: StatusPage;
   /** The map on its own page. Whoever can see the server can always open it. */
   map: MapPage;
+  /** The page where anyone can report a player. */
+  report: ReportPage;
   /** A guild can only be picked while the bot is in it. */
   discord: ServerDiscord;
 };
@@ -191,6 +195,10 @@ export type Api = {
   status(id: string): Promise<PublicStatus | null>;
   /** For everyone who can see the server, with the players on it. For the rest as status, also while Account.ownPassword is false. */
   map(id: string): Promise<PublicMap | null>;
+  /** As status. */
+  reportPage(id: string): Promise<PublicReportPage | null>;
+  /** Needs no session. Both names have to fit isPlayerName and the text isReportText. sent is all a stranger learns, also for a name nobody knows or that is banned. later: too many from this address or too many open ones, without saying which. gone: the page is off or the server is not there. */
+  report(id: string, values: TypedReport): Promise<"sent" | "later" | "gone">;
   /** These three need no session, the token is the key. Looking at an invite does not use it up. One from Discord counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, cut to MAX_NOTE characters. */
   invite(token: string): Promise<Invite>;
   /** refused: a ban lasts for the name or for the Discord person behind it. later: too many requests are open. The link stays good then, as after listed. An invite link gives back the token for joinAnswer when it worked, Discord people hear from the bot. */

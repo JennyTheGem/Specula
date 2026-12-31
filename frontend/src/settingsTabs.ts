@@ -8,7 +8,7 @@ export const TABS = [
   { path: "backups", label: "backups", sections: ["backups"] },
   { path: "schedule", label: "schedule", sections: ["schedule"] },
   { path: "countdown", label: "countdown", sections: ["announce"] },
-  { path: "pages", label: "pages", sections: ["join", "status", "map"] },
+  { path: "pages", label: "pages", sections: ["join", "status", "map", "report"] },
 ] as const satisfies { path: string; label: SettingsTab; sections: (keyof ServerSettings)[] }[];
 export type Tab = (typeof TABS)[number];
 

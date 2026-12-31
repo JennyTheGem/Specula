@@ -38,7 +38,7 @@ Click a name anywhere to see when that person first joined, how long they played
 
 ## Pages for everyone
 
-An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map, how to join or how much of the last 90 days it was online. It can have its own background and texts too. In the dashboard the map opens beside the menu, and it can have a public page as well. Both pages stay private until you make them public.
+An admin can give a server a status page that needs no sign-in: whether it is online, and as much more as you switch on, such as the player count, the address, the world map, how to join or how much of the last 90 days it was online. It can have its own background and texts too. In the dashboard the map opens beside the menu, and it can have a public page as well. With a report page, players without Discord can tell your team about someone. Every one of these pages stays private until you make it public.
 
 ![The public status page of a server: online with 5 of 20 playing, its address, and a chart of the last 90 days](docs/images/status.webp)
 
@@ -81,7 +81,7 @@ The app speaks English and German.
 
 | Part | State |
 | --- | --- |
-| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status and map pages, your account with its open sessions, settings |
+| Web app | Works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings |
 | Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. The web app does not use it yet, and it does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
 | Docker setup | Not started |

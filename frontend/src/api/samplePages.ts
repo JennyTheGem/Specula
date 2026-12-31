@@ -1,13 +1,14 @@
 import { checkJoinPage, DEFAULT_JOIN_PAGE, readJoinPage } from "./joinPage";
 import { checkMapPage, DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
+import { checkReportPage, DEFAULT_REPORT_PAGE, readReportPage } from "./reportPage";
 import { createUploads } from "./sampleUploads";
 import { checkStatusPage, DEFAULT_STATUS_PAGE, readStatusPage } from "./statusPage";
 import type { PublicPageName, ServerSettings, SettingsChanges } from "./types";
 
-export type Pages = Pick<ServerSettings, "join" | "status" | "map">;
+export type Pages = Pick<ServerSettings, "join" | "status" | "map" | "report">;
 
-const FIRST: Pages = { join: DEFAULT_JOIN_PAGE, status: DEFAULT_STATUS_PAGE, map: DEFAULT_MAP_PAGE };
+const FIRST: Pages = { join: DEFAULT_JOIN_PAGE, status: DEFAULT_STATUS_PAGE, map: DEFAULT_MAP_PAGE, report: DEFAULT_REPORT_PAGE };
 const WITH_FILES: PublicPageName[] = ["join", "status"];
 
 /** The public pages of each server, with their uploaded files. The caller asks for the right. */
@@ -16,19 +17,20 @@ export function createSamplePages() {
   const uploads = createUploads();
   const of = (id: string): Pages => {
     const pages = kept.get(id) ?? FIRST;
-    return { ...pages, join: readJoinPage(pages.join), status: readStatusPage(pages.status) };
+    return { ...pages, join: readJoinPage(pages.join), status: readStatusPage(pages.status), report: readReportPage(pages.report) };
   };
 
   return {
     of,
     files: (id: string) => WITH_FILES.flatMap((page) => uploads.of(`${id}/${page}`)),
     /** The pages as they would be saved. Throws when something is wrong. */
-    check(id: string, { join, status, map }: Pick<SettingsChanges, keyof Pages>): Partial<Pages> {
+    check(id: string, { join, status, map, report }: Pick<SettingsChanges, keyof Pages>): Partial<Pages> {
       const now = of(id);
       return {
         ...(join && { join: checkJoinPage({ ...now.join, ...join }, uploads.of(`${id}/join`)) }),
         ...(status && { status: checkStatusPage({ ...now.status, ...status }, uploads.of(`${id}/status`)) }),
         ...(map && { map: checkMapPage({ ...now.map, ...map }) }),
+        ...(report && { report: checkReportPage({ ...now.report, ...report }) }),
       };
     },
     /** Lets the files in `before` go that a saved page no longer has. One that arrived since waits for the next save. */

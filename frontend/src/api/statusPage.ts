@@ -7,7 +7,7 @@ import type { Server } from "./types";
 /** The texts of the status page and their most characters. {server} becomes the server's name. */
 export const STATUS_TEXTS = { heading: 60, intro: 300 } as const;
 export type StatusTexts = PageTexts<keyof typeof STATUS_TEXTS>;
-export const STATUS_PARTS = ["players", "since", "address", "version", "names", "uptime", "map", "join"] as const;
+export const STATUS_PARTS = ["players", "since", "address", "version", "names", "uptime", "map", "join", "report"] as const;
 export type StatusPart = (typeof STATUS_PARTS)[number];
 
 export type StatusPage = {
@@ -43,12 +43,14 @@ export type PublicStatus = {
   mapPage?: true;
   /** whitelist: the bot takes /whitelist for this server. Missing when there is no way in to tell about. */
   join?: { discord: string | null; whitelist: boolean };
+  /** Players can be reported on a page of its own. */
+  report?: true;
 };
 
 const EMPTY = { heading: "", intro: "" };
 export const DEFAULT_STATUS_PAGE: StatusPage = {
   public: false,
-  parts: { players: true, since: true, address: true, version: true, names: false, uptime: true, map: false, join: false },
+  parts: { players: true, since: true, address: true, version: true, names: false, uptime: true, map: false, join: false, report: false },
   texts: { en: EMPTY, de: EMPTY },
   look: DEFAULT_PAGE_LOOK,
   discord: "",
@@ -73,7 +75,7 @@ export function checkStatusPage(page: StatusPage, uploaded: Media[]): StatusPage
   };
 }
 
-export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage, whitelist: boolean, uptime: () => UptimeDay[]): PublicStatus {
+export function publicStatus(server: Server, { parts, texts, look, discord }: StatusPage, mapPage: MapPage, whitelist: boolean, reportPage: boolean, uptime: () => UptimeDay[]): PublicStatus {
   const online = server.state === "online";
   return {
     name: server.name,
@@ -89,6 +91,7 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     ...(parts.uptime && { uptime: uptime() }),
     ...(parts.map && { map: online ? strangersMap(server, mapPage) : null }),
     ...(mapPage.public && { mapPage: true }),
+    ...(parts.report && reportPage && { report: true }),
     ...(online && {
       ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
       // Beside maintenance it would read as when that started.

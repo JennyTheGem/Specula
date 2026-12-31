@@ -129,6 +129,8 @@
 }
 
 .playerMarks__said {
+  /* As .requestNote__all. */
+  overflow: clip;
   color: var(--color-foreground);
   white-space: pre-line;
 }

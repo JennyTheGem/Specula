@@ -24,6 +24,7 @@ import OwnPassword from "./screens/OwnPassword";
 import Overview from "./screens/Overview";
 import Player from "./screens/Player";
 import Players from "./screens/Players";
+import ReportPage from "./screens/ReportPage";
 import Servers from "./screens/Servers";
 import ServerMap from "./screens/ServerMap";
 import ServerSettings from "./screens/ServerSettings";
@@ -137,6 +138,7 @@ export default function App() {
           <Route path="/join/answer/:token" element={<JoinAnswer />} />
           <Route path="/status/:id" element={<StatusPage />} />
           <Route path="/map/:id" element={<MapPage />} />
+          <Route path="/report/:id" element={<ReportPage />} />
           <Route path="*" element={<Pages />} />
         </Routes>
       </Stage>

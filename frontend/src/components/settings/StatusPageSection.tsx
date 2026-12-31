@@ -21,10 +21,12 @@ type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onCha
   /** The bot takes /whitelist for this server. */
   whitelist: boolean;
   noBot?: boolean;
+  /** The report page is public. */
+  reportPage: boolean;
 };
 
 /** What the public status page of one server shows, says and looks like. */
-export default function StatusPageSection({ server, map, whitelist, noBot, saved, values, errors, onChange }: Props) {
+export default function StatusPageSection({ server, map, whitelist, noBot, reportPage, saved, values, errors, onChange }: Props) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
   const { parts, texts, look, discord } = values;
@@ -40,6 +42,11 @@ export default function StatusPageSection({ server, map, whitelist, noBot, saved
     />
   );
 
+  const hintOf = (part: (typeof STATUS_PARTS)[number]) => {
+    if (part === "join" && !whitelist) return t(noBot ? "statusPage.joinNoBot" : "statusPage.joinUnused");
+    return t(part === "report" && !reportPage ? "statusPage.reportUnused" : `statusPage.hint.${part}`);
+  };
+
   return (
     <div className="joinSettings">
       <div className="joinSettings__body statusSettings">
@@ -50,7 +57,7 @@ export default function StatusPageSection({ server, map, whitelist, noBot, saved
           <PageLink path={`/status/${server.id}`} works={saved.public} hint={saved.public ? undefined : t("statusPage.linkOff")} />
           <h3>{t("statusPage.shows")}</h3>
           {STATUS_PARTS.map((part) => (
-            <Field key={part} label={t(`statusPage.part.${part}`)} hint={t(part === "join" && !whitelist ? (noBot ? "statusPage.joinNoBot" : "statusPage.joinUnused") : `statusPage.hint.${part}`)} layout="inline">
+            <Field key={part} label={t(`statusPage.part.${part}`)} hint={hintOf(part)} layout="inline">
               <Switch
                 checked={parts[part]}
                 onCheckedChange={(on) => {
@@ -73,7 +80,7 @@ export default function StatusPageSection({ server, map, whitelist, noBot, saved
             {textField("intro")}
           </div>
         </div>
-        <StatusPreview page={values} map={map} server={server} whitelist={whitelist} language={language} />
+        <StatusPreview page={values} map={map} server={server} whitelist={whitelist} reportPage={reportPage} language={language} />
       </div>
     </div>
   );

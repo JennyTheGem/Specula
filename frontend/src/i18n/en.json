@@ -274,10 +274,13 @@
     "open_other": "{{count}} reports",
     "none": "No open reports.",
     "from": "From @{{name}}",
+    "fromPage": "Report page, unverified: {{name}}",
+    "typed": "Nobody has checked that {{name}} wrote this.",
     "about": "Report about {{name}}",
     "picked": "Picked in Discord as @{{name}}",
     "close": "Close report",
     "closeFrom": "Close the report from @{{name}}",
+    "closeFromPage": "Close the report from the report page, unverified: {{name}}",
     "closeName": "Close the report about {{name}}",
     "closed": "Report about {{name}} closed",
     "closeFailed": "The report about {{name}} is still open",
@@ -679,6 +682,7 @@
       "answer": "Answer page",
       "status": "Status page",
       "map": "Public map",
+      "report": "Report page",
       "missing": "Not found",
       "servers": "Servers",
       "account": "Account",
@@ -713,6 +717,7 @@
       "linksOff": "Links on or off",
       "report": "Reports someone",
       "reportLong": "Long report",
+      "reportPage": "Report from page",
       "reportsOff": "Reports on or off",
       "discordBanFails": "Discord ban fails",
       "discordBansOff": "Bot may ban or not",
@@ -742,7 +747,10 @@
       "map": "With players",
       "mapNoPlayers": "Without players",
       "mapPrivate": "Private",
-      "mapMember": "Private, signed in"
+      "mapMember": "Private, signed in",
+      "reportPage": "Form",
+      "reportPageFull": "50 open reports",
+      "reportPageOff": "Page is off"
     },
     "givenPassword": "Given password",
     "missing": "Server",
@@ -995,7 +1003,8 @@
       "names": "Who is playing",
       "uptime": "Uptime",
       "map": "World map",
-      "join": "How to join"
+      "join": "How to join",
+      "report": "Report a player"
     },
     "hint": {
       "players": "How many are online and how many fit",
@@ -1005,8 +1014,11 @@
       "names": "The names and faces of everyone online",
       "uptime": "How much of the last 90 days the server was online. Maintenance does not count, every other stop does.",
       "map": "Your world as it looks right now, even when the map page is not public",
-      "join": "How to get on the whitelist through your Discord"
+      "join": "How to get on the whitelist through your Discord",
+      "report": "A link to the report page"
     },
+    "report": "Report a player",
+    "reportUnused": "Shows once the report page is public.",
     "invite": "Invite to your Discord",
     "inviteHint": "Optional. It becomes a button on the page.",
     "inviteError": "Enter a link like https://discord.gg/abc",
@@ -1036,6 +1048,25 @@
     "players": "Players on the map",
     "playersHint": "Strangers see the names and where everyone is right now, also on the status page's map.",
     "isPrivate": "Only people with access to this server can open it"
+  },
+  "reportPage": {
+    "title": "Report page",
+    "loading": "Loading the form",
+    "publicHint": "Players without Discord can report someone here. Anyone can write under any name, so check before you act.",
+    "heading": "Report a player on {{server}}",
+    "intro": "Only the server's team can read your report.",
+    "by": "Your Minecraft name",
+    "byHint": "Spelled the way it is in the game",
+    "player": "Who is it about?",
+    "playerHint": "Their Minecraft name",
+    "text": "What happened?",
+    "textHint": "Say when and where, so the team can look into it.",
+    "textError": "Write what happened",
+    "send": "Send report",
+    "later": "No more reports can be sent right now. Try again later.",
+    "sent": "Report sent",
+    "sentHint": "The team of {{server}} can read it now.",
+    "another": "Write another report"
   },
   "schedule": {
     "title": "Planned backups and restarts",

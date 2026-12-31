@@ -51,11 +51,15 @@ test("no action leaves a password, token, code or link in the log", async () => 
   const addresses: string[] = [];
   const actions: { [Key in keyof Api]: (() => unknown) | null } = {
     // They change nothing.
-    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, joinAnswer: null, status: null, map: null, discord: null,
+    session: null, setupAccess: null, setupInfo: null, accounts: null, activity: null, face: null, connect: null, sessions: null, announce: null, settings: null, player: null, playHours: null, joinAnswer: null, status: null, map: null, reportPage: null, discord: null,
     // At the end, a new install starts over.
     finishSetup: null, sendSetupCode: null,
     // Players do these, not accounts.
     invite: () => api.invite(S), requestJoin: () => api.requestJoin("demo", "Wanda", `${S} ${link}`),
+    report: async () => {
+      hands.setPages("survival", { report: { public: true } });
+      expect(await api.report("survival", { by: S, player: "TinkerTom", text: `${S} ${link}` })).toBe("sent");
+    },
     closeReport: () => api.closeReport("survival", "p1"),
     makeLink: async () => {
       const { address } = await api.makeLink("survival", { lasts: 3_600_000, uses: 2, direct: true });

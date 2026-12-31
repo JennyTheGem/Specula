@@ -192,7 +192,7 @@ export function RequestsPane({ server, links }: { server: Server; links?: boolea
   );
 }
 
-/** What players wrote with /report. half: as RequestsPane, it leaves room for the list below. */
+/** What players wrote with /report or on the report page. half: as RequestsPane, it leaves room for the list below. */
 export function ReportsPane({ server, half }: { server: Server; half?: boolean }) {
   const { id } = server;
   const { t } = useTranslation();
@@ -223,8 +223,9 @@ export function ReportsPane({ server, half }: { server: Server; half?: boolean }
         also: report.by,
         description: (
           <>
-            {t("reports.from", { name: report.by })}, <RelativeTime date={report.at} />
+            {t(report.from === "page" ? "reports.fromPage" : "reports.from", { name: report.by })}, <RelativeTime date={report.at} />
             <RequestNote title={t("reports.about", { name: report.player })} note={report.text} acts={acts(report.player).slice(1)}>
+              {report.from === "page" && <p className="meta">{t("reports.typed", { name: report.by })}</p>}
               {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
             </RequestNote>
           </>

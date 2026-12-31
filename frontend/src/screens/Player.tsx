@@ -103,11 +103,12 @@ function Reports({ server, reports }: { server: Server; reports: Report[] }) {
             <div>
               <p className="playerMarks__said selectable">{report.text}</p>
               <p className="meta">
-                {t("reports.from", { name: report.by })}, <RelativeTime date={report.at} threshold={WEEK} />
+                {t(report.from === "page" ? "reports.fromPage" : "reports.from", { name: report.by })}, <RelativeTime date={report.at} threshold={WEEK} />
               </p>
+              {report.from === "page" && <p className="meta">{t("reports.typed", { name: report.by })}</p>}
               {report.discord !== null && <p className="meta">{t("reports.picked", { name: report.discord })}</p>}
             </div>
-            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} />} label={t("reports.closeFrom", { name: report.by })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />
+            <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={check} />} label={t(report.from === "page" ? "reports.closeFromPage" : "reports.closeFrom", { name: report.by })} tooltipSide="left" onClick={(event) => close(report, event.currentTarget)} />
           </li>
         ))}
       </ul>

@@ -745,6 +745,8 @@ dt {
 }
 
 .requestNote__all {
+  /* Stacked accents would draw over the whole page. */
+  overflow: clip;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

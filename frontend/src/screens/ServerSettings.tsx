@@ -23,6 +23,7 @@ import MaintenanceSection from "../components/settings/MaintenanceSection";
 import MapPageSection from "../components/settings/MapPageSection";
 import PageFold from "../components/settings/PageFold";
 import RemoveSection from "../components/settings/RemoveSection";
+import ReportPageSection from "../components/settings/ReportPageSection";
 import RulesSection from "../components/settings/RulesSection";
 import ScheduleSection from "../components/settings/ScheduleSection";
 import SettingsTabs from "../components/settings/SettingsTabs";
@@ -84,6 +85,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     join: {},
     status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
     map: {},
+    report: {},
     discord: {},
   };
   const hasError = (section: keyof Settings) => Object.values(errors[section]).some(Boolean);
@@ -121,7 +123,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     errors: isChecked(section) ? errors[section] : {},
     onChange: (patch: Partial<Settings[Section]>) => edit(section, patch),
   });
-  const fold = (section: "join" | "status" | "map") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
+  const fold = (section: "join" | "status" | "map" | "report") => ({ value: section, changed: Boolean(changes[section]), wrong: isChecked(section) && hasError(section) });
   // Hidden, not gone: a number that is half typed stays too.
   const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
 
@@ -152,10 +154,13 @@ function Form({ server, host, saved, onSaved }: FormProps) {
             <JoinPageSection {...part("join")} whitelist={whitelist} />
           </PageFold>
           <PageFold {...fold("status")} title={t("statusPage.title")} note={t(saved.status.public ? "statusPage.isPublic" : "statusPage.isOff")}>
-            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} />
+            <StatusPageSection {...part("status")} map={part("map").values} whitelist={whitelist} noBot={bot === null} reportPage={part("report").values.public} />
           </PageFold>
           <PageFold {...fold("map")} title={t("mapPage.title")} note={t(saved.map.public ? "statusPage.isPublic" : "mapPage.isPrivate")}>
             <MapPageSection {...part("map")} />
+          </PageFold>
+          <PageFold {...fold("report")} title={t("reportPage.title")} note={t(saved.report.public ? "statusPage.isPublic" : "statusPage.isOff")}>
+            <ReportPageSection {...part("report")} />
           </PageFold>
         </Accordion>
       </div>

@@ -226,7 +226,7 @@ test("with a password from someone else every call is refused, except session, t
   const { api, settle } = setup();
   await settle(api.signIn("lotte", NEW));
   // For everyone, or over once there is an admin.
-  const open = ["session", "signIn", "signOut", "changePassword", "connect", "face", "status", "map", "invite", "requestJoin", "joinAnswer", "setupAccess", "sendSetupCode", "finishSetup"];
+  const open = ["session", "signIn", "signOut", "changePassword", "connect", "face", "status", "map", "reportPage", "report", "invite", "requestJoin", "joinAnswer", "setupAccess", "sendSetupCode", "finishSetup"];
   const closed = (Object.keys(api) as (keyof typeof api)[]).filter((key) => !open.includes(key));
   expect(closed.length).toBeGreaterThan(40);
   for (const key of closed) {

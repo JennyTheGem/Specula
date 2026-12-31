@@ -142,3 +142,21 @@ test("the focus stays on the page when the pane leaves with its last report", as
   await waitFor(() => expect(pane()).toBeFalsy());
   await waitFor(() => expect(document.activeElement?.textContent).toBe("Wants to join"));
 });
+
+test("a report from the page never looks proven: no @, no link and no face for who wrote it", async () => {
+  await open("mira");
+  act(() => dev!.triggers.reportPage.run(dev!.servers()[0]));
+  const row = within(pane()!).getAllByRole("listitem")[0];
+  within(row).getByText(/Report page, unverified: Waldkauz/);
+  expect(row.textContent).not.toContain("@");
+  expect(within(row).queryByRole("link", { name: /Waldkauz/ })).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: /Broke the gate/ }));
+  within(await screen.findByRole("dialog", { name: "Report about Mossfox" })).getByText(/Nobody has checked that Waldkauz wrote this/);
+  cleanup();
+  await open("mira", "/servers/survival/players/Mossfox");
+  await screen.findByRole("heading", { name: "Mossfox" });
+  within(pane()!).getByText(/unverified: Waldkauz/);
+  within(pane()!).getByText(/Nobody has checked that Waldkauz wrote this/);
+  fireEvent.click(within(pane()!).getByRole("button", { name: "Close the report from the report page, unverified: Waldkauz" }));
+  await waitFor(() => expect(dev!.servers()[0].reports).toHaveLength(2));
+});

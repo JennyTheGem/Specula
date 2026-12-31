@@ -5,7 +5,7 @@ type Event = keyof NonNullable<typeof dev>["triggers"];
 
 /** What can happen, as the dev tools sort it. groups.test.ts misses one that is not here. */
 export const EVENTS = [
-  { title: "players", icon: "users", events: ["join", "leave", "chat", "banEnds", "request", "requestNote", "requestLink", "linkEnds", "linksFull", "linksOff", "report", "reportLong", "reportsOff", "discordBanFails", "discordBansOff"] },
+  { title: "players", icon: "users", events: ["join", "leave", "chat", "banEnds", "request", "requestNote", "requestLink", "linkEnds", "linksFull", "linksOff", "report", "reportLong", "reportPage", "reportsOff", "discordBanFails", "discordBansOff"] },
   { title: "server", icon: "server", events: ["crash", "online", "restartNeeded", "maintenance", "load", "accent", "channelGone", "roleStep", "rolesOff"] },
   { title: "time", icon: "clock", events: ["countdown", "countdownLong", "countdownCancel", "backup", "restoreFails", "job", "jobMissed"] },
   { title: "console", icon: "terminal", events: ["lag", "error", "lines"] },
@@ -14,4 +14,5 @@ export const EVENTS = [
 export const PUBLIC = [
   { title: "status", icon: "timeline", kinds: ["status", "statusFull", "statusOff"] },
   { title: "map", icon: "mapPin", kinds: ["map", "mapNoPlayers", "mapPrivate", "mapMember"] },
+  { title: "report", icon: "flag", kinds: ["reportPage", "reportPageFull", "reportPageOff"] },
 ] as const satisfies { title: string; icon: string; kinds: PublicKind[] }[];

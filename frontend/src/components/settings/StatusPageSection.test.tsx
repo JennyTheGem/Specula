@@ -33,7 +33,7 @@ const media: Media = { url: "blob:1", kind: "image", name: "castle.png" };
 const seen = vi.fn<(page: StatusPage) => void>();
 const value = () => seen.mock.lastCall![0];
 
-function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE }: { saved?: StatusPage; map?: MapPage }) {
+function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE, reportPage = false }: { saved?: StatusPage; map?: MapPage; reportPage?: boolean }) {
   const [page, setPage] = useState(saved);
   const change = (patch: Partial<StatusPage>) => {
     seen({ ...page, ...patch });
@@ -41,7 +41,7 @@ function Page({ saved = DEFAULT_STATUS_PAGE, map = DEFAULT_MAP_PAGE }: { saved?:
   };
   return (
     <MemoryRouter>
-      <StatusPageSection whitelist map={map} server={server} saved={saved} values={page} errors={{}} onChange={change} />
+      <StatusPageSection whitelist reportPage={reportPage} map={map} server={server} saved={saved} values={page} errors={{}} onChange={change} />
     </MemoryRouter>
   );
 }
@@ -103,4 +103,17 @@ test("the upload is one for the status page, and goes into the page as it is by 
   await act(async () => done(media));
   expect(value()).toMatchObject({ public: true, look: { background: media } });
   expect(upload.mock.lastCall!.slice(0, 2)).toEqual(["survival", "status"]);
+});
+
+test("the link to the report page shows once both are on, and its switch says what is missing", () => {
+  const saved = { ...DEFAULT_STATUS_PAGE, parts: { ...DEFAULT_STATUS_PAGE.parts, report: true } };
+  const link = (container: HTMLElement) => container.querySelector('.joinPreview__page a[href="/report/survival"]');
+  const off = render(<Page saved={saved} />);
+  screen.getByText("Shows once the report page is public.");
+  expect(link(off.container)).toBeNull();
+  cleanup();
+  const on = render(<Page saved={saved} reportPage />);
+  expect(link(on.container)).not.toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Report a player" }));
+  expect([value().parts.report, link(on.container)]).toEqual([false, null]);
 });

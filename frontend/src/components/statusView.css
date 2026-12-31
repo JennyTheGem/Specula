@@ -127,6 +127,13 @@
   margin-block-start: var(--padding-md);
 }
 
+.statusLead__report.statusLead__report {
+  justify-self: start;
+  margin-block-start: var(--padding-sm);
+  /* Its icon starts where the words do. */
+  margin-inline-start: calc(-1 * var(--padding-md));
+}
+
 .statusLead .beyAlertFrame {
   justify-self: start;
   margin-block-start: var(--gap-sm);

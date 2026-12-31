@@ -7,7 +7,7 @@ import { dev as tools, type Session } from "../api";
 import { hasOwnPassword, lookOf, type AnswerKind, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { clock, close as closeIcon, eyeOff, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
+import { clock, close as closeIcon, eyeOff, flag, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
 import { useMedia } from "../components/beyond/media/useBreakpoint";
 import Button, { Switch } from "../components/beyond/primitives/button";
 import Field from "../components/beyond/primitives/field";
@@ -33,7 +33,7 @@ const NOWHERE = "/servers/no-such-server";
 
 const opener = () => document.querySelector<HTMLElement>("[data-dev-tools]") ?? document.querySelector("main");
 
-const ICONS = { users, server: serverIcon, terminal, clock, timeline, mapPin };
+const ICONS = { users, server: serverIcon, terminal, clock, timeline, mapPin, flag };
 
 /** A few buttons about one thing. */
 function Group({ icon, title, children }: { icon: ComponentProps<typeof DrawnIcon>["icon"]; title: string; children: ReactNode }) {
@@ -113,8 +113,8 @@ export default function DevTools() {
 
   const visitPublic = (kind: PublicKind) => {
     go(dev.publicPage(kind, server?.id ?? ""));
-    // A status page looks the same to everyone.
-    if (kind.startsWith("status")) return restage();
+    // Only a map looks different to who is signed in.
+    if (!kind.startsWith("map")) return restage();
     // Only once the page is there: a new session on the old one would be sent elsewhere.
     setTimeout(() => {
       startSession(dev.lookAs(kind === "mapMember" ? "owner" : "signedOut"));

@@ -274,10 +274,13 @@
     "open_other": "{{count}} Meldungen",
     "none": "Keine offenen Meldungen.",
     "from": "Von @{{name}}",
+    "fromPage": "Meldeseite, ungeprüft: {{name}}",
+    "typed": "Ob {{name}} das wirklich geschrieben hat, ist nicht geprüft.",
     "about": "Meldung über {{name}}",
     "picked": "In Discord als @{{name}} ausgewählt",
     "close": "Meldung schließen",
     "closeFrom": "Meldung von @{{name}} schließen",
+    "closeFromPage": "Meldung von der Meldeseite schließen, ungeprüft: {{name}}",
     "closeName": "Meldung über {{name}} schließen",
     "closed": "Meldung über {{name}} geschlossen",
     "closeFailed": "Die Meldung über {{name}} ist noch offen",
@@ -679,6 +682,7 @@
       "answer": "Antwortseite",
       "status": "Statusseite",
       "map": "Öffentliche Karte",
+      "report": "Meldeseite",
       "missing": "Nicht gefunden",
       "servers": "Server",
       "account": "Konto",
@@ -713,6 +717,7 @@
       "linksOff": "Links an oder aus",
       "report": "Meldet jemanden",
       "reportLong": "Lange Meldung",
+      "reportPage": "Meldung von Seite",
       "reportsOff": "Meldungen an/aus",
       "discordBanFails": "Discord lehnt ab",
       "discordBansOff": "Bot darf bannen",
@@ -742,7 +747,10 @@
       "map": "Mit Spielern",
       "mapNoPlayers": "Ohne Spieler",
       "mapPrivate": "Privat",
-      "mapMember": "Privat, angemeldet"
+      "mapMember": "Privat, angemeldet",
+      "reportPage": "Formular",
+      "reportPageFull": "50 offene",
+      "reportPageOff": "Seite ist aus"
     },
     "givenPassword": "Fremdes Passwort",
     "missing": "Server",
@@ -995,7 +1003,8 @@
       "names": "Wer gerade spielt",
       "uptime": "Online-Zeit",
       "map": "Weltkarte",
-      "join": "Wie man mitspielt"
+      "join": "Wie man mitspielt",
+      "report": "Spieler melden"
     },
     "hint": {
       "players": "Wie viele gerade spielen und wie viele Platz haben",
@@ -1005,8 +1014,11 @@
       "names": "Namen und Gesichter von allen, die online sind",
       "uptime": "Wie viel der letzten 90 Tage der Server online war. Wartung zählt nicht mit, jeder andere Stopp schon.",
       "map": "Deine Welt, wie sie gerade aussieht, auch wenn die Kartenseite nicht öffentlich ist",
-      "join": "Wie man über euren Discord auf die Whitelist kommt"
+      "join": "Wie man über euren Discord auf die Whitelist kommt",
+      "report": "Ein Link zur Meldeseite"
     },
+    "report": "Spieler melden",
+    "reportUnused": "Erscheint, sobald die Meldeseite öffentlich ist.",
     "invite": "Einladung zu eurem Discord",
     "inviteHint": "Freiwillig. Daraus wird ein Knopf auf der Seite.",
     "inviteError": "Gib einen Link wie https://discord.gg/abc ein",
@@ -1036,6 +1048,25 @@
     "players": "Spieler auf der Karte",
     "playersHint": "Fremde sehen die Namen und wo alle gerade sind, auch auf der Karte der Statusseite.",
     "isPrivate": "Nur wer Zugriff auf diesen Server hat, kann sie öffnen"
+  },
+  "reportPage": {
+    "title": "Meldeseite",
+    "loading": "Formular wird geladen",
+    "publicHint": "Hier melden Spieler jemanden auch ohne Discord. Alle können unter jedem Namen schreiben, also prüf es, bevor du handelst.",
+    "heading": "Spieler auf {{server}} melden",
+    "intro": "Nur das Team des Servers kann deine Meldung lesen.",
+    "by": "Dein Minecraft-Name",
+    "byHint": "Genau so geschrieben wie im Spiel",
+    "player": "Um wen geht es?",
+    "playerHint": "Der Minecraft-Name der Person",
+    "text": "Was ist passiert?",
+    "textHint": "Schreib dazu, wann und wo, damit das Team nachsehen kann.",
+    "textError": "Schreib, was passiert ist",
+    "send": "Meldung senden",
+    "later": "Gerade kann keine Meldung mehr gesendet werden. Versuch es später noch einmal.",
+    "sent": "Meldung gesendet",
+    "sentHint": "Das Team von {{server}} kann sie jetzt lesen.",
+    "another": "Noch eine Meldung schreiben"
   },
   "schedule": {
     "title": "Geplante Backups und Neustarts",

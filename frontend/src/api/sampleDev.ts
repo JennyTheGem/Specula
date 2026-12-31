@@ -1,19 +1,19 @@
 import type { JoinPage } from "./joinPage";
 import { MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { withRequest } from "../joinRequests";
-import { MAX_REPORT, MAX_REPORTS } from "../reports";
+import { countFrom, MAX_PAGE_REPORTS, MAX_REPORT, MAX_REPORTS } from "../reports";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { DEFAULT_STATUS_PAGE, STATUS_PARTS, type StatusPage } from "./statusPage";
-import type { Api, Server, Session } from "./types";
+import type { Api, Report, Server, Session } from "./types";
 
 export type Look = "owner" | "admin" | "moderator" | "helper" | "signedOut" | "setup";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "soon" | "expired" | "used";
 export type LinkKind = "asks" | "direct" | "usedUp";
 export type AnswerKind = "waiting" | "accepted" | "declined" | "over";
-export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember"] as const;
+export const PUBLIC_KINDS = ["status", "statusFull", "statusOff", "map", "mapNoPlayers", "mapPrivate", "mapMember", "reportPage", "reportPageFull", "reportPageOff"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
 const NAMES: Record<Look, string | null> = { owner: "owner", admin: "admin", moderator: "mira", helper: "jonas", signedOut: "", setup: null };
@@ -90,13 +90,13 @@ export function createSampleDev() {
     sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
   };
 
-  const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string) => {
+  const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string, from: Report["from"] = "discord") => {
     const player = online[0]?.name ?? whitelist[0] ?? `Waldkauz${++count}`;
     // Every second one picks the Discord person.
-    const discord = ++count % 2 ? null : (discordNames.find((known) => known.player === player)?.discord ?? null);
-    sample.hands.change(id, { reports: [{ id: `dev${count}`, player, discord, by: "haselmaus", at: Date.now(), text }, ...(reports ?? [])] });
+    const discord = ++count % 2 || from === "page" ? null : (discordNames.find((known) => known.player === player)?.discord ?? null);
+    sample.hands.change(id, { reports: [{ id: `dev${count}`, from, player, discord, by: from === "page" ? "Waldkauz" : "haselmaus", at: Date.now(), text }, ...(reports ?? [])] });
   };
-  const reporting = ({ reports }: Server) => reports !== null && reports.length < MAX_REPORTS;
+  const reporting = ({ reports }: Server) => reports !== null && countFrom(reports, "discord") < MAX_REPORTS;
 
   const guest = (server: Server) => sample.hands.guests(server).find((name) => !server.online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
 
@@ -131,6 +131,14 @@ export function createSampleDev() {
     linksOff: { when: () => true, run: ({ id, links }: Server) => sample.hands.allowLinks(id, links === null) },
     report: { when: reporting, run: (server: Server) => report(server, "Pushed me into the lava at the spawn portal") },
     reportLong: { when: reporting, run: (server: Server) => report(server, `${"It started at the harbour and went on in my base. ".repeat(20)}`.slice(0, MAX_REPORT)) },
+    reportPage: {
+      when: ({ reports }: Server) => countFrom(reports, "page") < MAX_PAGE_REPORTS,
+      run(server: Server) {
+        // The page can be off.
+        sample.hands.setPages(server.id, { report: { public: true } });
+        report(server, "Broke the gate of my base and took two horses", "page");
+      },
+    },
     reportsOff: { when: () => true, run: ({ id }: Server) => sample.hands.allowReports(id) },
     discordBanFails: {
       when: ({ banned }: Server) => banned.some((ban) => ban.discord),
@@ -250,10 +258,17 @@ export function createSampleDev() {
         sample.hands.setPages(server, { map: { public: kind === "map" || kind === "mapNoPlayers", players: kind === "map" } });
         return `/map/${server}`;
       }
+      if (kind.startsWith("report")) {
+        sample.hands.setPages(server, { report: { public: kind !== "reportPageOff" } });
+        const one = sample.hands.servers().find((s) => s.id === server)!;
+        if (kind === "reportPageFull") for (let i = countFrom(one.reports, "page"); i < MAX_PAGE_REPORTS; i++) triggers.reportPage.run(sample.hands.servers().find((s) => s.id === server)!);
+        return `/report/${server}`;
+      }
       const full = kind === "statusFull";
       sample.hands.setPages(server, {
         status: { ...DEFAULT_STATUS_PAGE, public: kind !== "statusOff", ...(full && { parts: ALL_PARTS, discord: "https://discord.gg/example" }) },
         map: { public: full, players: full },
+        ...(full && { report: { public: true } }),
       });
       return `/status/${server}`;
     },

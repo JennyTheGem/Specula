@@ -54,6 +54,14 @@ describe("design system", () => {
     ]);
   });
 
+  it("the text of a stranger draws nothing outside its own lines", () => {
+    // Stacked accents reach over the whole page.
+    for (const [file, rule] of [["app.css", ".requestNote__all"], ["screens/player.css", ".playerMarks__said"]]) {
+      const css = readFileSync(join(root, file), "utf8");
+      expect(css.slice(css.indexOf(`\n${rule} {`)).split("}")[0]).toContain("overflow: clip;");
+    }
+  });
+
   it("our CSS uses type tokens only", () => {
     const files = cssFiles(root);
     expect(files.length).toBeGreaterThan(0);

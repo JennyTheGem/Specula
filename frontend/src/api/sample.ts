@@ -6,6 +6,7 @@ import { backupsAfter } from "../backups";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, plainLines, type PlannedAction } from "../countdown";
 import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
+import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR } from "../reports";
 import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, tidyCommand } from "../savedCommands";
@@ -109,8 +110,8 @@ function samples(now: number): Server[] {
         { id: "r3", name: "Moosbart", discord: null, at: now - 26 * HOUR, note: "lena_baut sent me the link, we build together on another server." },
       ],
       reports: [
-        { id: "p1", player: "TinkerTom", discord: null, by: "lena.b", at: now - 42 * MINUTE, text: "Took iron from my chest at the harbour again. I asked in chat and got no answer.\nIt is the chest next to the blue boat." },
-        { id: "p2", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
+        { id: "p1", from: "discord", player: "TinkerTom", discord: null, by: "lena.b", at: now - 42 * MINUTE, text: "Took iron from my chest at the harbour again. I asked in chat and got no answer.\nIt is the chest next to the blue boat." },
+        { id: "p2", from: "discord", player: "oxid4te", discord: "oxid", by: "kessel.k", at: now - 28 * HOUR, text: "Keeps building into my farm although I put up a fence." },
       ],
       discordBans: "Mossfox & Friends",
       links: [{ id: "l1", by: "mira", at: now - 2 * DAY, until: now + 5 * DAY, uses: 5, used: 1, direct: false }],
@@ -298,6 +299,9 @@ export function createSample(changed = () => {}) {
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   let lastCommand = 3;
   let lastRequest = 3;
+  let lastReport = 2;
+  // When this browser, the one address here, sent one from the report page.
+  let pageReports: number[] = [];
   // What is under way, so a second press joins it: backups, and starts or stops.
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
@@ -352,7 +356,7 @@ export function createSample(changed = () => {}) {
     }, 1500));
   };
   /** Off with some open: those stay until they are closed. */
-  const reportsOf = (id: string, open = get(id).reports ?? []) => (open.length || takesReports(discord.read(), discord.of(id)) ? open : null);
+  const reportsOf = (id: string, open = get(id).reports ?? []) => (open.length || takesReports(discord.read(), discord.of(id)) || pages.of(id).report.public ? open : null);
 
   // /join/demo is a fresh link, /join/used one that was used. Its 5 minutes start when it is first opened.
   const invites = new Map([
@@ -1216,7 +1220,7 @@ export function createSample(changed = () => {}) {
       return settingsOf(id);
     },
     async saveSettings(id, changes) {
-      const { general = {}, game = {}, rules = {}, maintenance = {}, backups = {}, schedule = {}, announce = {}, join, status, map, discord: wanted } = changes;
+      const { general = {}, game = {}, rules = {}, maintenance = {}, backups = {}, schedule = {}, announce = {}, join, status, map, report, discord: wanted } = changes;
       const before = pages.files(id);
       await wait(400);
       const by = need("manage", id);
@@ -1224,7 +1228,7 @@ export function createSample(changed = () => {}) {
       const stopped = ["offline", "crashed"].includes(state);
       const wrong = Object.entries({ general, game, rules, maintenance, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));
       if (wrong.length) throw new Error(`${wrong[0]} is not valid`);
-      const checked = pages.check(id, { join, status, map });
+      const checked = pages.check(id, { join, status, map, report });
       const tied = wanted && discord.check(id, wanted);
       const texts = checkAnnounce({ ...countdowns.announce(id), ...announce });
       const { name, accent, address, restartAfterCrash, ...rest } = general;
@@ -1249,7 +1253,7 @@ export function createSample(changed = () => {}) {
       // A link belongs to someone in the Discord server it came from.
       if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
-      change(id, { ...now, ...(checked.join && { links: linksOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      change(id, { ...now, ...(checked.join && { links: linksOf(id) }), ...(checked.report && { reports: reportsOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });
@@ -1428,8 +1432,8 @@ export function createSample(changed = () => {}) {
     },
     async status(id) {
       const server = servers.find((s) => s.id === id);
-      const { status, map } = pages.of(id);
-      return server && status.public ? publicStatus(server, status, map, takesRequests(discord.read(), discord.of(id)), () => hours.uptime(id)) : null;
+      const { status, map, report } = pages.of(id);
+      return server && status.public ? publicStatus(server, status, map, takesRequests(discord.read(), discord.of(id)), report.public, () => hours.uptime(id)) : null;
     },
     async map(id) {
       const server = servers.find((s) => s.id === id);
@@ -1438,6 +1442,24 @@ export function createSample(changed = () => {}) {
       const member = account?.ownPassword === true && can(account, id, "answer");
       if (!server || !(member || page.public)) return null;
       return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page) };
+    },
+    async reportPage(id) {
+      const server = servers.find((s) => s.id === id);
+      return server && pages.of(id).report.public ? { name: server.name, accent: server.accent } : null;
+    },
+    async report(id, { by, player, text }) {
+      realName(by);
+      realName(player);
+      if (!isReportText(text)) throw new Error("Not a text for a report");
+      await wait(500);
+      const server = servers.find((s) => s.id === id);
+      if (!server || !pages.of(id).report.public) return "gone";
+      const now = Date.now();
+      pageReports = pageReports.filter((at) => at > now - HOUR);
+      if (pageReports.length >= PAGE_REPORTS_AN_HOUR || countFrom(server.reports, "page") >= MAX_PAGE_REPORTS) return "later";
+      pageReports.push(now);
+      change(id, { reports: [{ id: `p${++lastReport}`, from: "page", player, discord: null, by, at: now, text }, ...(server.reports ?? [])] });
+      return "sent";
     },
     async invite(token) {
       await wait(300);
@@ -1585,7 +1607,10 @@ export function createSample(changed = () => {}) {
     },
     hasChannel: discord.hasChannel,
     loseChannel: discord.loseChannel,
-    setPages: (id: string, values: Partial<Pages>) => pages.save(id, values, pages.files(id)),
+    setPages(id: string, values: Partial<Pages>) {
+      pages.save(id, values, pages.files(id));
+      change(id, { reports: reportsOf(id) });
+    },
     /** Nobody hears from this sample again. */
     end() {
       streams.clear();

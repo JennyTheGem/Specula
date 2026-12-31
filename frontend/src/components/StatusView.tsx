@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { api, type PublicStatus } from "../api";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { compass, fullscreen, server as serverIcon, wrench } from "./beyond/icons/plain";
+import { compass, flag, fullscreen, server as serverIcon, wrench } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import ListRow from "./beyond/primitives/listRow";
 import RelativeTime from "./beyond/primitives/relativeTime";
@@ -20,7 +20,7 @@ import "./statusView.css";
 /** Its parts go by what is in the status. In the order a player needs them on a phone. */
 export default function StatusView({ id, status, preview }: { id: string; status: PublicStatus; preview?: boolean }) {
   const { t, i18n } = useTranslation();
-  const { name, accent, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join } = status;
+  const { name, accent, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join, report } = status;
   const own = texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
   const fill = (text: string) => text.replaceAll("{server}", () => name);
   const named = t(maintenance ? "maintenance.isOn" : online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
@@ -59,6 +59,11 @@ export default function StatusView({ id, status, preview }: { id: string; status
             ) : null}
           </p>
           {own.intro && <p className="ownText">{fill(own.intro)}</p>}
+          {report && (
+            <Button className="statusLead__report" size="sm" tone="ghost" icon={<DrawnIcon icon={flag} />} asChild>
+              <Link to={`/report/${id}`}>{t("statusPage.report")}</Link>
+            </Button>
+          )}
         </div>
         <span role="status" className="sr-only">
           {named}

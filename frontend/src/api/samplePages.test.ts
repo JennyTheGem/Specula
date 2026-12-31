@@ -17,7 +17,7 @@ const settle = async <T,>(work: Promise<T>) => {
   await vi.advanceTimersByTimeAsync(1000);
   return result;
 };
-const all = (on: boolean) => ({ players: on, since: on, address: on, version: on, names: on, uptime: on, map: on, join: on });
+const all = (on: boolean) => ({ players: on, since: on, address: on, version: on, names: on, uptime: on, map: on, join: on, report: on });
 
 const revoked: string[] = [];
 let made = 0;
