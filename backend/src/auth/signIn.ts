@@ -110,6 +110,13 @@ export function letIn({ cookies }: Parts, reply: FastifyReply, { token, known, a
   return answer;
 }
 
+/** Gives this browser the new token of its session. What is open with the old one ends once it can have the new one, or it would connect again with the old. */
+export function giveRenewed({ cookies, clock, live }: Parts, reply: FastifyReply, token: string, until: number) {
+  if (reply.raw.destroyed) live.look();
+  else reply.raw.once("close", () => live.look());
+  cookies.set(reply, "session", token, until - clock());
+}
+
 /** The routes for the own session: who am I, sign in, sign out, confirm and change the password. */
 export function signIn(app: FastifyInstance, parts: Parts) {
   const { db, cookies, passwords, sessions, log, live } = parts;
@@ -201,10 +208,7 @@ export function signIn(app: FastifyInstance, parts: Parts) {
       },
     );
     if (left === null) return null;
-    // What is open with the old token ends once this browser can have the new one, or it would connect again with the old.
-    if (reply.raw.destroyed) live.look();
-    else reply.raw.once("close", () => live.look());
-    cookies.set(reply, "session", tokens.session, until - parts.clock());
+    giveRenewed(parts, reply, tokens.session, until);
     cookies.set(reply, "known", tokens.known);
     return left;
   });

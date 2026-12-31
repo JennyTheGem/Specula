@@ -96,7 +96,7 @@ export type ServerEvent =
   | { type: "password"; own: boolean }
   /** The Minecraft name of this account changed. Also sent at the start, as owner. Admins only. */
   | { type: "minecraftName"; name: string | null }
-  /** This session is over: ended on another device, by a new password or by an admin. The last one. Also what a reconnect finds. */
+  /** This session is over: ended on another device, by a new password, by turning two-factor on or by an admin. The last one. Also what a reconnect finds. */
   | { type: "ended" }
   /** Everything there was at the start has been sent. */
   | { type: "ready" }

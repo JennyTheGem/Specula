@@ -2,6 +2,7 @@ import Fastify, { type FastifyServerOptions } from "fastify";
 import { accounts, ownSessions } from "./accounts.ts";
 import { activity } from "./activity.ts";
 import { gate } from "./auth/gate.ts";
+import { ownTwoFactor } from "./auth/ownTwoFactor.ts";
 import { signIn } from "./auth/signIn.ts";
 import { signInCode } from "./auth/signInCode.ts";
 import { errors } from "./http/errors.ts";
@@ -30,6 +31,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   });
   signIn(app, parts);
   signInCode(app, parts);
+  ownTwoFactor(app, parts);
   setup(app, parts);
   ownSessions(app, parts);
   minecraftName(app, parts);

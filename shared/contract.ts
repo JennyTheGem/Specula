@@ -16,6 +16,10 @@ export type Account = { id: string; name: string; ownPassword: boolean; minecraf
 export type SignedIn = { status: "signedIn"; account: Account; confirmedFor: number };
 /** The password was right, and the account has two-factor on: nobody is signed in until the code follows within expiresIn (ms) from the same browser. */
 export type CodeNeeded = { status: "code"; expiresIn: number };
+/** The own two-factor. codesLeft: recovery codes that still work. */
+export type TwoFactor = { on: boolean; codesLeft: number };
+/** What an authenticator app needs, shown once. secret: to type by hand. address: what the QR code holds. It counts after its first right code, from this session and within expiresIn (ms). */
+export type TwoFactorSecret = { secret: string; address: string; expiresIn: number };
 export type Session = { status: "setup" | "signedOut" } | SignedIn;
 
 /** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */

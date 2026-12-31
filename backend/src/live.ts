@@ -82,7 +82,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
     else if (!account.ownPassword) end(stream, { type: "password", own: false });
     return streams.has(stream) ? account : null;
   };
-  /** The same, and the token has to count still. After a new password the page has another one and connects again. */
+  /** The same, and the token has to count still. After a new password or turning two-factor on the page has another one and connects again. */
   const sameBrowser = (stream: Stream) => {
     const account = listener(stream);
     if (!account || sessions.read(stream.token)) return account;
