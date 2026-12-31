@@ -7,10 +7,19 @@ import { accountOf, askAgain, isSetUp, type Me } from "./gate.ts";
 import type { Outcome, Who } from "./limits.ts";
 import { samePassword } from "./passwords.ts";
 import type { Changing } from "./sessions.ts";
+import { findCode, isOn, kindOf } from "./twoFactor.ts";
 
 /** Longer than any real one, also with letters typed as two characters. */
 export const TYPED = { type: "string", maxLength: 1000 };
 export const bodyOf = (...names: string[]) => ({ body: { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, TYPED])) } });
+
+/** What a question for the password gets. With two-factor on the code has to be there too. */
+export type Typed = { password: string; code?: string };
+/** The body of such a question: these fields, and maybe a code. */
+export function questionOf(...names: string[]) {
+  const { body } = bodyOf(...names);
+  return { body: { ...body, properties: { ...body.properties, code: TYPED } } };
+}
 
 type Stored = { id: string; name: string; hash: string };
 const hashOf = ({ db }: Parts, id: string) => db.prepare<[string], string>("SELECT hash FROM accounts WHERE id = ?").pluck().get(id);
@@ -45,15 +54,26 @@ export async function tryOnce<T>({ db, limits, sessions, log }: Parts, who: Who,
   return result;
 }
 
-/** Runs change once the own password was typed right, and the session counts as confirmed. Everything is read again after the slow hash. before: what is slow too and only happens with the right password. Returns the new confirmedFor, or null when the password is wrong. */
-export async function withPassword(parts: Parts, request: FastifyRequest, password: string, change: (changing: Changing, me: Me) => void, before?: () => Promise<void>): Promise<number | null> {
-  const { passwords, sessions } = parts;
-  const { session, account, hash } = sessions.change(() => {
+/** Runs change once the own password was typed right, and with two-factor on a code too. Then the session counts as confirmed. Everything is read again after the slow hash. before: what is slow too and only happens when both are right. Returns the new confirmedFor, or null when one of them is wrong, never which.
+ * A code is used up as soon as both are right, also when the call then fails: one that was sent never counts a second time. */
+export async function withPassword(parts: Parts, request: FastifyRequest, { password, code = "" }: Typed, change: (changing: Changing, me: Me) => void, before?: () => Promise<void>): Promise<number | null> {
+  const { db, passwords, sessions } = parts;
+  const { session, account, name, hash, twoFactor } = sessions.change(() => {
     const me = askAgain(parts, request);
-    return { session: me.session.id, account: me.account.id, hash: hashOf(parts, me.account.id)! };
+    return { session: me.session.id, account: me.account.id, name: me.account.name, hash: hashOf(parts, me.account.id)!, twoFactor: isOn(db, me.account.id) };
   });
-  return tryOnce(parts, { session, account }, async (ended) => {
-    if (!(await passwords.check(password, hash, "known"))) {
+  return tryOnce(parts, { session, account, ...(twoFactor && { code: kindOf(code) }) }, async (ended) => {
+    const right = await passwords.check(password, hash, "known");
+    const both = sessions.change(() => {
+      // Looked up in any case, or the time would tell that the password was right.
+      const use = twoFactor ? findCode(parts, { id: account, name }, code) : () => {};
+      if (!right || !use) return false;
+      askAgain(parts, request);
+      if (hashOf(parts, account) !== hash) return false;
+      use();
+      return true;
+    });
+    if (!both) {
       ended("wrong");
       return null;
     }
@@ -61,7 +81,8 @@ export async function withPassword(parts: Parts, request: FastifyRequest, passwo
     await before?.();
     const left = sessions.change((changing) => {
       const me = askAgain(parts, request);
-      if (hashOf(parts, me.account.id) !== hash) return null;
+      // Turned on meanwhile: nobody asked for a code.
+      if (hashOf(parts, me.account.id) !== hash || (!twoFactor && isOn(db, account))) return null;
       changing.confirm(me.session.id);
       change(changing, me);
       return sessions.confirmedFor(sessions.byId(me.session.id)!);
@@ -133,10 +154,10 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     return reply.code(204).send();
   });
 
-  app.post<{ Body: { password: string } }>("/api/session/confirm", { config: { access: "account" }, schema: bodyOf("password") }, (request) => withPassword(parts, request, request.body.password, () => {}));
+  app.post<{ Body: Typed }>("/api/session/confirm", { config: { access: "account" }, schema: questionOf("password") }, (request) => withPassword(parts, request, request.body, () => {}));
 
-  app.post<{ Body: { current: string; next: string } }>("/api/session/password", { config: { access: "account", givenPassword: true }, schema: bodyOf("current", "next") }, async (request, reply) => {
-    const { current, next } = request.body;
+  app.post<{ Body: { current: string; next: string; code?: string } }>("/api/session/password", { config: { access: "account", givenPassword: true }, schema: questionOf("current", "next") }, async (request, reply) => {
+    const { current, next, code } = request.body;
     const { name } = sessions.change(() => askAgain(parts, request)).account;
     const problem = passwords.problem(next, name);
     if (problem) throw new Refusal(problem);
@@ -146,7 +167,7 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     const left = await withPassword(
       parts,
       request,
-      current,
+      { password: current, code },
       ({ end, renew, forget, remember }, { session, account }) => {
         db.prepare("UPDATE accounts SET hash = ?, ownPassword = 1 WHERE id = ?").run(hash, account.id);
         end({ account: account.id, except: session.id });

@@ -4,7 +4,7 @@ import { isRaise, isUserName, roleOn } from "../../shared/access.ts";
 import { accountAdded, accountChanged, changedParts } from "../../shared/activity.ts";
 import type { Access, AccessChanges, Account, OpenSession, Role } from "../../shared/contract.ts";
 import { accountOf, askAgain } from "./auth/gate.ts";
-import { bodyOf, tryOnce, TYPED, withPassword } from "./auth/signIn.ts";
+import { questionOf, tryOnce, TYPED, withPassword, type Typed } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import { namesChanged } from "./minecraftName.ts";
 import type { Parts } from "./parts.ts";
@@ -160,8 +160,8 @@ export function accounts(app: FastifyInstance, parts: Parts) {
     return reply.code(204).send();
   });
 
-  app.post<{ Body: { id: string; password: string } }>("/api/owner", { config: { access: "owner" }, schema: bodyOf("id", "password") }, async (request) => {
-    const { id, password } = request.body;
+  app.post<{ Body: Typed & { id: string } }>("/api/owner", { config: { access: "owner" }, schema: questionOf("id", "password") }, async (request) => {
+    const { id } = request.body;
     const allowed = () => {
       const { account: me } = askAgain(parts, request);
       const next = someoneElse(me, id);
@@ -172,7 +172,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
     };
     // The owner sees all of this in the list, so no password is needed to tell.
     sessions.change(allowed);
-    return withPassword(parts, request, password, () => {
+    return withPassword(parts, request, request.body, () => {
       const { me, next } = allowed();
       db.prepare("UPDATE owner SET account = ? WHERE id = 1").run(next.id);
       // While they were the owner it counted for nothing, so it can be 0.
