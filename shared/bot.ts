@@ -1,4 +1,11 @@
-// The Discord bot, for the pages and the backend.
+// The Discord bot, for the pages, the backend and the bot itself.
+
+/** Everything the bot has to do, always the whole of it: one line of JSON on its stream at the start and whenever something is different. An empty line is only a sign of life. */
+export type Wanted = {
+  token: string | null;
+  /** Another number is another token, also when the text is the same. */
+  tokenSetAt: number | null;
+};
 
 /** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. mayBan and mayGiveRoles: whether it has Discord's right to ban and to manage roles there. */
 export type Guild = { id: string; name: string; servers: string[]; mayBan: boolean; mayGiveRoles: boolean; channels: Channel[]; roles: DiscordRole[] };

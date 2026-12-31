@@ -188,9 +188,9 @@ const TOKEN = "a-mark.of-the.bot-token";
 const VALUES = { user: "olivia", password: PASSWORD, discordToken: "", eula: true, server: { name: " Survival 2 ", type: "Fabric", version: "26.4.1", memory: 1 } };
 type Parts = ReturnType<typeof testParts>;
 /** What the setup writes, by table. */
-const written = ({ db }: Parts) => Object.fromEntries(["accounts", "owner", "servers", "eula", "sessions", "knownBrowsers", "activity", "setupCode", "setupBrowsers", "secrets"].map((table) => [table, db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
+const written = ({ db }: Parts) => Object.fromEntries(["accounts", "owner", "servers", "eula", "sessions", "knownBrowsers", "activity", "setupCode", "setupBrowsers", "secrets", "bot"].map((table) => [table, db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
 /** secrets has the text that shows a wrong key. */
-const NOTHING = { accounts: 0, owner: 0, servers: 0, eula: 0, sessions: 0, knownBrowsers: 0, activity: 0, setupCode: 1, setupBrowsers: 1, secrets: 1 };
+const NOTHING = { accounts: 0, owner: 0, servers: 0, eula: 0, sessions: 0, knownBrowsers: 0, activity: 0, setupCode: 1, setupBrowsers: 1, secrets: 1, bot: 0 };
 
 test("the setup leaves the owner signed in, one server, who accepted the terms and nothing of itself", async () => {
   const { parts, accepted } = fresh();
@@ -208,7 +208,7 @@ test("the setup leaves the owner signed in, one server, who accepted the terms a
   expect(secrets.open(db.prepare<[], Buffer>("SELECT sealed FROM secrets WHERE purpose = 'botToken'").pluck().get()!, "botToken")).toBe(TOKEN);
   const { entries } = (await page.call("GET", "/api/activity"))[1] as { entries: { kind: string; by: { name: string }; server: unknown }[] };
   expect(entries.map(({ kind, by, server }) => [kind, by.name, server])).toEqual([["serverAdded", "olivia", { id: "survival-2", name: "Survival 2" }], ["discordTokenSet", "olivia", null], ["setUp", "olivia", null]]);
-  expect(written(parts)).toEqual({ ...NOTHING, accounts: 1, owner: 1, servers: 1, eula: 1, sessions: 1, knownBrowsers: 1, activity: 3, setupCode: 0, setupBrowsers: 0, secrets: 2 });
+  expect(written(parts)).toEqual({ ...NOTHING, accounts: 1, owner: 1, servers: 1, eula: 1, sessions: 1, knownBrowsers: 1, activity: 3, setupCode: 0, setupBrowsers: 0, secrets: 2, bot: 1 });
   expect(answer.body + JSON.stringify(entries)).not.toMatch(/a-mark|correct-horse/);
 
   // Never again, also not with the old cookie, and not when nobody is signed in any more.

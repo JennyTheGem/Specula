@@ -6,7 +6,7 @@ import { StartError } from "./config.ts";
 export type Db = Database.Database;
 
 // Append only: a shipped entry never changes, its position is the schema version. Times are ms since 1970.
-const migrations = [
+export const migrations = [
   // Accounts and what hangs on them. The owner is one row and never a flag, so two are impossible, and its account cannot be removed.
   // servers.id is never used again, so a removed server keeps its row. hash holds the scrypt settings too. ownPassword: nobody else knows it.
   // octet_length: length and GLOB stop at a zero byte.
@@ -154,6 +154,19 @@ const migrations = [
     wrong INTEGER NOT NULL
   ) STRICT;
   CREATE INDEX ticketsByAccount ON tickets (account);
+  `,
+  // There as long as there is a token, and gone with it, also when cli/forget-secrets.ts deletes that. What Discord knows the bot as is null until it was online once, guilds is a list as JSON.
+  `
+  CREATE TABLE bot (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    token TEXT NOT NULL DEFAULT 'botToken' CHECK (token = 'botToken') REFERENCES secrets (purpose) ON DELETE CASCADE,
+    tokenSetAt INTEGER NOT NULL,
+    name TEXT,
+    applicationId TEXT,
+    guilds TEXT NOT NULL DEFAULT '[]'
+  ) STRICT;
+  INSERT INTO bot (id, tokenSetAt)
+    SELECT 1, coalesce((SELECT max(at) FROM activity WHERE kind = 'discordTokenSet'), unixepoch() * 1000) FROM secrets WHERE purpose = 'botToken';
   `,
 ];
 

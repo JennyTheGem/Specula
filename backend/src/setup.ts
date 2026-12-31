@@ -52,7 +52,7 @@ export function startSetup(parts: Parts): string | null {
 
 /** The first setup. Once there is an owner the gate refuses all of it, for good. */
 export function setup(app: FastifyInstance, parts: Parts) {
-  const { db, cookies, sessions, steady, clock, passwords, secrets, log } = parts;
+  const { db, cookies, sessions, steady, clock, passwords, bot, log } = parts;
   const tries = createTries(steady);
   let slow = 0;
 
@@ -108,7 +108,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
       db.prepare("INSERT INTO eula (id, account, name, acceptedAt) VALUES (1, ?, ?, ?)").run(me.id, me.name, clock());
       log.add(me, { kind: "setUp" });
       if (discordToken) {
-        db.prepare("INSERT INTO secrets (purpose, sealed) VALUES ('botToken', ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(secrets.seal(discordToken, "botToken"));
+        bot.setToken(discordToken);
         log.add(me, { kind: "discordTokenSet" });
       }
       log.add(me, { kind: "serverAdded" }, addServer(parts, server));

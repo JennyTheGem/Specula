@@ -11,7 +11,7 @@ import { keyFrom } from "../secretBox.ts";
 const hashOf = (text: string) => createHash("sha256").update(text).digest();
 
 /** Where the Discord bot connects, on a port of its own: none of the web routes is here, and none of these is there. Null without a BOT_SECRET. */
-export function buildDoor({ config }: Parts, options: FastifyServerOptions = {}) {
+export function buildDoor({ config, bot }: Parts, options: FastifyServerOptions = {}) {
   const { botSecret, secretKey } = config;
   if (!botSecret) return null;
   keyFrom(botSecret, 'take it out of .env and run "npm run make-key".', "BOT_SECRET");
@@ -45,6 +45,10 @@ export function buildDoor({ config }: Parts, options: FastifyServerOptions = {})
     const error = refusal(request);
     if (error) throw new Refusal(error);
   });
+
+  // Without HEAD: it would stay open. The log has no line when it closes.
+  door.get("/stream", { exposeHeadRoute: false, logLevel: "warn" }, async (_request, reply) => reply.header("content-type", "application/x-ndjson").send(bot.open(reply.raw)));
+  door.addHook("preClose", async () => bot.close());
 
   notFound(door);
   errors(door);

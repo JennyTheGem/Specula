@@ -132,6 +132,19 @@ test("a taken port for the bot stops the start, and no code is made", async () =
   expect(codesIn(output())).toEqual([]);
 }, 30_000);
 
+test("a stream of the bot ends whole when the process ends, and does not keep it", async () => {
+  const { doorPort, child, ended, output } = await runWithDoor();
+  const { body } = await fetch(`http://127.0.0.1:${doorPort}/stream`, asBot);
+  const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
+  expect((await reader.read()).value).toBe('{"token":null,"tokenSetAt":null}\n');
+  const asked = performance.now();
+  child.send("SIGTERM");
+  // Cut off, it would throw.
+  expect((await reader.read()).done).toBe(true);
+  expect(await ended, output()).toBe(0);
+  expect(performance.now() - asked).toBeLessThan(2000);
+}, 30_000);
+
 test("without a secret for the bot nothing opens for it, and one line says so", async () => {
   const { output } = await run();
   await expect.poll(() => codesIn(output())).toHaveLength(1);

@@ -3,6 +3,7 @@ import { createActivityLog, type ActivityLog } from "./activity.ts";
 import { createLimits, type Limits } from "./auth/limits.ts";
 import { createPasswords, type Passwords, type ScryptSettings } from "./auth/passwords.ts";
 import { createSessions, type Sessions } from "./auth/sessions.ts";
+import { createBot, type Bot } from "./bot/bot.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
@@ -30,6 +31,8 @@ export type Parts = {
   log: ActivityLog;
   /** The open pages and what they hear. */
   live: Live;
+  /** The Discord bot and what it has to do. */
+  bot: Bot;
   /** Every call to another host goes through it. */
   outside: Outside;
   mojang: Mojang;
@@ -39,6 +42,7 @@ export type Parts = {
 export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings }): Parts {
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
   const sessions = given.sessions ?? createSessions(db, clock);
+  const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const live = given.live ?? createLive({ db, config, sessions });
   return {
     clock,
@@ -49,9 +53,10 @@ export function createParts({ scrypt, ...given }: Pick<Parts, "config" | "db"> &
     limits: given.limits ?? createLimits(steady),
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
-    secrets: given.secrets ?? openSecretBox(db, config.secretKey),
+    secrets,
     log: given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" })),
     live,
+    bot: given.bot ?? createBot({ db, sessions, secrets, clock }),
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
   };
