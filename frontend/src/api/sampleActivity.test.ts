@@ -97,7 +97,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     endMaintenance: () => api.endMaintenance("survival"),
     saveSettings: () => api.saveSettings("survival", { game: { messageTop: S, resourcePack: link }, status: { discord: `https://discord.gg/${S}` }, announce: { start: S } }),
     command: async () => {
-      for (const text of [`login ${S}`, `/register ${S} ${S}`, `msg Mossfox ${S}`, `minecraft:tell Mossfox ${S}`, `execute as Mossfox run login ${S}`, `EXECUTE run ExEcUtE run auth\t${S}`, `say ${link}`, `say example.org/join/${S}`, `say example.org:8443/join/${S}`, `say example.org?code=${S}`, `login\u00a0${S}`]) await api.command("survival", text);
+      for (const text of [`login ${S}`, `/register ${S} ${S}`, `msg Mossfox ${S}`, `minecraft:tell Mossfox ${S}`, `execute as Mossfox run login ${S}`, `EXECUTE run ExEcUtE run auth ${S}`, `say ${link}`, `say example.org/join/${S}`, `say example.org:8443/join/${S}`, `say example.org?code=${S}`, `login\u00a0${S}`]) await api.command("survival", text);
     },
     saveCommand: async () => {
       await api.saveCommand("survival", { name: "Sign in", command: `login ${S}` });

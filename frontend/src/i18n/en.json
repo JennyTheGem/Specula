@@ -1255,6 +1255,7 @@
       "name": "Give it a name",
       "taken": "Another command has this name",
       "command": "Enter a command",
+      "long": "Too long for Minecraft. Shorten it: letters such as ä and emojis take more room than plain ones.",
       "full": "There are {{count}} already",
       "gone": "Someone removed this command"
     },

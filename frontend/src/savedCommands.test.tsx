@@ -7,7 +7,7 @@ import { createSample } from "./api/sample";
 import type { Server } from "./api/types";
 import App from "./App";
 import i18n from "./i18n";
-import { commandProblem, MAX_COMMANDS } from "./savedCommands";
+import { commandProblem, lineProblem, MAX_COMMANDS, MAX_LINE } from "./savedCommands";
 import { useStore } from "./store";
 
 beforeEach(async () => {
@@ -25,6 +25,8 @@ afterEach(() => {
 });
 
 const open = (server: string) => render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [`/servers/${server}/console`] })} useTransitions={false} />);
+/** 1401 bytes in 1000 letters. */
+const TOO_LONG = "x".repeat(599) + "ä".repeat(401);
 const commandsOf = (id: string) => useStore.getState().servers.find((s) => s.id === id)!.commands;
 
 test("what can be saved: a short name of its own and one line, at most 12", () => {
@@ -33,11 +35,49 @@ test("what can be saved: a short name of its own and one line, at most 12", () =
   expect(check("Night", "/time set night")).toBeNull();
   expect(check("Day", "list", "c1")).toBeNull();
   expect([check(" ", "list"), check("x".repeat(25), "list"), check("day", "list")]).toEqual(["name", "name", "taken"]);
-  expect([check("A", " / "), check("A", "say a\nstop"), check("A", "x".repeat(1001))]).toEqual(["command", "command", "command"]);
+  expect([check("A", " / "), check("A", "say a\nstop"), check("A", "x".repeat(1001)), check("A", TOO_LONG)]).toEqual(["command", "command", "long", "long"]);
+  expect(check("A", TOO_LONG.slice(1))).toBeNull();
   const full = Array.from({ length: MAX_COMMANDS }, (_, i) => ({ id: `c${i}`, name: `n${i}` }));
   expect(check("A", "list", undefined, full)).toBe("full");
   expect(check("A", "list", "c3", full)).toBeNull();
   expect(check("A", "list", "gone")).toBe("gone");
+});
+
+test("a command of 1401 bytes is refused in both forms and by the sample, one byte less goes through", async () => {
+  expect([new TextEncoder().encode(TOO_LONG).length, TOO_LONG.length, lineProblem(TOO_LONG)]).toEqual([1401, MAX_LINE, "long"]);
+  const sent = vi.spyOn(api, "command");
+  open("survival");
+  const line = await screen.findByLabelText<HTMLInputElement>("Command");
+  fireEvent.change(line, { target: { value: TOO_LONG } });
+  screen.getByText(/^Too long for Minecraft/);
+  expect(line.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("button", { name: "Send" }).getAttribute("aria-disabled")).toBe("true");
+  await act(async () => void fireEvent.submit(line));
+  expect(sent).not.toHaveBeenCalled();
+  expect(line.value).toBe(TOO_LONG);
+  // Only a slash, or a sign nobody sees, is no command.
+  for (const [text, off] of [["/", "true"], ["\x1b", "true"], ["/list", null]] as const) {
+    fireEvent.change(line, { target: { value: text } });
+    expect(screen.getByRole("button", { name: "Send" }).getAttribute("aria-disabled"), escape(text)).toBe(off);
+  }
+
+  const before = commandsOf("survival");
+  fireEvent.click(screen.getByRole("button", { name: "Edit saved commands" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add command" }));
+  const form = within(await screen.findByRole("dialog", { name: "Save a command" }));
+  fireEvent.change(form.getByLabelText("Name on the button"), { target: { value: "Long" } });
+  fireEvent.change(form.getByLabelText("Command"), { target: { value: TOO_LONG } });
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  form.getByText(/^Too long for Minecraft/);
+  expect(commandsOf("survival")).toBe(before);
+
+  await expect(api.command("survival", TOO_LONG)).rejects.toThrow("Not sent: long");
+  await expect(api.command("survival", "say a\nstop")).rejects.toThrow("Not sent: command");
+  sent.mockClear();
+  fireEvent.change(line, { target: { value: TOO_LONG.slice(1) } });
+  await act(async () => void fireEvent.submit(line));
+  expect(sent.mock.calls).toEqual([["survival", TOO_LONG.slice(1)]]);
+  sent.mockRestore();
 });
 
 test("only someone with the console gets the commands or changes them", async () => {

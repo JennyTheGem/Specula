@@ -234,7 +234,7 @@ function Form({ server, view, back }: FormProps) {
           onKeyDown={(e) => e.key === "Enter" && e.repeat && e.preventDefault()}
         />
       </Field>
-      <Field label={t("commands.command")} hint={t("commands.commandHint")} error={error("command")}>
+      <Field label={t("commands.command")} hint={t("commands.commandHint")} error={error("command", "long")}>
         <Input
           className="savedCommand__line"
           value={command}

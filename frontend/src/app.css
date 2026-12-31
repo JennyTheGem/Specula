@@ -881,13 +881,18 @@ dt {
 }
 
 /* The placeholder says it on screen, the label stays for screen readers. */
-.addPlayer .beyField {
+:is(.addPlayer, .commandLine) .beyField {
   gap: 0;
 }
 
-.addPlayer .beyField__label {
+:is(.addPlayer, .commandLine) .beyField__label {
   position: absolute;
   clip-path: inset(50%);
+}
+
+/* Else the focus ring lies on the text. */
+:is(.addPlayer, .commandLine) .beyField__error {
+  padding-block-start: var(--gap-sm);
 }
 
 /* The time matters most and stands at the end. */

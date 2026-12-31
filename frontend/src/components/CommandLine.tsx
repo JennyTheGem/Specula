@@ -4,12 +4,13 @@ import { useTranslation } from "react-i18next";
 import { run } from "../actions";
 import { api, type Server } from "../api";
 import { dangerOf } from "../dangerousCommand";
-import { asTyped, MAX_LINE, tidyCommand } from "../savedCommands";
+import { asTyped, lineProblem, MAX_LINE, tidyCommand } from "../savedCommands";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { chevronRight, plus } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
 import { confirm } from "./beyond/primitives/dialog";
+import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
 import { CommandsDialog, SavedRow, type CommandsView } from "./SavedCommands";
 
@@ -24,6 +25,7 @@ export default function CommandLine({ server }: { server: Server }) {
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const off = server.state !== "online";
+  const tooLong = lineProblem(tidyCommand(text)) === "long";
   const typed = `${server.id}/command`;
   const sending = useRunning()(typed) !== undefined;
   // For one server: another one's page starts closed.
@@ -58,7 +60,7 @@ export default function CommandLine({ server }: { server: Server }) {
   const send = async (event: SubmitEvent) => {
     event.preventDefault();
     const command = tidyCommand(text);
-    if (!command || off || sending) return;
+    if (!command || off || sending || tooLong) return;
     await ifSure(command, async () => {
       setText("");
       // Gives the command back, unless something new was typed meanwhile.
@@ -82,23 +84,24 @@ export default function CommandLine({ server }: { server: Server }) {
     <>
       <SavedRow server={server} off={off} run={(command, key) => void (off || ifSure(command, () => give(command, key)))} keyOf={(id) => `${typed}:${id}`} open={open} lost={lost} />
       <form className="inlineForm commandLine" onSubmit={send}>
-        <Input
-          ref={input}
-          label={t("console.command")}
-          icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={recall}
-          placeholder={t(off ? "console.stopped" : "console.placeholder")}
-          // Not disabled: a typed stop would lose focus.
-          readOnly={off}
-          maxLength={MAX_LINE}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-        />
+        <Field label={t("console.command")} error={tooLong ? t("commands.problem.long") : undefined}>
+          <Input
+            ref={input}
+            icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={recall}
+            placeholder={t(off ? "console.stopped" : "console.placeholder")}
+            // Not disabled: a typed stop would lose focus.
+            readOnly={off}
+            maxLength={MAX_LINE}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
+        </Field>
         {!server.commands.length && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={plus} />} label={t("commands.first")} onClick={() => open({ at: "form", draft: text.trim() })} />}
-        <Button type="submit" tone="secondary" status={sending ? "loading" : "idle"} disabled={!sending && (off || !text.trim())} focusableWhenDisabled>
+        <Button type="submit" tone="secondary" status={sending ? "loading" : "idle"} disabled={!sending && (off || tooLong || !tidyCommand(text))} focusableWhenDisabled>
           {t("console.send")}
         </Button>
       </form>

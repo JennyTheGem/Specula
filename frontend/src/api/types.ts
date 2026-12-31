@@ -158,6 +158,7 @@ export type Api = {
   settings(id: string): Promise<ServerSettings>;
   /** Checks every field again, saves all of them or none, and returns what is saved now. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;
+  /** Tidied by tidyCommand. lineProblem has the limits. */
   command(id: string, text: string): Promise<void>;
   /** With an id it changes that one, else it is new. commandProblem has the limits. */
   saveCommand(id: string, values: CommandValues): Promise<void>;

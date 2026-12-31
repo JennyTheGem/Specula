@@ -9,7 +9,7 @@ import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR, typedBy } from "../reports";
 import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
-import { commandProblem, tidyCommand } from "../savedCommands";
+import { commandProblem, lineProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
 import { differing, isAddress, isKeep, nameProblem } from "../serverRules";
 import { SAVED_ON } from "../settingsTabs";
@@ -1326,6 +1326,8 @@ export function createSample(changed = () => {}) {
     },
     async command(id, text) {
       const by = need("manage", id);
+      const problem = lineProblem(text);
+      if (problem) throw new Error(`Not sent: ${problem}`);
       await command(id, text);
       activity.add(by, { kind: "command", text }, get(id));
     },

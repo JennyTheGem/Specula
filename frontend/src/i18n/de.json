@@ -1255,6 +1255,7 @@
       "name": "Gib ihm einen Namen",
       "taken": "Ein anderer Befehl heißt schon so",
       "command": "Gib einen Befehl ein",
+      "long": "Zu lang für Minecraft. Kürze ihn: Umlaute und Emojis brauchen mehr Platz als einfache Buchstaben.",
       "full": "Es gibt schon {{count}}",
       "gone": "Jemand hat diesen Befehl entfernt"
     },
