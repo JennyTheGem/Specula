@@ -76,6 +76,8 @@ test("after five wrong codes a wait counts down, and nothing is sent until it is
   await screen.findByText("You can try again now");
   await send(field, sampleSetupCode!);
   expect(sent).toHaveBeenCalledOnce();
+  // Else it reaches into the next test.
+  await act(async () => void (await sent.mock.results[0].value));
 });
 
 test("without an answer the code stays and can be sent again", async () => {
