@@ -106,11 +106,35 @@ const shown = (real: Server[], waiting: Change[]) => ({ real, ...lay(real, waiti
 export const layOver = (change: Change) => useStore.setState((s) => shown(s.real, [...s.waiting, change]));
 export const takeOff = (id: number) => useStore.setState((s) => (s.waiting.some((change) => change.id === id) ? shown(s.real, s.waiting.filter((change) => change.id !== id)) : s));
 
+/** So long after nobody looks at the tab any more its live data stops. */
+const HIDDEN = 10_000;
+
+/** Live data while signed in. A hidden tab lets go of it, and takes it up again without a word when someone looks at it: without HTTP/2 a browser has six connections for all tabs together, and the next tab would hang. */
+export function connect() {
+  let stop: (() => void) | null = feed();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = () => {
+    clearTimeout(timer);
+    if (!document.hidden) return void (stop ??= feed());
+    timer = setTimeout(() => {
+      stop?.();
+      stop = null;
+    }, HIDDEN);
+  };
+  look();
+  document.addEventListener("visibilitychange", look);
+  return () => {
+    document.removeEventListener("visibilitychange", look);
+    clearTimeout(timer);
+    stop?.();
+  };
+}
+
 /** Whose data is there. */
 let fedFor: string | undefined;
 
-/** Live data while signed in. Starts clean, so a reconnect never doubles the log. What the same account had stays until the new data is complete: an open form keeps what was typed. */
-export function connect() {
+/** Starts clean, so a reconnect never doubles the log. What the same account had stays until the new data is complete: an open form keeps what was typed. */
+function feed() {
   const account = accountId();
   let early: ServerEvent[] | null = useStore.getState().loaded && fedFor === account ? [] : null;
   fedFor = account;

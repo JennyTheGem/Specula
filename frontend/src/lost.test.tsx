@@ -85,6 +85,53 @@ test("it connects again by itself after a while, and keeps trying", async () => 
   }
 });
 
+test("a tab nobody looks at lets go of its live data after 10 seconds, and takes it up again without the line and with what was typed", async () => {
+  await open("/servers/survival/settings");
+  const name = await screen.findByLabelText<HTMLInputElement>("Name");
+  fireEvent.change(name, { target: { value: "Half typed" } });
+  const { real: servers, logs } = useStore.getState();
+  const stop = vi.fn();
+  vi.mocked(api.connect).mockImplementation((onEvent) => {
+    sends.push(onEvent);
+    return stop;
+  });
+  act(() => reconnect());
+  const resend = (to: number) => act(() => [...servers.map((server) => ({ type: "server", server }) as const), { type: "log", serverId: "survival", lines: logs.survival } as const, { type: "ready" } as const].forEach((event) => sends[to](event)));
+  resend(1);
+  const hidden = vi.spyOn(document, "hidden", "get");
+  const look = (away: boolean) => {
+    hidden.mockReturnValue(away);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  vi.useFakeTimers();
+  // A short look elsewhere changes nothing.
+  look(true);
+  await act(() => vi.advanceTimersByTimeAsync(9000));
+  look(false);
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(stop).not.toHaveBeenCalled();
+  look(true);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(stop).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(sends).toHaveLength(2);
+  look(false);
+  look(false);
+  expect(sends).toHaveLength(3);
+  expect(screen.queryByText(LINE)).toBeNull();
+  resend(2);
+  expect(screen.queryByText(LINE)).toBeNull();
+  expect(useStore.getState().logs.survival).toHaveLength(logs.survival.length);
+  expect(screen.getByLabelText("Name")).toBe(name);
+  expect(name.value).toBe("Half typed");
+  // Signed out while nobody looks: looking again connects nobody.
+  look(true);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  cleanup();
+  look(false);
+  expect(sends).toHaveLength(3);
+});
+
 test("another account never sees what the last one had", async () => {
   await open("/settings");
   const { session } = useStore.getState();
