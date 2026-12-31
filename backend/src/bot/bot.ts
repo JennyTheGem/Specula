@@ -28,6 +28,8 @@ export type Bot = {
   report(report: BotReport): void;
   /** Null without a token. Everything but the state is as last seen. */
   seen(): SeenBot | null;
+  /** Hears whenever seen() or the Discord server of a Minecraft server may be different now. atOnce: a person did it, not the bot. */
+  onChange(listener: (atOnce: boolean) => void): void;
   /** Ends it for good. */
   close(): void;
 };
@@ -41,6 +43,9 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
   let closed = false;
   /** When the newest token was stored, also one that is removed. */
   let latest = 0;
+  const listeners: ((atOnce: boolean) => void)[] = [];
+  const tell = (atOnce = false) => listeners.forEach((listener) => listener(atOnce));
+  const stateOf = (tokenSetAt: number) => (!stream ? "offline" : stream.report?.tokenSetAt === tokenSetAt ? stream.report.state : "starting");
 
   const lineNow = () => {
     const row = token.get();
@@ -50,7 +55,9 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
 
   const forget = (which: Stream) => {
     clearInterval(which.timer);
-    if (stream === which) stream = null;
+    if (stream !== which) return;
+    stream = null;
+    tell();
   };
   const end = () => {
     if (!stream) return;
@@ -66,7 +73,10 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
     stream.sent = line;
     stream.out.push(line);
   };
-  const changed = () => sessions.after(send);
+  const changed = () => {
+    sessions.after(() => tell(true));
+    sessions.after(send);
+  };
 
   return {
     setToken(token) {
@@ -88,6 +98,7 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
       end();
       const mine: Stream = { out: new Readable({ read() {} }), response, sent };
       stream = mine;
+      tell();
       mine.out.once("close", () => forget(mine)).push(sent);
       let looks = 0;
       mine.timer = setInterval(() => {
@@ -114,15 +125,17 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
       const row = saved.get();
       if (row?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
       if (report.state === "online") save.run(plain(report.name, BOT_LIMITS.userName), report.applicationId, JSON.stringify(readGuilds(report, () => JSON.parse(row.guilds))), tokenSetAt);
+      const before = stateOf(tokenSetAt);
       if (stream) stream.report = { state, tokenSetAt };
+      // The small ones can come quickly.
+      if (state === "online" || stateOf(tokenSetAt) !== before) tell();
     },
     seen() {
       const row = saved.get();
       if (!row) return null;
-      const report = stream?.report;
-      const state = !stream ? "offline" : report?.tokenSetAt === row.tokenSetAt ? report.state : "starting";
-      return { ...row, state, guilds: JSON.parse(row.guilds) };
+      return { ...row, state: stateOf(row.tokenSetAt), guilds: JSON.parse(row.guilds) };
     },
+    onChange: (listener) => void listeners.push(listener),
     close() {
       closed = true;
       end();

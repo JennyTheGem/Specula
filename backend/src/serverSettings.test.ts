@@ -178,10 +178,10 @@ test("only admins hear of it, the team hears what its own page shows, and the lo
   await save({ join: {}, discord: {} });
   expect([heard(), entries(), changed.mock.calls.length]).toEqual([{ adam: [], mira: [], jonas: [] }, [], 0]);
   await save({ ...withText({ heading: "A secret heading" }), discord: { guild: id(10) } });
-  await vi.waitFor(() => expect(heard()).toEqual({ adam: ["settings", "activity"], mira: [], jonas: [] }));
+  await vi.waitFor(() => expect(heard()).toEqual({ adam: ["discord", "settings", "activity"], mira: [], jonas: [] }));
   expect(changed).toHaveBeenCalledOnce();
   await save({ join: { links: false, note: "required" } });
-  await vi.waitFor(() => expect(heard()).toEqual({ adam: ["settings", "activity", "settings", [null, "required"], "activity"], mira: [[null, "required"]], jonas: [[[], null]] }));
+  await vi.waitFor(() => expect(heard()).toEqual({ adam: ["discord", "settings", "activity", "settings", [null, "required"], "activity"], mira: [[null, "required"]], jonas: [[[], null]] }));
   expect(changed).toHaveBeenCalledOnce();
   await save({ join: { note: "off" } });
   await vi.waitFor(() => expect([heard().mira, heard().jonas]).toEqual([[[null, "required"], [null, "off"]], [[[], null], [[], null]]]));

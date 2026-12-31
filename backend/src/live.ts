@@ -36,6 +36,8 @@ export type Live = {
   open(who: Opening | null): Readable | string;
   /** Reads again whose streams may stay open, and ends the others. */
   look(): void;
+  /** Hears after each look, so every 5 seconds while a page is open: another process may have changed something. */
+  onLook(listener: () => void): void;
   /** Ends all of them for good. */
   close(): void;
 };
@@ -53,6 +55,7 @@ const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
 export function createLive({ db, config, sessions }: { db: Db; config: Config; sessions: Sessions }): Live {
   const streams = new Set<Stream>();
+  const listeners: (() => void)[] = [];
   let timer: NodeJS.Timeout | undefined;
   let looks = 0;
   let closed = false;
@@ -116,6 +119,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
       if (owner !== undefined && owner !== before.owner) toAll({ type: "owner", id: owner });
       // A command on the machine wrote something.
       if (version !== before.version) for (const type of ["accounts", "activity"] as const) toAll({ type });
+      for (const listener of listeners) listener();
     } catch (error) {
       // Such as a disk that fails. Nothing is sent without such a look, so nobody hears too much.
       process.emitWarning(error instanceof Error ? error : String(error));
@@ -171,6 +175,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
       return out;
     },
     look,
+    onLook: (listener) => void listeners.push(listener),
     close() {
       closed = true;
       for (const stream of [...streams]) end(stream);

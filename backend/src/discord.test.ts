@@ -1,13 +1,24 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import type { BotGuild } from "../../shared/bot.ts";
 import { DEFAULT_SERVER_DISCORD } from "../../shared/serverDiscord.ts";
-import { CONFIRMED } from "./auth/sessions.ts";
-import { LOGGER } from "./http/shield.ts";
 import { buildApp } from "./app.ts";
+import { CONFIRMED } from "./auth/sessions.ts";
+import type { Bot } from "./bot/bot.ts";
+import { GATHER } from "./discord.ts";
+import { LOGGER } from "./http/shield.ts";
+import { LOOK } from "./live.ts";
 import { browser, filledApp } from "./testAccounts.ts";
 
 const id = (n: number) => String(n).padStart(18, "1");
 const guild = (n: number): BotGuild => ({ id: id(n), name: `Guild ${n}`, mayBan: true, mayGiveRoles: true, channels: [{ id: id(n + 1), name: `general ${n}`, category: null, open: true }], roles: [{ id: id(n + 2), name: `Player ${n}`, canGive: true, power: false }] });
+/** The bot opens its stream. */
+function streamOf(bot: Bot) {
+  const socket = { destroyed: false };
+  const out = bot.open({ destroy() {}, writableEnded: false, req: { socket } } as unknown as Parameters<Bot["open"]>[0]);
+  if (typeof out === "string") throw new Error("No stream");
+  return { out, socket };
+}
+afterEach(() => void vi.useRealTimers());
 const AT = "/api/discord";
 const TOKEN_AT = "/api/discord/token";
 const DONE = [204, ""];
@@ -219,8 +230,7 @@ test("what is no token is refused before anything is stored, and none is in an a
 
 test("the bot hears at once of another token and that it is gone", async () => {
   const { put, remove, bot } = await asOwner();
-  const out = bot.open({ destroy() {}, writableEnded: false, req: { socket: { destroyed: false } } } as unknown as Parameters<typeof bot.open>[0]);
-  if (typeof out === "string") throw new Error("No stream");
+  const { out } = streamOf(bot);
   const next = () => JSON.parse(String(out.read())).token as string | null;
   const heard = [next()];
   for (const change of [() => put("the.first.one"), () => put("the.second.one"), () => remove()]) {
@@ -229,4 +239,206 @@ test("the bot hears at once of another token and that it is gone", async () => {
   }
   bot.close();
   expect(heard).toEqual([null, "the.first.one", "the.second.one", null]);
+});
+
+/** Open pages of some, and their events about the bot. news says who heard how many since the last time, after a wait. */
+async function listening(...names: string[]) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  const all = await asOwner();
+  const pages = await Promise.all(names.map(async (name) => ({ name, ...(await (await all.as(name)).listen()) })));
+  const seen = new Map<string, number>();
+  const news = async (wait = GATHER) => {
+    vi.advanceTimersByTime(wait);
+    await new Promise((resolve) => setImmediate(resolve));
+    return Object.fromEntries(
+      pages.flatMap(({ name, heard }) => {
+        const count = heard().filter(({ type }) => type === "discord").length;
+        const fresh = count - (seen.get(name) ?? 0);
+        seen.set(name, count);
+        return fresh ? [[name, fresh]] : [];
+      }),
+    );
+  };
+  const save = async (server: string, discord: object) => (await all.page.call("PATCH", `/api/servers/${server}/settings`, { discord }))[0];
+  onTestFinished(() => all.parts.live.close());
+  return { ...all, pages, news, save };
+}
+const ONCE = { olivia: 1 };
+
+test("whoever manages something hears of the bot, nobody else, and the event is empty", async () => {
+  const { put, news, pages, bot } = await listening("olivia", "cora", "adam", "nora", "mira", "jonas");
+  expect(await news(5 * LOOK)).toEqual({});
+  const all = { olivia: 1, cora: 1, adam: 1, nora: 1 };
+  await put("the.first.one");
+  expect(await news(0)).toEqual(all);
+  streamOf(bot).out.resume();
+  expect(await news(GATHER - 1)).toEqual({});
+  expect(await news(1)).toEqual(all);
+  expect(pages[0].text()).toContain('data: {"type":"discord"}\n\n');
+  expect(await news(5 * LOOK)).toEqual({});
+});
+
+test("everything the page shows is heard of once, and the same again is not", async () => {
+  const { put, remove, news, bot, report, save } = await listening("olivia");
+  await put("the.first.one");
+  expect(await news()).toEqual(ONCE);
+  const { out, socket } = streamOf(bot);
+  // Else it counts as one that does not read, and is cut.
+  out.resume();
+  expect(await news()).toEqual(ONCE);
+  const [ten, twenty] = [guild(10), guild(20)];
+  const reports: Parameters<typeof report>[] = [
+    [[ten, twenty]],
+    [[ten, twenty], "Another"],
+    [[{ ...ten, name: "New name" }, twenty]],
+    [[{ ...ten, channels: [] }, twenty]],
+    [[{ ...ten, channels: [], roles: [{ ...ten.roles[0], power: true }] }, twenty]],
+    [[twenty]],
+  ];
+  for (const one of reports) {
+    report(...one);
+    expect([one, await news()]).toEqual([one, ONCE]);
+    report(...one);
+    expect([one, await news(2 * LOOK)]).toEqual([one, {}]);
+  }
+  expect(await save("survival", { guild: id(20) })).toBe(200);
+  expect(await news()).toEqual(ONCE);
+  // Another field, the same one again, and one that no page about the bot shows.
+  for (const changes of [{ whitelist: false }, { guild: id(20) }]) expect([await save("survival", changes), await news(2 * LOOK)]).toEqual([200, {}]);
+  expect(await save("creative", { guild: null })).toBe(200);
+  expect(await news()).toEqual(ONCE);
+  bot.report({ tokenSetAt: bot.seen()!.tokenSetAt, state: "refused" });
+  expect(await news()).toEqual(ONCE);
+  await put("the.second.one");
+  expect(await news()).toEqual(ONCE);
+  // It ends without a word.
+  socket.destroyed = true;
+  expect(await news(LOOK + GATHER)).toEqual(ONCE);
+  expect(bot.seen()).toMatchObject({ state: "offline" });
+  out.destroy();
+  await remove();
+  expect(await news()).toEqual(ONCE);
+  expect(await news(2 * LOOK)).toEqual({});
+});
+
+test("a bot that comes and goes is told once a second at most, and the last state always arrives", async () => {
+  const { put, news, bot, page } = await listening("olivia");
+  await put("the.first.one");
+  await news();
+  let heard = 0;
+  // Twenty times in two seconds.
+  for (let i = 0; i < 20; i++) {
+    streamOf(bot).out.destroy();
+    heard += (await news(100)).olivia ?? 0;
+  }
+  expect(heard).toBe(2);
+  streamOf(bot);
+  // This page asks before all is as it was.
+  expect(await page.call("GET", AT)).toMatchObject([200, { state: "starting" }]);
+  bot.close();
+  expect(await news()).toEqual(ONCE);
+  expect(await page.call("GET", AT)).toMatchObject([200, { state: "offline" }]);
+});
+
+test("however often the bot comes or says the same, the whole list is read once and once more before it is told", async () => {
+  const { put, news, bot } = await listening("olivia");
+  await put("the.first.one");
+  const seen = vi.spyOn(bot, "seen");
+  const reads = () => seen.mock.calls.length;
+  for (let i = 0; i < 50; i++) streamOf(bot).out.destroy();
+  await news(0);
+  expect(reads()).toBe(1);
+  await news();
+  expect(reads()).toBe(2);
+  streamOf(bot);
+  const { tokenSetAt } = bot.seen()!;
+  bot.report({ tokenSetAt, state: "refused" });
+  await news();
+  seen.mockClear();
+  for (let i = 0; i < 50; i++) bot.report({ tokenSetAt, state: "refused" });
+  expect([reads(), await news()]).toEqual([0, {}]);
+});
+
+test("what the main owner or an admin did is heard of at once, also while the bot comes and goes", async () => {
+  const { put, remove, news, bot, save, report } = await listening("olivia");
+  await put("the.first.one");
+  expect(await news(0)).toEqual(ONCE);
+  streamOf(bot).out.resume();
+  report();
+  // What waited of the bot goes out with it.
+  expect([await save("survival", { guild: id(20) }), await news(0)]).toEqual([200, ONCE]);
+  expect(await news(2 * GATHER)).toEqual({});
+  bot.report({ tokenSetAt: bot.seen()!.tokenSetAt, state: "refused" });
+  expect([await save("survival", { whitelist: false }), await remove()]).toEqual([200, DONE]);
+  expect(await news(0)).toEqual({ olivia: 2 });
+  expect(await news(2 * GATHER)).toEqual({});
+});
+
+test("a change that is undone tells nobody, one that is written only afterwards", async () => {
+  const { news, bot, parts } = await listening("olivia");
+  const change = (last: () => void) =>
+    parts.sessions.change(() => {
+      bot.setToken("the.first.one");
+      last();
+    });
+  expect(() => change(() => {
+    throw new Error("undone");
+  })).toThrow("undone");
+  expect(await news(2 * LOOK)).toEqual({});
+  const timers = vi.getTimerCount();
+  const sent = vi.spyOn(parts.live, "send");
+  change(() => expect(sent).not.toHaveBeenCalled());
+  expect([sent.mock.calls, vi.getTimerCount(), await news(0)]).toEqual([[[{ type: "discord" }]], timers, ONCE]);
+});
+
+test("what another process deletes is heard of after the next look, also without the bot", async () => {
+  const { put, news, db } = await listening("olivia");
+  await put("the.first.one");
+  await news();
+  // As forget-secrets does.
+  db.exec("DELETE FROM secrets WHERE purpose = 'botToken'");
+  expect(await news(LOOK + GATHER)).toEqual(ONCE);
+  db.exec("UPDATE servers SET removedAt = 1");
+  expect(await news(2 * LOOK)).toEqual({});
+});
+
+test("while the database fails nobody hears wrong news and nothing ends, then it is made up for", async () => {
+  const { put, news, db, bot } = await listening("olivia");
+  const warned = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+  onTestFinished(() => warned.mockRestore());
+  await put("the.first.one");
+  await news();
+  const { out } = streamOf(bot);
+  // It fails when the news go out.
+  db.exec("ALTER TABLE sessions RENAME TO gone");
+  expect(await news()).toEqual({});
+  db.exec("ALTER TABLE gone RENAME TO sessions");
+  expect(warned).toHaveBeenCalledTimes(1);
+  expect(await news(LOOK + GATHER)).toEqual(ONCE);
+  // And when it looks.
+  db.exec("ALTER TABLE settings RENAME TO gone");
+  out.destroy();
+  await new Promise((resolve) => setImmediate(resolve));
+  expect([warned.mock.calls.length, await news()]).toEqual([2, {}]);
+  db.exec("ALTER TABLE gone RENAME TO settings");
+  expect(await news(LOOK + GATHER)).toEqual(ONCE);
+});
+
+test.each(["during", "after"])("the end of the app %s a wait ends all of it", async (when) => {
+  const { put, app, bot, parts, news } = await listening("olivia");
+  await put("the.first.one");
+  await news();
+  const timers = vi.getTimerCount();
+  const { out } = streamOf(bot);
+  // Its own and the wait.
+  expect(vi.getTimerCount()).toBe(timers + 2);
+  if (when === "after") await news();
+  const send = vi.spyOn(parts.live, "send");
+  await app.close();
+  out.destroy();
+  parts.sessions.change(() => bot.changed());
+  await new Promise((resolve) => setImmediate(resolve));
+  // What finish of live.ts gives its ended streams is over by then.
+  vi.advanceTimersByTime(GATHER);
+  expect([vi.getTimerCount(), send.mock.calls]).toEqual([0, []]);
 });

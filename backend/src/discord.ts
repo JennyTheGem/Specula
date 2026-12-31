@@ -20,11 +20,55 @@ function botNow({ db, bot }: Parts): DiscordBot | null {
   return { ...seen, guilds: seen.guilds.map((guild) => ({ ...guild, servers: tied.get(guild.id)! })) };
 }
 
+/** So long what the bot does is gathered before the pages hear of it: one that comes and goes must not make each of them ask all the time. What a person did goes out at once. */
+export const GATHER = 1000;
+
+/** Tells the pages when botNow is different, whatever the reason. The one place that sends this event. */
+function news(app: FastifyInstance, parts: Parts) {
+  const { bot, live } = parts;
+  const textNow = () => JSON.stringify(botNow(parts));
+  let last = textNow();
+  let timer: NodeJS.Timeout | undefined;
+  let closed = false;
+  const send = (now?: string) => {
+    clearTimeout(timer);
+    timer = undefined;
+    try {
+      last = now ?? textNow();
+      live.send({ type: "discord" });
+    } catch (error) {
+      // Such as a disk that fails. The next look starts over.
+      last = "";
+      process.emitWarning(error instanceof Error ? error : String(error));
+    }
+  };
+  const look = (atOnce = false) => {
+    // While it waits nothing is read: a large list each time would hold up the pages.
+    if (closed || (timer && !atOnce)) return;
+    try {
+      const now = textNow();
+      if (now === last) return;
+      if (atOnce) return send(now);
+      // It goes out also when all is as before by then: a page can have asked in between.
+      timer = setTimeout(send, GATHER).unref();
+    } catch (error) {
+      process.emitWarning(error instanceof Error ? error : String(error));
+    }
+  };
+  bot.onChange(look);
+  live.onLook(look);
+  app.addHook("preClose", async () => {
+    closed = true;
+    clearTimeout(timer);
+  });
+}
+
 const TOKEN = "/api/discord/token";
 
 /** The one Discord bot of the install, for the pages. */
 export function discord(app: FastifyInstance, parts: Parts) {
   const { bot, sessions, log } = parts;
+  news(app, parts);
 
   app.get("/api/discord", { config: { access: "manager" } }, async ({ me }): Promise<DiscordBot | null> => botFor(me!.account, botNow(parts)));
 
