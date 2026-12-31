@@ -39,6 +39,7 @@ const LINES: Record<string, string> = {
   "GET /api/discord": "signedOut forbidden forbidden in in in in - signedOut",
   "PUT /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
   "DELETE /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden unknown - signedOut",
+  "POST /api/servers": "signedOut forbidden forbidden forbidden in in in - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
   "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - forbidden",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
