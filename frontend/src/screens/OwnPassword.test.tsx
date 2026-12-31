@@ -187,6 +187,23 @@ test("someone else who signed in in another tab does not find what was typed", a
   expect([current().value, next().value]).toEqual(["", ""]);
 });
 
+test("someone else who signed in while the page still asked who is there does not find what was typed", async () => {
+  const real = api.session;
+  const old = await real();
+  let late = () => {};
+  // The first question is the app's, the second the page's.
+  vi.spyOn(api, "session").mockImplementationOnce(real).mockImplementationOnce(() => new Promise((resolve) => (late = () => resolve(old))));
+  open("/settings");
+  await page();
+  fireEvent.change(current(), { target: { value: "old password" } });
+  fireEvent.change(next(), { target: { value: "long enough" } });
+  save({ name: "nils" });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await act(async () => late());
+  await screen.findByText("Signed in as nils");
+  expect([current().value, next().value]).toEqual(["", ""]);
+});
+
 test("a change sent after someone else signed in in another window never reaches their account", async () => {
   open("/settings");
   await page();

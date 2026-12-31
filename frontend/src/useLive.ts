@@ -17,7 +17,7 @@ const inTime = <T>(answer: Promise<T>) => {
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 };
 
-/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. `every` is for what changes slowly, a failure still asks again after 15 seconds. With null it asks once, and again only when told: put is then for an answer that came another way, such as with a save. */
+/** Asks again every 15 seconds while the tab is visible, and at once when `changed` is another. ask keeps its identity, the last answer stays when one fails. A tab that comes back or a press while a question runs asks once more after it. `every` is for what changes slowly, a failure still asks again after 15 seconds. With null it asks once, and again only when told: put is then for an answer that came another way, such as with a save. */
 export function useLive<T>(ask: () => Promise<T>, changed?: string, every: number | null = EVERY): Live<T> & Again & { put: (data: T) => void } {
   const [live, setLive] = useState<Live<T>>({ failed: false, at: 0 });
   const [trying, setTrying] = useState(false);
@@ -27,9 +27,15 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every: numbe
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asking = false;
     let over = false;
-    const run = async () => {
+    // Came while a question ran, whose answer can be older: it asks once more after it.
+    let missed: "press" | "tab" | undefined;
+    const run = async (by?: "press" | "tab") => {
+      if (over) return;
+      if (asking) {
+        if (missed !== "press") missed = by;
+        return;
+      }
       clearTimeout(timer);
-      if (asking) return;
       asking = true;
       let next: number | null = every;
       try {
@@ -41,14 +47,17 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every: numbe
       }
       asking = false;
       if (over) return;
-      setTrying(false);
+      const signal = missed;
+      missed = undefined;
+      if (signal !== "press") setTrying(false);
+      if (signal === "press" || (signal && !document.hidden)) return void run();
       if (next !== null) timer = setTimeout(again, next);
     };
     const again = () => {
-      if (!document.hidden) void run();
+      if (!document.hidden) void run("tab");
     };
     void run();
-    now.current = () => void run();
+    now.current = () => void run("press");
     if (every === null) return () => void (over = true);
     document.addEventListener("visibilitychange", again);
     return () => {
