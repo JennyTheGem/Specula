@@ -1,0 +1,148 @@
+import type { BotReport, Wanted } from "../../shared/bot.ts";
+import type { Config } from "./config.ts";
+import { complain, say, writeError } from "./log.ts";
+
+// In seconds. The backend sends an empty line every 20.
+const SILENCE = 45;
+const LONGEST_WAIT = 30;
+/** A stream that ended sooner counts as a failure: two bots with one secret keep ending each other's. */
+const STEADY = 30;
+/** Letters in one line. */
+const LONGEST_LINE = 1024 * 1024;
+
+export type Backend = {
+  /** What the bot says about itself from now on, null for nothing. Only the newest counts. */
+  tell(report: BotReport | null): void;
+  close(): void;
+};
+
+const failed = (status: number) => Object.assign(new Error("The backend said no"), { status });
+
+async function* linesOf(body: AsyncIterable<Uint8Array>, onBytes: () => void) {
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const bytes of body) {
+    onBytes();
+    const lines = (rest + decoder.decode(bytes, { stream: true })).split("\n");
+    rest = lines.pop()!;
+    if (rest.length > LONGEST_LINE) throw new Error("A line without an end");
+    yield* lines.filter(Boolean);
+  }
+}
+
+function readWanted(line: string): Wanted {
+  const { token, tokenSetAt } = JSON.parse(line);
+  if (token === null ? tokenSetAt !== null : typeof token !== "string" || !Number.isSafeInteger(tokenSetAt)) throw new Error("Not what the backend sends");
+  return { token, tokenSetAt };
+}
+
+/** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. Tests give a shorter second. */
+export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted) => void, second = 1000): Backend {
+  const headers = { authorization: `Bearer ${secret}` };
+  const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * second));
+  let closed = false;
+  let stop = new AbortController();
+  let isOpen = false;
+  let openings = 0;
+  let report: string | null = null;
+  /** The one the backend has, or does not want. */
+  let told: string | null = null;
+  let telling = false;
+
+  async function put(body: string) {
+    const answer = await fetch(`${url}/state`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * second) });
+    const { status } = answer;
+    if (status === 429) return { status, waitFor: Number(((await answer.json()) as { waitFor?: number }).waitFor) };
+    await answer.body?.cancel();
+    return { status };
+  }
+
+  async function tellIt() {
+    if (telling) return;
+    telling = true;
+    let wait = 1;
+    while (isOpen && report !== null && report !== told) {
+      const mine = report;
+      const opening = openings;
+      try {
+        const { status, waitFor } = await put(mine);
+        if (waitFor !== undefined) {
+          await sleep(Math.min(waitFor / second || wait, LONGEST_WAIT));
+          continue;
+        }
+        const refused = [400, 413].includes(status);
+        // A report about an older token: the stream brings the new one.
+        if (status !== 204 && status !== 409 && !refused) throw failed(status);
+        if (refused) writeError("The backend refused what the bot told about its Discord servers", failed(status));
+        // A stream that opened meanwhile knows nothing of it.
+        if (opening === openings) told = mine;
+        wait = 1;
+      } catch (error) {
+        if (wait === 1) writeError("The backend did not take what the bot told, it tries again", error);
+        await sleep(wait);
+        wait = Math.min(2 * wait, LONGEST_WAIT);
+      }
+    }
+    telling = false;
+  }
+
+  async function listen() {
+    let wait = 1;
+    // What the log said last, so that it says each thing once.
+    let said = "";
+    const once = (what: string, write: () => void) => {
+      if (said !== what) write();
+      said = what;
+    };
+    while (!closed) {
+      stop = new AbortController();
+      const { signal } = stop;
+      let opened = Infinity;
+      const silence = setTimeout(() => stop.abort(), SILENCE * second);
+      let problem: unknown;
+      try {
+        const answer = await fetch(`${url}/stream`, { headers, redirect: "error", signal });
+        if (!answer.ok || !answer.body) throw failed(answer.status);
+        for await (const line of linesOf(answer.body, () => silence.refresh())) {
+          const wanted = readWanted(line);
+          if (closed) return;
+          if (!isOpen) {
+            isOpen = true;
+            openings++;
+            told = null;
+            opened = performance.now();
+            once("open", () => say("Connected to the backend."));
+          }
+          onWanted(wanted);
+          void tellIt();
+        }
+      } catch (error) {
+        problem = error;
+      } finally {
+        clearTimeout(silence);
+        stop.abort();
+        isOpen = false;
+      }
+      if (closed) return;
+      if (performance.now() - opened >= STEADY * second) wait = 1;
+      if ((problem as { status?: number } | undefined)?.status === 401) {
+        once("secret", () => complain("BOT_SECRET is another one than the backend has: the bot needs the same one."));
+        wait = LONGEST_WAIT;
+      } else once("gone", () => (problem ? writeError("The backend cannot be reached, the bot goes on trying", problem) : say("The backend ended the connection, the bot goes on trying.")));
+      await sleep(wait);
+      wait = Math.min(2 * wait, LONGEST_WAIT);
+    }
+  }
+  void listen();
+
+  return {
+    tell(next) {
+      report = next && JSON.stringify(next);
+      void tellIt();
+    },
+    close() {
+      closed = true;
+      stop.abort();
+    },
+  };
+}
