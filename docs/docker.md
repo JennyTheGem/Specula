@@ -76,7 +76,7 @@ ssh -L 8080:127.0.0.1:8080 you@example.org
 
 As long as it is open, http://localhost:8080 on your computer is the Specula on the VPS.
 
-If you already have a proxy with HTTPS on that machine, point it at `127.0.0.1:8080` and set `PUBLIC_URL` to its https address. It has to pass on `Host` and set `X-Forwarded-For` itself. Leave `TRUSTED_PROXY` empty, compose.yaml sets it.
+If you already have a proxy with HTTPS on that machine, point it at `127.0.0.1:8080` and set `PUBLIC_URL` to its https address. It has to pass on `Host` and set `X-Forwarded-For` itself. Leave `TRUSTED_PROXY` empty, compose.yaml sets it. This is not for Docker Desktop: there `npm run docker` refuses `PUBLIC_URL`.
 
 ## What a mod can reach
 
@@ -89,7 +89,7 @@ Mods and plugins are code from strangers. Each Minecraft server has its own netw
 With Docker Desktop every container can also call the computer it runs on, so a mod reaches more there:
 
 - every program on your computer, even one that listens on 127.0.0.1 only, such as a database or a dev server. Give those a password or turn them off
-- the sign-in page of Specula. It still needs a password, but Specula cannot tell the mod's calls from yours. By typing wrong passwords a mod can make you wait up to 5 minutes, again and again, in a browser you have not signed in with before. With `PUBLIC_URL` set it can also claim to call from any address, so set that on Linux only
+- the sign-in page of Specula. It still needs a password, but Specula cannot tell the mod's calls from yours. By typing wrong passwords a mod can make you wait up to 5 minutes, again and again, in a browser you have not signed in with before. With `PUBLIC_URL` set it could also claim to call from any address, so `npm run docker` refuses `PUBLIC_URL` there (`docker compose up` by hand does not check)
 
 Many VPS providers hand out data about the machine, sometimes with passwords, at an address every program can ask. Close it for containers, as root on the VPS:
 
