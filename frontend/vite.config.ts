@@ -39,8 +39,8 @@ export default defineConfig(({ mode }) => {
   const { PORT = "8080" } = loadEnv(mode, join(import.meta.dirname, ".."), "PORT");
   return {
     plugins: [react(), guard, sampleMap(mode)],
-    // One chunk, served from the user's own machine.
-    build: { outDir: mode === "sample" ? SAMPLE_OUT : "dist", chunkSizeWarningLimit: 1200 },
+    // One chunk, served from the user's own machine. The licenses of what is in it lie beside it.
+    build: { outDir: mode === "sample" ? SAMPLE_OUT : "dist", chunkSizeWarningLimit: 1200, license: { fileName: "licenses.txt" } },
     server: {
       port: 5700,
       // The backend compares Origin with the Host the browser asked.

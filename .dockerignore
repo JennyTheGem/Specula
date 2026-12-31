@@ -1,0 +1,27 @@
+# Nothing gets into the image but what is named here, so no .env, no worlds and no git history.
+*
+!.npmrc
+!LICENSE
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!scripts/check-build.mjs
+!shared
+!backend/package.json
+!backend/src
+!bot/package.json
+!bot/src
+!frontend/package.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/index.html
+!frontend/public
+!frontend/sample
+!frontend/src
+**/node_modules
+**/*.test.*
+**/test[A-Z]*
+**/.env*
+**/*.local
+**/*.db
+**/*.db-*
