@@ -30,7 +30,7 @@ docker compose logs backend
 
 The last code counts. Every start makes a new one until the setup is done.
 
-Port 8080 is taken? Set `PORT` in `.env` and run `npm run docker` again. The other settings are at the end of `.env.example`. Copy the lines you want to change.
+Port 8080 is taken? Set `PORT` in `.env` and run `npm run docker` again. The other settings are in `.env.example`. Copy the lines you want to change.
 
 If you set `COMPOSE_PROFILES=bot` in `.env`, the Discord bot starts too. It signs in with the Discord token you type during the setup and has no commands yet. Without one it only waits, and the page cannot take a token later yet.
 

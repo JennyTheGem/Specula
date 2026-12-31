@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { isIP } from "node:net";
 import { isAbsolute } from "node:path";
 import { addressForm } from "./auth/limits.ts";
+import { PORTS_RULE, readPorts } from "./docker/settings.ts";
+import type { Ports } from "./docker/template.ts";
 
 /** Stops the start. Its text is one plain sentence for whoever runs Specula. */
 export class StartError extends Error {}
@@ -33,6 +35,8 @@ export type Config = {
   botSecret: string;
   /** Where the Docker helper listens. Null: there is none, such as in development. */
   helperSocket: string | null;
+  /** Each Minecraft server gets one of them. */
+  serverPorts: Ports;
 };
 
 /** Whether only this computer reaches it. An address without the brackets of a URL. */
@@ -90,7 +94,12 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   // Longer ones the system cuts off.
   if (helperSocket && (!isAbsolute(helperSocket) || Buffer.byteLength(helperSocket) > 107)) throw new StartError("HELPER_SOCKET has to be the full path of the Docker helper's socket, such as /run/specula/helper.sock.");
 
-  return { port, host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "", botPort, botHost, botSecret, helperSocket: helperSocket || null };
+  const serverPorts = readPorts(read("SERVER_PORTS") || "25565-25599");
+  if (!serverPorts) throw new StartError(PORTS_RULE);
+  const publishedPort = portOf("PUBLISHED_PORT", String(port));
+  if (publishedPort >= serverPorts.from && publishedPort <= serverPorts.to) throw new StartError("PORT lies inside SERVER_PORTS, so a Minecraft server could get the port of Specula: change one of them.");
+
+  return { port, host, publishedOn, dataDir: env.DATA_DIR || "../data", publicUrl: url?.origin ?? null, https, trustedProxy: proxy ? addressForm(proxy) : null, allowPlainHttp, secretKey: env.SECRET_KEY || "", botPort, botHost, botSecret, helperSocket: helperSocket || null, serverPorts };
 }
 
 function readUrl(value: string): URL | null {

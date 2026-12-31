@@ -8,7 +8,7 @@ import { isBotToken } from "../../shared/text.ts";
 import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
 import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
-import { checkNewServer, hostMemory, NEW_SERVER, writeServer } from "./newServer.ts";
+import { checkNewServer, hostMemory, NEW_SERVER, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, makeCode } from "./setupCode.ts";
 
@@ -87,7 +87,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
     // One at a time for the whole setup.
     const hash = await tryOnce(parts, { account: "setup" }, () => passwords.hash(password, "known"));
 
-    const { session, known, answer } = sessions.change(({ open, remember }) => {
+    const finish = (serverId: string) => sessions.change(({ open, remember }) => {
       // The hash was slow, and someone else may have been faster.
       askSetupAgain(parts, request);
       const me = { id: randomUUID(), name: user };
@@ -99,11 +99,13 @@ export function setup(app: FastifyInstance, parts: Parts) {
         bot.setToken(discordToken);
         log.add(me, { kind: "discordTokenSet" });
       }
-      log.add(me, { kind: "serverAdded" }, writeServer(parts, server, row));
+      writeServer(parts, serverId, server, row);
+      log.add(me, { kind: "serverAdded" }, serverId);
       forgetSetup(db);
       const { id, token } = open(me.id, { address: request.address, userAgent: request.headers["user-agent"] ?? "" });
       return { session: token, known: remember(me.id, cookies.read(request, "known")), answer: answerFor(parts, { session: sessions.byId(id)!, account: accountOf(db, me.id)! }) };
     });
+    const { session, known, answer } = await withFolder(parts, server.name, finish);
     cookies.set(reply, "session", session);
     cookies.set(reply, "known", known);
     cookies.clear(reply, "setup");

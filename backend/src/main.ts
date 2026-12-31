@@ -7,6 +7,7 @@ import { openDb } from "./db.ts";
 import { openDockerHelper } from "./dockerHelper.ts";
 import { greetHelper } from "./greetHelper.ts";
 import { LOGGER } from "./http/shield.ts";
+import { completeServers } from "./newServer.ts";
 import { createParts } from "./parts.ts";
 import { startSetup } from "./setup.ts";
 
@@ -44,6 +45,7 @@ try {
       );
     });
   }
+  await completeServers(parts);
   await app.listen({ port: config.port, host: config.host }).catch(notHere("HOST"));
   if (door) {
     await door.listen({ port: config.botPort, host: config.botHost }).catch(async (error) => {

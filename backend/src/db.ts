@@ -224,6 +224,11 @@ export const migrations = [
   `,
   // The Docker helper makes none with less, see LEAST_MEMORY in shared/newServer.ts.
   "UPDATE servers SET memory = 2 WHERE memory < 2",
+  // Where players reach it, stored so that it never changes by itself. Null: from before, newServer.ts gives it one at the next start.
+  `
+  ALTER TABLE servers ADD COLUMN port INTEGER CHECK (port BETWEEN 1024 AND 65535);
+  CREATE UNIQUE INDEX serversByPort ON servers (port) WHERE removedAt IS NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

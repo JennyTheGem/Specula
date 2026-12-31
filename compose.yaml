@@ -16,6 +16,9 @@ x-locked: &locked
     driver: local
     options: { max-size: 10m, max-file: "3" }
 
+# The backend picks a port from it for each server, the helper refuses any other.
+x-ports: &ports ${SERVER_PORTS:-25565-25599}
+
 services:
   backend:
     <<: *locked
@@ -28,6 +31,7 @@ services:
       HOST: ${FRONT_NET:-172.30.77}.3
       PORT: "8080"
       PUBLISHED_ON: 127.0.0.1
+      PUBLISHED_PORT: ${PORT:-8080}
       TRUSTED_PROXY: ${FRONT_NET:-172.30.77}.4
       PUBLIC_URL: ${PUBLIC_URL:-}
       ALLOW_PLAIN_HTTP: ${ALLOW_PLAIN_HTTP:-}
@@ -36,6 +40,7 @@ services:
       BOT_PORT: "8081"
       BOT_SECRET: ${BOT_SECRET:?run "npm run docker", it makes one}
       HELPER_SOCKET: /run/specula/helper.sock
+      SERVER_PORTS: *ports
       TZ: ${TZ:-UTC}
     volumes:
       - data:/data
@@ -79,7 +84,7 @@ services:
     network_mode: none
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME}
-      SERVER_PORTS: ${SERVER_PORTS:-25565-25599}
+      SERVER_PORTS: *ports
       HELPER_SOCKET: /run/specula/helper.sock
       TZ: ${TZ:-UTC}
     volumes:

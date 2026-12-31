@@ -7,7 +7,7 @@ import { TYPED } from "./auth/signIn.ts";
 import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
-import { hasServerFolder } from "./serverFiles.ts";
+import { hasServerFolder, serverFiles, ServerFolderError } from "./serverFiles.ts";
 
 /** What a browser sends for a new server, in the setup and later. */
 export const NEW_SERVER = {
@@ -29,11 +29,52 @@ export function checkNewServer(db: Db, { name, type, version, memory }: NewServe
   return row;
 }
 
-/** Writes a new server, which is stopped. Its container is made later, with the loader and installer that are saved here. Returns its id. */
-export function writeServer({ db, clock, config }: Parts, { name, type, version, memory }: NewServer, { loader, installer }: VersionRow): string {
+/** The first free one of the range. Throws when all are taken. */
+function nextPort({ db, config }: Parts) {
+  const taken = new Set(db.prepare<[], number | null>("SELECT port FROM servers WHERE removedAt IS NULL").pluck().all());
+  for (let port = config.serverPorts.from; port <= config.serverPorts.to; port++) if (!taken.has(port)) return port;
+  throw new Refusal("portsFull");
+}
+
+/** Makes the folder of a new server, then work writes its row in a change. When that throws the folder goes again, so no row is without one. When Specula ends in between, an empty folder is left and nothing else. */
+export async function withFolder<T>({ db, config }: Parts, name: string, work: (id: string) => T): Promise<T> {
   const known = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ?");
-  // A folder that is there holds the world of another one.
-  const id = newServerId(name, (id) => known.get(id) !== undefined || hasServerFolder(config.dataDir, id));
-  db.prepare("INSERT INTO servers (id, name, type, version, loader, installer, memory, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, loader, installer, memory, clock());
-  return id;
+  for (;;) {
+    // A folder that is there holds the world of another one.
+    const id = newServerId(name, (id) => known.get(id) !== undefined || hasServerFolder(config.dataDir, id));
+    const files = serverFiles(config.dataDir, id);
+    try {
+      await files.create();
+    } catch (error) {
+      // Another one was faster and has the id now.
+      if (error instanceof ServerFolderError && error.problem === "taken") continue;
+      throw error;
+    }
+    try {
+      return work(id);
+    } catch (error) {
+      await files.undoCreate();
+      throw error;
+    }
+  }
+}
+
+/** Writes a new server, which is stopped. Its container is made at the first start, with the port, loader and installer that are saved here. */
+export function writeServer(parts: Parts, id: string, { name, type, version, memory }: NewServer, { loader, installer }: VersionRow) {
+  const { db, clock } = parts;
+  db.prepare("INSERT INTO servers (id, name, type, version, loader, installer, memory, port, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, name.trim(), type, version, loader, installer, memory, nextPort(parts), clock());
+}
+
+/** At each start: servers from before they had a port get their folder and a port, the oldest first. With no port left it tries again at the next start. */
+export async function completeServers(parts: Parts) {
+  const { db, config } = parts;
+  for (const id of db.prepare<[], string>("SELECT id FROM servers WHERE port IS NULL AND removedAt IS NULL ORDER BY createdAt, rowid").pluck().all()) {
+    if (!hasServerFolder(config.dataDir, id)) await serverFiles(config.dataDir, id).create();
+    try {
+      db.prepare("UPDATE servers SET port = ? WHERE id = ?").run(nextPort(parts), id);
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return;
+    }
+  }
 }

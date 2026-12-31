@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { availableParallelism, tmpdir, totalmem } from "node:os";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { offeredVersions, SERVER_TYPES, TABLE } from "../../shared/minecraftVersions.ts";
@@ -8,7 +8,7 @@ import { buildApp } from "./app.ts";
 import { migrate, migrations } from "./db.ts";
 import { MOST_SLOW, startSetup } from "./setup.ts";
 import { browser, filledApp, openLimits, PASSWORD } from "./testAccounts.ts";
-import { testParts } from "./testParts.ts";
+import { testFolder, testParts } from "./testParts.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -35,7 +35,7 @@ async function skipPause<T>(answer: Promise<T>) {
 /** A fresh install that waits for its code. at turns both clocks, from: where the calls come from. */
 function fresh({ config, ...given }: Parameters<typeof testParts>[0] = {}) {
   let time = 1_800_000_000_000;
-  const parts = testParts({ clock: () => time, steady: () => time, config: { publicUrl: "http://localhost:8080", trustedProxy: "127.0.0.1", ...config }, ...given });
+  const parts = testParts({ clock: () => time, steady: () => time, config: { publicUrl: "http://localhost:8080", trustedProxy: "127.0.0.1", dataDir: testFolder(), ...config }, ...given });
   const app = buildApp(parts);
   const code = startSetup(parts)!;
   const send = async (typed: string, from = "192.0.2.1", cookies = new Map<string, string>()) => {
@@ -194,6 +194,7 @@ test("only one short text is taken as a code", async () => {
 const TOKEN = "a-mark.of-the.bot-token";
 const VALUES = { user: "olivia", password: PASSWORD, discordToken: "", eula: true, server: { name: " Survival 2 ", type: "Fabric", version: "26.4.1", memory: 2 } };
 type Parts = ReturnType<typeof testParts>;
+const folders = ({ config }: Parts) => (existsSync(join(config.dataDir, "servers")) ? readdirSync(join(config.dataDir, "servers")) : []);
 /** What the setup writes, by table. */
 const written = ({ db }: Parts) => Object.fromEntries(["accounts", "owner", "servers", "eula", "sessions", "knownBrowsers", "activity", "setupCode", "setupBrowsers", "secrets", "bot"].map((table) => [table, db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
 /** secrets has the text that shows a wrong key. */
@@ -210,7 +211,8 @@ test("the setup leaves the owner signed in, one server, who accepted the terms a
   expect((await page.call("GET", "/api/session"))[1]).toMatchObject({ status: "signedIn", account: { id } });
 
   const { db, secrets } = parts;
-  expect(db.prepare("SELECT id, name, type, version, memory, createdAt, removedAt FROM servers").all()).toEqual([{ id: "survival-2", name: "Survival 2", type: "Fabric", version: "26.4.1", memory: 2, createdAt: parts.clock(), removedAt: null }]);
+  expect(db.prepare("SELECT id, name, type, version, memory, port, createdAt, removedAt FROM servers").all()).toEqual([{ id: "survival-2", name: "Survival 2", type: "Fabric", version: "26.4.1", memory: 2, port: 25565, createdAt: parts.clock(), removedAt: null }]);
+  expect(folders(parts)).toEqual(["survival-2"]);
   expect(db.prepare("SELECT * FROM eula").all()).toEqual([{ id: 1, account: id, name: "olivia", acceptedAt: parts.clock() }]);
   expect(secrets.open(db.prepare<[], Buffer>("SELECT sealed FROM secrets WHERE purpose = 'botToken'").pluck().get()!, "botToken")).toBe(TOKEN);
   const { entries } = (await page.call("GET", "/api/activity"))[1] as { entries: { kind: string; by: { name: string }; server: unknown }[] };
@@ -236,8 +238,9 @@ test("two at once leave one owner and one server, from one browser and from two"
       const { parts, accepted } = fresh(limits && { limits });
       const [one, two] = [await accepted(), await accepted()];
       const answers = await Promise.all([one.send("POST", "/api/setup", VALUES), (same ? one : two).send("POST", "/api/setup", { ...VALUES, user: "other" })]);
-      expect(answers.map(({ statusCode }) => statusCode)).toEqual([200, late]);
+      expect(answers.map(({ statusCode }) => statusCode).sort()).toEqual([200, late]);
       expect(written(parts)).toMatchObject({ accounts: 1, owner: 1, servers: 1, eula: 1, sessions: 1, setupBrowsers: 0 });
+      expect(folders(parts)).toHaveLength(1);
     }
   }
 });
@@ -264,7 +267,7 @@ test("an error on the way leaves nothing behind, and the setup can be sent again
   };
   const { statusCode, headers } = await page.send("POST", "/api/setup", { ...VALUES, discordToken: TOKEN });
   expect([statusCode, headers["set-cookie"]]).toEqual([500, undefined]);
-  expect(written(parts)).toEqual(NOTHING);
+  expect([written(parts), folders(parts)]).toEqual([NOTHING, []]);
   parts.log.add = add;
   expect((await page.send("POST", "/api/setup", VALUES)).statusCode).toBe(200);
 });
@@ -295,8 +298,7 @@ test("without the code the setup saves nothing, and what is wrong is refused bef
 });
 
 test("a server's name is only ever text, and its id is new, also beside a folder that is there", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "specula-setup-"));
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const folder = testFolder();
   mkdirSync(join(folder, "servers", "b-drop-table-servers"), { recursive: true });
   const { parts, accepted } = fresh({ config: { dataDir: folder } });
   parts.db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt, removedAt) VALUES ('b-drop-table-servers-2', 'Gone', 'Fabric', '1.21.11', 4, 0, 1)");

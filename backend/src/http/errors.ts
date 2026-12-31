@@ -15,6 +15,8 @@ export const STATUS = {
   taken: 409,
   notOwnPassword: 409,
   oldToken: 409,
+  /** Every port of SERVER_PORTS has a server. */
+  portsFull: 409,
   wait: 429,
   busy: 503,
   mojangDown: 503,

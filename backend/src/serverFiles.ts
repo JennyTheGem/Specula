@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";
-import { lstat, mkdir, open, opendir, realpath, rename, unlink, type FileHandle } from "node:fs/promises";
+import { lstat, mkdir, open, opendir, realpath, rename, rmdir, unlink, type FileHandle } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isServerId } from "../../shared/newServer.ts";
@@ -214,6 +214,9 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
         throw codeOf(error) === "EEXIST" ? new ServerFolderError("taken", id) : error;
       });
     },
+
+    /** Takes back what create made, for one that was not added in the end. Only while it is empty. */
+    undoCreate: () => rmdir(folder).catch(() => {}),
 
     read,
     /** A JSON array, such as whitelist.json. When it is not usable, keep the values from before. */

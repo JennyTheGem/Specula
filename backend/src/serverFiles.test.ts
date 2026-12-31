@@ -474,7 +474,13 @@ test("makes the folder of a new server once, and never again by itself", async (
   await files.create();
   if (linux) expect(statSync(join(data, "servers", "survival")).mode & 0o777).toBe(0o700);
   await expect(files.create()).rejects.toEqual(problem("taken"));
+  await files.undoCreate();
+  expect(hasServerFolder(data, "survival")).toBe(false);
+  await files.create();
   await files.write("a", "1");
+  // Never one with something in it.
+  await files.undoCreate();
+  expect((await files.read(["a"])).state).toBe("read");
   rmSync(join(data, "servers", "survival"), { recursive: true });
   for (const each of all) await expect(each()).rejects.toEqual(problem("missing"));
   linkFolder(data, join(data, "servers", "survival"));

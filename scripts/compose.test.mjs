@@ -39,6 +39,14 @@ test("secrets go only where they are used", () => {
   expect(having(/ data:/)).toEqual(["backend"]);
 });
 
+test("the backend and the Docker helper get the same ports for Minecraft servers, from one line", () => {
+  expect(text.match(/\$\{SERVER_PORTS/g)).toHaveLength(1);
+  expect(text).toMatch(/^x-ports: &ports \$\{SERVER_PORTS:-25565-25599\}$/m);
+  expect(having(/^ {6}SERVER_PORTS: \*ports$/m)).toEqual(["backend", "docker-helper"]);
+  // It looks that its own port is none of them.
+  expect(services.get("backend")).toContain("PUBLISHED_PORT: ${PORT:-8080}\n");
+});
+
 test("what .env says about the address reaches the backend", () => {
   for (const name of ["PUBLIC_URL", "ALLOW_PLAIN_HTTP"]) expect(services.get("backend")).toContain(`${name}: \${${name}:-}\n`);
 });

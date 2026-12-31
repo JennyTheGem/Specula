@@ -4,16 +4,16 @@ import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { readSettings, type Settings } from "./settings.ts";
 
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; createdAt: number };
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number };
 
 /** What a server is right now, with everything on it. The part that controls Minecraft replaces only this one: until then each server is off and nothing is known about it. */
-const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { join }: Settings, { publicUrl }: Config): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt }: Row, { join }: Settings, { publicUrl }: Config): Server => ({
   id,
   name,
   type,
   version,
   world: null,
-  address: publicUrl === null ? "" : new URL(publicUrl).hostname,
+  address: publicUrl === null ? "" : new URL(publicUrl).hostname + (port === null || port === 25565 ? "" : `:${port}`),
   accent: null,
   icon: null,
   state: "offline",
@@ -45,7 +45,7 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { join }:
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL";
+const THERE = "SELECT id, name, type, version, memory, port, createdAt FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
 export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), config));
 
