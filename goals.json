@@ -105,7 +105,7 @@
         "how": [
           "One line installs and updates: docker run --rm -u 0 -v ./:/install <image>:<version> install. It writes the compose.yaml of that version into the folder. Own changes go into compose.override.yaml, which it never touches.",
           "The line makes .env when it is missing and adds SECRET_KEY and the bot's secret, 32 random bytes each. It never replaces a value. .env gets mode 600 and the owner of the folder, or docker compose cannot read it. With -e DOMAIN=... it also writes DOMAIN and COMPOSE_PROFILES=proxy.",
-          "It makes data/ with mode 700 for the user number Specula runs as, never root. Where worlds lie says CLAUDE.md, Deployment.",
+          "It makes data/ with mode 700 for the user number Specula runs as, never root. Where worlds lie says docs/agents/servers.md, Deployment.",
           "No env_file anywhere. Each service names what it gets: SECRET_KEY only the backend, the bot's secret only backend and bot, Caddy and the Docker helper neither. Error texts about the key name the Docker command that works there.",
           "Backend and web proxy share a network of their own with fixed addresses: gateway .1, Caddy .2, backend .3, and an ip_range for all others from .128 on. Write it as ${FRONT_NET:-172.30.77}.0/24: it can be changed in .env, and check:public stays green.",
           "The backend accepts calls from one address only: Caddy's when DOMAIN is set, else the gateway's. An SSH tunnel and an own proxy on the machine arrive from the gateway. TRUSTED_PROXY in .env replaces it. Without a PUBLIC_URL nobody's X-Forwarded-For counts.",
@@ -128,7 +128,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
@@ -310,7 +310,7 @@
       "id": "whitelist-flow",
       "section": 1,
       "title": "Whitelist flow, with limits and without banned people",
-      "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in CLAUDE.md, Discord bot. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
+      "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "next",
       "status": "planned",
       "size": "L",
@@ -346,7 +346,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -1486,7 +1486,7 @@
       ],
       "created": "2026-12-27",
       "updated": "2026-12-31",
-      "note": "On main since 2026-12-31 (0.19.14): the backend half, a port of its own with BOT_SECRET, the stream with the token, the bot's report about itself. Left: the bot itself (it still reads DISCORD_TOKEN), join links, channels, and the check in Docker."
+      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). It gets its token from Specula, DISCORD_TOKEN is gone, tried with the real processes and a made up Discord. Left: join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the check in Docker."
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -2594,7 +2594,7 @@
       ],
       "pointers": {
         "how": [
-          "CLAUDE.md, Invite links under Discord bot, has every rule. The sample is frontend/src/api/sampleLinks.ts, its tests are the list of cases.",
+          "docs/agents/join.md, Invite links, has every rule. The sample is frontend/src/api/sampleLinks.ts, its tests are the list of cases.",
           "Links end in the same transaction as the change of an account: right lost, removed, or a password set by an admin or the reset script.",
           "A link can be permanent (decided 2026-12-31): until is null. uses is null for any number of players, which every length can have, and always so without an end. The limits of names an hour for each link and address and the 100 open requests stay, they are the only brake then.",
           "A link can have a name (at most 40 characters, one line): stored with the link, gone with it, never in an answer to someone without the right for players and never in the log.",
@@ -2887,8 +2887,7 @@
       "section": 1,
       "title": "A server's icon in Specula is its Minecraft icon",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T18:50:35.396Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -2899,7 +2898,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "The tile shows the saved Minecraft icon in nav, picker, list and on the sign-up, answer and report page, letters without one. On sample data, the backend part is backend-server-icon."
     },
     {
       "id": "admins-for-single-servers",
@@ -2934,6 +2934,7 @@
       "body": "Exactly one account is the owner today. The owner wants more than one, with one main owner nobody can remove.",
       "phase": "now",
       "status": "planned",
+      "working": "2026-12-31T20:13:53.226Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -2952,6 +2953,49 @@
       },
       "created": "2026-12-31",
       "updated": "2026-12-31"
+    },
+    {
+      "id": "backend-server-icon",
+      "section": 1,
+      "title": "Backend: a server's icon has its own address",
+      "body": "The page shows Server.icon as the server's tile. The real backend always answers null, so real servers keep their letters.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "The rules are in docs/agents/server-pages.md, Icon and accent: a short address below /api/ with a hash of the picture, private cache, image/png with nosniff, with a right on that server, on public pages only while that page is on.",
+          "Before it saves an icon the backend unpacks the pixels once, or a hand made call leaves an empty tile."
+        ],
+        "check": [
+          "A page that is off gives no icon, also with an old address.",
+          "A PNG with right parts and junk pixels is refused."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "split-claude-md",
+      "section": 1,
+      "title": "CLAUDE.md is short, the rest is read only when it is needed",
+      "body": "CLAUDE.md has 75 KB and every agent loads all of it, also for a small fix.",
+      "phase": "now",
+      "status": "done",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Asked for by the owner on 2026-12-31: parts go to docs/agents, CLAUDE.md says which file to read for which work.",
+          "What holds for every task stays in CLAUDE.md. No rule gets lost or changed by the move."
+        ],
+        "check": [
+          "Every line of the old file is in exactly one of the new ones.",
+          "A fresh agent finds the right files for typical tasks from CLAUDE.md alone."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "note": "CLAUDE.md 12.5 KB instead of 75, 12 files in docs/agents. A script found every old line exactly once, 12 typical tasks find their files."
     },
     {
       "id": "server-properties-editor",
@@ -3344,7 +3388,7 @@
           "Strangers write the text: always show it as text, and never post it into a Discord channel."
         ],
         "how": [
-          "CLAUDE.md, Reports under Discord bot, has every rule. The sample is closeReport and reportsOf in frontend/src/api/sample.ts."
+          "docs/agents/reports.md has every rule. The sample is closeReport and reportsOf in frontend/src/api/sample.ts."
         ],
         "check": [
           "The fourth report in an hour is refused. With the switch off the command is gone and the backend refuses it too. A helper gets no reports.",
@@ -3759,7 +3803,7 @@
           "the-bot-proves-who-it-is-to-the-backend"
         ],
         "trap": [
-          "CLAUDE.md and the goals for messages say that a message holds only Specula's words and the server's name. With this an admin's words are allowed too: change those lines in the same commit. Never a player's name in a channel, a note, a reason, a log line or an error text.",
+          "docs/agents/discord.md and the goals for messages say that a message holds only Specula's words and the server's name. With this an admin's words are allowed too: change those lines in the same commit. Never a player's name in a channel, a note, a reason, a log line or an error text.",
           "An own text can hold @everyone or a link. It never pings: allowedMentions stays empty, also when a message is edited. What is filled in goes through escapeMarkdown, the admin's own text keeps its formatting.",
           "The parts that keep people safe stay Specula's: that the sign-up link is private and lives 5 minutes, errors, and when to try again."
         ],
@@ -4016,7 +4060,7 @@
           "The name the question showed is only a check. The bot gets the stored Discord id, or someone else would be banned."
         ],
         "how": [
-          "CLAUDE.md, Ban in Discord too under Discord bot, has every rule. The sample is ban and banInDiscord in frontend/src/api/sample.ts, its tests are the list of cases."
+          "docs/agents/discord.md, Bans, has every rule. The sample is ban and banInDiscord in frontend/src/api/sample.ts, its tests are the list of cases."
         ],
         "check": [
           "The owner of the Discord server cannot be banned, and the list says that it failed.",

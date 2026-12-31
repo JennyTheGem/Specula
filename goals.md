@@ -65,9 +65,9 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
 - `forms-say-which-account-they-are-for` A form says which account it is for, so nobody changes the next person's password (next)
-- `a-server-s-icon-in-specula-is-its-minecraft-icon` A server's icon in Specula is its Minecraft icon (now, working on)
 - `admins-for-single-servers` Admins for single servers (now, working on)
-- `several-owners` Several owners under one main owner (now)
+- `several-owners` Several owners under one main owner (now, working on)
+- `backend-server-icon` Backend: a server's icon has its own address (next)
 
 ## 2. Phase 2: Hosting panel expansion
 
