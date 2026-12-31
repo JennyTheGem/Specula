@@ -39,18 +39,35 @@ test("a key that is there stays, also a broken one", () => {
   }
 });
 
-test("the file is made or filled once, and only its user may read it", () => {
+test("the file is made or filled once, only its user may read it, and a byte order mark goes", () => {
   const folder = mkdtempSync(join(tmpdir(), "specula-key-"));
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   const rights = (file) => (process.platform === "win32" ? "600" : (statSync(file).mode & 0o777).toString(8));
   const [made, there] = [join(folder, ".env"), join(folder, "there.env")];
-  writeFileSync(there, "PORT=1\n", { mode: 0o644 });
+  writeFileSync(there, "\uFEFFPORT=1\n", { mode: 0o644 });
   for (const file of [made, there]) {
     expect([makeKeys(file), rights(file)]).toEqual([["SECRET_KEY", "BOT_SECRET"], "600"]);
     const text = readFileSync(file, "utf8");
     expect([makeKeys(file), readFileSync(file, "utf8")]).toEqual([[], text]);
   }
   expect(parseEnv(readFileSync(there, "utf8")).PORT).toBe("1");
+});
+
+test.each([
+  ["behind a byte order mark", (text) => `\uFEFF${text}`],
+  ["with a colon", (text) => text.replaceAll("=", ": ").replaceAll(": \n", "=\n")],
+  ["with a colon and Windows line ends", (text) => text.replace("=", ":").replaceAll("\n", "\r\n")],
+  ["in small letters", (text) => text.replace("SECRET_KEY", "secret_key").replace("BOT_SECRET", "bot_secret")],
+  ["behind a no-break space", (text) => `\u00A0${text}`],
+])("a key %s, as Compose takes it, stays and Node finds it too", (_, write) => {
+  const folder = mkdtempSync(join(tmpdir(), "specula-key-"));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, ".env");
+  const text = withKeys("");
+  writeFileSync(file, write(text));
+  expect(makeKeys(file)).toEqual([]);
+  const now = readFileSync(file, "utf8");
+  expect([parseEnv(now), now.trimEnd().split("\n").length]).toEqual([parseEnv(text), 2]);
 });
 
 test("another file beside it stays as it is", () => {

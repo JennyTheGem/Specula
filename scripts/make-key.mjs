@@ -9,6 +9,12 @@ import { parseEnv } from "node:util";
 const NAMES = ["SECRET_KEY", "BOT_SECRET"];
 const missing = (text) => NAMES.filter((name) => !parseEnv(text)[name]);
 
+/** Compose also takes a byte order mark, "NAME: value" and on Windows small letters. Node does not: a key written that way would count as missing, and the new one would replace it. */
+function readable(text) {
+  const plain = text.replace(/^\uFEFF/, "");
+  return missing(plain).reduce((now, name) => now.replace(new RegExp(`^[^\\S\\r\\n]*(export[ \\t]+)?${name}[^\\S\\r\\n]*[=:]`, "gim"), (_, word = "") => `${word}${name}=`), plain);
+}
+
 function withKey(text, name) {
   const line = `${name}=${randomBytes(32).toString("base64")}`;
   const empty = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}[ \\t]*=.*$`, "m");
@@ -25,9 +31,10 @@ export function makeKeys(file) {
   const there = existsSync(file);
   // Also when nothing is missing. Means something on Linux only.
   if (there) chmodSync(file, 0o600);
-  const text = there ? readFileSync(file, "utf8") : "";
+  const before = there ? readFileSync(file, "utf8") : "";
+  const text = readable(before);
   const added = missing(text);
-  if (added.length === 0) return added;
+  if (added.length === 0 && text === before) return added;
   const next = withKeys(text);
   const failed = missing(next);
   if (failed.length > 0) throw new Error(`.env could not be read, add ${failed.join(" and ")} by hand`);

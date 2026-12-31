@@ -85,7 +85,7 @@ The app speaks English and German.
 | Web app | With `npm run dev` everything works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings. A build runs on the backend and says so where that cannot do something yet |
 | Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. It does not control servers yet |
 | Discord bot | Signs in. It has no commands yet |
-| Docker setup | Not started |
+| Docker setup | `npm run docker` starts the page and the backend in locked-down containers, [docs/docker.md](docs/docker.md) says how. It has no HTTPS of its own yet |
 
 [goals.md](goals.md) is the full list of what I plan to build.
 
@@ -115,12 +115,12 @@ flowchart LR
   Web --> Backend
   Bot --> Backend
   Backend --> DB[(SQLite)]
-  Backend --> Proxy[Docker socket proxy]
-  Proxy --> A[Survival]
-  Proxy --> B[Creative]
+  Backend --> Helper[Docker helper]
+  Helper --> A[Survival]
+  Helper --> B[Creative]
 ```
 
-Each Minecraft server gets its own Docker container. The backend never touches Docker directly: a proxy in between only lets through the few calls it needs. The bot runs on its own, so a Discord outage does not take the dashboard down.
+Each Minecraft server gets its own Docker container. The backend never touches Docker directly: a small helper does, and it only knows a few calls for these servers. The bot runs on its own, so a Discord outage does not take the dashboard down.
 
 Before every start, Specula writes a server's `server.properties` anew from its settings. Lines you add to that file by hand do not stay.
 

@@ -1,0 +1,102 @@
+# Run Specula in Docker
+
+This starts Specula from a clone of the repo. Ready images and HTTPS with one line come later.
+
+Early state: the page, the accounts and the Docker helper run. The page cannot start Minecraft servers yet.
+
+## What you need
+
+- Docker 28.0.0 or newer, with Compose. On Windows and macOS that is Docker Desktop, on Linux Docker Engine.
+- [Node](https://nodejs.org) 22.18 or newer, only for the start command.
+- Git.
+
+## Start
+
+```bash
+git clone https://github.com/JennyTheGem/Specula.git
+cd Specula
+npm run docker
+```
+
+You need no `npm install`. The first start takes a few minutes. It makes the missing keys in `.env`, builds the image and starts everything. Keep a copy of `.env`: without its `SECRET_KEY` the stored tokens are lost.
+
+PowerShell says that scripts are disabled? Use `npm.cmd run docker`.
+
+Open http://localhost:8080. The page asks for a setup code. This command shows it:
+
+```bash
+docker compose logs backend
+```
+
+The last code counts. Every start makes a new one until the setup is done.
+
+Port 8080 is taken? Set `PORT` in `.env` and run `npm run docker` again. The other settings are at the end of `.env.example`. Copy the lines you want to change.
+
+If you set `COMPOSE_PROFILES=bot` in `.env`, the Discord bot starts too. It signs in with the Discord token you type during the setup and has no commands yet. Without one it only waits, and the page cannot take a token later yet.
+
+## Stop, update, look
+
+| What | Command |
+| --- | --- |
+| Stop | `docker compose stop` |
+| Start again | `docker compose start` |
+| Update | `git pull`, then `npm run docker` |
+| See what runs | `docker compose ps` |
+| Read the log | `docker compose logs backend` |
+| New password for an account | `docker compose exec backend npm run reset-password <name>` |
+| Go on without the old `SECRET_KEY` | `docker compose stop backend`, then `docker compose run --rm backend npm run forget-secrets`, then `npm run docker` |
+
+After a restart of the machine Specula starts by itself, unless you stopped it before.
+
+## Where your worlds are
+
+All data is in one Docker volume, `specula_data`: the database, `servers/` with one folder per Minecraft server, and `backups/`.
+
+**Docker Desktop:** leave `DATA_FOLDER` empty. The volume stays inside Docker, and Docker Desktop shows its files under Volumes. `docker compose down -v` deletes it with all worlds, backups and accounts.
+
+**Linux:** set this in `.env` before the first start:
+
+```bash
+DATA_FOLDER=./data
+```
+
+Then your worlds are in `data/servers/`. Only root and Specula can open that folder. `docker compose down -v` leaves it as it is. If you change `DATA_FOLDER` later, Docker asks whether it may recreate the volume. Say no: a yes deletes what lies in it. Copy your data first.
+
+`docker compose down` without `-v` deletes no data in both cases.
+
+The folder belongs to user 10001. If Specula cannot write there, it stops, and `docker compose logs backend` has the command that repairs it.
+
+## Open it from somewhere else
+
+Specula only answers on the machine it runs on. For a VPS, open a tunnel from your own computer:
+
+```bash
+ssh -L 8080:127.0.0.1:8080 you@example.org
+```
+
+As long as it is open, http://localhost:8080 on your computer is the Specula on the VPS.
+
+If you already have a proxy with HTTPS on that machine, point it at `127.0.0.1:8080` and set `PUBLIC_URL` to its https address. It has to pass on `Host` and set `X-Forwarded-For` itself. Leave `TRUSTED_PROXY` empty, compose.yaml sets it.
+
+## What a mod can reach
+
+Mods and plugins are code from strangers. Each Minecraft server has its own network and sees only its own folder. It runs without root and has no way to Docker. These things stay open to it:
+
+- the internet
+- what listens on all addresses of your machine, such as SSH or another game server
+- the sign-in of someone who opens a game port in the browser, as long as you use Specula without HTTPS: cookies do not look at the port
+
+With Docker Desktop every container can also call the computer it runs on, so a mod reaches more there:
+
+- every program on your computer, even one that listens on 127.0.0.1 only, such as a database or a dev server. Give those a password or turn them off
+- the sign-in page of Specula. It still needs a password, but Specula cannot tell the mod's calls from yours. By typing wrong passwords a mod can make you wait up to 5 minutes, again and again, in a browser you have not signed in with before. With `PUBLIC_URL` set it can also claim to call from any address, so set that on Linux only
+
+Many VPS providers hand out data about the machine, sometimes with passwords, at an address every program can ask. Close it for containers, as root on the VPS:
+
+```bash
+iptables -I DOCKER-USER -d 169.254/16 -j DROP
+```
+
+The rule is gone after a restart. The package `iptables-persistent` on Debian and Ubuntu keeps it.
+
+`ufw` does not stop ports that Docker opens, and Minecraft servers open theirs to everyone. If you need to close one, use your provider's firewall.
