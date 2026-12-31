@@ -1,4 +1,5 @@
 import { MINECRAFT_VERSIONS, newServerId, SERVER_TYPES } from "../../../shared/newServer.ts";
+import { eventFor } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
@@ -275,13 +276,6 @@ const firstGames = () =>
     ["modded", newGame({ messageTop: "Modded hardcore", difficulty: "hard", hardcore: true, viewDistance: 8, simulationDistance: 6, seed: "8678942899319966093" })],
   ]);
 
-/** What an account gets of a server it can see. */
-const partOf = (account: Kept, server: Server): Server => ({
-  ...server,
-  ...(!can(account, server.id, "manage") && { backups: [], backingUp: false, nextJob: null, commands: [] }),
-  ...(!can(account, server.id, "players") && { whitelist: [], banned: [], discordNames: [], links: [], reports: null, discordBans: null }),
-});
-
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
 export function createSample(changed = () => {}) {
   let servers = samples(Date.now());
@@ -463,12 +457,8 @@ export function createSample(changed = () => {}) {
 
   const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
     const account = accounts.find((a) => a.id === id);
-    if (!account) return;
-    if (event.type === "server") {
-      if (can(account, event.server.id, "answer")) onEvent({ type: "server", server: partOf(account, event.server) });
-    } else if (event.type === "activity" || event.type === "discord" || event.type === "owner" || event.type === "accounts" || event.type === "minecraftName") {
-      if (can(account, undefined, "manage")) onEvent(event);
-    } else if (!("serverId" in event) || can(account, event.serverId, event.type === "removed" ? "answer" : "manage")) onEvent(event);
+    const visible = account && eventFor(account, event);
+    if (visible) onEvent(visible);
   };
   const send = (event: ServerEvent) => {
     // Every change of an account comes through here.
