@@ -56,6 +56,8 @@ export type Server = {
   online: Player[];
   whitelist: string[];
   banned: Ban[];
+  /** Who is an operator in the game, whatever they are in Specula: Minecraft's own list, also while the server is off. Always empty without the right to manage. */
+  operators: string[];
   requests: JoinRequest[];
   /** The open invite links, newest first. Null while ServerSettings.join.links is off. Always empty without the right for players. */
   links: JoinLink[] | null;

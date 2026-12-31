@@ -25,6 +25,7 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   online: [],
   whitelist: [],
   banned: [],
+  operators: [],
   requests: [],
   links: null,
   joinNote: "optional",

@@ -27,6 +27,7 @@ const FIELDS: Fields = {
   online: "all",
   whitelist: ["players", []],
   banned: ["players", []],
+  operators: ["manage", []],
   requests: "all",
   links: ["players", []],
   joinNote: ["players", null],

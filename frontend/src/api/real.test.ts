@@ -5,7 +5,7 @@ import { createRealApi } from "./real";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "addServer", "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
+  "addServer", "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
   "removeServer", "report", "requestJoin", "restart", "restoreBackup", "saveCommand", "saveSettings", "setDiscordToken", "setRestartAfterCrash", "settings", "start", "startMaintenance", "stop", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 

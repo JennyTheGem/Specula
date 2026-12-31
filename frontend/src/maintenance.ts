@@ -21,6 +21,9 @@ type Rules = Pick<Maintenance, "players" | "always" | "operators" | "admins">;
 export const mayJoin = ({ players, always, operators, admins }: Rules, banned: { player: string }[], name: string) =>
   !banned.some((ban) => samePlayer(ban.player, name)) && (has(players, name) || (always.operators && has(operators, name)) || (always.admins && has(admins, name)));
 
+/** Being an operator is all that lets them in. */
+export const onlyAsOperator = (rules: Rules, banned: { player: string }[], name: string) => mayJoin(rules, banned, name) && !mayJoin({ ...rules, operators: [] }, banned, name);
+
 /** Each name once, whatever its letter case. */
 export const once = (names: string[]) => names.filter((name, i) => names.findIndex((other) => samePlayer(other, name)) === i);
 /** Everyone who can join. */

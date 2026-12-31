@@ -31,6 +31,7 @@ const SERVER: Server = {
   online: [{ name: "Mossfox", joinedAt: 1 }],
   whitelist: ["Mossfox"],
   banned: [{ player: "Birkenrinde", until: null, reason: "" }],
+  operators: ["Mossfox"],
   requests: [{ id: "r", name: "Finn", discord: "finn", at: 1 }],
   links: [{ id: "l", name: "Forum", by: "mira", at: 1, until: 2, uses: 1, used: 0, direct: false, note: "required" }],
   joinNote: "required",
@@ -58,7 +59,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(filled(helper)).toEqual([...HELPER].sort());
   expect(filled(moderator)).toEqual([...MODERATOR].sort());
   expect(filled(admin)).toEqual(Object.keys(SERVER).sort());
-  const nothing = { world: null, backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
+  const nothing = { world: null, operators: [], backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
   expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], joinNote: null, reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();
@@ -66,6 +67,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(serverFor(serverAdmin, SERVER)).toEqual(serverFor(admin, SERVER));
   expect(serverFor(serverAdmin, { ...SERVER, id: "creative" })).toEqual({ ...serverFor(helper, SERVER), id: "creative" });
   expect(serverFor(serverAdmin, { ...SERVER, id: "modded" })).toBeNull();
+  expect(["survival", "creative"].map((id) => serverFor(serverAdmin, { ...SERVER, id })!.operators)).toEqual([["Mossfox"], []]);
 });
 
 test("a field that is not in the table reaches nobody", () => {

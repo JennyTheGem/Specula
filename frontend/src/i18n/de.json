@@ -271,6 +271,27 @@
     "kickFailed": "{{name}} wurde nicht gekickt",
     "banFailed": "{{name}} wurde nicht gebannt"
   },
+  "operators": {
+    "title": "Operatoren",
+    "none": "Niemand ist Operator.",
+    "hint": "Operatoren kommen an der Whitelist vorbei und können fast alle Befehle nutzen, den Server aber nicht stoppen.",
+    "hintPlugins": "Operatoren kommen an der Whitelist vorbei und können alle Befehle nutzen, auch den Server stoppen.",
+    "take": "Operator-Rechte entziehen",
+    "takeName": "{{name}} die Operator-Rechte entziehen",
+    "takeTitle": "{{name}} die Operator-Rechte entziehen?",
+    "takeHint": "Zurückgeben kannst du sie nur mit /op in der Konsole.",
+    "maintenance": "Während der Wartung kommt {{name}} dann nicht mehr als Operator rein.",
+    "submit": "Rechte entziehen",
+    "done": "{{name}} ist kein Operator mehr",
+    "failed": "{{name}} ist noch Operator",
+    "is": "Operator im Spiel",
+    "yes": "Ja",
+    "locked": {
+      "starting": "{{name}} startet gerade. Operator-Rechte kannst du entziehen, sobald er läuft.",
+      "stopping": "{{name}} stoppt gerade. Operator-Rechte kannst du entziehen, sobald er gestoppt ist.",
+      "restoring": "Von {{name}} wird gerade ein Backup wiederhergestellt. Operator-Rechte kannst du danach entziehen."
+    }
+  },
   "reports": {
     "title": "Meldungen",
     "open_one": "{{count}} Meldung",
@@ -839,7 +860,8 @@
       "roleStep": "Rolle: Problem",
       "rolesOff": "Bot darf Rollen",
       "modsMany": "200 Mods",
-      "uploadBreaks": "Upload bricht ab"
+      "uploadBreaks": "Upload bricht ab",
+      "operator": "Operator an/aus"
     },
     "setup": {
       "code": "Fragt nach Code",
@@ -1353,6 +1375,8 @@
     "open": "Spieler vergessen",
     "hint": "Löscht auf allen Servern, was Specula über diesen Spieler weiß.",
     "onlyBan": "Nur der Bann ist noch da. Er verschwindet, sobald er endet.",
+    "onlyOperator": "Specula hat hier nichts zu löschen. Wer Operator ist, speichert Minecraft selbst.",
+    "onlyBanAndOperator": "Nur der Bann ist noch da. Er verschwindet, sobald er endet. Wer Operator ist, speichert Minecraft selbst.",
     "plays": "{{name}} spielt gerade auf {{servers}}. Vergessen geht erst danach.",
     "title": "{{name}} vergessen?",
     "sure": "Das gilt für alle Server und lässt sich nicht rückgängig machen. Auch der Platz auf der Whitelist ist weg. Es bleiben: ein laufender Bann, Einträge unter Aktivität bis zu 90 Tage, die Konsole, Backups und Minecrafts eigene Dateien.",
@@ -1613,6 +1637,7 @@
       "commandRemoved": "Gespeicherten Befehl {{name}} entfernt",
       "listed": "{{player}} auf die Whitelist gesetzt",
       "unlisted": "{{player}} von der Whitelist genommen",
+      "deopped": "{{player}} die Operator-Rechte entzogen",
       "accepted": "Beitrittsanfrage von {{player}} angenommen",
       "declined": "Beitrittsanfrage von {{player}} abgelehnt",
       "backupMade": "Backup erstellt",

@@ -78,6 +78,7 @@ export const createRealApi = (): Api => ({
   unban: notBuilt,
   allow: notBuilt,
   disallow: notBuilt,
+  deop: notBuilt,
   uploadMod: notBuilt,
   switchMod: notBuilt,
   removeMod: notBuilt,

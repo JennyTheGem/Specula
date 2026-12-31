@@ -3,27 +3,30 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 
+import { can } from "../access";
 import { copy, instant, playerKey, run } from "../actions";
 import { api, type JoinRequest, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
 import { answered, listed } from "../joinRequests";
-import { openTo } from "../maintenance";
+import { onlyAsOperator, openTo } from "../maintenance";
+import { deopLock, operatorOn } from "../operators";
 import { MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { mayHaveWorked } from "../problem";
-import { accountNow, useCan, useRunning, useServer, useStore } from "../store";
+import { accountId, accountNow, useCan, useRunning, useServer, useStore } from "../store";
 import { askBan, askSure } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { block, check, close, copy as copyIcon, undo, user, userAdd, userRemove } from "./beyond/icons/plain";
-import { prompt } from "./beyond/primitives/dialog";
+import { block, check, close, copy as copyIcon, shieldUser, undo, user, userAdd, userRemove } from "./beyond/icons/plain";
+import { confirm, prompt } from "./beyond/primitives/dialog";
 import type { MenuEntry } from "./beyond/primitives/dropdownMenu";
 
-/** off: not possible right now. runs: it is on its way. */
-export type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; runs?: boolean; danger?: boolean; run: (from: Element) => void };
+/** off: not possible right now, why says the reason when the page does not. runs: it is on its way. */
+export type Act = { id: string; label: string; icon: IconDrawing; off?: boolean; why?: string; runs?: boolean; danger?: boolean; run: (from: Element) => void };
 
-const entry = ({ id, label, icon, off, runs, danger, run }: Act, row: Element): MenuEntry => ({
+const entry = ({ id, label, icon, off, why, runs, danger, run }: Act, row: Element): MenuEntry => ({
   id,
   label,
+  content: why ? <>{label}<span className="serverList__why">{why}</span></> : undefined,
   icon: <DrawnIcon icon={icon} dashed={off || runs} />,
   disabled: off || runs,
   tone: danger ? "danger" : undefined,
@@ -44,7 +47,8 @@ export const onlyOnce = (event: MouseEvent) => {
 };
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
-export function usePlayer({ id, state, online, whitelist, banned, discordNames, discordBans, maintenance }: Server) {
+export function usePlayer(server: Server) {
+  const { id, state, online, whitelist, banned, discordNames, discordBans, maintenance } = server;
   const { t, i18n } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
@@ -121,8 +125,56 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
       from,
     );
 
+  const deop = async (from: Element, name: string): Promise<void> => {
+    const key = `${id}/${playerKey(name)}`;
+    const now = () => useStore.getState().real.find((one) => one.id === id);
+    const failed = () => {
+      const server = now();
+      return (server && deopLock(server)) ?? t("operators.failed", { name });
+    };
+    let out = false;
+    if (maintenance?.always.operators) {
+      const [by, page] = [accountId(), location.pathname];
+      const read = async () => {
+        const rules = await api.maintenance(id);
+        const server = now();
+        out = Boolean(server?.maintenance && onlyAsOperator(rules, server.banned, name));
+      };
+      if (!(await run(key, "deop", read, { failed, again: () => deop(from, name) }))) return;
+      // It asks only where it was pressed.
+      if (accountId() !== by || location.pathname !== page) return;
+    }
+    const sure = await confirm({
+      title: t("operators.takeTitle", { name }),
+      description: [t("operators.takeHint"), out && t("operators.maintenance", { name })].filter(Boolean).join(" "),
+      confirmLabel: t("operators.submit"),
+      cancelLabel: t("power.cancel"),
+    });
+    if (!sure) return;
+    const work = async () => {
+      try {
+        await api.deop(id, name);
+      } catch (error) {
+        // It is so anyway: only the answer got lost, or someone else did it.
+        const server = now();
+        if (!server || !can(accountNow(), id, "manage") || operatorOn([server], name).length) throw error;
+      }
+    };
+    const send = (row?: Element): Promise<boolean> => run(key, "deop", work, { done: t("operators.done", { name }), failed, again: () => send() }, row);
+    await send(from);
+  };
+
   // Unknown for a player who was added by hand.
   const discordOf = (name: string) => discordNames.find((d) => samePlayer(d.player, name))?.discord;
+
+  /** Null for someone who is no operator. Only who manages the server gets to know who is one. */
+  const deopAct = (name: string): Act | null => {
+    if (!operatorOn([server], name).length) return null;
+    const now = runs(name);
+    const mine = now?.act === "deop";
+    const why = mine ? undefined : (deopLock(server) ?? undefined);
+    return { id: "deop", label: t("operators.take"), icon: shieldUser, runs: mine, off: why !== undefined || Boolean(now?.late && !mine), why, run: (from) => void deop(from, name) };
+  };
 
   /** Whitelist, kick, ban, always in this order. */
   const acts = (name: string): [Act, Act, Act] => {
@@ -141,27 +193,36 @@ export function usePlayer({ id, state, online, whitelist, banned, discordNames, 
   const menu = (name: string) => (row: Element): MenuEntry[] => {
     const discord = discordOf(name);
     const [list, ...out] = acts(name);
+    const operator = deopAct(name);
     return [
       open(name),
       { id: "copy", label: t("menu.copyName"), icon: <DrawnIcon icon={copyIcon} />, onSelect: () => copy(name) },
       { id: "discord", label: t("menu.copyDiscord"), icon: <DrawnIcon icon={copyIcon} dashed={!discord} />, disabled: !discord, onSelect: () => discord && copy(discord) },
       entry(list, row),
+      ...(operator ? [entry(operator, row)] : []),
       { type: "divider", id: "out" },
       ...out.map((act) => entry(act, row)),
     ];
   };
 
-  return { allowed, runs, looks, kick, ban, unban, allow, remove, acts, menu, discordOf };
+  return { allowed, runs, looks, kick, ban, unban, allow, remove, deop, deopAct, acts, menu, discordOf };
 }
 
 /** The names of the servers they are on right now. */
 const playsOn = (servers: Server[], name: string) => servers.filter(({ online }) => online.some((p) => samePlayer(p.name, name))).map((server) => server.name);
+
+/** What is left when forgetting finds nothing: a ban, or being an operator in the game, on any server. */
+function leftOf(servers: Server[], name: string) {
+  if (!operatorOn(servers, name).length) return "onlyBan";
+  return servers.some(({ banned }) => banned.some((ban) => samePlayer(ban.player, name))) ? "onlyBanAndOperator" : "onlyOperator";
+}
 
 /** Deletes what Specula keeps about a player, on every server. Only for the player's own page. onlyBan: there is nothing to delete now. onDone: it worked. */
 export function useForget(serverId: string, name: string, onlyBan: boolean, onDone: () => void) {
   const { t, i18n } = useTranslation();
   const allowed = useCan()("manage");
   const on = useStore(useShallow((s) => playsOn(s.servers, name)));
+  const left = useStore((s) => leftOf(s.servers, name));
   const key = `${serverId}/${playerKey(name)}`;
   const now = useRunning()(key);
   const plays = (servers: string[]) => t("forget.plays", { name, servers: new Intl.ListFormat(i18n.resolvedLanguage).format(servers) });
@@ -193,7 +254,7 @@ export function useForget(serverId: string, name: string, onlyBan: boolean, onDo
   };
 
   const runs = now?.act === "forget";
-  return { allowed, off: on.length > 0 || (onlyBan && !runs) || Boolean(now?.late && !runs), runs, why: on.length ? plays(on) : t(onlyBan && !runs ? "forget.onlyBan" : "forget.hint"), forget };
+  return { allowed, off: on.length > 0 || (onlyBan && !runs) || Boolean(now?.late && !runs), runs, why: on.length ? plays(on) : t(onlyBan && !runs ? `forget.${left}` : "forget.hint"), forget };
 }
 
 /** Something else runs for this player: their request and reports wait for it. */

@@ -100,6 +100,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
       whitelist: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter", "Birkenrinde", "oxid4te", "PixelPaula"],
       banned: [{ player: "xX_griefer_Xx", until: now + 2 * DAY, reason: "Took apart three houses at spawn", discord: "done" }],
+      operators: ["Mossfox"],
       discordNames: [
         { player: "Mossfox", discord: "mossfox" },
         { player: "Kupferkessel", discord: "kessel.k" },
@@ -154,6 +155,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       whitelist: ["Mossfox", "lena_baut", "PixelPaula"],
       discordNames: [{ player: "lena_baut", discord: "lena.b" }],
       banned: [],
+      operators: ["Mossfox", "lena_baut"],
       requests: [],
       links: [],
       joinNote: "optional",
@@ -189,6 +191,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       whitelist: ["Kupferkessel", "TinkerTom", "oxid4te"],
       discordNames: [{ player: "oxid4te", discord: "oxid" }],
       banned: [],
+      operators: [],
       requests: [],
       links: [],
       joinNote: "optional",
@@ -341,7 +344,7 @@ export function createSample(changed = () => {}) {
   const players = createPlayers(servers, TIME_ZONE);
   const hours = createHours(servers, TIME_ZONE);
   const activity = createActivity(servers, Date.now(), {
-    knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true, keptOf(id, player)) !== null),
+    knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true, shownOf(id, player)) !== null),
     isThere: (id) => accounts.some((a) => a.id === id),
     changed: () => send({ type: "activity" }),
   });
@@ -633,6 +636,8 @@ export function createSample(changed = () => {}) {
     }
     if (relinked) linkTimes.watch(id);
     send({ type: "server", server });
+    // Who can join during maintenance is part of the settings.
+    if (server.operators !== old.operators) send({ type: "settings", serverId: id });
     if (crashed) activity.add("server", { kind: "crashed" }, server);
     if (interrupted) schedules.interrupted(id);
     if (cameOnline) schedules.look(id);
@@ -821,6 +826,7 @@ export function createSample(changed = () => {}) {
 
   const maintenances = createMaintenances(
     (id) => countdowns.announce(id).language,
+    (id) => servers.find((s) => s.id === id)?.operators ?? [],
     () => accounts.flatMap(({ admin, minecraftName }) => (admin && minecraftName ? [minecraftName] : [])),
   );
   /** A name came or went: who can join is part of every server's settings. */
@@ -828,6 +834,8 @@ export function createSample(changed = () => {}) {
 
   /** The name where only an admin finds it: on an answer page, picked for maintenance, typed on the report page. */
   const keptOf = (id: string, name: string) => links.asked(id, name) ?? maintenances.of(id).players.find(same(name)) ?? get(id).reports?.find((report) => typedBy(report, name))?.by;
+  /** The same for a page. An operator has one too, but forgetPlayer has nothing to do with them. */
+  const shownOf = (id: string, name: string) => keptOf(id, name) ?? get(id).operators.find(same(name));
   /** Whether forgetPlayer finds more than a running ban. */
   const isKept = (name: string) => players.has(name) || servers.some((server) => server.online.some((p) => same(name)(p.name)) || keptOf(server.id, name) !== undefined || Object.keys(withoutPlayer(server, { name, persons: [] })).length > 0);
   /** All that is kept about a player, on every server: something new with a name in it goes in here and into isKept, or for a field of Server into sampleForget.ts. A running ban, the activity log and an admin's own Minecraft name stay. False when there was nothing else. */
@@ -856,6 +864,16 @@ export function createSample(changed = () => {}) {
     change(id, { online: online.filter((p) => p !== there) });
   };
 
+  const op = (id: string, typed: string, on: boolean) => {
+    if (!isPlayerName(typed)) return log(id, line("That player does not exist", "error"));
+    const { operators } = get(id);
+    const known = operators.find(same(typed));
+    if (on === (known !== undefined)) return log(id, line(`Nothing changed. The player ${on ? "already is" : "is not"} an operator`, "error"));
+    const player = known ?? players.info(get(id), typed, true)?.name ?? typed;
+    log(id, line(`Made ${player} ${on ? "a" : "no longer a"} server operator`));
+    change(id, { operators: on ? [...operators, player] : without(operators, player) });
+  };
+
   const command = async (id: string, text: string) => {
     const server = get(id);
     if (server.state !== "online") throw new Error(`${server.name} is not running`);
@@ -864,7 +882,8 @@ export function createSample(changed = () => {}) {
     if (name === "stop") void stop(id);
     else if (name === "list") log(id, line(`There are ${server.online.length} of a max of ${server.maxPlayers} players online: ${server.online.map((p) => p.name).join(", ")}`));
     else if (name === "say" && rest.length) log(id, line(`[Server] ${rest.join(" ")}`));
-    else if (name === "help") log(id, line("/help"), line("/list"), line("/say <message>"), line("/stop"));
+    else if ((name === "op" || name === "deop") && rest.length === 1) op(id, rest[0], name === "op");
+    else if (name === "help") log(id, line("/deop <player>"), line("/help"), line("/list"), line("/op <player>"), line("/say <message>"), line("/stop"));
     else log(id, line("Unknown or incomplete command, see below for error", "error"), line(`${text}<--[HERE]`, "error"));
   };
 
@@ -914,6 +933,7 @@ export function createSample(changed = () => {}) {
       whitelist: [],
       discordNames: [],
       banned: [],
+      operators: [],
       requests: [],
       links: [],
       joinNote: "optional",
@@ -1382,7 +1402,7 @@ export function createSample(changed = () => {}) {
     async player(id, name) {
       const account = need("answer", id);
       const admin = can(account, id, "manage");
-      const info = players.info(get(id), name, can(account, id, "players"), admin ? keptOf(id, name) : undefined);
+      const info = players.info(get(id), name, can(account, id, "players"), admin ? shownOf(id, name) : undefined);
       return info && { ...info, ...(admin && !isKept(name) && { onlyBan: true }) };
     },
     async forgetPlayer(name) {
@@ -1460,6 +1480,22 @@ export function createSample(changed = () => {}) {
       if (player === undefined) return;
       change(id, { whitelist: without(whitelist, player) });
       activity.add(by, { kind: "unlisted", player }, get(id));
+    },
+    async deop(id, name) {
+      const by = need("manage", id);
+      const { name: called, state, operators } = get(id);
+      // Only the stored name goes on from here, never the typed one.
+      const player = operators.find(same(name));
+      if (player === undefined) return;
+      notRestoring(id);
+      if (state === "starting" || state === "stopping") throw new Error(`${called} is ${state}`);
+      if (state === "online") {
+        // It comes from the server's own file, and @a would be everyone.
+        if (!isServerName(player)) throw new Error("Not a player name");
+        log(id, line(`Made ${player} no longer a server operator`));
+      }
+      change(id, { operators: without(operators, player) });
+      activity.add(by, { kind: "deopped", player }, get(id));
     },
     async uploadMod(id, file, how) {
       const { id: began } = need("manage", id);

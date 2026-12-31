@@ -6,15 +6,11 @@ const EMPTY: MaintenancePlan = { players: [], message: "" };
 
 const ALWAYS: AlwaysJoin = { operators: true, admins: true };
 
-/** Who may join each server during maintenance. It stays when the mode is off, for the next time. admins: their Minecraft names. */
-export function createMaintenances(language: (id: string) => Maintenance["language"], admins: () => string[]) {
+/** Who may join each server during maintenance. It stays when the mode is off, for the next time. operators: those of a server. admins: their Minecraft names. */
+export function createMaintenances(language: (id: string) => Maintenance["language"], operators: (id: string) => string[], admins: () => string[]) {
   const always = new Map<string, AlwaysJoin>();
   const plans = new Map<string, MaintenancePlan>();
-  const operators = new Map([
-    ["survival", ["Mossfox"]],
-    ["creative", ["Mossfox", "lena_baut"]],
-  ]);
-  const of = (id: string): Maintenance => ({ ...(plans.get(id) ?? EMPTY), always: always.get(id) ?? ALWAYS, operators: operators.get(id) ?? [], admins: admins(), language: language(id) });
+  const of = (id: string): Maintenance => ({ ...(plans.get(id) ?? EMPTY), always: always.get(id) ?? ALWAYS, operators: operators(id), admins: admins(), language: language(id) });
   return {
     of,
     /** False when nothing is different. */
@@ -39,7 +35,6 @@ export function createMaintenances(language: (id: string) => Maintenance["langua
     forget(id: string) {
       plans.delete(id);
       always.delete(id);
-      operators.delete(id);
     },
   };
 }

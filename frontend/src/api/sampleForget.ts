@@ -14,6 +14,8 @@ const FIELDS: { [Field in keyof Server]: "stays" | ((value: Server[Field], is: (
   reports: (open, is, isPerson) => open && open.filter(({ from, player, by }) => !is(player) && !(from === "page" ? is(by) : isPerson(by))),
   // Until it ends.
   banned: "stays",
+  // Minecraft's own list, Specula only reads it.
+  operators: "stays",
   // Nobody is forgotten while they play.
   online: "stays",
   // No player in these. links and countdown name accounts.

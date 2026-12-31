@@ -68,6 +68,7 @@ const SURVIVAL: Server = {
   online: [],
   whitelist: [],
   banned: [],
+  operators: [],
   requests: [],
   links: null,
   joinNote: "optional",

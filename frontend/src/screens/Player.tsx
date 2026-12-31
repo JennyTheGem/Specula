@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { copy, playerKey } from "../actions";
 import { api, type JoinRequest, type PlayerInfo, type PlayerMark, type Report, type Server } from "../api";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
-import { alertCircle, arrowLeft, block, check, close, copy as copyIcon, trash, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
+import { alertCircle, arrowLeft, block, check, close, copy as copyIcon, shieldUser, trash, undo, user, userAdd, userRemove } from "../components/beyond/icons/plain";
 import BarChart from "../components/beyond/primitives/barChart";
 import Button from "../components/beyond/primitives/button";
 import EmptyState from "../components/beyond/primitives/emptyState";
@@ -217,7 +217,10 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
   const { t, i18n } = useTranslation();
   const id = useId();
   const { name, discord, played, marks } = player;
-  const { allowed, acts } = usePlayer(server);
+  const { allowed, acts, deopAct } = usePlayer(server);
+  const operator = deopAct(name);
+  const isOperator = operator !== null;
+  const whyId = useId();
   const here = server.online.find((p) => samePlayer(p.name, name));
   const ban = server.banned.find((one) => samePlayer(one.player, name));
   const banned = ban !== undefined;
@@ -231,10 +234,10 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
   const fresh = old === undefined;
   const reports = (server.reports ?? []).filter((r) => samePlayer(r.player, name));
   const asking = [...requests, ...reports].map((r) => r.id).join(" ");
-  // The link that led here is gone, or what had the focus: the request, the button to try again.
+  // The link that led here is gone, or what had the focus: the request, the button to try again or to take operator away.
   useLayoutEffect(() => {
     if (lost()) heading.current?.focus({ preventScroll: true });
-  }, [asking, fresh]);
+  }, [asking, fresh, isOperator]);
 
   return (
     <div className="playerPage">
@@ -274,12 +277,17 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
           </div>
           {allowed && (
             <div className="playerActs" onClickCapture={onlyOnce}>
-              {acts(name).map(({ label, icon, off, runs, danger, run }, i) => (
-                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled onClick={(event) => run(event.currentTarget)}>
+              {[...acts(name), ...(operator ? [operator] : [])].map(({ label, icon, off, why, runs, danger, run }, i) => (
+                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled aria-describedby={why ? whyId : undefined} onClick={(event) => run(event.currentTarget)}>
                   {label}
                 </Button>
               ))}
             </div>
+          )}
+          {operator?.why && (
+            <p id={whyId} className="meta">
+              {operator.why}
+            </p>
           )}
           <dl className="playerFacts">
             {discord !== undefined && (
@@ -300,6 +308,12 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
               <dt>{t("player.firstSeen")}</dt>
               <dd>{played ? <Day at={played.firstSeen} /> : t("player.unknown")}</dd>
             </div>
+            {isOperator && (
+              <div>
+                <dt>{t("operators.is")}</dt>
+                <dd>{t("operators.yes")}</dd>
+              </div>
+            )}
             {allowed && (
               <div>
                 <dt>{t(white ? "player.listed" : "players.whitelist")}</dt>
@@ -354,11 +368,13 @@ function LoadingPlayer({ server }: { server?: Server }) {
   const is = (other: string) => samePlayer(other, name);
   const white = server?.whitelist.some(is);
   const banned = server?.banned.some((ban) => is(ban.player));
+  const operator = server?.operators.some(is);
   useTitle(name, server?.name);
   const acts = server && [
     { label: t(white ? "menu.disallow" : "menu.allow"), icon: white ? close : userAdd },
     { label: t("players.kick"), icon: userRemove },
     { label: t(banned ? "players.unban" : "players.ban"), icon: banned ? undo : block },
+    ...(operator ? [{ label: t("operators.take"), icon: shieldUser }] : []),
   ];
   const facts = (names: string[]) => (
     <dl className="playerFacts">
@@ -404,7 +420,7 @@ function LoadingPlayer({ server }: { server?: Server }) {
                 : [1, 2, 3].map((one) => <Skeleton key={one} className="loadingButton" />)}
             </div>
           )}
-          {facts([allowed && t("player.discord"), t("player.firstSeen"), allowed && t(white ? "player.listed" : "players.whitelist")].filter((fact) => fact !== false))}
+          {facts([allowed && t("player.discord"), t("player.firstSeen"), operator && t("operators.is"), allowed && t(white ? "player.listed" : "players.whitelist")].filter((fact) => typeof fact === "string"))}
         </section>
         {allowed && (
           <LoadingPane title={t("player.marks")} fill={false}>
@@ -445,9 +461,9 @@ function View({ server, name }: { server: Server; name: string }) {
   // Someone from Discord and someone with a link can ask under the same name.
   const asks = server.requests.filter((r) => is(r.name));
   // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
-  const { state, online, whitelist, banned, requests, reports, discordNames } = useRealServer(id) ?? server;
+  const { state, online, whitelist, banned, operators, requests, reports, discordNames } = useRealServer(id) ?? server;
   const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player) || typedBy(r, name)).map((r) => r.id), discordNames.some((known) => is(known.player)), useCan(id)("players"), useStore((s) => s.activityChanged)].join(" ");
+  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), operators.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player) || typedBy(r, name)).map((r) => r.id), discordNames.some((known) => is(known.player)), useCan(id)("players"), useStore((s) => s.activityChanged)].join(" ");
   const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
   const [shown, setShown] = useState<PlayerInfo>();
   if (player && player !== shown) setShown(player);

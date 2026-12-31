@@ -48,7 +48,7 @@ export type PlayerInfo = {
   listed?: { at: number; by: string; link?: true } | null;
   /** Newest first. */
   marks?: PlayerMark[];
-  /** Nothing but a running ban is kept about them, on any server. Only overall admins get it, it tells of other servers. */
+  /** forgetPlayer finds nothing: at most a running ban is kept about them, on any server. Someone who is only an operator has it too. Only overall admins get it, it tells of other servers. */
   onlyBan?: true;
 };
 /** Whom and where a question named. */
@@ -164,7 +164,7 @@ export type Api = {
   /** With an id it changes that one, else it is new. commandProblem has the limits. */
   saveCommand(id: string, values: CommandValues): Promise<void>;
   removeCommand(id: string, commandId: string): Promise<void>;
-  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Whose Discord name is still kept has a page too, and for overall admins everyone else forgetPlayer would find on this server. Without the right for players that is also the answer for everyone who is not online and has no open request. */
+  /** Names compare without case. Null when nobody by that name was there, asked to join or was reported. Whose Discord name is still kept has a page too, for whoever manages this server its operators, and for overall admins everyone else forgetPlayer would find on it. Without the right for players that is also the answer for everyone who is not online and has no open request. */
   player(id: string, name: string): Promise<PlayerInfo | null>;
   /** Deletes what Specula keeps about them on all servers: whitelist entry, Discord name, visits, past kicks and bans, open requests, reports about them, those they wrote in Discord and those with their name from the report page, their place among the picked players of maintenance and the pages of their answers. A running ban stays until it ends, with its ban in Discord, so do the activity log and an admin's own Minecraft name. Needs the right to manage without a server, since it is about all of them. Fails while they play on any server, and with `unknown` for a name nobody knows. Asks. */
   forgetPlayer(name: string): Promise<void>;
@@ -179,6 +179,8 @@ export type Api = {
   /** Closes the open requests of that name. */
   allow(id: string, player: string): Promise<void>;
   disallow(id: string, player: string): Promise<void>;
+  /** Takes operator in the game away, also from the last one. Needs the right to manage. Someone who is none changes nothing. Fails while the server starts, stops or gets a backup back. Nothing here makes someone an operator, that is /op in the console. */
+  deop(id: string, player: string): Promise<void>;
   /** Asks. The page sends nothing that shared/mods.ts refuses, the backend asks it again and counts the bytes itself. replace: false fails when a file with this name is there, ignoring case, true takes its place and keeps it switched off. onProgress from 0 to 1. Can go in parts: account, right, server, type and name count again with each, and nothing lies in the folder before the last. */
   uploadMod(id: string, file: File, how: { replace: boolean; onProgress: (share: number) => void; signal: AbortSignal }): Promise<void>;
   /** These work only on a stopped or crashed server without a backup or restore running, and never on a file of Specula, uploadMod too. name as in Server.mods. The new state counts from the next start. */

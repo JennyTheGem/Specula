@@ -1,6 +1,7 @@
 import type { JoinPage } from "./joinPage";
 import { MAX_LINK_NAME, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { withRequest } from "../joinRequests";
+import { samePlayer } from "../playerName";
 import { countFrom, MAX_PAGE_REPORTS, MAX_REPORT, MAX_REPORTS } from "../reports";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
 import type { BotKind } from "./sampleDiscord";
@@ -156,6 +157,14 @@ export function createSampleDev() {
     forgotten: {
       when: ({ whitelist }: Server) => whitelist.some(idle),
       run: ({ whitelist }: Server) => sample.hands.forgetPlayer(whitelist.find(idle)!),
+    },
+    /** Someone nobody here knows, from outside of Specula. The next click takes it away again. */
+    operator: {
+      when: () => true,
+      run({ id, operators }: Server) {
+        const name = "Eulenspiegel";
+        sample.hands.change(id, { operators: operators.some((other) => samePlayer(other, name)) ? operators.filter((other) => !samePlayer(other, name)) : [...operators, name] });
+      },
     },
     discordBanFails: {
       when: ({ banned }: Server) => banned.some((ban) => ban.discord),

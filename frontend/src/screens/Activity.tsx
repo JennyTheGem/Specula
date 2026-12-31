@@ -88,6 +88,7 @@ function useWords() {
       case "declined":
       case "reportClosed":
       case "minecraftNameSet":
+      case "deopped":
         return { text: t(`activity.did.${entry.kind}`, { player: SLOT }) };
       case "linkMade":
         return { text: t("activity.did.linkMade"), more: entry.lasts === null ? t(entry.direct ? "activity.linkDirectForever" : "activity.linkAsksForever") : entry.uses === null ? t(entry.direct ? "activity.linkDirectAny" : "activity.linkAsksAny", { time: spanText(entry.lasts, language) }) : t(entry.direct ? "activity.linkDirect" : "activity.linkAsks", { count: entry.uses, time: spanText(entry.lasts, language) }) };

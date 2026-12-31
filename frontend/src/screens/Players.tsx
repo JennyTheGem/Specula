@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import type { Server } from "../api";
 import Skeleton from "../components/beyond/primitives/skeleton";
 import Loading, { LoadingPane } from "../components/Loading";
+import OperatorsPane from "../components/OperatorsPane";
 import PlayHoursPane, { LoadingPlayHours } from "../components/PlayHoursPane";
 import { BannedPane, LoadingPlayers, OnlinePane, ReportsPane, RequestsPane, WhitelistPane } from "../components/PlayerPanes";
 import ServerPage from "../components/ServerPage";
@@ -12,6 +13,16 @@ import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
 const AskingPane = ({ server }: { server: Server }) => <RequestsPane server={server} links />;
+
+const PlayingPanes = ({ server }: { server: Server }) => {
+  const admin = useCan(server.id)("manage");
+  return (
+    <>
+      <OnlinePane server={server} />
+      {admin && <OperatorsPane server={server} />}
+    </>
+  );
+};
 
 const ReportedPanes = ({ server }: { server: Server }) => (
   <>
@@ -23,7 +34,7 @@ const ReportedPanes = ({ server }: { server: Server }) => (
 function Lists({ server }: { server: Server }) {
   const { t } = useTranslation();
   const players = useCan(server.id)("players");
-  const lists = players ? [AskingPane, OnlinePane, WhitelistPane, ReportedPanes] : [AskingPane, OnlinePane];
+  const lists = players ? [AskingPane, PlayingPanes, WhitelistPane, ReportedPanes] : [AskingPane, PlayingPanes];
   useTitle(t("players.title"), server.name);
   return (
     <>
@@ -42,7 +53,8 @@ function Lists({ server }: { server: Server }) {
 
 function LoadingLists() {
   const { t } = useTranslation();
-  const players = useCan(useParams().id)("players");
+  const can = useCan(useParams().id);
+  const players = can("players");
   useTitle(t("players.title"));
   return (
     <>
@@ -52,6 +64,7 @@ function LoadingLists() {
         </div>
         <div className="column">
           <LoadingPlayers title={t("players.online")} />
+          {can("manage") && <LoadingPlayers className="pane--requests" title={t("operators.title")} />}
         </div>
         {players && (
           <>

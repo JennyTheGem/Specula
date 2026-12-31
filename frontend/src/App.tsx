@@ -123,6 +123,7 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const { theme, accent, glass } = useLook();
   const { pathname } = useLocation();
+  const account = useAccount()?.id;
   const inApp = useMatch("/servers/:id/*")?.params.id;
   const onMap = useMatch("/map/:id")?.params.id;
   const opened = inApp ?? onMap;
@@ -144,8 +145,8 @@ export default function App() {
           <Route path="*" element={<Pages />} />
         </Routes>
       </Stage>
-      {/* A new page answers an open question with no. */}
-      <DialogHost key={pathname} />
+      {/* A new page answers an open question with no, and so does someone else who signs in. */}
+      <DialogHost key={`${account} ${pathname}`} />
       {DevTools && (
         <Suspense>
           <DevTools />

@@ -48,6 +48,20 @@ test("a Bedrock player can be banned by the name the server gave, a name that is
   }
 });
 
+test("an operator's name from the server's file never becomes a command, only a stopped server takes it out", async () => {
+  as("admin");
+  const { api, hands } = createSample();
+  for (const name of ["@a", "Foo\nstop", "<b>x</b>", "a b", ""]) {
+    hands.change("survival", { state: "online", operators: [name] });
+    const before = (await api.activity({}, undefined)).entries.length;
+    await expect(api.deop("survival", name)).rejects.toThrow("Not a player name");
+    expect([hands.servers()[0].operators, (await api.activity({}, undefined)).entries.length]).toEqual([[name], before]);
+    hands.change("survival", { state: "offline" });
+    await api.deop("survival", name);
+    expect(hands.servers()[0].operators).toEqual([]);
+  }
+});
+
 test("a bot token is text", () => {
   expect(isBotToken("a.b.c")).toBe(true);
   for (const fake of [["a.b.c"], null, 5, {}, `a.b.${"c".repeat(200)}`]) expect(isBotToken(fake)).toBe(false);

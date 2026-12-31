@@ -271,6 +271,27 @@
     "kickFailed": "{{name}} was not kicked",
     "banFailed": "{{name}} was not banned"
   },
+  "operators": {
+    "title": "Operators",
+    "none": "Nobody is an operator.",
+    "hint": "Operators get past the whitelist and can use nearly every command, but not stop the server.",
+    "hintPlugins": "Operators get past the whitelist and can use every command, even to stop the server.",
+    "take": "Take operator away",
+    "takeName": "Take operator away from {{name}}",
+    "takeTitle": "Take operator away from {{name}}?",
+    "takeHint": "Only /op in the console gives it back.",
+    "maintenance": "During maintenance {{name}} then no longer gets in as an operator.",
+    "submit": "Take away",
+    "done": "{{name}} is no longer an operator",
+    "failed": "{{name}} is still an operator",
+    "is": "Operator in the game",
+    "yes": "Yes",
+    "locked": {
+      "starting": "{{name}} is starting. You can take operator away once it runs.",
+      "stopping": "{{name}} is stopping. You can take operator away once it is stopped.",
+      "restoring": "A backup of {{name}} is being restored. You can take operator away after that."
+    }
+  },
   "reports": {
     "title": "Reports",
     "open_one": "{{count}} report",
@@ -839,7 +860,8 @@
       "roleStep": "Next role problem",
       "rolesOff": "May give roles?",
       "modsMany": "200 mods",
-      "uploadBreaks": "Next upload breaks"
+      "uploadBreaks": "Next upload breaks",
+      "operator": "Operator or not"
     },
     "setup": {
       "code": "Asks for the code",
@@ -1353,6 +1375,8 @@
     "open": "Forget this player",
     "hint": "Deletes what Specula knows about them, on all servers.",
     "onlyBan": "Only the ban is left. It goes when it ends.",
+    "onlyOperator": "Specula has nothing to delete. Minecraft itself keeps who is an operator.",
+    "onlyBanAndOperator": "Only the ban is left. It goes when it ends. Minecraft itself keeps who is an operator.",
     "plays": "{{name}} is playing on {{servers}}. Wait until they have left to forget them.",
     "title": "Forget {{name}}?",
     "sure": "This counts on all servers and cannot be undone. They also leave the whitelist. What stays: a running ban, the activity log for up to 90 days, the console, backups and Minecraft's own files.",
@@ -1613,6 +1637,7 @@
       "commandRemoved": "Removed the saved command {{name}}",
       "listed": "Added {{player}} to the whitelist",
       "unlisted": "Removed {{player}} from the whitelist",
+      "deopped": "Took operator away from {{player}}",
       "accepted": "Accepted the join request from {{player}}",
       "declined": "Declined the join request from {{player}}",
       "backupMade": "Made a backup",

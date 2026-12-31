@@ -44,7 +44,7 @@ type Row = {
 const plain = (text: string) => text.trim().replace(/^@/, "").toLowerCase();
 
 /** A pane with players and a search over their Minecraft and Discord names. */
-function PlayersPane({ serverId, rows, empty, extra, ...pane }: { serverId: string; rows: Row[]; empty: string; /** Stands before the search. */ extra?: ReactNode } & Omit<ComponentProps<typeof Pane>, "list" | "action">) {
+export function PlayersPane({ serverId, rows, empty, extra, hint, ...pane }: { serverId: string; rows: Row[]; empty: string; /** Stands before the search. */ extra?: ReactNode; /** Scrolls along under the rows. */ hint?: string } & Omit<ComponentProps<typeof Pane>, "list" | "action">) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const wanted = plain(query);
@@ -68,6 +68,7 @@ function PlayersPane({ serverId, rows, empty, extra, ...pane }: { serverId: stri
       list={
         <>
           <Rows serverId={serverId} rows={found} empty={rows.length > 0 ? t("players.noMatch", { query: query.trim() }) : empty} />
+          {hint && <p className="meta pane__hint">{hint}</p>}
           <span role="status" className="sr-only">
             {wanted && rows.length > 0 && t("players.found", { count: found.length })}
           </span>
@@ -237,7 +238,7 @@ export function ReportsPane({ server }: { server: Server }) {
 export function OnlinePane({ server }: { server: Server }) {
   const { state, online, maxPlayers } = server;
   const { t } = useTranslation();
-  const { allowed, looks, kick, ban, menu, discordOf } = usePlayer(server);
+  const { allowed, runs, looks, kick, ban, menu, discordOf } = usePlayer(server);
   // While it stops the players are still listed, but nothing reaches them.
   const off = state !== "online";
 
@@ -267,6 +268,7 @@ export function OnlinePane({ server }: { server: Server }) {
         name,
         discord: discordOf(name),
         menu: allowed ? menu(name) : undefined,
+        waits: runs(name)?.late && runs(name)?.act === "deop",
         description: <RelativeTime date={joinedAt} />,
         actions: allowed && (
           <>

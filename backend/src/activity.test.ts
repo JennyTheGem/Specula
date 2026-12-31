@@ -35,7 +35,7 @@ const DEEDS: Deed[] = [
   { kind: "maintenanceOn", kicked: 2 },
   { kind: "maintenanceChanged", kicked: 0 },
   { kind: "settingsSaved", tabs: ["general"] },
-  ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet"] as const).map((kind) => ({ kind, player: "Mossfox" })),
+  ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet", "deopped"] as const).map((kind) => ({ kind, player: "Mossfox" })),
   { kind: "linkMade", direct: false, uses: 1, lasts: 3_600_000 },
   { kind: "linkEnded", account: "mira" },
   { kind: "joinedByLink", player: "Mossfox", account: "mira" },
