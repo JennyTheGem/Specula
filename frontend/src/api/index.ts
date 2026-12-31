@@ -34,7 +34,7 @@ export const dev = sample?.dev ?? null;
 /** Shown only beside the note about sample data. Null with the real backend. */
 export const sampleSetupCode: string | null = SAMPLE_SETUP_CODE;
 
-export { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
+export { ApiError, ConfirmError, MustChangePasswordError, NotBuiltError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 export type * from "./activity";
 export type * from "./discord";
 export type * from "./game";

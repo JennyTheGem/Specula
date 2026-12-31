@@ -1584,6 +1584,7 @@
   "load": {
     "again": "Try again",
     "failed": "Could not reach Specula",
+    "notBuilt": "This version of Specula cannot do that yet.",
     "lost": "No live data right now. What you see can be old.",
     "start": "Loading Specula",
     "failedHint": "Specula did not answer. Check that it runs and that you are online."

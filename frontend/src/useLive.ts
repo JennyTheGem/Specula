@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { NotBuiltError } from "./api";
+
 const EVERY = 15_000;
 const TOO_LONG = 10_000;
 
-type Live<T> = { data?: T; failed: boolean; /** When data arrived. */ at: number };
+type Live<T> = { data?: T; failed: boolean; /** It fails every time. */ hopeless?: boolean; /** When data arrived. */ at: number };
 export type Again = {
-  /** For the button that tries again. */
-  again: () => void;
+  /** For the button that tries again. Missing when this version of Specula cannot do it yet. */
+  again?: () => void;
   /** It was pressed and no answer is there yet. */
   trying: boolean;
 };
@@ -41,9 +43,10 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every: numbe
       try {
         const data = await inTime(ask());
         if (!over) setLive({ data, failed: false, at: Date.now() });
-      } catch {
-        if (next !== null) next = EVERY;
-        if (!over) setLive((last) => ({ ...last, failed: true }));
+      } catch (error) {
+        const hopeless = error instanceof NotBuiltError;
+        if (next !== null) next = hopeless ? null : EVERY;
+        if (!over) setLive((last) => ({ ...last, failed: true, hopeless }));
       }
       asking = false;
       if (over) return;
@@ -72,5 +75,6 @@ export function useLive<T>(ask: () => Promise<T>, changed?: string, every: numbe
     now.current?.();
   }, []);
   const put = useCallback((data: T) => setLive({ data, failed: false, at: Date.now() }), []);
-  return { ...live, again, trying, put };
+  const { data, failed, hopeless, at } = live;
+  return { data, failed, at, again: hopeless ? undefined : again, trying, put };
 }

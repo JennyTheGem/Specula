@@ -75,10 +75,10 @@ test("a tab that only leaves while a question runs asks nothing more", async () 
 test("a part that left the page asks nothing more, also when its button is pressed late", async () => {
   const { result, unmount } = open();
   tab(false);
-  act(() => result.current.again());
+  act(() => result.current.again!());
   unmount();
   await answer(0, "old");
-  result.current.again();
+  result.current.again!();
   await pass(60_000);
   expect(asked()).toBe(1);
 });
@@ -86,7 +86,7 @@ test("a part that left the page asks nothing more, also when its button is press
 test("a question about something else takes the place of the one that was to come", async () => {
   const { result, rerender } = open();
   tab(false);
-  act(() => result.current.again());
+  act(() => result.current.again!());
   rerender({ changed: "b" });
   expect(asked()).toBe(2);
   await answer(0, "old");
@@ -98,7 +98,7 @@ test("a question about something else takes the place of the one that was to com
 test("a press before a question about something else shows that it tries until that answer is there", async () => {
   const { result, rerender } = open();
   await answer(0, "first");
-  act(() => result.current.again());
+  act(() => result.current.again!());
   rerender({ changed: "b" });
   await answer(1, "old");
   expect([asked(), result.current.data, result.current.trying]).toEqual([3, "first", true]);
@@ -124,9 +124,9 @@ test("with null only a press asks again, also one while a question runs or in a 
   await fail(0);
   await pass(60_000);
   expect(asked()).toBe(1);
-  act(() => result.current.again());
-  act(() => result.current.again());
-  act(() => result.current.again());
+  act(() => result.current.again!());
+  act(() => result.current.again!());
+  act(() => result.current.again!());
   tab(true);
   expect(asked()).toBe(2);
   await fail(1);

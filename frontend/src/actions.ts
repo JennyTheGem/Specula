@@ -1,4 +1,4 @@
-import { api, ConfirmError, type Server } from "./api";
+import { api, ConfirmError, NotBuiltError, type Server } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
@@ -8,8 +8,8 @@ import { askPassword, askSure, type Question } from "./sure";
 import type { Apply } from "./waiting";
 import { askWhen } from "./when";
 
-/** The question goes above the password, when the backend wants it, a function makes it only then. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. A function that gives none says it itself. */
-type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string | (() => string | undefined); question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown };
+/** The question goes above the password, when the backend wants it, a function makes it only then. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. failed can look at the error, and one that gives none says it itself. */
+type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string | ((error: unknown) => string | null | undefined); question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown };
 
 /** Runs it and says how it went. False when it failed. A dangerous action asks for the password first if it has to, a cancel is silent. */
 export async function attempt(work: () => Promise<unknown>, messages: Messages = {}): Promise<boolean> {
@@ -28,8 +28,11 @@ export async function attempt(work: () => Promise<unknown>, messages: Messages =
   } catch (error) {
     if (!same() || isHeldBack(error)) return false;
     if (error instanceof ConfirmError) return (await askPassword(typeof question === "function" ? question() : question)) && attempt(work, messages);
-    const text = typeof failed === "function" ? failed() : failed;
-    if (text) toast.error(text, button(i18n.t("load.again"), again));
+    if (error instanceof NotBuiltError) toast.error(i18n.t("load.notBuilt"), { key: about });
+    else {
+      const text = typeof failed === "function" ? failed(error) : failed;
+      if (text) toast.error(text, button(i18n.t("load.again"), again));
+    }
     return false;
   }
 }

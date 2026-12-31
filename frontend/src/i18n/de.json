@@ -1584,6 +1584,7 @@
   "load": {
     "again": "Nochmal versuchen",
     "failed": "Specula ist nicht erreichbar",
+    "notBuilt": "Das kann diese Version von Specula noch nicht.",
     "lost": "Gerade kommen keine Live-Daten. Was du siehst, kann veraltet sein.",
     "start": "Specula wird geladen",
     "failedHint": "Specula antwortet nicht. Schau nach, ob es läuft und ob du online bist."

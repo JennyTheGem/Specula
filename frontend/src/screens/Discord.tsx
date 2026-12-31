@@ -115,7 +115,7 @@ function View({ server }: { server: Server }) {
       <header className="pageHead">
         <h1 tabIndex={-1}>{t("discord.title")}</h1>
       </header>
-      {wrong.length > 0 && <Failed className="loadingPage" again={() => wrong.forEach(({ again }) => again())} trying={wrong.some(({ trying }) => trying)} />}
+      {wrong.length > 0 && <Failed className="loadingPage" again={wrong.some(({ again }) => again) ? () => wrong.forEach(({ again }) => again?.()) : undefined} trying={wrong.some(({ trying }) => trying)} />}
       {loaded && saved && bot !== undefined ? (
         <Parts server={server} bot={bot} saved={saved} onSaved={setSaved} />
       ) : (
