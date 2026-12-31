@@ -201,6 +201,16 @@ export const migrations = [
   `,
   // Other owners below the main one. In the row of the account, so that the check can see admin: an owner without it is impossible, and taking admin away alone fails.
   "ALTER TABLE accounts ADD COLUMN coOwner INTEGER NOT NULL DEFAULT 0 CHECK (coOwner = 0 OR (coOwner = 1 AND admin = 1))",
+  // What people set for a server, a row for each section that was ever saved, see settings.ts. A removed server keeps its row in servers, but not these.
+  `
+  CREATE TABLE settings (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    section TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (server, section)
+  ) STRICT;
+  CREATE TRIGGER settingsGone AFTER UPDATE OF removedAt ON servers WHEN new.removedAt IS NOT NULL BEGIN DELETE FROM settings WHERE server = new.id; END;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

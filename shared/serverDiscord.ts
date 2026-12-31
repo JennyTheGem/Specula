@@ -59,6 +59,8 @@ export function roleProblem(bot: Seen, wanted: Pick<ServerDiscord, "guild" | "ro
   return role.canGive ? null : "tooHigh";
 }
 
+const isId = (id: unknown) => id === null || (typeof id === "string" && /^\d{17,20}$/.test(id));
+
 /** As it would be saved. Throws when something is wrong. A guild the bot has left can stay, a channel or role that is gone too, but never in another guild. */
 export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, bot: Seen): ServerDiscord {
   const { guild, whitelist, report, ban, giveRole, events, status } = next;
@@ -66,6 +68,7 @@ export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, b
   const channel = same && guild !== before.guild ? null : next.channel;
   const sameRole = next.role === before.role;
   const role = sameRole && guild !== before.guild ? null : next.role;
+  if (![guild, channel, role].every(isId)) throw new Error("Not an id of Discord");
   if (guild !== null && guild !== before.guild && !isIn(bot, guild)) throw new Error("The bot is not in this Discord server");
   if (channel !== null && !same && !channelIn(bot, { guild, channel })) throw new Error("The bot cannot write in this channel");
   // One that is too high can be moved in Discord, one with power would hand its rights to every player.

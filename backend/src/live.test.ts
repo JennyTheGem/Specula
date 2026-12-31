@@ -70,7 +70,7 @@ const SURVIVAL: Server = {
   banned: [],
   operators: [],
   requests: [],
-  links: null,
+  links: [],
   joinNote: "optional",
   reports: null,
   discordBans: null,

@@ -1,4 +1,6 @@
 // A server's own texts on its public pages, for the pages and the backend.
+import { plainLines } from "./text.ts";
+
 export type Language = "en" | "de";
 /** Plain text. An empty one means Specula's own. */
 export type PageTexts<Key extends string> = Record<Language, Record<Key, string>>;
@@ -10,7 +12,7 @@ export function checkTexts<Key extends string>(limits: Record<Key, number>, text
       (Object.keys(limits) as Key[]).map((key) => {
         const text: unknown = texts[language][key];
         if (typeof text !== "string" || text.length > limits[key]) throw new Error(`The text ${key} is too long`);
-        return [key, text.trim()];
+        return [key, plainLines(text, limits[key])];
       }),
     ) as Record<Key, string>;
   return { en: clean("en"), de: clean("de") };

@@ -8,7 +8,7 @@ export const DEFAULT_PAGE_LOOK: PageLook = { background: null, form: "side" };
 /** Only a background that was uploaded for this page, never another address. */
 export function checkPageLook({ background, form }: PageLook, uploaded: Media[]): PageLook {
   if (form !== "center" && form !== "side") throw new Error("The form is centred or at the side");
-  const own = background && uploaded.find((media) => media.url === background.url);
-  if (background && !own) throw new Error("Upload the background first");
-  return { background: own ?? null, form };
+  const own = background === null ? null : uploaded.find(({ url }) => url === background.url);
+  if (own === undefined) throw new Error("Upload the background first");
+  return { background: own, form };
 }

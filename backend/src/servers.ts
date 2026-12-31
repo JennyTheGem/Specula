@@ -2,11 +2,12 @@ import type { ServerType } from "../../shared/contract.ts";
 import type { Server } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import { readSettings, type Settings } from "./settings.ts";
 
 type Row = { id: string; name: string; type: ServerType; version: string; memory: number; createdAt: number };
 
 /** What a server is right now, with everything on it. The part that controls Minecraft replaces only this one: until then each server is off and nothing is known about it. */
-const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicUrl }: Config): Server => ({
+const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { join }: Settings, { publicUrl }: Config): Server => ({
   id,
   name,
   type,
@@ -27,8 +28,8 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
   banned: [],
   operators: [],
   requests: [],
-  links: null,
-  joinNote: "optional",
+  links: join.links ? [] : null,
+  joinNote: join.note,
   reports: null,
   discordBans: null,
   discordNames: [],
@@ -46,4 +47,4 @@ const serverOf = ({ id, name, type, version, memory, createdAt }: Row, { publicU
 
 /** Every server that was not removed, the oldest first. */
 export const allServers = (db: Db, config: Config): Server[] =>
-  db.prepare<[], Row>("SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all().map((row) => serverOf(row, config));
+  db.prepare<[], Row>("SELECT id, name, type, version, memory, createdAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all().map((row) => serverOf(row, readSettings(db, row.id), config));
