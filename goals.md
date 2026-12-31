@@ -53,7 +53,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
 - `which-minecraft-versions-and-images` Which Minecraft versions, Java and images a server gets (next, working on)
 - `put-a-backup-back` Backend: put a backup back (next)
-- `rcon-sends-one-command-at-a-time` RCON sends one command at a time and trusts no answer (next, working on)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (next)
 - `public-pages-have-a-limit-for-strangers` Public pages have a limit for strangers and stay out of search engines (next)
 - `own-server-jar` Own server jar: upload any Minecraft server (next)
@@ -68,6 +67,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (next)
 - `note-of-a-request-can-be-required` The note of a join request: required, optional or not asked, for each link too (now, working on)
 - `invite-links-without-a-player-limit` An invite link that ends can be for any number of players (now)
+- `reports-show-who-reported-whom` Reports show at a glance who reported whom, and both lead to their page (now, working on)
+- `forms-say-which-account-they-are-for` A form says which account it is for, so nobody changes the next person's password (next)
 
 ## 2. Phase 2: Hosting panel expansion
 

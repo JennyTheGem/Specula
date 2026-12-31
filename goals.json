@@ -684,11 +684,12 @@
           "A script in a server that starts endless processes stops at 1024, and the other server goes on.",
           "A server that needs 100 seconds to save is not killed: its exit code is not 137.",
           "Kill the backend after each step of making and removing, then start it: no server runs that the page does not show, and a container that is not ours is untouched.",
-          "Update the backend container while a server runs: RCON works again by itself. A second install on the machine sees none of these servers."
+          "Update the backend container while a server runs: RCON works again by itself. A second install on the machine sees none of these servers.",
+          "RCON on a real 1.20.1 and the newest version: 50 commands at the same moment run in their order, and one of exactly 1400 bytes arrives (openRcon in backend/src/rcon.ts)."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "accounts-with-roles-admin-moderator-helper",
@@ -2153,14 +2154,13 @@
       "title": "RCON sends one command at a time and trusts no answer",
       "body": "Minecraft closes the RCON line when two commands arrive together or one is too long, and then runs none of them, so a ban can be lost. A bad mod can also answer without end and fill Specula's memory for all servers. This has to be there before the first command is sent.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-31T14:49:23.516Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
           "One line per server stays open. The next command goes out only when the last answer is complete.",
           "At most 20 commands wait per server. One more gets an error at once, and so does everything that waits when the line breaks.",
-          "Each command is one single write, without a zero byte, with at most 1446 bytes in UTF-8. The command line and commandProblem check the bytes too, not only 1000 characters.",
+          "Each command is one single write, without a zero byte, with at most 1400 bytes in UTF-8: Minecraft reads 1460 at once, but over 1434 some networks cut it in two, and it closes the line then. The command line and commandProblem check the bytes too, not only 1000 characters.",
           "An answer is read by its length field. A length under 10 or over 16,394 bytes, a wrong id or more than 1 MB in total closes the line.",
           "A part with 4096 characters may not be the last one. Then send an empty packet of type 200: its answer, Unknown request c8, marks the end.",
           "30 seconds without an answer close the line. Shorter is wrong: a slow command such as locate can block the game that long.",
@@ -2177,7 +2177,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "backend/src/rcon.ts, on main as 0.19.20, a command has at most 1400 bytes. Nothing uses it yet. The check on real servers moved to backend-create-and-remove-server-containers."
     },
     {
       "id": "backgrounds-are-uploaded-safely",
@@ -2769,6 +2770,53 @@
         ],
         "check": [
           "A 1 day link without a limit lets 60 players in and is over after a day."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "reports-show-who-reported-whom",
+      "section": 1,
+      "title": "Reports show at a glance who reported whom, and both lead to their page",
+      "body": "In the list of reports it is easy to mix up who was reported and who wrote it, and the Discord name of the writer leads nowhere.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2026-12-31T15:50:43.679Z",
+      "size": "S",
+      "scope": [
+        "frontend"
+      ],
+      "pointers": {
+        "how": [
+          "Asked for by the owner on 2026-12-31. The writer stands there as 'Reported by' with the player's name as a link and the Discord name beside it, when Specula knows which player it is. A name from the report page stays marked as unverified."
+        ],
+        "check": [
+          "A writer with one player, with several, with none, and one from the report page."
+        ]
+      },
+      "created": "2026-12-31",
+      "updated": "2026-12-31"
+    },
+    {
+      "id": "forms-say-which-account-they-are-for",
+      "section": 1,
+      "title": "A form says which account it is for, so nobody changes the next person's password",
+      "body": "Two people share a browser. In the short moment after the second one signed in and before the first one's tab hears it, a password form there still goes out with the new session. The page alone cannot close that.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "backend/src/auth/signIn.ts",
+          "frontend/src/components/account/ChangePassword.tsx"
+        ],
+        "how": [
+          "The own account's calls that change a password or anything of the sign in send the id of the account they are about. The backend refuses when it is not the one of the session, before it judges the password and without counting a wrong try.",
+          "The page then asks who is signed in and says that nothing was changed."
+        ],
+        "check": [
+          "A form of the first person sent with the second one's cookie: refused, both passwords still work."
         ]
       },
       "created": "2026-12-31",
