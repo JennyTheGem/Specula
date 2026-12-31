@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { DIFFICULTIES, GAME_MODES, isGameValue, readGame, type GameSettings, type SavedGame } from "../../shared/game.ts";
 import { compareVersions, PLAIN } from "../../shared/minecraftVersions.ts";
 import type { Db } from "./db.ts";
-import type { SecretBox } from "./secretBox.ts";
+import { storeSecret, type SecretBox } from "./secretBox.ts";
 import { serverFiles } from "./serverFiles.ts";
 
 /** What one start runs with. ownJar: it can be another version than the typed one, so it gets the lines of every range. maintenance: it is on, so the whitelist is too, whatever the settings say. */
@@ -105,8 +105,7 @@ export async function prepareStart({ config, db, secrets }: Stores, id: string, 
   if (!db.prepare("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL").get(id)) throw new Error("This server is not there any more.");
   const purpose = purposeOf(id);
   const before = db.prepare<[string], Buffer>("SELECT sealed FROM secrets WHERE purpose = ?").pluck().get(purpose);
-  const mine = secrets.seal(password, purpose);
-  db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(purpose, mine);
+  const mine = storeSecret(db, secrets, purpose, password);
   await files.write("server.properties", text).catch((error: unknown) => {
     // Only its own: another start or the removal can have come in between.
     if (before) db.prepare("UPDATE secrets SET sealed = ? WHERE purpose = ? AND sealed = ?").run(before, purpose, mine);

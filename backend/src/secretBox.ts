@@ -37,6 +37,13 @@ export function createSecretBox(key: Buffer): SecretBox {
   };
 }
 
+/** Locks a text and keeps it under its purpose, in place of the one before. Gives back what was stored. */
+export function storeSecret(db: Db, box: SecretBox, purpose: string, text: string): Buffer {
+  const sealed = box.seal(text, purpose);
+  db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(purpose, sealed);
+  return sealed;
+}
+
 /** A known text that shows a wrong key, also when nothing else is stored. */
 const CHECK = "check";
 /** Whether this key locked the database. Null: none has yet. */

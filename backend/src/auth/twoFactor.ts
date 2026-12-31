@@ -2,6 +2,7 @@ import { createHash, randomInt } from "node:crypto";
 import { readSetupCode, SETUP_LETTERS } from "../../../shared/setupCode.ts";
 import type { Db } from "../db.ts";
 import type { Parts } from "../parts.ts";
+import { storeSecret } from "../secretBox.ts";
 import type { Code } from "./limits.ts";
 import { newSecret, stepOf } from "./totp.ts";
 
@@ -32,10 +33,7 @@ function secretOf({ db, secrets }: Parts, which: Which, account: string): Buffer
     return null;
   }
 }
-function keepSecret({ db, secrets }: Parts, which: Which, account: string, secret: Buffer) {
-  const purpose = purposeOf(which, account);
-  db.prepare("INSERT INTO secrets (purpose, sealed) VALUES (?, ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed").run(purpose, secrets.seal(secret.toString("base64"), purpose));
-}
+const keepSecret = ({ db, secrets }: Parts, which: Which, account: string, secret: Buffer) => void storeSecret(db, secrets, purposeOf(which, account), secret.toString("base64"));
 
 const RECOVERY = new RegExp(`^[${SETUP_LETTERS}]{${RECOVERY_LENGTH}}$`);
 /** What someone typed, by its form. */
