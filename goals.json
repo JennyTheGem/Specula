@@ -594,7 +594,6 @@
       "body": "Write a real Api next to frontend/src/api/sample.ts (normal calls, and one event stream for everything live, the console log too) and pick it in index.ts. The sample takes any password, so it must never be in a real build. A new field of a server goes to every helper today, because the filter only takes away what it knows.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T11:08:04.088Z",
       "size": "L",
       "pointers": {
         "files": [
@@ -676,7 +675,9 @@
           "Making: first a row with 'making', then the container, then ready. Removing: first hidden and all rights gone in one transaction, then the container, then its network.",
           "At each start the backend compares its list with Docker's. Half made servers are finished or cleaned up. A container without a server on the page is stopped properly and removed, its folder stays, and the activity log says so.",
           "At each start the backend joins the networks of the running servers again: a new backend container has lost them.",
-          "The port is the next free one of the range. If another program has it at the start, the start fails and says so. The port never changes by itself."
+          "The port is the next free one of the range. If another program has it at the start, the start fails and says so. The port never changes by itself.",
+          "The loader settings of the image, from the row in shared/minecraftVersions.ts: FABRIC_LOADER_VERSION and FABRIC_LAUNCHER_VERSION, QUILT_LOADER_VERSION and QUILT_INSTALLER_VERSION, FORGE_VERSION, NEOFORGE_VERSION, PAPER_BUILD, PURPUR_BUILD. One that is left out becomes the newest, so the one of the type is always sent.",
+          "Each start writes Server.world (type and version the world runs on, null until then) and is refused with tooOld while the saved version is older than it."
         ],
         "check": [
           "A test compares the whole request with a saved one, so no field changes without being seen.",
@@ -685,7 +686,11 @@
           "A server that needs 100 seconds to save is not killed: its exit code is not 137.",
           "Kill the backend after each step of making and removing, then start it: no server runs that the page does not show, and a container that is not ours is untouched.",
           "Update the backend container while a server runs: RCON works again by itself. A second install on the machine sees none of these servers.",
-          "RCON on a real 1.20.1 and the newest version: 50 commands at the same moment run in their order, and one of exactly 1400 bytes arrives (openRcon in backend/src/rcon.ts)."
+          "RCON on a real 1.20.1 and the newest version: 50 commands at the same moment run in their order, and one of exactly 1400 bytes arrives (openRcon in backend/src/rcon.ts).",
+          "A made container has exact numbers for version, loader and installer, and an image by digest.",
+          "Start a server, put a newer loader into the table, start it again: its log shows the same loader.",
+          "1.20.1, 1.21.11 and 26.4.1 each start on a real machine, and so does Forge 1.12.2.",
+          "A world of 1.21.11 cannot be started with 1.20.1, also after a restored backup."
         ]
       },
       "created": "2026-12-27",
@@ -841,7 +846,6 @@
       "body": "Asked for by the owner on 2026-12-27: after the password the sign in asks for a code from an authenticator app, each account turns it on for itself, admins can require it. It breaks most easily between password and code, and where it is turned on or off. Someone at an open session could lock the real person out with their own phone, and a lost key could turn it off for everyone without a word.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-31T11:14:11.449Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -2080,8 +2084,7 @@
       "title": "Which Minecraft versions, Java and images a server gets",
       "body": "Left alone, the image takes the newest Minecraft and the newest loader at each start. So a simple restart can bring in code nobody chose, or change a world in a way that cannot be undone. One image is also not enough: older versions need an older Java.",
       "phase": "next",
-      "status": "planned",
-      "working": "2026-12-31T15:50:31.201Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -2106,7 +2109,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "0.19.24: one table in shared/minecraftVersions.ts for 7 types and 15 versions, images by digest, a script prints new lines, the first server saves its loader, pages follow the type, a world never goes back to an older version. The checks that start real servers moved to backend-create-and-remove-server-containers. Not built: a button for a newer loader."
     },
     {
       "id": "put-a-backup-back",
@@ -2297,6 +2301,7 @@
       "body": "An operator in the game passes the whitelist and can unban, whatever their role in Specula is. That stays when their account is removed or gets a smaller role, and no page shows it.",
       "phase": "next",
       "status": "planned",
+      "working": "2026-12-31T17:06:19.437Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -2319,7 +2324,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2026-12-31"
     },
     {
       "id": "admin-action-audit-log",
@@ -2718,8 +2723,7 @@
       "title": "The note of a join request: required, optional or not asked, for each link too",
       "body": "Asked for by the owner on 2026-12-31. Today a server only asks for a note or does not, and it can always be left empty. The team wants to decide per link too whether someone has to write something.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T15:43:23.064Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "files": [
@@ -2745,7 +2749,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Off, optional or required, for the server and for each link. On main as 0.19.23, sample data until the backend has the whitelist flow and the links. The limit of 5 names an hour exists nowhere yet: a missing note must not use one up."
     },
     {
       "id": "invite-links-without-a-player-limit",
