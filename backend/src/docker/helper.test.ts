@@ -432,7 +432,8 @@ test("join needs exactly one backend of this install", async () => {
   }
   expect(fake.changes()).toEqual([]);
   // A command that runs in a container of its own beside it.
-  backends.splice(0, 9, one, label({ "com.docker.compose.oneoff": "True" }));
+  // And one that someone started from the image, which has the labels of its build.
+  backends.splice(0, 9, one, label({ "com.docker.compose.oneoff": "True" }), label({ "com.docker.compose.oneoff": undefined }));
   expect(await call("join", { id: "survival" })).toEqual([200, {}]);
   expect(fake.changes().map(({ body }) => body)).toEqual([{ Container: BACKEND }]);
 });

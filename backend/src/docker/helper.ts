@@ -65,13 +65,13 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
       return [{ id, labels, running: ["running", "paused", "restarting"].includes(String(State)) }];
     });
   }
-  /** Those of the backend that run. One that Compose started for a single command does not count. */
+  /** Those of the backend that run. One that Compose started for a single command does not count, nor one it did not start: the image has the first two labels too. */
   async function backends() {
     const filters = JSON.stringify({ label: [`${COMPOSE}project=${project}`, `${COMPOSE}service=backend`] });
     const found = listOf(await docker.ask("look for the backend", "GET", `/containers/json?filters=${encodeURIComponent(filters)}`));
     return found
       .map((one) => ({ key: idOf(one.Id), labels: maybe(one.Labels), networks: maybe(maybe(one.NetworkSettings).Networks) }))
-      .filter(({ labels }) => labels[`${COMPOSE}project`] === project && labels[`${COMPOSE}service`] === "backend" && labels[`${COMPOSE}oneoff`] !== "True");
+      .filter(({ labels }) => labels[`${COMPOSE}project`] === project && labels[`${COMPOSE}service`] === "backend" && labels[`${COMPOSE}oneoff`] === "False");
   }
 
   /** With the network goes the backend's place in it. What is not ours keeps it, and then Docker keeps the network. */
