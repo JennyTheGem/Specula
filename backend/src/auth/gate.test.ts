@@ -36,6 +36,7 @@ const LINES: Record<string, string> = {
   "POST /api/owners/giveUp": "signedOut forbidden forbidden forbidden forbidden in forbidden - signedOut",
   "GET /api/servers/:server/settings": "signedOut forbidden forbidden in in in in - signedOut",
   "PATCH /api/servers/:server/settings": "signedOut forbidden forbidden in in in in - signedOut",
+  "GET /api/discord": "signedOut forbidden forbidden in in in in - signedOut",
   "GET /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
   "POST /api/setup": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - forbidden",
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
@@ -114,7 +115,7 @@ async function withRoutes() {
   const all = await filledApp();
   await addNora(all);
   await addCora(all);
-  for (const access of ["account", "admin", "owner", "coOwner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
+  for (const access of ["account", "manager", "admin", "owner", "coOwner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
   for (const right of ["answer", "players", "manage"] as const) all.app.get(`/api/try/:server/${right}`, { config: { access: { right } } }, () => "in");
   return all;
 }
@@ -128,15 +129,15 @@ const answers = async (page: ReturnType<typeof browser>, urls: string[]) =>
 
 test("each access lets in who it names", async () => {
   const { open } = await withRoutes();
-  const urls = ["try/account", "try/admin", "try/owner", "try/coOwner", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage", "try/creative/answer", "try/creative/players", "try/creative/manage"].map((url) => `/api/${url}`);
+  const urls = ["try/account", "try/manager", "try/admin", "try/owner", "try/coOwner", "try/setup", "try/setupOpen", "setup/info", "try/survival/answer", "try/survival/players", "try/survival/manage", "try/creative/answer", "try/creative/players", "try/creative/manage"].map((url) => `/api/${url}`);
   const table = {
-    "": "signedOut signedOut signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut signedOut signedOut signedOut",
-    jonas: "in forbidden forbidden forbidden forbidden forbidden forbidden in forbidden forbidden unknown unknown unknown",
-    mira: "in forbidden forbidden forbidden forbidden forbidden forbidden in in forbidden unknown unknown unknown",
-    nora: "in forbidden forbidden forbidden forbidden forbidden in in in in in forbidden forbidden",
-    adam: "in in forbidden forbidden forbidden forbidden in in in in in in in",
-    cora: "in in forbidden in forbidden forbidden in in in in in in in",
-    olivia: "in in in forbidden forbidden forbidden in in in in in in in",
+    "": "signedOut signedOut signedOut signedOut signedOut forbidden forbidden signedOut signedOut signedOut signedOut signedOut signedOut signedOut",
+    jonas: "in forbidden forbidden forbidden forbidden forbidden forbidden forbidden in forbidden forbidden unknown unknown unknown",
+    mira: "in forbidden forbidden forbidden forbidden forbidden forbidden forbidden in in forbidden unknown unknown unknown",
+    nora: "in in forbidden forbidden forbidden forbidden forbidden in in in in in forbidden forbidden",
+    adam: "in in in forbidden forbidden forbidden forbidden in in in in in in in",
+    cora: "in in in forbidden in forbidden forbidden in in in in in in in",
+    olivia: "in in in in forbidden forbidden forbidden in in in in in in in",
   };
   for (const [who, line] of Object.entries(table)) {
     const page = open();

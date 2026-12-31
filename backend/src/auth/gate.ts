@@ -16,6 +16,8 @@ export type RouteAccess =
   | "setup"
   /** As setup before it is done, afterwards whoever manages the install or any server. */
   | "setupOrManager"
+  /** Whoever manages the install or any server. What they get of it is up to the route. */
+  | "manager"
   /** Any account that is signed in. */
   | "account"
   /** Only for GET /api/events, which answers without a session too. */
@@ -96,7 +98,8 @@ function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess,
       if (isSetUp(parts) || (access === "setup" && !codeAccepted(parts, request))) throw new Refusal("forbidden");
       return;
     case "setupOrManager":
-      if (!isSetUp(parts)) return checkAccess(parts, request, "setup", me);
+      return checkAccess(parts, request, isSetUp(parts) ? "manager" : "setup", me);
+    case "manager":
       if (!managesAny(signedIn(me).account)) throw new Refusal("forbidden");
       return;
     case "account":
@@ -117,7 +120,7 @@ function checkAccess(parts: Parts, request: FastifyRequest, access: RouteAccess,
   }
 }
 
-const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrManager", "account", "stream", "admin", "owner", "coOwner"]);
+const NAMED = new Set<unknown>(["public", "setupOpen", "setup", "setupOrManager", "manager", "account", "stream", "admin", "owner", "coOwner"]);
 const RIGHTS = new Set<unknown>(["answer", "players", "manage"]);
 /** What is only for one address. */
 const ONLY = new Map<unknown, string>([
