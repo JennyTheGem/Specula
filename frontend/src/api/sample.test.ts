@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { isServerIcon } from "../../../shared/serverIcon.ts";
 import { address, MAGIC, part, pngParts, testIcon } from "../../../shared/testIcon.ts";
 import { TooOldError } from "./confirm";
 import { createSample, createSampleApi } from "./sample";
@@ -642,22 +643,41 @@ test("Minecraft settings: admins only, checked again, and only what is sent chan
   }
 });
 
-test("the server icon: checked again, waits for the restart, can go, and is never in the log", async () => {
+test("the server icon: checked again, waits for the restart, can go, is never in the log, and the server always has the saved one", async () => {
   const { api, get } = setup();
   const save = saver(api);
-  const iconOf = async (id: string) => (await api.settings(id)).game.icon;
-  expect(await iconOf("survival")).toBeNull();
+  const iconOf = async (id: string) => {
+    const { icon } = (await api.settings(id)).game;
+    expect(get(id).icon).toBe(icon);
+    return icon;
+  };
+  expect(isServerIcon(await iconOf("survival"))).toBe(true);
+  expect(await iconOf("creative")).toBeNull();
+  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 1 });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await iconOf("fresh")).toBeNull();
+  // Its name again after it was removed: another server, without the old picture.
+  await save("fresh", { game: { icon: testIcon() } });
+  expect(await iconOf("fresh")).toBe(testIcon());
+  await api.removeServer("fresh");
+  void api.addServer({ name: "Fresh", type: "Fabric", version: "26.4.1", memory: 1 });
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(get("fresh")).toBeUndefined();
+  expect(await iconOf("fresh-2")).toBeNull();
+  const first = await iconOf("survival");
   const { head, data, end } = pngParts();
   const wide = pngParts(65);
   const png = (...parts: number[][]) => address([...MAGIC, ...parts.flat()]);
   const wrong = [address([0xff, 0xd8, 0xff, 0xe0], "image/jpeg"), png(wide.head, wide.data, end), png(head, part("tEXt", [65, 0, 66]), data, end), png(head, part("eXIf", [77, 77]), data, end), png(head, part("IDAT", Array<number>(25_000).fill(1)), end), png(head, data, end, [1]), "rubbish", "", 5, undefined];
   for (const icon of wrong) expect(await save("survival", { game: { pvp: false, icon } })).toBe("icon is not valid");
-  expect((await api.settings("survival")).game).toMatchObject({ icon: null, pvp: true });
+  expect((await api.settings("survival")).game).toMatchObject({ icon: first, pvp: true });
 
   expect(await save("survival", { game: { icon: testIcon() } })).toBe("saved");
   expect(get("survival").restartNeeded).toBe(true);
   expect(await iconOf("survival")).toBe(testIcon());
   await save("survival", { game: { icon: null } });
+  expect(await iconOf("survival")).toBeNull();
+  await save("survival", { game: { icon: first } });
   expect(get("survival").restartNeeded).toBe(false);
   await save("survival", { game: { icon: testIcon() } });
   const restarted = api.restart("survival");

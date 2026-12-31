@@ -27,7 +27,7 @@ async function open(search = "") {
   render(<RouterProvider router={router} />);
   await screen.findByRole("region", { name: "Activity" });
   const rows = () => [...document.querySelectorAll(".activityRow:not(.loadingRow)")].map((row) => row.querySelector(".beyListRow__main")!);
-  await vi.waitFor(() => expect(document.querySelector(".beySkeleton")).toBeNull());
+  await vi.waitFor(() => expect(document.querySelector(".activityList .beySkeleton")).toBeNull());
   return { router, rows, texts: () => rows().map((row) => row.textContent ?? "") };
 }
 const chip = (name: string) => screen.getByRole("button", { name });

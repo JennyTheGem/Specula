@@ -23,7 +23,7 @@ type Props = {
   onEnd: (end: "sent" | "gone", by: string) => void;
 };
 
-export default function ReportForm({ id, page: { name: server, accent }, by, onEnd }: Props) {
+export default function ReportForm({ id, page: { name: server, accent, icon }, by, onEnd }: Props) {
   const { t } = useTranslation();
   const [values, setValues] = useState<TypedReport>({ by, player: "", text: "" });
   const [wrong, setWrong] = useState<readonly Name[]>([]);
@@ -76,7 +76,7 @@ export default function ReportForm({ id, page: { name: server, accent }, by, onE
   return (
     <>
       <div className="joinHead">
-        <ServerTile server={{ name: server, accent }} size="lg" />
+        <ServerTile server={{ name: server, accent, icon }} size="lg" />
         <h1>{t("reportPage.heading", { server })}</h1>
         <p>{t("reportPage.intro")}</p>
       </div>

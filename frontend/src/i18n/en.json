@@ -979,7 +979,7 @@
     "messageBottom": "Second line",
     "messageError": "At most 59 characters, all on one line",
     "icon": "Server icon",
-    "iconHint": "Shown beside the message in the server list. The middle of your picture is used, at 64 by 64 pixels.",
+    "iconHint": "Shown in Minecraft's server list and in Specula, also on the sign-up and report page. The middle of your picture is used, at 64 by 64 pixels.",
     "iconChoose": "Choose a picture",
     "iconChosen": "Server icon chosen",
     "iconRemove": "Remove the server icon",

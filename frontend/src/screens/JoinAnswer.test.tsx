@@ -94,7 +94,7 @@ test("in maintenance it says when, and a copy button that leaves gives its focus
 });
 
 test("loading, failed with a way to try again, and an old answer that says how old it is", async () => {
-  const waiting: JoinAnswer = { status: "waiting", server: "Survival", accent: null, look: { background: null, form: "center" }, player: "Waldkauz", sent: { en: "We read this in {server} on Sundays.", de: "Danke {name}" } };
+  const waiting: JoinAnswer = { status: "waiting", server: "Survival", accent: null, icon: null, look: { background: null, form: "center" }, player: "Waldkauz", sent: { en: "We read this in {server} on Sundays.", de: "Danke {name}" } };
   const ask = vi.spyOn(api, "joinAnswer").mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce(waiting).mockRejectedValueOnce(new Error("no"));
   open("/join/answer/x");
   screen.getByText("Looking up your answer");

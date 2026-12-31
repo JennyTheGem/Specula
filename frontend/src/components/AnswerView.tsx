@@ -43,7 +43,7 @@ export default function AnswerView({ answer, preview }: { answer: JoinAnswer | n
       <div className="joinHead">
         {answer ? (
           <p className="answerServer">
-            <ServerTile server={{ name: answer.server, accent: answer.accent }} size="lg" />
+            <ServerTile server={{ name: answer.server, accent: answer.accent, icon: answer.icon }} size="lg" />
             {answer.server}
           </p>
         ) : (

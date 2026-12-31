@@ -51,7 +51,7 @@ type Props = {
 export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props) {
   const { t } = useTranslation();
   const own = useOwnText(invite);
-  const { server, accent, discord, direct, page } = invite;
+  const { server, accent, icon, discord, direct, page } = invite;
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -152,7 +152,7 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
   return (
     <>
       <div className="joinHead">
-        <ServerTile server={{ name: server, accent }} size="lg" />
+        <ServerTile server={{ name: server, accent, icon }} size="lg" />
         <h1>{own("heading") ?? t("join.title", { server })}</h1>
         <p className="ownText">{own("intro") ?? (counts ? t("join.hint", { discord }) : t("join.hintLink"))}</p>
       </div>

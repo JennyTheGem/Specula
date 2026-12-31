@@ -40,6 +40,8 @@ export type Server = {
   address: string;
   /** #rrggbb, in place of everyone's own accent while this server is open. Null keeps theirs. */
   accent: string | null;
+  /** The address of Minecraft's server icon as it is saved, also before the restart. Null for none. It is short, since the live data sends it again and again, and holds a hash of the picture: a new one has a new address, so it can be cached. Only the sample puts the picture itself here. */
+  icon: string | null;
   state: ServerState;
   /** When it entered this state. */
   since: number;

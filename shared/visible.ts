@@ -15,6 +15,7 @@ const FIELDS: Fields = {
   world: ["manage", null],
   address: "all",
   accent: "all",
+  icon: "all",
   state: "all",
   since: "all",
   restartAfterCrash: "all",

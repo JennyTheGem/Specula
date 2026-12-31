@@ -98,7 +98,7 @@ const choose = async (file: File) => {
 const shown = () => screen.getByRole("figure").querySelector("img")?.getAttribute("src") ?? null;
 
 test("a picked icon shows in the preview and can be removed, with focus staying on the button", async () => {
-  const sent = await open("survival");
+  const sent = await open("creative");
   const remove = () => screen.getByRole("button", { name: "Remove the server icon" });
   expect(shown()).toBeNull();
   expect(screen.getByRole("img", { name: "No server icon" })).toBeTruthy();
@@ -145,7 +145,7 @@ test("a picture that takes long to draw loses to a remove and goes into the page
 });
 
 test("a file that is no picture or too big says so and changes nothing", async () => {
-  const sent = await open("survival");
+  const sent = await open("creative");
   vi.mocked(drawIcon).mockRejectedValue(new Error("no picture"));
   await choose(new File(["x"], "notes.txt"));
   expect(screen.getByText("notes.txt does not work as a picture. Try a PNG or JPEG.")).toBeTruthy();

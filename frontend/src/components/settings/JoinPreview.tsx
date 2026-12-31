@@ -14,13 +14,13 @@ const LEFT = 5 * 60_000;
 const nothing = () => {};
 
 /** byLink: as someone from an invite link of the team sees it, else as someone from Discord. */
-type Props = { byLink: boolean; page: JoinPage; server: Pick<Server, "name" | "accent">; language: Language };
+type Props = { byLink: boolean; page: JoinPage; server: Pick<Server, "name" | "accent" | "icon">; language: Language };
 
 /** The real page with sample values. */
 export default function JoinPreview({ byLink, page, server, language }: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"form" | "sent">("form");
-  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, discord: byLink ? null : "wanda.w", direct: false, expiresIn: LEFT, page };
+  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: byLink ? null : "wanda.w", direct: false, expiresIn: LEFT, page };
   return (
     <PagePreview
       language={language}
@@ -35,7 +35,7 @@ export default function JoinPreview({ byLink, page, server, language }: Props) {
         {step === "form" ? (
           <JoinForm preview invite={invite} left={LEFT} onSend={() => Promise.resolve("listed")} onEnd={nothing} />
         ) : byLink ? (
-          <AnswerView preview answer={{ status: "waiting", server: server.name, accent: server.accent, look: page.look, player: "Waldkauz", sent: { en: page.texts.en.sent, de: page.texts.de.sent } }} />
+          <AnswerView preview answer={{ status: "waiting", server: server.name, accent: server.accent, icon: server.icon, look: page.look, player: "Waldkauz", sent: { en: page.texts.en.sent, de: page.texts.de.sent } }} />
         ) : (
           <JoinOutcome end="sent" invite={invite} />
         )}

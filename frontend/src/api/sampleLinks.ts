@@ -72,7 +72,7 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
       const server = asked && find(asked.server);
       if (!server || asked.at + ANSWERS <= Date.now() || (asked.accepted && !isIn(server, asked.player))) return null;
       const { look, texts } = pageOf(server.id);
-      const all = { server: server.name, accent: server.accent, look: publicLook(look), player: asked.player };
+      const all = { server: server.name, accent: server.accent, icon: server.icon, look: publicLook(look), player: asked.player };
       if (asked.accepted) return { status: "accepted", ...all, address: server.address, maintenance: server.maintenance !== null };
       return asked.accepted === null ? { status: "waiting", ...all, sent: { en: texts.en.sent, de: texts.de.sent } } : { status: "declined", ...all };
     },

@@ -27,6 +27,7 @@ import { createCountdowns } from "./sampleCountdown";
 import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
 import { withoutPlayer } from "./sampleForget";
+import { SAMPLE_ICON } from "./sampleIcon";
 import { createLinks } from "./sampleLinks";
 import { createMaintenances } from "./sampleMaintenance";
 import { createMods } from "./sampleMods";
@@ -79,7 +80,7 @@ export const crashLines = (at = Date.now()) =>
   ["Encountered an unexpected exception", "java.lang.OutOfMemoryError: Java heap space", "This crash report has been saved to: /data/crash-reports"].map((message) => line(message, "error", "Server thread", at));
 const mapOf = (id: string) => `/sample-map.html?${id}&players`;
 
-function samples(now: number): Omit<Server, "mods">[] {
+function samples(now: number): Omit<Server, "mods" | "icon">[] {
   return [
     {
       id: "survival",
@@ -291,7 +292,7 @@ const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = 
 });
 const firstGames = () =>
   new Map([
-    ["survival", newGame({ messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 }, { mobGriefing: false, sleepPercent: 50 })],
+    ["survival", newGame({ icon: SAMPLE_ICON, messageTop: "Survival with friends", messageBottom: "New season, the map is still empty", resourcePack: "https://packs.example.org/survival.zip", idleKick: 30, difficulty: "normal", worldBorder: 10_000 }, { mobGriefing: false, sleepPercent: 50 })],
     ["creative", newGame({ messageTop: "Build whatever you like", difficulty: "peaceful", gameMode: "creative", forceGameMode: true, pvp: false, monsters: false, spawnProtection: 0, seed: "2151901553968352745" }, { fireSpread: false, dayNight: false, weather: false, phantoms: false })],
     ["modded", newGame({ messageTop: "Modded hardcore", difficulty: "hard", hardcore: true, viewDistance: 8, simulationDistance: 6, seed: "8678942899319966093" })],
   ]);
@@ -299,7 +300,14 @@ const firstGames = () =>
 /** The api, and the hands behind it for the dev tools: those ask for no right. */
 export function createSample(changed = () => {}) {
   const mods = createMods();
-  let servers: Server[] = samples(Date.now()).map((server) => ({ ...server, mods: mods.of(server) }));
+  // Saved while the server ran: used once it stopped or starts again.
+  const waiting = new Map<string, Pick<SettingsChanges, "general" | "game">>();
+  // Without the player limit, that one is Server.maxPlayers.
+  const games = firstGames();
+  const gameOf = (id: string) => games.get(id) ?? newGame();
+  /** As it is saved, whether it runs yet or not. */
+  const iconOf = (id: string) => ({ ...readGame(gameOf(id).game), ...waiting.get(id)?.game }).icon;
+  let servers: Server[] = samples(Date.now()).map((server) => ({ ...server, icon: iconOf(server.id), mods: mods.of(server) }));
   const logs = firstLogs(servers, Date.now());
   // Ids that have a folder. A removed server keeps its own.
   const folders = new Set(servers.map((s) => s.id));
@@ -319,10 +327,6 @@ export function createSample(changed = () => {}) {
   const keeps = new Map<string, number>();
   // Someone chose to keep fewer: the next backup makes it so.
   const fewer = new Set<string>();
-  // Saved while the server ran: used once it stopped or starts again.
-  const waiting = new Map<string, Pick<SettingsChanges, "general" | "game">>();
-  // Without the player limit, that one is Server.maxPlayers.
-  const games = firstGames();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
 
   const pages = createSamplePages();
@@ -386,7 +390,7 @@ export function createSample(changed = () => {}) {
 
   const opened = (server: Server, discordName: string | null, direct: boolean, note: JoinNote, until: number | null): Invite => {
     const { look, texts } = joinPage(server.id);
-    return { status: "open", server: server.name, accent: server.accent, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), note, texts } };
+    return { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), note, texts } };
   };
 
   const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);
@@ -607,6 +611,7 @@ export function createSample(changed = () => {}) {
     const old = get(id);
     const server = { ...old, ...patch };
     server.mods = mods.of(server);
+    server.icon = iconOf(id);
     if (["starting", "online"].includes(server.state)) server.world = { type: server.type, version: server.version };
     const interrupted = server.state !== "online" && server.countdown !== null;
     if (interrupted) {
@@ -655,7 +660,6 @@ export function createSample(changed = () => {}) {
     showLinks(id);
     return made;
   };
-  const gameOf = (id: string) => games.get(id) ?? newGame();
   const running = (id: string) => {
     const { type, version, memory, maxPlayers } = get(id);
     return { general: { type, version, memory: memory.limit, cpu: cores.get(id) ?? null }, game: { ...readGame(gameOf(id).game), maxPlayers } };
@@ -898,6 +902,7 @@ export function createSample(changed = () => {}) {
       world: null,
       address: `${id}.example.org`,
       accent: null,
+      icon: null,
       state: "offline",
       since: Date.now(),
       restartAfterCrash: true,
@@ -1576,7 +1581,7 @@ export function createSample(changed = () => {}) {
     },
     async reportPage(id) {
       const server = servers.find((s) => s.id === id);
-      return server && pages.of(id).report.public ? { name: server.name, accent: server.accent } : null;
+      return server && pages.of(id).report.public ? { name: server.name, accent: server.accent, icon: server.icon } : null;
     },
     async report(id, { by, player, text }) {
       realName(by);

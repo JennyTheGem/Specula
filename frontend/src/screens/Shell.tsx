@@ -231,7 +231,7 @@ export default function Shell() {
             <Select
               label={t("nav.pickServer")}
               value={server.id}
-              options={servers.map(({ id: value, name, state, accent }) => ({ value, label: name, hint: t(`state.${state}`), leading: <ServerTile server={{ name, accent }} size="sm" /> }))}
+              options={servers.map(({ id: value, name, state, accent, icon }) => ({ value, label: name, hint: t(`state.${state}`), leading: <ServerTile server={{ name, accent, icon }} size="sm" /> }))}
               // The same page of the other server.
               onValueChange={(next) => void navigate(pathname.replace(base, `/servers/${next}`))}
             />

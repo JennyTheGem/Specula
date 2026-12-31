@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { MAX_PAGE_REPORTS, MAX_REPORT, MAX_REPORTS } from "../reports";
 import { createSample } from "./sample";
+import { SAMPLE_ICON } from "./sampleIcon";
 import { DEFAULT_STATUS_PAGE } from "./statusPage";
 import type { Api, Report, Server, ServerEvent, TypedReport } from "./types";
 
@@ -101,7 +102,7 @@ test("the report page is off at first and for older settings, and then no differ
   await expect(api.saveSettings("survival", { report: { public: "yes" as never } })).rejects.toThrow();
   expect(await api.saveSettings("survival", { report: { public: true } })).toMatchObject({ report: { public: true } });
   hands.saveSession("");
-  expect(await api.reportPage("survival")).toEqual({ name: "Survival", accent: null });
+  expect(await api.reportPage("survival")).toEqual({ name: "Survival", accent: null, icon: SAMPLE_ICON });
   publish(false);
   expect([await api.reportPage("survival"), await api.report("survival", typed())]).toEqual([null, "gone"]);
 });

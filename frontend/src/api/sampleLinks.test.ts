@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { USUAL_LINK } from "../joinLinks";
 import { MAX_REQUESTS } from "../joinRequests";
 import { createSample } from "./sample";
+import { SAMPLE_ICON } from "./sampleIcon";
 import { DEFAULT_STATUS_PAGE } from "./statusPage";
 import type { LinkPlan, PublicStatus, ServerEvent } from "./types";
 
@@ -418,7 +419,7 @@ test("the answer page follows the request, and has the address only once they ar
   const { token } = await make({ uses: 50 });
   const idOf = (name: string) => survival().requests.find((r) => r.name === name)!.id;
   const [yes, no, byHand, out] = [await answerOf(token, "Wandervogel"), await answerOf(token, "Zugvogel"), await answerOf(token, "Nachtvogel"), await answerOf(token, "Spottvogel")];
-  const all = { server: "Survival", accent: null, look: { background: null, form: "side" } };
+  const all = { server: "Survival", accent: null, icon: SAMPLE_ICON, look: { background: null, form: "side" } };
   expect(await yes()).toEqual({ ...all, status: "waiting", player: "Wandervogel", sent: { en: "", de: "" } });
   hands.maintain("survival");
   await api.answerRequest("survival", idOf("Wandervogel"), true);

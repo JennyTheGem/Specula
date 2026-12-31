@@ -3,7 +3,7 @@ export type ReportPage = { public: boolean };
 export const DEFAULT_REPORT_PAGE: ReportPage = { public: false };
 
 /** What a stranger gets. It says nothing about players or reports. */
-export type PublicReportPage = { name: string; accent: string | null };
+export type PublicReportPage = { name: string; accent: string | null; icon: string | null };
 /** by and player are Minecraft names, both only typed. */
 export type TypedReport = { by: string; player: string; text: string };
 

@@ -55,6 +55,7 @@ const SURVIVAL: Server = {
   world: null,
   address: "",
   accent: null,
+  icon: null,
   state: "offline",
   since: 0,
   restartAfterCrash: true,

@@ -452,6 +452,45 @@ dt {
   color: var(--color-pure-white);
 }
 
+/* The server's own picture on a ground of no colour, there from the first frame. The line keeps a very dark or very light one in shape. */
+:root .iconTile.beyAvatar:not([data-image="error"]) .beyAvatar__face {
+  background-color: color-mix(in srgb, var(--color-foreground) 8%, var(--pane));
+}
+
+.iconTile:not([data-image="error"]) > .beyAvatar__face::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: inherit;
+  content: "";
+}
+
+.iconTile .beyAvatar__skeleton {
+  display: none;
+}
+
+/* In forced colours the avatar has a line of its own. */
+@media (forced-colors: active) {
+  .iconTile > .beyAvatar__face::after {
+    display: none;
+  }
+}
+
+/* Full size also inside a button, which makes every picture as small as its icons. */
+:root .iconTile.beyAvatar .beyAvatar__image {
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 1;
+  transition: none;
+}
+
+/* Only where it is drawn a good deal bigger than its 64 pixels. */
+@media (min-resolution: 2dppx) {
+  .iconTile.beyAvatar--lg .beyAvatar__image {
+    image-rendering: pixelated;
+  }
+}
+
 /* Edge to edge, but clear of the notch and the home bar. Beside the rail the shell keeps the sides clear itself. */
 :root .beyAppShell__main {
   display: flex;

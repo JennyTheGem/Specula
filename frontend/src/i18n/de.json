@@ -979,7 +979,7 @@
     "messageBottom": "Zweite Zeile",
     "messageError": "Höchstens 59 Zeichen, alles in einer Zeile",
     "icon": "Server-Icon",
-    "iconHint": "Steht in der Serverliste neben der Nachricht. Genommen wird die Mitte deines Bildes, mit 64 mal 64 Pixeln.",
+    "iconHint": "Steht in der Serverliste von Minecraft und in Specula, auch auf der Anmelde- und der Meldeseite. Genommen wird die Mitte deines Bildes, mit 64 mal 64 Pixeln.",
     "iconChoose": "Bild auswählen",
     "iconChosen": "Server-Icon ausgewählt",
     "iconRemove": "Server-Icon entfernen",

@@ -16,7 +16,7 @@ function Host({ onUpload, whitelist = true }: { onUpload: () => Promise<Media>; 
     setPage({ ...page, ...patch });
   };
   vi.spyOn(api, "uploadBackground").mockImplementation(onUpload);
-  return <JoinPageSection values={page} onChange={change} server={{ id: "survival", name: "Survival", accent: null }} whitelist={whitelist} />;
+  return <JoinPageSection values={page} onChange={change} server={{ id: "survival", name: "Survival", accent: null, icon: null }} whitelist={whitelist} />;
 }
 const sky: Media = { url: "blob:1", kind: "image", name: "sky.png" };
 const pick = (box: HTMLElement) => fireEvent.change(box.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "sky.png", { type: "image/png" })] } });

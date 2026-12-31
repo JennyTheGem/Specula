@@ -18,6 +18,7 @@ const SERVER: Server = {
   world: { type: "Fabric", version: "1.21.8" },
   address: "mc.example.org",
   accent: "#336699",
+  icon: "/api/icon",
   state: "online",
   since: 1,
   restartAfterCrash: true,
@@ -45,7 +46,7 @@ const SERVER: Server = {
   nextJob: { action: "backup", at: 9, timeZone: "Europe/Berlin" },
   mods: [{ name: "better-lanterns-2.1.0.jar", size: 1, on: true }],
 };
-const HELPER = ["id", "name", "type", "version", "address", "accent", "state", "since", "restartAfterCrash", "restartNeeded", "maxPlayers", "memory", "cpu", "online", "requests", "map", "countdown", "maintenance"];
+const HELPER = ["id", "name", "type", "version", "address", "accent", "icon", "state", "since", "restartAfterCrash", "restartNeeded", "maxPlayers", "memory", "cpu", "online", "requests", "map", "countdown", "maintenance"];
 const MODERATOR = [...HELPER, "whitelist", "banned", "links", "joinNote", "reports", "discordBans", "discordNames"];
 
 /** The names of the fields that came through as they are. */

@@ -129,7 +129,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Hours of a week** (`PlayHoursPane.tsx`). BeyondUI's heatmap, a day per row, on a phone an hour per row so that it never scrolls sideways. A sentence above it says the answer. One hue in steps from 3:1 up (`--hours-few` to `--hours-many`), any accent gets the same lightness. What was not measured is hatched and never looks like zero, which is a dot.
 
-**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Servers and accounts keep their letters. A server with an accent has its tile filled with it, wherever it is listed (`ServerTile`).
+**Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Accounts keep their letters. A server shows its Minecraft icon wherever it is listed (`ServerTile`), on a ground without colour and with a hairline inside its edge, so a see-through, a very dark and a very light one keep the shape of the tile. Without one, or when it does not load, it has its letters, on its accent if it has one.
 
 **List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The owner's account stands first, for everyone else without actions. An admin who cannot become the owner yet keeps the crown, disabled and dashed, with the reason as a line in the row and in the menu.
 

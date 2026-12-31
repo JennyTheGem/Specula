@@ -15,7 +15,7 @@ import "../../joinSettings.css";
 const LONG: JoinText[] = ["intro", "sent"];
 
 type Props = Pick<SectionProps<"join">, "values" | "onChange"> & {
-  server: Pick<Server, "id" | "name" | "accent">;
+  server: Pick<Server, "id" | "name" | "accent" | "icon">;
   /** The bot takes /whitelist for this server. */
   whitelist: boolean;
 };
