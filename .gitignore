@@ -1,6 +1,7 @@
 /suggestions.json
 node_modules/
 dist/
+dist-sample/
 /data/
 .env
 .env.*

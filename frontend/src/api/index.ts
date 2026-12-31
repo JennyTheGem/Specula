@@ -1,12 +1,12 @@
 import { ApiError, MustChangePasswordError } from "./confirm";
-import { pickedReal } from "./devSource";
+import { isSample } from "./devSource";
 import { createRealApi } from "./real";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { Api } from "./types";
 
-// The one place that picks where data comes from. A build holds nothing of the sample.
-const sample = import.meta.env.DEV && !pickedReal() ? createSampleDev() : null;
+// The one place that picks where data comes from.
+const sample = isSample ? createSampleDev() : null;
 const source: Api = sample?.api ?? createRealApi();
 
 let mustChange = async () => {};
@@ -31,11 +31,10 @@ export const api = Object.fromEntries((Object.keys(source) as (keyof Api)[]).map
 /** For src/dev only. Null with the real backend. */
 export const dev = sample?.dev ?? null;
 
-/** Whether the pages say that this is sample data. */
-export const isSample = import.meta.env.DEV && sample !== null;
 /** Shown only beside the note about sample data. Null with the real backend. */
-export const sampleSetupCode: string | null = import.meta.env.DEV && sample ? SAMPLE_SETUP_CODE : null;
+export const sampleSetupCode: string | null = isSample ? SAMPLE_SETUP_CODE : null;
 
+export { isSample } from "./devSource";
 export { ApiError, ConfirmError, MustChangePasswordError, NotBuiltError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 export type * from "./activity";
 export type * from "./discord";

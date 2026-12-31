@@ -75,3 +75,15 @@ test("a build takes the real backend, whatever this browser kept", async () => {
   expect([api.dev, api.isSample, api.sampleSetupCode]).toEqual([null, false, null]);
   expect(screen.queryByRole("button", { name: "Dev tools" })).toBeNull();
 });
+
+test("a build with the sample data keeps to it and says so, without the dev tools", async () => {
+  localStorage.setItem(KEY, "1");
+  localStorage.setItem("specula-sample-session", "owner");
+  vi.stubEnv("DEV", false);
+  vi.stubEnv("MODE", "sample");
+  const { fetched, api } = await start({ status: "signedOut" });
+  await screen.findByText("Sample data");
+  expect(fetched).not.toHaveBeenCalled();
+  expect([api.isSample, typeof api.sampleSetupCode]).toEqual([true, "string"]);
+  expect(screen.queryByRole("button", { name: "Dev tools" })).toBeNull();
+});

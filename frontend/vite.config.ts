@@ -1,13 +1,30 @@
 import react from "@vitejs/plugin-react";
-import { loadEnv } from "vite";
+import { join, resolve } from "node:path";
+import { loadEnv, type Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
+const SAMPLE_OUT = "dist-sample";
+
+/** One sentence, without the lines of code behind it. */
+const stop = (text: string) => {
+  throw Object.assign(new Error(text), { stack: text });
+};
+
+/** What a build may not be. */
+const guard: Plugin = {
+  name: "specula-guard",
+  apply: "build",
+  configResolved({ mode, root, build }) {
+    if (mode === "sample" && resolve(root, build.outDir) !== join(root, SAMPLE_OUT)) stop(`A build with sample data only goes into frontend/${SAMPLE_OUT}.`);
+  },
+};
+
 export default defineConfig(({ mode }) => {
-  const { PORT = "8080" } = loadEnv(mode, "..", "PORT");
+  const { PORT = "8080" } = loadEnv(mode, join(import.meta.dirname, ".."), "PORT");
   return {
-    plugins: [react()],
+    plugins: [react(), guard],
     // One chunk, served from the user's own machine.
-    build: { chunkSizeWarningLimit: 1200 },
+    build: { outDir: mode === "sample" ? SAMPLE_OUT : "dist", chunkSizeWarningLimit: 1200 },
     server: {
       port: 5700,
       // The backend compares Origin with the Host the browser asked.

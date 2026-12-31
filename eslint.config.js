@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 const unused = { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" };
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/node_modules", "data", ".claude"]),
+  globalIgnores(["**/dist", "**/dist-sample", "**/node_modules", "data", ".claude"]),
   {
     files: ["**/*.{js,mjs,ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
