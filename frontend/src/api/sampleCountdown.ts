@@ -1,4 +1,4 @@
-import { ACTIONS, chatLines, gameText, isWait, MAX_MESSAGE, plain, STANDARD, type Announce, type Countdown, type PlannedAction } from "../countdown";
+import { ACTIONS, chatLines, gameText, isWait, ownLine, STANDARD, type Announce, type Countdown, type PlannedAction } from "../countdown";
 import type { Server } from "./types";
 
 type Hands = {
@@ -28,7 +28,7 @@ export function createCountdowns({ set, say }: Hands) {
       if (countdown) throw new Error(`${name} has a countdown already`);
       const texts = announce(id);
       const lines = chatLines(texts, action, seconds, message);
-      set(id, { action, until: Date.now() + seconds * 1000, message: plain(message, MAX_MESSAGE) });
+      set(id, { action, until: Date.now() + seconds * 1000, message: ownLine(message) });
       for (const { text } of lines.filter((l) => l.left === seconds)) say(id, text);
       const timers = lines.filter((l) => l.left < seconds).map(({ left, text }) => setTimeout(() => say(id, text), (seconds - left) * 1000));
       const last = setTimeout(() => {

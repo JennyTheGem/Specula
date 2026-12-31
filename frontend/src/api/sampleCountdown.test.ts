@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { chatLines, STANDARD, type Announce } from "../countdown";
+import { chatLines, gameText, STANDARD, type Announce } from "../countdown";
 import { createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import type { Server } from "./types";
@@ -51,6 +51,19 @@ test("a countdown says the standard steps on time, then restarts", async () => {
   expect(get()).toMatchObject({ state: "stopping", countdown: null });
   await vi.advanceTimersByTimeAsync(10_000);
   expect(get().state).toBe("online");
+});
+
+test("a text nobody can see is no line in the chat", async () => {
+  const { api, get, chat } = setup();
+  expect(await save(api, { ...STANDARD, start: "\u200b", countdown: "\u2060\u200b", cancelled: "\u3164" })).toBe("saved");
+  expect(await api.announce("survival")).toEqual(STANDARD);
+  // The form shows it before it is saved.
+  expect(gameText({ ...STANDARD, cancelled: "\u3164" }, "cancelled", "stop")).toBe("Server shutdown cancelled");
+  await api.plan("survival", "stop", 60, "\u200b\u200b");
+  expect(get().countdown?.message).toBe("");
+  await vi.advanceTimersByTimeAsync(50_000);
+  await api.cancelPlan("survival");
+  expect(chat).toEqual(["Server shutdown in 1 minute", "Server shutdown in 10 seconds", "Server shutdown cancelled"]);
 });
 
 test("stop and backup do what they say", async () => {

@@ -1,5 +1,5 @@
 import type { PlannedAction } from "../../shared/activity.ts";
-import { plain } from "../../shared/text.ts";
+import { canBeSeen, plain } from "../../shared/text.ts";
 import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 
@@ -31,9 +31,9 @@ export function checkAnnounce({ language, steps, start, countdown, cancelled }: 
   return {
     language,
     steps: [...new Set(steps)].sort((a, b) => b - a),
-    start: plain(start, MAX_TEXT),
-    countdown: plain(countdown, MAX_TEXT),
-    cancelled: plain(cancelled, MAX_TEXT),
+    start: ownLine(start, MAX_TEXT),
+    countdown: ownLine(countdown, MAX_TEXT),
+    cancelled: ownLine(cancelled, MAX_TEXT),
   };
 }
 
@@ -52,15 +52,22 @@ export const standardText = (language: Announce["language"], text: Text) => GAME
 /** One of the texts, filled in. Never through i18next, so an own text cannot use its syntax. */
 export function gameText(announce: Announce, text: Text, action: PlannedAction, seconds?: number) {
   const { language } = announce;
-  const filled = (announce[text].trim() || standardText(language, text)).replaceAll("{action}", GAME[language][action]);
+  const own = announce[text].trim();
+  const filled = (canBeSeen(own) ? own : standardText(language, text)).replaceAll("{action}", GAME[language][action]);
   return seconds === undefined ? filled : filled.replaceAll("{time}", timeText(seconds, language));
 }
 
 export type ChatLine = { left: number; text: string };
 
+/** The admin's own line. Empty when nothing of it can be seen. */
+export function ownLine(typed: string, max = MAX_MESSAGE) {
+  const line = plain(typed, max);
+  return canBeSeen(line) ? line : "";
+}
+
 /** Everything the chat says, and how many seconds are left then. The wait itself always comes first. */
 export function chatLines(announce: Announce, action: PlannedAction, seconds: number, message: string): ChatLine[] {
-  const own = plain(message, MAX_MESSAGE);
+  const own = ownLine(message);
   return [
     // A planned job that starts late has odd seconds left. Nobody reads "in 643 seconds".
     { left: seconds, text: gameText(announce, "start", action, seconds > 60 ? Math.ceil(seconds / 60) * 60 : seconds) },
