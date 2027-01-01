@@ -9,6 +9,9 @@ export function problemText(error: unknown, otherwise = i18n.t(error instanceof 
   return ["unreachable", "late", "broken"].includes(error.code) ? i18n.t("login.failed") : otherwise;
 }
 
+/** The same for the token of the Discord bot. The main owner can have handed over a moment ago. */
+export const tokenProblem = (error: unknown, otherwise: string) => (error instanceof ApiError && error.code === "forbidden" ? i18n.t("discord.onlyMainOwner") : problemText(error, otherwise));
+
 /** The answer got lost, or what it was about is gone already: look whether it worked. Every other failure is a refusal. */
 export const mayHaveWorked = (error: unknown) => error instanceof ApiError && ["unreachable", "late", "broken", "failed", "unknown"].includes(error.code);
 

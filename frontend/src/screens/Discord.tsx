@@ -12,8 +12,9 @@ import Loading, { LoadingFields } from "../components/Loading";
 import SaveBar from "../components/SaveBar";
 import ServerPage from "../components/ServerPage";
 import DiscordSection from "../components/settings/DiscordSection";
+import { problemText } from "../problem";
 import { useSavedSettings, useSettingsDraft } from "../settingsDraft";
-import { useCan, useStore } from "../store";
+import { useAccount, useCan, useStore } from "../store";
 import { useTitle } from "../useTitle";
 import "../components/discord/discord.css";
 
@@ -27,6 +28,7 @@ type PartsProps = { server: Server; bot: DiscordBot | null; saved: ServerSetting
 function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
   const { t } = useTranslation();
   const overall = useCan()("manage");
+  const mainOwner = useAccount()?.owner === true;
   const formId = useId();
   const serverTitle = useRef<HTMLHeadingElement>(null);
   const botTitle = useRef<HTMLHeadingElement>(null);
@@ -34,15 +36,19 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
 
   // The parts change places with the first token and without one, and what had the focus can be gone.
   const set = bot !== null;
-  const before = useRef(set);
+  const before = useRef({ set, mainOwner });
   useLayoutEffect(() => {
-    if (before.current !== set && document.activeElement === document.body) show(overall ? botTitle : serverTitle);
-    before.current = set;
-  }, [set, overall]);
+    const was = before.current;
+    before.current = { set, mainOwner };
+    if (document.activeElement !== document.body) return;
+    if (was.set !== set) show(overall ? botTitle : serverTitle);
+    // Handed over: the token's field and buttons are gone.
+    else if (was.mainOwner && !mainOwner) botTitle.current?.focus({ preventScroll: true });
+  }, [set, overall, mainOwner]);
 
   const save = (event: SubmitEvent) => {
     event.preventDefault();
-    if (!busy && changed) void send();
+    if (!busy && changed) void send(undefined, (error) => problemText(error, t("accounts.changeFailed")));
   };
 
   const forServer = (
@@ -68,7 +74,7 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
       <h2 ref={botTitle} id={`${formId}-bot`} tabIndex={-1}>
         {t("discord.forAll")}
       </h2>
-      <p>{t("discord.forAllHint")}</p>
+      {(mainOwner || !bot) && <p>{t(mainOwner ? "discord.forAllHint" : "discord.server.askBot")}</p>}
       {bot ? (
         <>
           <BotDetails bot={bot} />
@@ -76,7 +82,7 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
           {bot.applicationId !== null && <Guilds bot={bot} current={id} onCurrent={() => show(serverTitle)} />}
         </>
       ) : (
-        <BotSetup />
+        mainOwner && <BotSetup />
       )}
     </section>
   );
@@ -139,7 +145,7 @@ function View({ server }: { server: Server }) {
   );
 }
 
-/** What the bot does for the open server, then the bot itself, one for the whole install. Only overall admins change that one. */
+/** What the bot does for the open server, then the bot itself, one for the whole install. Overall admins see it and its invite, its token is the main owner's. */
 export default function Discord() {
   return <ServerPage loading={<LoadingPage />}>{(server) => <View key={server.id} server={server} />}</ServerPage>;
 }

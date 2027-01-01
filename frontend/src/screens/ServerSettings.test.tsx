@@ -444,8 +444,10 @@ test("the fold of the whitelist page says who gets there, for each mix of the tw
   // Not saved yet.
   expect(note()).toBe("What a player sees when they open an invite link");
   press("Save");
-  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or set up a Discord bot on the General tab"));
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or set up a Discord bot on the General tab (main owner only)"));
   expect(dev!.servers()[0].links).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Status page/ }));
+  screen.getByText("Without a Discord bot, only the button to your Discord shows. Set one up on the General tab (main owner only).");
   await act(async () => dev!.bot("alone"));
   await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or /whitelist on this server's Discord page"));
   await act(async () => dev!.bot("online"));

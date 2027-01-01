@@ -33,8 +33,8 @@ function open(page = "/discord") {
   render(<RouterProvider router={router} useTransitions={false} />);
 }
 /** Someone with rights on every server does this before the page is open. */
-async function asAdmin(todo: () => Promise<unknown>) {
-  signIn("admin");
+async function asAdmin(todo: () => Promise<unknown>, name = "admin") {
+  signIn(name);
   await todo();
   signIn("nora");
 }
@@ -169,7 +169,7 @@ test("without a bot one line says who sets it up, also when it goes while the pa
   const toggle = await screen.findByRole("switch", { name: "Status channel" });
   toggle.focus();
   act(() => dev!.bot("none"));
-  await screen.findByText(`There is no Discord bot yet. ${others} can set one up.`);
+  await screen.findByText("There is no Discord bot yet. The main owner can set one up.");
   expect(document.activeElement?.textContent).toBe("Only for Survival");
   expect(page().getAllByRole("heading").map((title) => title.textContent)).toEqual(["Discord", "Only for Survival"]);
   expect([page().queryAllByRole("button"), page().queryAllByRole("link"), page().queryAllByRole("textbox"), state()]).toEqual([[], [], [], undefined]);
@@ -179,9 +179,9 @@ test("a bot that was never online says so without a way to it", async () => {
   await asAdmin(async () => {
     dev!.bot("none");
     await api.setDiscordToken("wrong.one.here");
-  });
+  }, "owner");
   open();
-  await screen.findByText(`The bot has not been online yet. ${others} can check why.`);
+  await screen.findByText(`The bot is not online yet. ${others} can check why.`);
   await screen.findByText("Token refused", {}, { timeout: 3000 });
   expect(document.querySelector("dl.settings__fact dd")!.className).toBe("bad");
   expect([page().queryAllByRole("button"), page().queryAllByRole("link")]).toEqual([[], []]);
@@ -207,6 +207,6 @@ test("without a bot the line in their settings says who can set one up and leads
   dev!.bot("none");
   open("/settings");
   const line = await screen.findByText(/^A Discord bot can take join requests/);
-  expect(line.textContent).toContain(`${others} can set one up.`);
+  expect(line.textContent).toContain("The main owner can set one up.");
   expect(within(line).queryByRole("link")).toBeNull();
 });

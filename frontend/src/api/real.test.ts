@@ -5,8 +5,8 @@ import { createRealApi } from "./real";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "discord", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeDiscordToken", "removeMod",
-  "report", "requestJoin", "restoreBackup", "saveCommand", "setDiscordToken", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
+  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeMod",
+  "report", "requestJoin", "restoreBackup", "saveCommand", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -57,6 +57,9 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["giveOwner", () => api.giveOwner("a1", "pw"), "POST", "/api/owners", { id: "a1", password: "pw" }],
   ["takeOwner", () => api.takeOwner("a1", "pw"), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
   ["giveUpOwner", () => api.giveUpOwner("pw"), "POST", "/api/owners/giveUp", { password: "pw" }],
+  ["discord", () => api.discord(), "GET", "/api/discord"],
+  ["setDiscordToken", () => api.setDiscordToken("one.two.three"), "PUT", "/api/discord/token", { token: "one.two.three" }],
+  ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],

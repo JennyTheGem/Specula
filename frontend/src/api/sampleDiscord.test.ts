@@ -4,11 +4,11 @@ import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, role
 import { createSample } from "./sample";
 import type { ServerEvent } from "./types";
 
-const as = (name: string) => localStorage.setItem("specula-sample-session", name === "admin" ? JSON.stringify({ name, admin: true, typedAt: Date.now() }) : name);
+const as = (name: string) => localStorage.setItem("specula-sample-session", ["admin", "owner"].includes(name) ? JSON.stringify({ name, admin: true, typedAt: Date.now() }) : name);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  as("admin");
+  as("owner");
 });
 afterEach(() => vi.useRealTimers());
 
@@ -67,7 +67,7 @@ test("one that Discord refuses says so, and what the old one waited for is dropp
   expect(await api.discord()).toBeNull();
 });
 
-test("the first token needs no password, and only admins get near the bot or hear of it", async () => {
+test("the first token needs no password, and nobody who manages nothing gets near the bot or hears of it", async () => {
   const { api, hands, settle } = setup();
   await settle(api.removeDiscordToken());
   hands.expirePassword();
@@ -76,11 +76,39 @@ test("the first token needs no password, and only admins get near the bot or hea
     as(name);
     const events: string[] = [];
     const stop = api.connect(({ type }) => void events.push(type));
-    for (const work of [api.discord, () => api.setDiscordToken("a.b.c"), api.removeDiscordToken] as (() => Promise<unknown>)[]) expect(await settle(work())).toMatchObject({ message: "Not allowed" });
+    expect(await settle(api.discord())).toMatchObject({ message: "Not allowed" });
+    for (const work of [() => api.setDiscordToken("a.b.c"), api.removeDiscordToken]) expect(await settle(work())).toMatchObject({ code: "forbidden" });
     hands.showBot("offline");
     expect(events).not.toContain("discord");
     stop();
   }
+});
+
+test("only the main owner sets or removes the token, an overall admin and another owner hear the backend's no", async () => {
+  const { api, hands, settle } = setup();
+  const refused = async () => {
+    const before = await api.discord();
+    for (const work of [() => api.setDiscordToken("a.b.c"), api.removeDiscordToken]) expect(await settle(work())).toMatchObject({ code: "forbidden" });
+    expect(await api.discord()).toEqual(before);
+  };
+  expect(await settle(api.setDiscordToken("no token"))).toMatchObject({ code: "invalid" });
+  for (const name of ["admin", "nora"]) {
+    as(name);
+    await refused();
+  }
+  as("owner");
+  expect(await settle(api.giveOwner("a4", "long enough"))).toEqual(expect.any(Number));
+  as("admin");
+  await refused();
+  // Whoever hands over loses it, and the next one has it.
+  as("owner");
+  const late = api.setDiscordToken("a.b.c");
+  hands.moveOwner();
+  expect(await settle(late)).toMatchObject({ code: "forbidden" });
+  await refused();
+  as("admin");
+  expect(await settle(api.removeDiscordToken())).toBeUndefined();
+  expect(await settle(api.removeDiscordToken())).toMatchObject({ code: "unknown" });
 });
 
 test("a server is tied only to a Discord server the bot is in, several can share one, and it lets go when it is removed", async () => {

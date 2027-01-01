@@ -125,6 +125,7 @@ export default function PasswordDialog() {
       description={asked.description}
       // As in confirm(): the safe answer, not the box.
       initialFocus={asked.plain ? cancel : undefined}
+      restoreFocus={asked.back}
       icon={asked.destructive ? <DrawnIcon icon={alertCircle} filled play="off" /> : undefined}
       className={asked.destructive ? "beyDialog__card--danger" : undefined}
     >

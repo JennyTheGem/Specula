@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { run } from "../../actions";
 import { api } from "../../api";
 import { isBotToken } from "../../api/discord";
+import { tokenProblem } from "../../problem";
 import { useRunning } from "../../store";
 import Button from "../beyond/primitives/button";
+import { backTo } from "./backTo";
 import TokenField from "./TokenField";
 
 /** What it is about, for useRunning: only one thing at a time happens to the token. */
@@ -27,10 +29,13 @@ export default function TokenForm({ onDone }: { onDone?: () => void }) {
     if (!isBotToken(wanted)) return field.current?.focus();
     const saved = await run(TOKEN, "save", () => api.setDiscordToken(wanted), {
       done: t("discord.saved"),
-      failed: t("discord.saveFailed"),
-      question: { title: t("discord.replaceTitle"), description: t("discord.replaceHint"), confirmLabel: t("discord.replace") },
+      failed: (error) => tokenProblem(error, t("discord.saveFailed")),
+      question: { title: t("discord.replaceTitle"), description: t("discord.replaceHint"), confirmLabel: t("discord.replace"), back: backTo(field.current) },
     });
-    if (saved) onDone?.();
+    if (!saved) return;
+    // Without live data the page can stay as it is for a while.
+    setToken("");
+    onDone?.();
   };
 
   return (

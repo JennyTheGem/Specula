@@ -6,8 +6,8 @@ import type { Account, DiscordPerson } from "./api";
 import i18n from "./i18n";
 import { passwordNeeded } from "./store";
 
-/** box: a choice that belongs to the question, such as DeopBox. It stands below the text, whoever asks keeps what was chosen. A function hears whether the answer is on its way. gone: for a question about an account, asked with every new list while it is open. undefined: it still stands. Anything else closes it, a text is said too. */
-export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive"> & { box?: ReactNode | ((busy: boolean) => ReactNode); gone?: (accounts: Account[]) => string | undefined };
+/** box: a choice that belongs to the question, such as DeopBox. It stands below the text, whoever asks keeps what was chosen. A function hears whether the answer is on its way. gone: for a question about an account, asked with every new list while it is open. undefined: it still stands. Anything else closes it, a text is said too. back: who gets the focus when it closes, null is whoever had it. */
+export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive"> & { box?: ReactNode | ((busy: boolean) => ReactNode); gone?: (accounts: Account[]) => string | undefined; back?: () => HTMLElement | null | undefined };
 
 let nextId = 0;
 
@@ -44,8 +44,8 @@ export const [useSure, askPassword] = asker<PasswordQuestion, boolean>(false);
 export const [useBan, askBan] = asker<{ name: string; discord?: DiscordPerson }, { reason: string; lasts: number | null; inDiscord: DiscordPerson | null } | null>(null);
 
 /** Asks before something dangerous, in the same dialog also for the password when it is needed again. */
-export function askSure({ box, ...question }: Question) {
-  if (passwordNeeded()) return askPassword({ ...question, box });
-  // confirm() has no place for a box.
-  return box ? askPassword({ ...question, box, plain: true }) : confirm({ ...question, cancelLabel: i18n.t("power.cancel") });
+export function askSure({ box, back, ...question }: Question) {
+  if (passwordNeeded()) return askPassword({ ...question, box, back });
+  // confirm() has no place for these two.
+  return box || back ? askPassword({ ...question, box, back, plain: true }) : confirm({ ...question, cancelLabel: i18n.t("power.cancel") });
 }

@@ -7,7 +7,7 @@ import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
 
-const signIn = (name: string) => localStorage.setItem("specula-sample-session", name === "admin" ? JSON.stringify({ name, admin: true, typedAt: Date.now() }) : name);
+const signIn = (name: string) => localStorage.setItem("specula-sample-session", name === "admin" || name === "owner" ? JSON.stringify({ name, admin: true, typedAt: Date.now() }) : name);
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -16,7 +16,7 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
   localStorage.clear();
   dev!.reset();
-  signIn("admin");
+  signIn("owner");
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {
@@ -58,6 +58,14 @@ test("without a bot Discord is a line in the settings, and its page counts as on
   open("/discord");
   await screen.findByRole("heading", { name: "Set up the bot" });
   expect([inNav("Discord"), inNav("Server settings")!.getAttribute("aria-current")]).toEqual([null, "page"]);
+});
+
+test("an overall admin reads in the line who sets the bot up, and it has no way there", async () => {
+  signIn("admin");
+  dev!.bot("none");
+  open("/settings");
+  await screen.findByText(/The main owner can set one up\.$/);
+  expect(line()).toBeNull();
 });
 
 test("the line asks before unsaved changes are lost", async () => {

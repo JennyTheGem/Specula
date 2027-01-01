@@ -21,7 +21,7 @@ const FOR: Record<keyof Api, "overall" | "any" | "manage" | "players" | "answer"
   session: "own", signIn: "own", confirmPassword: "own", signOut: "own", sessions: "own", endSession: "own", endOtherSessions: "own", changePassword: "own",
   setupAccess: "own", sendSetupCode: "own", finishSetup: "own", face: "own", connect: "own",
   status: "own", map: "own", reportPage: "own", report: "own", invite: "own", requestJoin: "own", joinAnswer: "own",
-  setMinecraftName: "overall", accounts: "overall", addAccount: "overall", changeAccount: "overall", removeAccount: "overall", activity: "overall", setDiscordToken: "overall", removeDiscordToken: "overall", addServer: "overall", removeServer: "overall", forgetPlayer: "overall",
+  setMinecraftName: "overall", accounts: "overall", addAccount: "overall", changeAccount: "overall", removeAccount: "overall", activity: "overall", setDiscordToken: "mainOwner", removeDiscordToken: "mainOwner", addServer: "overall", removeServer: "overall", forgetPlayer: "overall",
   handOver: "mainOwner", giveOwner: "mainOwner", takeOwner: "mainOwner", giveUpOwner: "mainOwner",
   setupInfo: "any", discord: "any",
   start: "manage", stop: "manage", restart: "manage", plan: "manage", cancelPlan: "manage", announce: "manage", setRestartAfterCrash: "manage", maintenance: "manage", startMaintenance: "manage", endMaintenance: "manage", settings: "manage", saveSettings: "manage",
@@ -29,7 +29,7 @@ const FOR: Record<keyof Api, "overall" | "any" | "manage" | "players" | "answer"
   playHours: "players", kick: "players", ban: "players", unban: "players", allow: "players", disallow: "players", closeReport: "players", makeLink: "players", endLink: "players",
   player: "answer", answerRequest: "answer",
 };
-const NO = /^(Not allowed|No server called \w+)$/;
+const NO = /^(Not allowed|forbidden|No server called \w+)$/;
 
 test.each([
   ["admin", { survival: ["manage", "players", "answer"], creative: ["manage", "players", "answer"], modded: ["manage", "players", "answer"] }, ["overall", "any"]],
@@ -86,8 +86,9 @@ test("they get the bot without the Discord servers of others, and what the setti
 
 test("nothing about the whole install is theirs", async () => {
   const { api, settle } = setup();
-  const calls = { accounts: () => api.accounts(), activity: () => api.activity({}), remove: () => api.removeServer("survival"), forget: () => api.forgetPlayer("Mossfox"), name: () => api.setMinecraftName("Nora"), token: () => api.removeDiscordToken() };
+  const calls = { accounts: () => api.accounts(), activity: () => api.activity({}), remove: () => api.removeServer("survival"), forget: () => api.forgetPlayer("Mossfox"), name: () => api.setMinecraftName("Nora") };
   for (const [what, call] of Object.entries(calls)) expect([what, await settle(call())]).toEqual([what, "Not allowed"]);
+  for (const call of [() => api.setDiscordToken("a.b.c"), () => api.removeDiscordToken()]) expect(await settle(call())).toBe("forbidden");
 });
 
 test("a player's page never tells them of other servers", async () => {

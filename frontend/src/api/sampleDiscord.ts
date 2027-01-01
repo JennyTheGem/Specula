@@ -44,10 +44,10 @@ export function createSampleDiscord(now: number, changed: () => void) {
   return {
     read,
     of,
-    /** Kept, but never given back. One that starts with "wrong" is refused. */
+    /** Kept, but never given back. What the bot of an older one saw is gone. One that starts with "wrong" is refused. */
     setToken(token: string) {
       if (!isBotToken(token)) throw new Error("Not a bot token");
-      const starting: Kept = { name: null, applicationId: null, guilds: [], ...bot, tokenSetAt: Date.now(), state: "starting" };
+      const starting: Kept = { name: null, applicationId: null, guilds: [], tokenSetAt: Date.now(), state: "starting" };
       put(starting);
       login = setTimeout(() => put(token.startsWith("wrong") ? { ...starting, state: "refused" } : { ...starting, state: "online", ...SEEN }), LOGIN);
     },

@@ -483,6 +483,13 @@ export function createSample(changed = () => {}) {
     throw new Error("Not allowed");
   };
 
+  /** As the backend refuses it: an overall admin and another owner too. */
+  const needMainOwner = () => {
+    const account = withOwnPassword();
+    if (account && account.id === owner) return account;
+    throw new ApiError("forbidden");
+  };
+
   const confirmedFor = () => {
     const left = saved().typedAt + CONFIRMED - Date.now();
     // More than that: the clock was set back.
@@ -1255,8 +1262,8 @@ export function createSample(changed = () => {}) {
     },
     async setDiscordToken(token) {
       await wait(400);
-      const by = need("manage");
-      if (!isBotToken(token)) throw new Error("Not a bot token");
+      const by = needMainOwner();
+      if (!isBotToken(token)) throw new ApiError("invalid");
       const replaces = discord.read() !== null;
       if (replaces) needPassword();
       discord.setToken(token);
@@ -1264,8 +1271,8 @@ export function createSample(changed = () => {}) {
     },
     async removeDiscordToken() {
       await wait(400);
-      const by = need("manage");
-      if (!discord.read()) throw new Error("There is no token");
+      const by = needMainOwner();
+      if (!discord.read()) throw new ApiError("unknown");
       needPassword();
       discord.removeToken();
       activity.add(by, { kind: "discordTokenRemoved" });

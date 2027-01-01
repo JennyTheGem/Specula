@@ -2,14 +2,16 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
 import { DEFAULT_SERVER_DISCORD } from "../api/discord";
 import App from "../App";
+import { toast } from "../components/beyond/primitives/toast";
+import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import DiscordSection from "../components/settings/DiscordSection";
 import i18n from "../i18n";
 import { applyEvent, setSession, useStore } from "../store";
 
-const signIn = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", name === "admin" ? JSON.stringify({ name, admin: true, typedAt }) : name);
+const signIn = (name: string, typedAt = Date.now()) => localStorage.setItem("specula-sample-session", name === "admin" || name === "owner" ? JSON.stringify({ name, admin: true, typedAt }) : name);
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -19,7 +21,8 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => {};
   await i18n.changeLanguage("en");
   dev!.reset();
-  signIn("admin");
+  toast.clear();
+  signIn("owner");
   useStore.setState({ session: null, servers: [], loaded: false });
 });
 afterEach(() => {
@@ -70,7 +73,7 @@ test("without a token it asks for one, checks it, and the field is gone once it 
 });
 
 test("replacing asks for the password when it was typed long ago, and gives the focus back", async () => {
-  signIn("admin", 0);
+  signIn("owner", 0);
   open();
   await screen.findByText(/^Set on/);
   press("Replace token");
@@ -99,6 +102,24 @@ test("removing always asks, and leads back to the start", async () => {
   await vi.waitFor(() => expect(document.activeElement).toBe(botTitle()));
 });
 
+test("a token that is gone already counts as removed", async () => {
+  vi.spyOn(api, "removeDiscordToken").mockRejectedValue(new ApiError("unknown"));
+  open();
+  await screen.findByText(/^Set on/);
+  press("Remove token");
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove token" }));
+  await vi.waitFor(() => expect(getToasts().at(-1)?.message).toBe("The token is removed and the bot is offline"));
+});
+
+test("a new token that Discord refuses takes the bot of the old one off the page", async () => {
+  open();
+  await screen.findByText("Name in Discord");
+  await act(() => api.setDiscordToken("wrong.one.here"));
+  await screen.findByText("Token refused", {}, { timeout: 3000 });
+  screen.getByText("The bot is not online yet, so there is no Discord server to pick.");
+  expect([screen.queryByText("Name in Discord"), screen.queryByRole("link", { name: /^Add to Discord/ }), screen.queryByRole("switch")]).toEqual([null, null, null]);
+});
+
 test("while it is being removed nothing else can be pressed", async () => {
   let done = () => {};
   vi.spyOn(api, "removeDiscordToken").mockReturnValue(new Promise((resolve) => (done = resolve)));
@@ -123,7 +144,7 @@ test("a first token that Discord refuses does not send anyone to an invite that 
   cleanup();
   // Its Discord server is still saved, but nobody knows whether the bot is in it.
   open("/servers/survival/discord");
-  await screen.findByText(/has not been online yet/);
+  await screen.findByText(/is not online yet/);
   expect(screen.queryByText(/has left the Discord server/)).toBeNull();
 });
 
@@ -467,7 +488,7 @@ test("without the admin role, and without its server, the page is over, also wit
   expect([path(), question()]).toEqual(["/servers/survival", null]);
   cleanup();
 
-  signIn("admin");
+  signIn("owner");
   useStore.setState({ session: null, servers: [], loaded: false });
   open("/servers/creative/discord");
   await screen.findByRole("heading", { name: "Only for Creative" });
@@ -498,4 +519,114 @@ test("nothing else can be pressed while a new token from another page is still b
   });
   act(() => useStore.setState({ running: {} }));
   expect(button("Remove token").hasAttribute("disabled")).toBe(false);
+});
+
+test.each(["admin", "owner"])("only the main owner has the token: %s", async (name) => {
+  signIn(name);
+  open();
+  await screen.findByText("Name in Discord");
+  const theirs = name === "owner";
+  expect(["Replace token", "Remove token"].map((one) => screen.queryByRole("button", { name: one }) !== null)).toEqual([theirs, theirs]);
+  expect(screen.queryByText("Only the main owner can replace or remove it.") === null).toBe(theirs);
+  screen.getByText(/^Set on/);
+  // What is left for the others to change is not for all servers.
+  expect(screen.queryByText("What you change here applies to all your Minecraft servers.") !== null).toBe(theirs);
+  // All the rest is for both.
+  screen.getByRole("link", { name: /^Add to Discord/ });
+  screen.getByRole("list", { name: "Discord servers" });
+  act(() => dev!.bot("refused"));
+  await screen.findByText(theirs ? /Get a new one and replace it here/ : /The main owner has to set a new one/);
+});
+
+test("another owner is no main owner, and without a token reads who sets one up", async () => {
+  signIn("admin");
+  dev!.bot("none");
+  open();
+  await screen.findByRole("heading", { name: "Only for Survival" });
+  act(() => setSession({ status: "signedIn", confirmedFor: 600_000, account: { id: "a4", name: "cora", admin: true, coOwner: true, servers: {}, ownPassword: true } }));
+  const part = within(botTitle().closest("section")!);
+  part.getByText("There is no Discord bot yet. The main owner can set one up.");
+  expect([part.queryAllByRole("button"), part.queryAllByRole("link"), screen.queryByLabelText("Bot token")]).toEqual([[], [], null]);
+});
+
+test.each([true, false])("handed over while the page is open, token saved: %s, the field is gone at once and the title has the focus", async (there) => {
+  if (!there) dev!.bot("none");
+  open();
+  if (there) {
+    await screen.findByText(/^Set on/);
+    press("Replace token");
+  }
+  (await screen.findByLabelText("Bot token")).focus();
+  fireEvent.change(token(), { target: { value: "one.two.three" } });
+  act(() => applyEvent({ type: "owner", id: "a4" }));
+  expect(screen.queryByLabelText("Bot token")).toBeNull();
+  expect(document.activeElement).toBe(botTitle());
+  act(() => applyEvent({ type: "owner", id: "a1" }));
+  // Nothing typed is left.
+  if (!there) expect(token().value).toBe("");
+  else expect(screen.queryByLabelText("Bot token")).toBeNull();
+});
+
+test.each([
+  ["Remove token", false, "Cancel"],
+  ["Remove token", true, "Cancel"],
+  ["Replace token", true, "Cancel"],
+  ["Remove token", false, "Remove token"],
+] as const)("handed over while a question is open: %s, password typed long ago: %s, answered with %s, the title has the focus", async (name, longAgo, answer) => {
+  signIn("owner", longAgo ? 0 : undefined);
+  vi.spyOn(api, "removeDiscordToken").mockRejectedValue(new ApiError("forbidden"));
+  open();
+  await screen.findByText(/^Set on/);
+  press(name);
+  if (name === "Replace token") {
+    fireEvent.change(token(), { target: { value: "one.two.three" } });
+    press("Save token");
+  }
+  const dialog = await screen.findByRole("alertdialog");
+  await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  act(() => applyEvent({ type: "owner", id: "a4" }));
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  fireEvent.click(within(dialog).getByRole("button", { name: answer }));
+  await vi.waitFor(() => expect(document.activeElement).toBe(botTitle()));
+  if (answer !== "Cancel") await vi.waitFor(() => expect(getToasts()[0]?.message).toBe("Only the main owner can change the bot token."));
+});
+
+test.each([
+  ["unreachable", "Could not reach Specula. Try again."],
+  ["wait", "Specula is busy right now. Try again in a moment."],
+  ["failed", "The changes were not saved. Try again."],
+] as const)("changes that fail with %s say why", async (code, text) => {
+  vi.spyOn(api, "saveSettings").mockRejectedValue(new ApiError(code));
+  open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Status channel" }));
+  press("Save");
+  await vi.waitFor(() => expect(getToasts()[0]?.message).toBe(text));
+  button("Save");
+});
+
+test.each([
+  ["forbidden", "Only the main owner can change the bot token."],
+  ["busy", "Specula is busy right now. Try again in a moment."],
+  ["wait", "Specula is busy right now. Try again in a moment."],
+  ["unreachable", "Could not reach Specula. Try again."],
+  ["late", "Could not reach Specula. Try again."],
+  ["failed", "The token was not saved. Try again."],
+] as const)("a token that fails with %s says why, and stays to send again", async (code, text) => {
+  dev!.bot("none");
+  vi.spyOn(api, "setDiscordToken").mockRejectedValue(new ApiError(code));
+  open();
+  fireEvent.change(await screen.findByLabelText("Bot token"), { target: { value: "one.two.three" } });
+  press("Save token");
+  await vi.waitFor(() => expect(getToasts().at(-1)?.message).toBe(text));
+  expect(token().value).toBe("one.two.three");
+  expect(JSON.stringify(getToasts())).not.toContain("one.two");
+});
+
+test("a token that is saved is out of the field, also while no live data comes", async () => {
+  dev!.bot("none");
+  vi.spyOn(api, "setDiscordToken").mockResolvedValue();
+  open();
+  fireEvent.change(await screen.findByLabelText("Bot token"), { target: { value: "one.two.three" } });
+  press("Save token");
+  await vi.waitFor(() => expect(token().value).toBe(""));
 });

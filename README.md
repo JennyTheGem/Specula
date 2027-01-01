@@ -56,9 +56,9 @@ Everyone can see where their own account is signed in and sign out any of those 
 
 | Role | Can do |
 | --- | --- |
-| Main owner | Everything an owner can, and nobody else can change or remove this account |
+| Main owner | Everything an owner can, sets the token of the Discord bot, and nobody else can change or remove this account |
 | Owner | Everything an admin for all servers can, and only the main owner can change or remove this account |
-| Admin for all servers | Everything on every server, and manages accounts, the Discord bot and new servers |
+| Admin for all servers | Everything on every server, and manages accounts, the Discord bot except its token, and new servers |
 | Admin of one server | Everything on that server: power, console, backups, players, mods and settings, except its memory and CPU, picking its Discord server and removing it |
 | Moderator | Answer join requests, read reports, kick, ban, and edit the whitelist |
 | Helper | Answer join requests |

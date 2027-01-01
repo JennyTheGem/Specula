@@ -59,6 +59,10 @@ export const createRealApi = (): Api => ({
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
 
+  discord: () => call("GET", "/api/discord"),
+  setDiscordToken: (token) => call("PUT", "/api/discord/token", { token }),
+  removeDiscordToken: () => call("DELETE", "/api/discord/token"),
+
   face: () => null,
   status: none,
   map: none,
@@ -66,9 +70,6 @@ export const createRealApi = (): Api => ({
   reportPage: none,
   invite: () => Promise.resolve({ status: "expired" }),
 
-  discord: notBuilt,
-  setDiscordToken: notBuilt,
-  removeDiscordToken: notBuilt,
   plan: notBuilt,
   cancelPlan: notBuilt,
   announce: notBuilt,
