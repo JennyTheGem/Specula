@@ -9,7 +9,7 @@ import { gc, stopTime } from "./testTime.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
 const SECRET = Buffer.alloc(32, "door").toString("base64");
-const all = (tokenSetAt: number | null): Wanted => ({ token: tokenSetAt === null ? null : TOKEN, tokenSetAt, channels: [], remove: [], own: [], whitelist: [] });
+const all = (tokenSetAt: number | null): Wanted => ({ token: tokenSetAt === null ? null : TOKEN, tokenSetAt, channels: [], remove: [], own: [], whitelist: [], states: [] });
 const line = (tokenSetAt: number | null) => `${JSON.stringify(all(tokenSetAt))}\n`;
 const starting = (tokenSetAt: number): BotReport => ({ tokenSetAt, state: "starting" });
 type Answer = (response: ServerResponse, request: IncomingMessage) => void;
@@ -17,7 +17,7 @@ type Answer = (response: ServerResponse, request: IncomingMessage) => void;
 /** A made up backend. The time of the bot stands still until a test moves it. */
 async function backend({ stream = (response) => void response.write(line(1)), state = (response) => void response.writeHead(204).end() }: { stream?: Answer; state?: Answer } = {}) {
   const time = stopTime();
-  const it = { stream, state, streams: [] as ServerResponse[], bodies: [] as string[], urls: [] as (string | undefined)[], wrong: 0, wanted: [] as Wanted[], heard: 0 };
+  const it = { stream, state, streams: [] as ServerResponse[], bodies: [] as string[], urls: [] as (string | undefined)[], wrong: 0, wanted: [] as Wanted[], firsts: [] as boolean[], heard: 0 };
   const server = createServer(async (request, response) => {
     if (request.headers.authorization !== `Bearer ${SECRET}`) it.wrong++;
     if (request.url === "/stream") {
@@ -41,7 +41,7 @@ async function backend({ stream = (response) => void response.write(line(1)), st
     return answer.body ? new Response(answer.body.pipeThrough(count), answer) : answer;
   });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const bot = connectBackend({ secret: SECRET, url }, (wanted) => it.wanted.push(wanted));
+  const bot = connectBackend({ secret: SECRET, url }, (wanted, opened) => void (it.wanted.push(wanted), it.firsts.push(opened)));
   onTestFinished(() => {
     bot.close();
     server.closeAllConnections();
@@ -67,7 +67,7 @@ test("lines come in pieces or several at once, empty ones are only a sign of lif
   await until(it.opened);
   const text = `${line(null)}\n\n${line(1)}${line(2)}`;
   for (const part of [text.slice(0, 9), text.slice(9, 40), text.slice(40)]) await it.write(part);
-  expect(it.wanted).toEqual([null, 1, 2].map(all));
+  expect([it.wanted, it.firsts]).toEqual([[null, 1, 2].map(all), [true, false, false]]);
   expect([it.opened(), it.wrong, it.logged()]).toEqual([1, 0, ["Connected to the backend."]]);
 });
 
@@ -81,6 +81,7 @@ test("it waits longer each time, and starts from the beginning after a stream of
   it.stream = (response) => void response.write(line(1));
   await it.opensAfter(30);
   await until(() => it.wanted.length === 3);
+  expect(it.firsts).toEqual([true, true, true]);
   await it.pass(32_000);
   it.streams.at(-1)!.end();
   await it.opensAfter(1);
@@ -114,6 +115,7 @@ test.each([
   ["a token as a number", `${JSON.stringify({ ...all(1), token: 5 })}\n`],
   ["a time without a token", `${JSON.stringify({ ...all(1), token: null })}\n`],
   ["no list of channels", `${JSON.stringify({ ...all(1), channels: undefined })}\n`],
+  ["no list of states", `${JSON.stringify({ ...all(1), states: undefined })}\n`],
   ["null", "null\n"],
   ["a line without an end", "x".repeat(1024 * 1024 + 1)],
 ])("%s ends the stream, changes nothing and is not in the log", async (_, text) => {

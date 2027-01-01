@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { BotGuild, OwnPlace, OwnReport, Wanted } from "../../../shared/bot.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../../shared/serverDiscord.ts";
+import { LOOK } from "../live.ts";
 import { filledApp } from "../testAccounts.ts";
 import { BOT_SECRET } from "../testParts.ts";
 import type { Bot } from "./bot.ts";
@@ -54,7 +55,7 @@ async function filled() {
 test("the bot is told at once what a server needs, and nothing more about it", async () => {
   const { tie, line } = await filled();
   const { token, tokenSetAt, ...nothing } = line();
-  expect([token, typeof tokenSetAt, nothing]).toEqual(["a.bot.token", "number", { channels: [], remove: [], own: [], whitelist: [] }]);
+  expect([token, typeof tokenSetAt, nothing]).toEqual(["a.bot.token", "number", { channels: [], remove: [], own: [], whitelist: [], states: [] }]);
   tie("survival", { guild: ONE });
   expect(line()).toEqual({
     token,
@@ -67,6 +68,7 @@ test("the bot is told at once what a server needs, and nothing more about it", a
     remove: [],
     own: [],
     whitelist: [],
+    states: [{ server: "survival", state: "offline", players: 0, maxPlayers: 20 }],
   });
 });
 
@@ -97,6 +99,34 @@ test("servers in one Discord server share a category, a removed one needs nothin
     bot.changed();
   });
   expect(line().channels.at(-1)).toMatchObject({ name: "Mossy" });
+});
+
+test("the bot hears the state and how many play only of servers with a status channel, without a page and never who", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const { tie, line, db } = await filled();
+  tie("survival", { guild: ONE });
+  tie("creative", { guild: ONE, status: false });
+  const now = async (set: string) => {
+    db.exec(`UPDATE servers SET ${set}`);
+    const before = line();
+    vi.advanceTimersByTime(LOOK);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const { states, ...rest } = line();
+    expect(rest).toEqual({ ...before, states: undefined });
+    return states;
+  };
+  const is = (state: string, players: number | null, maxPlayers = 20) => [{ server: "survival", state, players, maxPlayers }];
+  expect(line().states).toEqual(is("offline", 0));
+  expect(await now("state = 'starting'")).toEqual(is("starting", null));
+  expect(await now("state = 'online'")).toEqual(is("online", null));
+  const ran = JSON.stringify({ game: { maxPlayers: 7 }, version: "1.21.11" });
+  const online = JSON.stringify([{ uuid: "a-made-up-uuid", name: "Mossfox", joinedAt: 1 }, { uuid: "another-uuid", name: "Fernowl", joinedAt: 2 }]);
+  expect(await now(`online = '${online}', ranWith = '${ran}'`)).toEqual(is("online", 2, 7));
+  expect(JSON.stringify(line())).not.toMatch(/Mossfox|uuid/);
+  expect(await now("state = 'crashed'")).toEqual(is("crashed", 0, 7));
+  tie("survival", { guild: ONE, status: false });
+  expect(line().states).toEqual([]);
 });
 
 test("what the bot made is stored and told back, and the same again changes nothing", async () => {
@@ -194,7 +224,7 @@ test("another application has nothing of the old one and cannot touch it, and th
   for (const [n, place] of [category(ONE), log(ONE), status(ONE)].entries()) await tell(id(11 + n), place);
   const before = rows();
   parts.sessions.change(() => bot.removeToken());
-  expect([line(), rows()]).toEqual([{ token: null, tokenSetAt: null, channels: [], remove: [], own: [], whitelist: [] }, before]);
+  expect([line(), rows()]).toEqual([{ token: null, tokenSetAt: null, channels: [], remove: [], own: [], whitelist: [], states: [] }, before]);
   parts.sessions.change(() => bot.setToken("another.bot.token"));
   // Nobody knows yet which application it is.
   expect([line().channels, await tell(id(21), log(ONE))]).toEqual([[], INVALID]);

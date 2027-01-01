@@ -1,6 +1,7 @@
 import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
+import type { ShownState } from "../../shared/bot.ts";
 import { isServerName } from "../../shared/playerName.ts";
 import type { JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
@@ -22,6 +23,14 @@ function waits(ran: Ran, game: GameSettings, version: string) {
 function playersOf(row: Pick<Row, "state" | "online">): { online: Online[]; onlineKnown: boolean } {
   const playing = shownPlaying(row);
   return { online: (playing ?? []).map(({ name, joinedAt }) => ({ name, joinedAt })), onlineKnown: playing !== null };
+}
+
+/** What everyone in Discord may see of a server. It has to be there. */
+export function shownState(db: Db, id: string): ShownState {
+  const row = db.prepare<[string], Pick<Row, "state" | "ranWith" | "online">>("SELECT state, ranWith, online FROM servers WHERE id = ?").get(id)!;
+  const { online, onlineKnown } = playersOf(row);
+  const { game }: Pick<Ran, "game"> = row.ranWith === null ? readSettings(db, id) : JSON.parse(row.ranWith);
+  return { server: id, state: row.state, players: onlineKnown ? online.length : null, maxPlayers: game.maxPlayers };
 }
 
 /** The oldest first. */

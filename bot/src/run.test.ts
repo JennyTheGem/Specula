@@ -37,7 +37,7 @@ test.concurrent.for<[string, boolean]>([
   const token = "made-up-one.of-the.bot-token";
   const discord = await testDiscord();
   discord.bots.set(token, [testGuild(1)]);
-  const backend = createServer((request, response) => void (request.url === "/stream" ? response.write(`${JSON.stringify({ token, tokenSetAt: 1, channels: [], remove: [], own: [], whitelist: [] })}\n`) : response.writeHead(204).end())).listen(0, "127.0.0.1");
+  const backend = createServer((request, response) => void (request.url === "/stream" ? response.write(`${JSON.stringify({ token, tokenSetAt: 1, channels: [], remove: [], own: [], whitelist: [], states: [] })}\n`) : response.writeHead(204).end())).listen(0, "127.0.0.1");
   await once(backend, "listening");
   own.onTestFinished(() => {
     discord.close();

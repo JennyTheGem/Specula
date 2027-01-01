@@ -1,9 +1,14 @@
 // The Discord bot, for the pages, the backend and the bot itself.
 
+import type { ServerState } from "./server.ts";
+
 export const OWN_KINDS = ["category", "log", "status"] as const;
 /** What the bot makes itself: one category in each Discord server, and in it for each Minecraft server a channel for messages and a voice channel whose name is its state. server is null for the category. */
 export type OwnPlace = { guild: string; server: string | null; kind: (typeof OWN_KINDS)[number] };
 export const samePlace = (a: OwnPlace, b: OwnPlace) => a.guild === b.guild && a.server === b.server && a.kind === b.kind;
+
+/** What the name of a status channel shows, server is the id of its Minecraft server. players: how many play, null while nobody knows. Never who. */
+export type ShownState = { server: string; state: ServerState; players: number | null; maxPlayers: number };
 
 /** Everything the bot has to do, always the whole of it: one line of JSON on its stream at the start and whenever something is different. An empty line is only a sign of life. */
 export type Wanted = {
@@ -18,6 +23,8 @@ export type Wanted = {
   own: string[];
   /** Where players can type /whitelist: each Discord server with the Minecraft servers that take requests there. Empty without a PUBLIC_URL. */
   whitelist: { guild: string; servers: { id: string; name: string }[] }[];
+  /** One for each status channel in channels. */
+  states: ShownState[];
 };
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };

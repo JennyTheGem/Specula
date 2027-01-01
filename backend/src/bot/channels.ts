@@ -1,6 +1,7 @@
 import { BOT_LIMITS, OWN_KINDS, samePlace, type BotGuild, type OwnPlace, type OwnReport, type Wanted } from "../../../shared/bot.ts";
 import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
+import { shownState } from "../servers.ts";
 import { readSettings } from "../settings.ts";
 import { ID } from "./state.ts";
 
@@ -41,7 +42,7 @@ export function createChannels(db: Db) {
   const nameOf = (application: string | null, { guild, server, kind }: OwnPlace) => JSON.stringify([application, guild, server, kind]);
   const settings = () => servers.all().map((server) => ({ ...server, ...readSettings(db, server.id).discord }));
 
-  function wanted(bot: Known): Pick<Wanted, "channels" | "remove" | "own"> {
+  function wanted(bot: Known): Pick<Wanted, "channels" | "remove" | "own" | "states"> {
     const { guilds } = listOf(bot?.guilds);
     const rows = stored.all(bot?.applicationId ?? null);
     const needed = settings().flatMap(({ id: server, name, guild, channel, events, status }) => {
@@ -57,6 +58,7 @@ export function createChannels(db: Db) {
       // Where the bot is not any more it can delete nothing.
       remove: rows.filter((row) => row.kind === "status" && guilds.has(row.guild) && !channels.some(({ id }) => id === row.id)).map(({ guild, id }) => ({ guild, id })),
       own: rows.map(({ id }) => id),
+      states: needed.filter(({ kind }) => kind === "status").map(({ server }) => shownState(db, server)),
     };
   }
 

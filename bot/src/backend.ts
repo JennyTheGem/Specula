@@ -43,10 +43,10 @@ async function* linesOf(body: AsyncIterable<Uint8Array>, onBytes: () => void) {
 }
 
 function readWanted(line: string): Wanted {
-  const { token, tokenSetAt, channels, remove, own, whitelist } = JSON.parse(line);
-  if (![channels, remove, own, whitelist].every(Array.isArray)) throw new Error("Not what the backend sends");
+  const { token, tokenSetAt, channels, remove, own, whitelist, states } = JSON.parse(line);
+  if (![channels, remove, own, whitelist, states].every(Array.isArray)) throw new Error("Not what the backend sends");
   if (token === null ? tokenSetAt !== null : typeof token !== "string" || !Number.isSafeInteger(tokenSetAt)) throw new Error("Not what the backend sends");
-  return { token, tokenSetAt, channels, remove, own, whitelist };
+  return { token, tokenSetAt, channels, remove, own, whitelist, states };
 }
 
 /** What the backend said to a LinkWish. Nothing of it gets into an error. */
@@ -59,8 +59,8 @@ function readLink(status: number, said: unknown): MadeLink | LinkRefusal {
   return waits ? { error: refusal, waitFor: waitFor as number } : { error: refusal };
 }
 
-/** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. */
-export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted) => void): Backend {
+/** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. opened: it is the first since the stream opened. */
+export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted, opened: boolean) => void): Backend {
   const headers = { authorization: `Bearer ${secret}` };
   const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   let closed = false;
@@ -137,14 +137,15 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
         for await (const line of linesOf(endedBy(signal, answer.body), () => silence.refresh())) {
           const wanted = readWanted(line);
           if (closed) return;
-          if (!isOpen) {
+          const isFirst = !isOpen;
+          if (isFirst) {
             isOpen = true;
             openings++;
             told = null;
             opened = performance.now();
             once("open", () => say("Connected to the backend."));
           }
-          onWanted(wanted);
+          onWanted(wanted, isFirst);
           void tellIt();
         }
       } catch (error) {

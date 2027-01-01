@@ -1,6 +1,6 @@
 import { Client, DefaultRestOptions } from "discord.js";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { samePlace, type BotReport, type OwnPlace, type OwnReport, type Wanted } from "../../shared/bot.ts";
+import { samePlace, type BotReport, type OwnPlace, type OwnReport, type ShownState, type Wanted } from "../../shared/bot.ts";
 import { tick, until } from "../../shared/testTime.ts";
 import { statusName, type Kept } from "./channels.ts";
 import { createDiscord } from "./discord.ts";
@@ -21,7 +21,7 @@ const closedGuild = (n: number) => {
   const [everyone, player, bot] = guild.roles as { permissions: string }[];
   return { ...guild, channels: [...(guild.channels as object[])], roles: [{ ...everyone, permissions: "0" }, player, { ...bot, permissions: String(INVITE) }] };
 };
-type Server = { guild: string | null; log?: boolean; status?: boolean; name?: string };
+type Server = { guild: string | null; log?: boolean; status?: boolean; name?: string } & Partial<Omit<ShownState, "server">>;
 
 /** The real discord.js at a made up Discord, and a backend that keeps ids as bot/channels.ts there does. The time of all three stands still until a test moves it. */
 async function started(servers: Record<string, Server> = { survival: { guild: ONE } }) {
@@ -60,12 +60,17 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
       const needed = Object.entries(it.servers).flatMap(([server, { guild, log = true, status = true, name = server }]) => (guild ? [...(log ? ["log" as const] : []), ...(status ? ["status" as const] : [])].map((kind) => ({ guild, server, kind, name, id: idOf(guild, server, kind) })) : []));
       const categories = [...new Set(needed.map(({ guild }) => guild))].map((guild) => ({ guild, server: null, kind: "category" as const, name: null, id: idOf(guild, null, "category") }));
       const channels = [...categories, ...needed];
-      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [] };
+      const states = needed.filter(({ kind }) => kind === "status").map(({ server }) => {
+        const { state = "offline", players = null, maxPlayers = 20 } = it.servers[server];
+        return { server, state, players, maxPlayers };
+      });
+      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states };
     },
-    send() {
+    /** opened: as after a new connection to the backend. */
+    send(opened = true) {
       const wanted = it.wanted();
       it.asked.push(...wanted.channels);
-      bot.want(wanted);
+      bot.want(wanted, opened);
     },
     /** All is calm for a while. */
     async settled() {
@@ -490,6 +495,24 @@ test.each<["cut" | { status: number; code: number }]>([["cut"], [{ status: 500, 
   await it.drift(3 * SLOW, 1000);
   expect(it.made()).toEqual(["1 Minecraft"]);
   expect(count(it.log)).toHaveLength(1);
+});
+
+test("who joins and leaves never makes it try again what Discord did not answer, a new connection to the backend does", async () => {
+  const it = await started();
+  it.discord.refuse = () => "cut";
+  it.send();
+  await it.settled();
+  const told = it.reports.length;
+  for (const players of [1, 2, 3, 2, 1]) {
+    it.servers = { survival: { guild: ONE, state: "online", players } };
+    it.send(false);
+    await it.pass(LOOK);
+  }
+  expect([it.made().length, it.reports.length]).toEqual([1, told]);
+  it.discord.refuse = () => undefined;
+  it.send();
+  await it.settled();
+  expect(it.made()).toHaveLength(4);
 });
 
 test.each<[string, (it: Awaited<ReturnType<typeof started>>) => void]>([

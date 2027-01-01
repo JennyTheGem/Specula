@@ -17,8 +17,8 @@ const PATIENCE = 120;
 const ASK = 60;
 
 export type Discord = {
-  /** What the backend wants now, also at each new connection to it. Another tokenSetAt is another token. */
-  want(wanted: Wanted): void;
+  /** What the backend wants now. Another tokenSetAt is another token. opened: it is the first since the connection to the backend opened, so what was left undone can work now. */
+  want(wanted: Wanted, opened: boolean): void;
   /** Logs out for good. */
   close(): Promise<void>;
 };
@@ -26,6 +26,8 @@ type Login = { client: Client; end(): Promise<void>; look?(): void; lookAtComman
 
 /** Everything but the ids it told of itself: they bring nothing to do. */
 const needsOf = ({ channels, remove }: Wanted) => JSON.stringify([channels.map((one) => ({ ...one, id: null })), remove]);
+/** Everything but who plays how much where, which comes often. */
+const withoutStates = (wanted: Wanted) => JSON.stringify({ ...wanted, states: null });
 const commandsOf = ({ whitelist }: Wanted) => JSON.stringify(whitelist.map(({ guild }) => guild).sort());
 
 function makeLogin(options: Partial<ClientOptions>): Login {
@@ -191,11 +193,12 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
   }
 
   return {
-    want(next) {
+    want(next, opened) {
       if (closed) return;
       const before = wanted;
       wanted = next;
       if (next.tokenSetAt === before?.tokenSetAt) {
+        if (!opened && withoutStates(next) === withoutStates(before)) return;
         if (channels.unfinished() || needsOf(next) !== needsOf(before)) login?.look?.();
         if (commandsOf(next) !== commandsOf(before)) login?.lookAtCommand?.();
         // Which channels are its own can be different.
