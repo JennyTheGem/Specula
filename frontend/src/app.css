@@ -1687,6 +1687,29 @@ span.serverEntry__icon {
   max-inline-size: 60ch;
 }
 
+/* On a phone the answers share the width, but none is cut short: they go below each other first. */
+@media (max-width: 479px) {
+  :root .beyDialog__actions > .beyBtn {
+    min-inline-size: max-content;
+  }
+}
+
+/* The way from one question to the other. */
+.instead {
+  display: grid;
+  justify-items: start;
+  gap: var(--gap-sm);
+
+  > .beyBtn {
+    max-inline-size: 100%;
+  }
+
+  .beyBtn__label {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 /* Eight cells need the whole width of a small phone, and no status mark shows here. */
 .codeInput .beyOtp__cells {
   gap: min(var(--gap-sm), 1.6vw);
@@ -1946,10 +1969,6 @@ span.serverEntry__icon {
 
   .waits.beyBtnGroup {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .beyDialog__actions > .beyBtn {
-    flex: 1 0 auto;
   }
 
   .serverList .beyListRow {

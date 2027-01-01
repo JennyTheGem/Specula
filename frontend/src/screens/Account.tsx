@@ -9,7 +9,8 @@ import Sessions from "../components/account/Sessions";
 import Button from "../components/beyond/primitives/button";
 import Spinner from "../components/beyond/primitives/spinner";
 import Failed from "../components/Failed";
-import { reconnect, useAccount, useCan, useStore } from "../store";
+import { toTitle, useOwnerQuestion } from "../ownerQuestion";
+import { accountNow, askWho, giveUpOwner, reconnect, useAccount, useCan, useStore } from "../store";
 
 /** The person's own account. What only applies to this browser is on the settings page. */
 export default function Account() {
@@ -19,6 +20,28 @@ export default function Account() {
   const accessText = useAccessText();
   const can = useCan();
   const [changing, setChanging] = useState(false);
+  const isOwner = account?.coOwner === true;
+  const askOwner = useOwnerQuestion(isOwner);
+
+  const giveUp = async () => {
+    const gone = await askOwner({
+      title: t("account.giveUpTitle"),
+      description: t("account.giveUpHint"),
+      confirmLabel: t("account.giveUpConfirm"),
+      done: t("account.gaveUp"),
+      // Gone already, from another tab: the page shows it.
+      failed: () => (accountNow()?.coOwner ? t("account.giveUpFailed") : ""),
+      send: async (password) => {
+        try {
+          return await giveUpOwner(password);
+        } catch (error) {
+          await askWho().catch(() => {});
+          throw error;
+        }
+      },
+    });
+    if (gone) toTitle();
+  };
 
   if (!account) return null;
   // The names of the servers come a moment later.
@@ -45,6 +68,17 @@ export default function Account() {
             {t("account.change")}
           </Button>
         </div>
+        {isOwner && (
+          <div className="settings__row settings__remove">
+            <div>
+              <div className="settings__name">{t("account.ownerRole")}</div>
+              <p className="meta">{t("account.ownerRoleHint")}</p>
+            </div>
+            <Button tone="secondary" onClick={() => void giveUp()}>
+              {t("account.giveUp")}
+            </Button>
+          </div>
+        )}
       </div>
       <Sessions />
       <ChangePassword open={changing} onClose={() => setChanging(false)} />

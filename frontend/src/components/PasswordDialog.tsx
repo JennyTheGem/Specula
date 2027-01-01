@@ -88,7 +88,7 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
           <NextTry left={untilNext} />
         </>
       )}
-      {asked.box}
+      {typeof asked.box === "function" ? asked.box(busy) : asked.box}
       <Dialog.Actions>
         <Button ref={cancel} tone="secondary" disabled={busy} onClick={() => asked.answer(false)}>
           {t("power.cancel")}

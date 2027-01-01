@@ -131,7 +131,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Face** (`PlayerFace`). A player's row shows the face of their skin, with hard pixels, or one of nine drawn ones when there is none. Accounts keep their letters. A server shows its Minecraft icon wherever it is listed (`ServerTile`), on a ground without colour and with a hairline inside its edge, so a see-through, a very dark and a very light one keep the shape of the tile. Without one, or when it does not load, it has its letters, on its accent if it has one.
 
-**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The main owner's account stands first, for everyone else without actions. Another owner's has actions only for the main owner. Whoever cannot become the main owner yet keeps the crown, disabled and dashed, with the reason as a line in the row and in the menu.
+**List page** (`.serverList`). Servers and accounts: a page head with one action, then rows from edge to edge, a hairline under each. The main owner's account stands first, for everyone else without actions, then the other owners, with actions only for the main owner. The crown of an admin opens a menu: the owner role first, handing over the main owner role last, in red behind a line. Whoever cannot get a role yet has the entries disabled and dashed, with the reason in them and as a line in the row.
 
 **Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address, where a server and a person are their ids. A removed one stays in the list and says so under its name. New entries come in on top and leave the rows in sight where they are.
 
@@ -157,7 +157,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Account** (`components/AccountArea.tsx`). One title, Your account, Accounts and Activity as tabs. The tab names the page, so a page starts with a quiet line and its action (`.tabHead`), without a heading of its own. Someone who may only see their own account gets no tabs.
 
-**Own account** (`screens/Account.tsx`). Settings rows for name, role and password, for admins of all servers also the Minecraft name, which turns into its field to edit, then a row per session: browser and system as its name, when it was last used, when and from where it signed in. This device comes first. Ending one needs no question, only a toast. All the others at once asks. A session that was ended elsewhere is a plain line on the sign in page, never an error.
+**Own account** (`screens/Account.tsx`). Settings rows for name, role and password, for admins of all servers also the Minecraft name, which turns into its field to edit, for another owner their role with Give up, then a row per session: browser and system as its name, when it was last used, when and from where it signed in. This device comes first. Ending one needs no question, only a toast. All the others at once asks. A session that was ended elsewhere is a plain line on the sign in page, never an error.
 
 **Discord page** (`screens/Discord.tsx`). Two parts with a larger heading each and a line from edge to edge between them: what the bot does for this server, then the one bot for all servers. Without a token the bot comes first, and one quiet line in the server settings leads here in place of the nav entry. The bot has settings rows, then a row per Discord server with links to its Minecraft servers. Only the first part waits for the Save bar. For an admin of only some servers the second part is one row with the bot's state, and the Discord server is a name with Disconnect at the end of its row. What they cannot do is one plain line that says who can, without a link. A secret that is saved never shows again, only since when it is there. Replace turns its row into the field, with Save and Cancel, and gives the focus back.
 
@@ -177,7 +177,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Type and version** (`useVersionPick`). The versions follow the type. A type without the picked version gets the next older one, and the hint under the fields says so in the same line, so nothing moves. Going back to the first type brings the first version back. What the world is too new for stays in the list, disabled, with its reason. When a save also needs the password, both are one question.
 
-**Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it.
+**Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it. Two questions that could be mixed up look different: only the one with more at stake is red, and it offers the other one (`.instead`).
 
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
 

@@ -44,7 +44,7 @@ An admin can give a server a status page that needs no sign-in: whether it is on
 
 ## Who may do what
 
-Whoever sets up Specula is its main owner. There is always exactly one. They can hand that over to another owner or an admin for all servers, and stay an owner themselves. An admin for all servers can do everything on every server. So can an owner, but only the main owner can change or remove an owner's account.
+Whoever sets up Specula is its main owner. There is always exactly one. They can hand that over to another owner or an admin for all servers, and stay an owner themselves. They can also make an admin for all servers an owner and take that back, and an owner can give the role up. An admin for all servers can do everything on every server. So can an owner, but only the main owner can change or remove an owner's account.
 
 Everyone else gets a role per server: admin, moderator or helper. Someone can be an admin on one and a helper on another, and a server without a role does not show up for them. An admin of one server can do everything there, console and backups too, but only an owner or an admin for all servers can change its memory and CPU, pick its Discord server, remove it or add another one.
 
@@ -52,7 +52,7 @@ An activity log shows owners and admins for all servers who did what and when, f
 
 Everyone can see where their own account is signed in and sign out any of those devices. Changing the password signs out all the others.
 
-![The list of accounts with their roles: an owner, two admins, a moderator and a helper](docs/images/accounts.webp)
+![The list of accounts with their roles: the main owner, another owner, two admins, a moderator, a helper and an admin of one server](docs/images/accounts.webp)
 
 | Role | Can do |
 | --- | --- |

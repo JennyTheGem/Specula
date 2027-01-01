@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { create } from "zustand";
 
 import { confirm, type ConfirmOptions } from "./components/beyond/primitives/dialog";
-import type { DiscordPerson } from "./api";
+import type { Account, DiscordPerson } from "./api";
 import i18n from "./i18n";
 import { passwordNeeded } from "./store";
 
-/** box: a choice that belongs to the question, such as DeopBox. It stands below the text, whoever asks keeps what was chosen. */
-export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive"> & { box?: ReactNode };
+/** box: a choice that belongs to the question, such as DeopBox. It stands below the text, whoever asks keeps what was chosen. A function hears whether the answer is on its way. gone: for a question about an account, asked with every new list while it is open. undefined: it still stands. Anything else closes it, a text is said too. */
+export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive"> & { box?: ReactNode | ((busy: boolean) => ReactNode); gone?: (accounts: Account[]) => string | undefined };
 
 let nextId = 0;
 

@@ -19,7 +19,7 @@ beforeEach(async () => {
   useStore.setState({ session: null, servers: [], loaded: false, ended: false });
 });
 /** Keeps every call of one function waiting until the test lets it through or fails it. */
-function hold(name: "sessions" | "endSession" | "endOtherSessions" | "signOut" | "changePassword") {
+function hold(name: "sessions" | "endSession" | "endOtherSessions" | "signOut" | "changePassword" | "giveUpOwner") {
   const real = api[name] as (...args: unknown[]) => Promise<unknown>;
   const calls: { pass: () => void; fail: () => void }[] = [];
   const spy = vi.spyOn(api, name).mockImplementation(((...args: unknown[]) => new Promise((resolve, reject) => calls.push({ pass: () => resolve(real(...args)), fail: () => reject(new Error("no")) }))) as never);
@@ -449,4 +449,57 @@ test("a name set on another device shows here", async () => {
   await open();
   act(() => applyEvent({ type: "minecraftName", name: "Birkenrinde" }));
   screen.getByText("Birkenrinde");
+});
+
+const roleLine = () => screen.getByText("Role").nextElementSibling?.textContent;
+const title = () => screen.getByRole("heading", { name: "Account" });
+const askGiveUp = () => (press("Give up"), screen.findByRole("alertdialog", { name: "Give up your owner role?" }));
+const type = (dialog: HTMLElement, password: string) => {
+  fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: password } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Give up role" }));
+};
+
+test("only another owner has the row that gives the role up", async () => {
+  for (const [name, has] of [["finja", true], ["owner", false], ["admin", false], ["nora", false], ["jonas", false]] as const) {
+    await open(name);
+    expect(screen.queryByRole("button", { name: "Give up" }) !== null, name).toBe(has);
+    cleanup();
+    startSession({ status: "signedOut" });
+    useStore.setState({ session: null });
+  }
+});
+
+test("giving up the owner role: asks every time, says what went wrong, then the row is gone and nobody is signed out here", async () => {
+  await open("finja");
+  const call = vi.spyOn(api, "giveUpOwner");
+  const dialog = await askGiveUp();
+  within(dialog).getByText("This always needs your password.");
+  type(dialog, "wrong");
+  await within(dialog).findByText("This password is wrong");
+  call.mockRejectedValueOnce(new Error("no"));
+  type(dialog, "long enough");
+  await within(dialog).findByText("You are still an owner. Try again.");
+  expect(roleLine()).toBe("Owner");
+  type(dialog, "long enough");
+  await screen.findByText("You are an admin now and no longer an owner");
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect([roleLine(), screen.queryByRole("button", { name: "Give up" }), accountNow()]).toMatchObject(["Admin", null, { name: "finja", admin: true }]);
+  await vi.waitFor(() => expect(document.activeElement).toBe(title()));
+});
+
+test("given up in another tab: the open question closes, the row goes and no message is wrong", async () => {
+  await open("finja");
+  const dialog = await askGiveUp();
+  const held = hold("giveUpOwner");
+  type(dialog, "long enough");
+  await vi.waitFor(() => expect(held.spy).toHaveBeenCalled());
+  held.spy.mockRestore();
+  // The other tab, whose news did not come yet.
+  await act(() => api.giveUpOwner("long enough"));
+  await held.fail();
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await vi.waitFor(() => expect(roleLine()).toBe("Admin"));
+  expect(screen.queryByRole("button", { name: "Give up" })).toBeNull();
+  expect(screen.queryByText(/still an owner/)).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(title()));
 });

@@ -7,6 +7,7 @@ import { attempt } from "../actions";
 import { api, ApiError, ConfirmError, type Access, type AccessChanges, type Account, type Role, type Server } from "../api";
 import i18n from "../i18n";
 import { namesOf, operatorOn, sayStillOperator, takeOperator } from "../operators";
+import { notMine } from "../ownerQuestion";
 import { passwordProblem } from "../problem";
 import { accountId, useStore } from "../store";
 import type { Question } from "../sure";
@@ -158,7 +159,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
       about: `account:${wanted}`,
       done: () => (still.length ? undefined : t(account ? "accounts.changed" : "accounts.added", { name: wanted })),
       failed,
-      question: () => questionFor(wanted, now, changes),
+      question: () => ({ ...questionFor(wanted, now, changes), gone: account ? notMine(account) : undefined }),
     });
     onBusy(false);
     if (takes && still.length && accountId() === from) sayStillOperator(takes, still, saved);
@@ -194,7 +195,7 @@ function Form({ account, accounts, onChanged, onClose, busy, onBusy }: Shared & 
           setErrors((now) => ({ ...now, password: undefined }));
         }}
       />
-      <Field label={t("accounts.allServers")} hint={t("accounts.adminHint")} layout="inline">
+      <Field label={t("accounts.allServers")} hint={t(account?.coOwner ? "accounts.ownerIsAdmin" : "accounts.adminHint", { name: account?.name })} layout="inline">
         <Switch ref={adminSwitch} checked={isAdmin} readOnly={account?.coOwner} onCheckedChange={(on) => setAdmin(on === wasAdmin ? undefined : on)} />
       </Field>
       {player && <DeopBox key={player} player={player} on={deop} onChange={setDeop} readOnly={busy} />}
