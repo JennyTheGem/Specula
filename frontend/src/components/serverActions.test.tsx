@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev, TooOldError, type Server } from "../api";
+import { api, ApiError, dev, TooOldError, type Server } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, useStore } from "../store";
@@ -39,6 +39,15 @@ const later = (ms: number) => act(() => new Promise((resolve) => setTimeout(reso
 const real = (id: string) => useStore.getState().real.find((s) => s.id === id)!;
 const tell = (id: string, patch: Partial<Server>) => act(() => applyEvent({ type: "server", server: { ...real(id), ...patch } }));
 
+/** The page gets every server once. After that only tell changes one: the sample's own news, every 2.5 seconds, would undo it. */
+function onlyTell() {
+  const { connect } = api;
+  vi.spyOn(api, "connect").mockImplementation((onEvent) => {
+    connect(onEvent)();
+    return () => {};
+  });
+}
+
 /** Answers a call by hand: with what the sample does, or with a failure. */
 function hold(key: "setRestartAfterCrash" | "saveCommand" | "removeCommand" | "start" | "restart" | "createBackup" | "deleteBackup" | "backupLink" | "endMaintenance" | "startMaintenance" | "maintenance" | "plan" | "cancelPlan" | "announce" | "command" | "setupInfo" | "addServer" | "removeServer" | "settings" | "saveSettings") {
   const work = api[key] as (...args: unknown[]) => Promise<unknown>;
@@ -70,6 +79,66 @@ test("restart after a crash switches at once, and back when it was not saved", a
   act(() => getToasts()[0].action!());
   await waiting[1].yes();
   expect(real("survival").restartAfterCrash).toBe(before !== "true");
+});
+
+test("what went wrong with the last start or stop stays on the page, with the way out only for who can take it", async () => {
+  open("/servers/survival");
+  await power("Survival");
+  const alert = () => screen.queryAllByRole("alert").flatMap(({ textContent }) => textContent || []);
+  expect(alert()).toEqual([]);
+  tell("survival", { state: "offline", trouble: "noPort" });
+  expect(alert()).toEqual([expect.stringContaining("SERVER_PORTS")]);
+  tell("survival", { state: "offline", trouble: "unclean" });
+  expect(alert()).toEqual([expect.stringContaining("the last minutes may be missing")]);
+  tell("survival", { state: "starting", trouble: null });
+  expect(alert()).toEqual([]);
+  cleanup();
+  useStore.setState({ session: null, servers: [], real: [], loaded: false });
+  open("/servers/survival", "jonas");
+  await screen.findByRole("heading", { level: 1, name: "Survival" });
+  tell("survival", { state: "offline", trouble: "noPort" });
+  expect(alert()).toEqual(["Survival did not start"]);
+});
+
+test("one that hangs while it starts can be stopped from the dashboard and the menu, while the start still waits", async () => {
+  onlyTell();
+  open("/servers/survival");
+  const survival = await power("Survival");
+  tell("survival", { state: "offline", online: [] });
+  const { waiting } = hold("start");
+  const stop = vi.spyOn(api, "stop").mockImplementation(() => new Promise(() => {}));
+  fireEvent.click(survival);
+  expect(isOff(await button("Restart"))).toBe(true);
+  tell("survival", { state: "starting" });
+  const early = await button("Stop");
+  early.focus();
+  fireEvent.contextMenu(within(screen.getByRole("navigation")).getByRole("link", { name: /Survival/ }));
+  expect((await screen.findAllByRole("menuitem")).flatMap((row) => (/^(Stop|Restart|Remove)/.test(row.textContent!) && !isOff(row) ? [row.textContent] : []))).toEqual(["Stop"]);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  fireEvent.click(early);
+  fireEvent.click(early);
+  expect([stop.mock.calls, isBusy(early), isBusy(survival)]).toEqual([[["survival"]], true, true]);
+  await waiting[0].quiet();
+  tell("survival", { state: "stopping" });
+  // The same button, so the focus is where it was.
+  expect([screen.getByRole("button", { name: "Restart" }) === early, said()]).toEqual([true, []]);
+});
+
+test("without a measured memory a running server shows no meters", async () => {
+  open("/servers/survival");
+  await power("Survival");
+  expect(screen.queryAllByRole("meter")).toHaveLength(2);
+  tell("survival", { memory: { used: 0, limit: 2 }, cpu: 0 });
+  expect(screen.queryAllByRole("meter")).toEqual([]);
+});
+
+test("a server that is busy with something else says so", async () => {
+  open("/servers/survival");
+  vi.spyOn(api, "start").mockRejectedValue(new ApiError("busy"));
+  const survival = await power("Survival");
+  tell("survival", { state: "offline" });
+  fireEvent.click(survival);
+  await waitFor(() => expect(said()).toEqual(["Something else is happening to Survival right now. Try again in a moment."]));
 });
 
 const saved = () => within(screen.getByRole("group", { name: "Saved commands" }));

@@ -144,14 +144,18 @@ export async function attemptInRow(from: Element, work: () => Promise<unknown>, 
 
 export const powerKey = ({ id }: Server) => `${id}/power`;
 
-const notStarted = (key: "startFailed" | "restartFailed", { name }: Server) => (error: unknown) => i18n.t(error instanceof TooOldError ? "power.tooOld" : `power.${key}`, { name });
+/** Its start still waits under powerKey then. */
+export const earlyStopKey = ({ id }: Server) => `${id}/stop`;
 
-export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: notStarted("startFailed", server) });
+const notDone = (key: "startFailed" | "stopFailed" | "restartFailed", { name }: Server) => (error: unknown) =>
+  i18n.t(error instanceof TooOldError ? "power.tooOld" : error instanceof ApiError && error.code === "busy" ? "servers.removeBusy" : `power.${key}`, { name });
+
+export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: notDone("startFailed", server) });
 
 /** These two can ask first. */
-export const stop = (server: Server) => askWhen(server, "stop", () => run(powerKey(server), "stop", () => api.stop(server.id), { failed: i18n.t("power.stopFailed", { name: server.name }) }));
+export const stop = (server: Server) => askWhen(server, "stop", () => run(server.state === "starting" ? earlyStopKey(server) : powerKey(server), "stop", () => api.stop(server.id), { failed: notDone("stopFailed", server) }));
 
-export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: notStarted("restartFailed", server) }));
+export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: notDone("restartFailed", server) }));
 
 export const copy = (text: string) => void attempt(() => copyText(text), { done: i18n.t("menu.copied"), failed: i18n.t("menu.copyFailed") });
 

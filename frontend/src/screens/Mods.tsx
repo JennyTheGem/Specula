@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router";
 
-import { isStopped, powerKey, stop } from "../actions";
+import { isStopped, stop } from "../actions";
 import type { Server } from "../api";
 import AddModsPane from "../components/AddModsPane";
 import Alert from "../components/beyond/primitives/alert";
@@ -11,15 +11,14 @@ import Loading, { LoadingPane } from "../components/Loading";
 import ModsPane, { LOCK } from "../components/ModsPane";
 import ServerPage from "../components/ServerPage";
 import { modKind, modsLock } from "../mods";
-import { useRunning } from "../store";
+import { useStop } from "../useStop";
 import { useTitle } from "../useTitle";
 import "../components/mods.css";
 
 /** Why nothing can be changed here now. A running server can be stopped from it. */
 function LockLine({ server, lock }: { server: Server; lock: string | null }) {
   const { t } = useTranslation();
-  const power = useRunning()(powerKey(server));
-  const stopping = power?.act === "stop" || server.state === "stopping";
+  const { stopping, stoppable } = useStop(server);
   // It keeps its words while it closes.
   const now = { text: lock, stops: !isStopped(server) };
   const [said, setSaid] = useState(now);
@@ -31,7 +30,7 @@ function LockLine({ server, lock }: { server: Server; lock: string | null }) {
       open={lock !== null}
       action={
         said.stops && (
-          <Button size="sm" tone="secondary" status={stopping ? "loading" : "idle"} disabled={!stopping && (server.state !== "online" || server.backingUp || power?.late)} focusableWhenDisabled onClick={() => stop(server)}>
+          <Button size="sm" tone="secondary" status={stopping ? "loading" : "idle"} disabled={!stopping && !stoppable} focusableWhenDisabled onClick={() => stop(server)}>
             {t("power.stop")}
           </Button>
         )

@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { instant, powerKey, restart } from "../actions";
+import { instant, powerKey, restart, stop } from "../actions";
 import { api, type Server } from "../api";
 import { momentText } from "../schedule";
 import { useCan, useRunning } from "../store";
+import { useStop } from "../useStop";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
-import { restart as restartIcon } from "./beyond/icons/plain";
+import { restart as restartIcon, stop as stopIcon } from "./beyond/icons/plain";
 import Alert from "./beyond/primitives/alert";
 import Button, { Switch } from "./beyond/primitives/button";
 import Field from "./beyond/primitives/field";
@@ -51,12 +52,14 @@ export function LoadingControls({ manage }: { manage: boolean }) {
 
 export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
-  const { id, name, state, memory, cpu, nextJob } = server;
+  const { id, name, state, trouble, memory, cpu, nextJob } = server;
   const running = state === "online";
   const manage = useCan(id)("manage");
   const power = useRunning()(powerKey(server));
   const restarting = power?.act === "restart";
   const noRestart = !restarting && (!running || power?.late);
+  const starting = state === "starting";
+  const { stopping } = useStop(server);
 
   const setAutoRestart = (on: boolean) =>
     void instant(id, {
@@ -79,7 +82,19 @@ export default function ControlsPane({ server }: { server: Server }) {
             <StateText server={server} />
           </p>
         </div>
-        {manage && <Button shape="square" tone="ghost" icon={<DrawnIcon icon={restartIcon} dashed={noRestart} />} label={t("power.restart")} status={restarting ? "loading" : "idle"} disabled={noRestart} focusableWhenDisabled onClick={() => restart(server)} />}
+        {/* One button for both, so the focus stays. */}
+        {manage && (
+          <Button
+            shape="square"
+            tone="ghost"
+            icon={starting ? <DrawnIcon icon={stopIcon} /> : <DrawnIcon icon={restartIcon} dashed={noRestart} />}
+            label={t(starting ? "power.stop" : "power.restart")}
+            status={(starting ? stopping : restarting) ? "loading" : "idle"}
+            disabled={!starting && noRestart}
+            focusableWhenDisabled
+            onClick={() => (starting ? stop(server) : restart(server))}
+          />
+        )}
       </div>
       <span role="status" className="sr-only">
         {server.countdown ? t(`countdown.running.${server.countdown.action}`, { name }) : t(`overview.${state}`, { name })}
@@ -90,11 +105,14 @@ export default function ControlsPane({ server }: { server: Server }) {
 
       {server.maintenance && <MaintenanceNote {...server.maintenance} />}
 
+      {trouble && <Alert tone={trouble === "unclean" ? "warning" : "danger"}>{t(manage || trouble === "unclean" ? `overview.trouble.${trouble}` : trouble === "notStopped" ? "power.stopFailed" : "power.startFailed", { name })}</Alert>}
+
       {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t(manage ? "overview.staysDown" : "overview.staysDownWait", { name })}</Alert>}
 
       {manage && <RestartNotice server={server} />}
 
-      {running && (
+      {/* Nothing uses 0 GB while it runs: nobody measured it. */}
+      {running && memory.used > 0 && (
         <>
           <Meter {...zones} label={t("overview.memory")} value={memory.used} max={memory.limit} high={memory.limit * 0.85} valueText={t("overview.memoryValue", { used: gb(memory.used), limit: gb(memory.limit) })} />
           <Meter {...zones} label={t("overview.cpu")} value={cpu} max={100} high={80} valueText={(cpu / 100).toLocaleString(i18n.resolvedLanguage, { style: "percent" })} />

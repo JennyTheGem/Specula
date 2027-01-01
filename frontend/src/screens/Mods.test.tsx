@@ -132,6 +132,15 @@ test("a server that starts while the question is open keeps the file and says wh
   expect(screen.getByText(MOD)).toBeTruthy();
 });
 
+test("one that hangs while it starts can be stopped from here", async () => {
+  open("/servers/creative/mods");
+  await toggle();
+  const stop = vi.spyOn(api, "stop").mockResolvedValue(undefined);
+  tell("creative", { state: "starting" });
+  fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+  expect(stop.mock.calls).toEqual([["creative"]]);
+});
+
 test("the search finds a file, and Specula's own has no switch", async () => {
   open("/servers/creative/mods");
   await toggle();

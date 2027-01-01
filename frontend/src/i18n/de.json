@@ -189,6 +189,14 @@
     "autoRestart": "Nach Absturz neu starten",
     "staysDown": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis du ihn startest.",
     "staysDownWait": "Neustart nach Absturz ist aus. {{name}} bleibt aus, bis ein Owner oder Admin ihn startet.",
+    "trouble": {
+      "unclean": "{{name}} wurde nicht sauber beendet. In der Welt können die letzten Minuten fehlen.",
+      "notStopped": "Docker konnte {{name}} nicht stoppen, der Server läuft also noch. Der Grund steht im Log von Specula.",
+      "portTaken": "{{name}} ist nicht gestartet: Ein anderes Programm auf diesem Rechner nutzt den Port.",
+      "noPort": "{{name}} ist nicht gestartet: Der Port gehört nicht zu SERVER_PORTS in der .env-Datei.",
+      "noDocker": "{{name}} ist nicht gestartet: Specula erreicht Docker gerade nicht.",
+      "failed": "{{name}} ist nicht gestartet. Der Grund steht im Log von Specula."
+    },
     "controls": "Steuerung",
     "next": {
       "backup": "Nächstes Backup",

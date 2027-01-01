@@ -6,6 +6,7 @@ import { copy, holdFocus, isHeld, removeServer, restart, start, stop } from "../
 import type { Server } from "../api";
 import { useCan } from "../store";
 import { useRemoval } from "../useRemoval";
+import { useStop } from "../useStop";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { copy as copyIcon, grid, play, restart as restartIcon, sliders, stop as stopIcon, terminal, trash, users } from "./beyond/icons/plain";
 import ContextMenu from "./beyond/primitives/contextMenu";
@@ -24,7 +25,8 @@ export default function ServerMenu({ server, onRemoved, children }: Props) {
   const { stopped, powering, removing, removable } = useRemoval(server);
   const busy = powering || removing;
   const noStart = isHeld(server) || busy;
-  const noStop = state !== "online" || busy;
+  const noRestart = state !== "online" || busy;
+  const noStop = !useStop(server).stoppable || removing || (powering && state !== "starting");
 
   // The server can leave while its menu has the focus.
   const refocus = useRef<(() => void) | null>(null);
@@ -38,7 +40,7 @@ export default function ServerMenu({ server, onRemoved, children }: Props) {
     stopped
       ? { id: "start", label: t("power.start"), icon: <DrawnIcon icon={play} dashed={noStart} />, disabled: noStart, onSelect: () => void start(server) }
       : { id: "stop", label: t("power.stop"), icon: <DrawnIcon icon={stopIcon} dashed={noStop} />, disabled: noStop, onSelect: () => stop(server) },
-    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={noStop} />, disabled: noStop, onSelect: () => restart(server) },
+    { id: "restart", label: t("power.restart"), icon: <DrawnIcon icon={restartIcon} dashed={noRestart} />, disabled: noRestart, onSelect: () => restart(server) },
   ];
   const consoleEntry: MenuEntry = { id: "console", label: t("nav.console"), icon: <DrawnIcon icon={terminal} />, onSelect: () => void navigate(`${page}/console`) };
   const settingsEntry: MenuEntry = { id: "settings", label: t("settings.server.title"), icon: <DrawnIcon icon={sliders} />, onSelect: () => void navigate(`${page}/settings`) };

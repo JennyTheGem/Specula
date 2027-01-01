@@ -1,6 +1,7 @@
 import type { CodeNeeded, SignedIn } from "../../../shared/contract.ts";
 import { call, path } from "./call";
 import { NotBuiltError } from "./confirm";
+import { createPower } from "./power";
 import { connect } from "./stream";
 import type { Api } from "./types";
 
@@ -9,10 +10,13 @@ const notBuilt = () => Promise.reject(new NotBuiltError());
 /** What cannot exist yet, such as a public page. */
 const none = () => Promise.resolve(null);
 
+const power = createPower(connect);
+
 /** The backend. What it does not have yet fails with a NotBuiltError and is never made up. */
 export const createRealApi = (): Api => ({
   session: () => call("GET", "/api/session"),
   async signIn(name, password) {
+    power.drop();
     const answer = await call<SignedIn | CodeNeeded | null>("POST", "/api/session", { name, password });
     // Nobody is signed in then, and no page asks for the code yet.
     if (answer?.status === "code") throw new NotBuiltError();
@@ -47,7 +51,10 @@ export const createRealApi = (): Api => ({
   addServer: ({ name, type, version, memory }) => call("POST", "/api/servers", { name, type, version, memory }),
   removeServer: async (id) => call("DELETE", path`/api/servers/${id}`),
 
-  connect,
+  connect: power.connect,
+  start: power.start,
+  stop: power.stop,
+  restart: power.restart,
 
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
@@ -62,9 +69,6 @@ export const createRealApi = (): Api => ({
   discord: notBuilt,
   setDiscordToken: notBuilt,
   removeDiscordToken: notBuilt,
-  start: notBuilt,
-  stop: notBuilt,
-  restart: notBuilt,
   plan: notBuilt,
   cancelPlan: notBuilt,
   announce: notBuilt,
