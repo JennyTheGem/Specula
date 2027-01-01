@@ -19,6 +19,7 @@ const FIELDS: Fields = {
   icon: "all",
   state: "all",
   since: "all",
+  trouble: "all",
   restartAfterCrash: "all",
   restartNeeded: "all",
   maxPlayers: "all",

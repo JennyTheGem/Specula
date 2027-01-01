@@ -229,6 +229,13 @@ export const migrations = [
   ALTER TABLE servers ADD COLUMN port INTEGER CHECK (port BETWEEN 1024 AND 65535);
   CREATE UNIQUE INDEX serversByPort ON servers (port) WHERE removedAt IS NULL;
   `,
+  // shouldRun: someone wants it to run, written before Docker is asked, so a server comes back when Specula or the machine ended meanwhile. The rest is how it is as far as Specula knows, see Server in shared/server.ts. stateSince is null for one that never ran.
+  `
+  ALTER TABLE servers ADD COLUMN shouldRun INTEGER NOT NULL DEFAULT 0 CHECK (shouldRun IN (0, 1));
+  ALTER TABLE servers ADD COLUMN state TEXT NOT NULL DEFAULT 'offline' CHECK (state IN ('online', 'starting', 'stopping', 'offline', 'crashed'));
+  ALTER TABLE servers ADD COLUMN stateSince INTEGER;
+  ALTER TABLE servers ADD COLUMN trouble TEXT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

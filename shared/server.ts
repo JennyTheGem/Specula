@@ -11,6 +11,9 @@ export type JobAction = "backup" | "restart";
 export type NextJob = { action: JobAction; at: number; timeZone: string };
 
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
+/** What went wrong at the last start, stop or restart. unclean: it ended, but not with exit code 0, so its last minutes may be missing. notStopped: Docker did not end it, so it still runs.
+ * The others are why it did not start. portTaken: another program has its port. noPort: SERVER_PORTS has none for it. noDocker: Docker does not answer. failed: anything else, the log of Specula says it. */
+export type Trouble = "unclean" | "notStopped" | "portTaken" | "noPort" | "noDocker" | "failed";
 
 export type Player = { name: string; joinedAt: number };
 /** Size in GB. ran: Server.world as it was then, which is not always what was saved. Null when nobody knows. */
@@ -45,6 +48,8 @@ export type Server = {
   state: ServerState;
   /** When it entered this state. */
   since: number;
+  /** Until someone starts, stops or restarts it again, null when all went well. */
+  trouble: Trouble | null;
   restartAfterCrash: boolean;
   /** True while a saved type, version, memory, cpu or Minecraft setting differs from what runs. Those stay as they run until it stops or starts, maxPlayers too. */
   restartNeeded: boolean;

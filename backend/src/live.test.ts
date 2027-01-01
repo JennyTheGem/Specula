@@ -61,7 +61,8 @@ const SURVIVAL: Server = {
   icon: null,
   state: "offline",
   since: 0,
-  restartAfterCrash: true,
+  trouble: null,
+  restartAfterCrash: false,
   restartNeeded: false,
   maxPlayers: 20,
   memory: { used: 0, limit: 4 },
@@ -100,6 +101,12 @@ test("at the start everyone gets what they may see, then ready", async () => {
   const creative = server({ id: "creative", name: "creative" });
   expect((await hear("adam")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: "Mossfox" }, ready]);
   expect((await hear("olivia")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: null }, ready]);
+});
+
+test("a server is as it was written last, for everyone who sees it", async () => {
+  const { hear, parts } = await filled();
+  parts.db.exec("UPDATE servers SET state = 'crashed', stateSince = 5, trouble = 'unclean' WHERE id = 'survival'");
+  for (const name of ["jonas", "olivia"]) expect((await hear(name)).heard()[0]).toMatchObject({ server: { id: "survival", state: "crashed", since: 5, trouble: "unclean" } });
 });
 
 test("the address of a server is the name people reach Specula by", async () => {

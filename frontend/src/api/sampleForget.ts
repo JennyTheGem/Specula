@@ -29,6 +29,7 @@ const FIELDS: { [Field in keyof Server]: "stays" | ((value: Server[Field], is: (
   icon: "stays",
   state: "stays",
   since: "stays",
+  trouble: "stays",
   restartAfterCrash: "stays",
   restartNeeded: "stays",
   maxPlayers: "stays",

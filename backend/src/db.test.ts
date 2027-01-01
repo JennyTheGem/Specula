@@ -88,6 +88,15 @@ test("a server with less memory than one needs gets that much, and every other o
   expect(db.prepare("SELECT id, memory FROM servers ORDER BY id").raw().all()).toEqual([["s1", LEAST_MEMORY], ["s2", 2], ["s7", 7]]);
 });
 
+test("a server from before is off and stays off, and no other state fits", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN shouldRun"))));
+  db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('one', 'One', 'Vanilla', '1.21.11', 2, 7)");
+  migrate(db, migrations);
+  expect(db.prepare("SELECT shouldRun, state, stateSince, trouble FROM servers").raw().get()).toEqual([0, "offline", null, null]);
+  for (const wrong of ["state = 'paused'", "state = NULL", "shouldRun = 2"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`)).toThrow(/constraint/);
+});
+
 test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {
   const db = empty();
   const at = migrations.findIndex((sql) => sql.includes("newRoles"));
