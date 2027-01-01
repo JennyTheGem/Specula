@@ -387,7 +387,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-01",
-      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels, shown with a made up Discord. Open: the invite with four rights, the warning for a public bot, ids for Discord servers of the same name, the status channel's name while it runs, and the test on the real Discord."
+      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. All shown with a made up Discord. Being built: the warning for a public bot and ids for Discord servers of the same name. Open: the status channel's name while it runs, and the test on the real Discord."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -865,6 +865,7 @@
       "body": "Asked for by the owner on 2026-12-27: after the password the sign in asks for a code from an authenticator app, each account turns it on for itself, admins can require it. It breaks most easily between password and code, and where it is turned on or off. Someone at an open session could lock the real person out with their own phone, and a lost key could turn it off for everyone without a word.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T19:58:23.332Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -897,7 +898,7 @@
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "note": "Decided 2026-12-27: built now, right after sign in and roles, not later. The script reset-password is there since 2026-12-29 (backend/src/cli/reset-password.ts): it has to turn two-factor off in the same transaction."
     },
     {
@@ -2940,8 +2941,7 @@
       "title": "Several owners under one main owner",
       "body": "Exactly one account is the owner today. The owner wants more than one, with one main owner nobody can remove.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T15:27:20.775Z",
+      "status": "done",
       "size": "L",
       "pointers": {
         "depends": [
@@ -2956,7 +2956,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.20.7: the main owner makes other owners, takes that back and hands over behind a red question, an owner can give the role up. 0.20.10: only the main owner sets the bot's token, and who may switch on bans in Discord is checked. Not checked: a real screen reader."
     },
     {
       "id": "backend-server-icon",
