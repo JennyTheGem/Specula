@@ -10,6 +10,7 @@ import { buildDoor } from "./bot/door.ts";
 import { forgetServer } from "./forgetServer.ts";
 import { LOGGER } from "./http/shield.ts";
 import { CLEAR, LINK_LASTS } from "./joinLinks.ts";
+import { SECTIONS } from "./settings.ts";
 import { filledApp } from "./testAccounts.ts";
 import { BOT_SECRET } from "./testParts.ts";
 
@@ -249,6 +250,10 @@ test("the page has the texts, the note and the form of now, and never a file tha
   const { answer } = await look(token);
   expect(answer).toMatchObject([200, { status: "open" }]);
   expect((answer[1] as { page: object }).page).toEqual({ note: "required", texts, look: { background: null, form: "center" } });
+  // As once files can be uploaded: their name on someone's computer stays here.
+  const check = vi.spyOn(SECTIONS.join, "check").mockImplementation((saved) => ({ ...DEFAULT_JOIN_PAGE, ...saved }));
+  onTestFinished(() => check.mockRestore());
+  expect((await look(token)).answer).toMatchObject([200, { page: { look: { background: { url: "/api/backgrounds/x.png", kind: "image", name: "background.png" } } } }]);
 });
 
 test("a link that is unknown, over, replaced or ended looks the same, however it ended", async () => {

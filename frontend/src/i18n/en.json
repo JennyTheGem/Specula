@@ -725,7 +725,7 @@
     "joined": "You are on the whitelist",
     "joinedHint": "Add this address in Minecraft under Multiplayer:",
     "enter": "Join",
-    "later": "There are too many open requests right now. Try again later.",
+    "later": "That does not work right now. Try again later.",
     "againDiscord": "Type /whitelist in Discord again to get a new one.",
     "againLink": "Ask whoever gave it to you for a new one.",
     "refusedDirect": "You cannot join this server with this name",

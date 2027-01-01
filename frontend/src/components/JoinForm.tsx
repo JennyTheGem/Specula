@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "r
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import type { Api, Invite } from "../api";
+import { ApiError, type Api, type Invite } from "../api";
 import { MAX_NOTE, ownText, tidyNote, type JoinText } from "../api/joinPage";
 import { isPlayerName } from "../playerName";
 import Alert from "./beyond/primitives/alert";
@@ -103,8 +103,11 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
       else if (answer === "note") refuseNote();
       else if (answer === "listed" || answer === "refused") refuse(answer === "listed" ? t("players.already", { name: player }) : t(direct ? "join.refusedDirect" : "join.refused"));
       else return onEnd(answer);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : null;
+      if (code === "noSuchPlayer") refuse(t("account.playerUnknown", { name: player }));
+      else if (code === "wait") setFull(true);
+      else setFailed(true);
     }
     setBusy(false);
   };

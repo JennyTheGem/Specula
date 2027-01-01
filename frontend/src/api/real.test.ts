@@ -6,7 +6,7 @@ import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
   "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "disallow", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeMod",
-  "report", "requestJoin", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
+  "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -68,6 +68,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["saveCommand", () => api.saveCommand("one", { id: "c1", name: "Wand", command: "//wand" }), "POST", "/api/servers/one/commands", { id: "c1", name: "Wand", command: "//wand" }],
   ["removeCommand", () => api.removeCommand("one", "a/b"), "DELETE", "/api/servers/one/commands/a%2Fb"],
   ["invite", () => api.invite("a/b?c"), "GET", "/api/join/a%2Fb%3Fc"],
+  ["requestJoin", () => api.requestJoin("a/b?c", "Mossfox", "Hi"), "POST", "/api/join/a%2Fb%3Fc", { name: "Mossfox", note: "Hi" }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],

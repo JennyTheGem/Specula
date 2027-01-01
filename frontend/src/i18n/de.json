@@ -725,7 +725,7 @@
     "joined": "Du bist auf der Whitelist",
     "joinedHint": "Trag diese Adresse in Minecraft unter Mehrspieler ein:",
     "enter": "Beitreten",
-    "later": "Gerade sind zu viele Anfragen offen. Versuch es später noch einmal.",
+    "later": "Gerade klappt das nicht. Versuch es später noch einmal.",
     "againDiscord": "Schreib in Discord noch einmal /whitelist, dann bekommst du einen neuen.",
     "againLink": "Frag die Person, von der du ihn hast, nach einem neuen.",
     "refusedDirect": "Mit diesem Namen kannst du diesem Server nicht beitreten",

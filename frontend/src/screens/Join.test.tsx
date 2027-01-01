@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
 import i18n from "../i18n";
 
 beforeEach(async () => {
@@ -61,6 +61,17 @@ test("a banned name is refused at its field without a reason, and the same link 
   await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
 });
 
+test("a name nobody has in Minecraft is said at its field, and the form stays", async () => {
+  open();
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  fireEvent.change(field, { target: { value: "Nobody" } });
+  fireEvent.submit(field.form!);
+  const said = await screen.findByText("There is no Minecraft account called Nobody", undefined, { timeout: 3000 });
+  expect(field.getAttribute("aria-describedby")).toContain(said.closest("[id]")!.id);
+  expect([document.activeElement, field.readOnly]).toEqual([field, false]);
+  expect(screen.queryByText("Could not reach Specula. Try again.")).toBeNull();
+});
+
 test("the request goes once, keeps what was typed when it fails, and says sent only with the answer", async () => {
   open();
   const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
@@ -77,6 +88,12 @@ test("the request goes once, keeps what was typed when it fails, and says sent o
   fireEvent.submit(field.form!);
   await send.pass(1);
   await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+});
+
+test("an address pasted twice is a link that is over, not the page to sign in", async () => {
+  const address = `localhost/join/${dev!.invite("fresh", "survival")}`;
+  render(<MemoryRouter initialEntries={[`/join/${address.split("/").at(-1)}http://${address}`]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "This link has run out" }, { timeout: 3000 });
 });
 
 test("a link of the team says nothing about Discord or a countdown of days, and makes a request or a whitelist entry", async () => {
@@ -123,7 +140,7 @@ test("a team link refuses a banned or listed name at its field, and says so when
         while (servers()[0].requests.length < 100) triggers.requestLink.run(servers()[0]);
       });
       send("Wandervogel");
-      await screen.findByText("There are too many open requests right now. Try again later.", {}, { timeout: 3000 });
+      await screen.findByText("That does not work right now. Try again later.", {}, { timeout: 3000 });
       expect(field.value).toBe("Wandervogel");
     }
     cleanup();
@@ -143,13 +160,18 @@ test("a team link that runs out while its page is open says so only with the ans
   expect(document.body.textContent).not.toMatch(/discord/i);
 });
 
-test("too many open requests: said above the form, which keeps what was typed", async () => {
+test("Mojang is down or too many calls came from here: said above the form, which keeps what was typed", async () => {
   open();
   const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
-  vi.spyOn(api, "requestJoin").mockResolvedValueOnce("later");
+  fireEvent.change(field, { target: { value: "MojangDown" } });
+  fireEvent.submit(field.form!);
+  await screen.findByText("That does not work right now. Try again later.", undefined, { timeout: 3000 });
+  expect(field.value).toBe("MojangDown");
+  vi.spyOn(api, "requestJoin").mockRejectedValueOnce(new ApiError("wait"));
   fireEvent.change(field, { target: { value: "Waldkauz" } });
   fireEvent.submit(field.form!);
-  await screen.findByText("There are too many open requests right now. Try again later.");
+  await screen.findByText("That does not work right now. Try again later.");
+  expect([field.value, screen.queryByText("Could not reach Specula. Try again.")]).toEqual(["Waldkauz", null]);
   fireEvent.submit(field.form!);
   await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
 });

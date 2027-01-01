@@ -145,7 +145,7 @@ export default function App() {
       <Backdrop />
       <Stage>
         <Routes>
-          <Route path="/join/:token" element={<Join />} />
+          <Route path="/join/:token/*" element={<Join />} />
           <Route path="/join/answer/:token" element={<JoinAnswer />} />
           <Route path="/status/:id" element={<StatusPage />} />
           <Route path="/map/:id" element={<MapPage />} />

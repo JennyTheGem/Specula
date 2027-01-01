@@ -327,6 +327,15 @@ test("a sign-up link works once and for five minutes", async () => {
   expect(await settle(late.requestJoin("demo", "Wandervogel", ""))).toBe("expired");
 });
 
+test("a name nobody has in Minecraft and a silent Mojang are told apart, and both leave the link open", async () => {
+  const { api, get } = setup();
+  const settle = async <T,>(work: Promise<T>) => (await vi.advanceTimersByTimeAsync(1000), work);
+  await expect(settle(Promise.allSettled([api.requestJoin("demo", "Nobody", "")]))).resolves.toMatchObject([{ reason: { code: "noSuchPlayer" } }]);
+  expect(await settle(api.requestJoin("demo", "MojangDown", ""))).toBe("later");
+  expect(get("survival").requests.map((r) => r.name)).not.toContain("MojangDown");
+  expect(await settle(api.requestJoin("demo", "Wandervogel", ""))).toBe("sent");
+});
+
 test("while a ban lasts neither the name nor the Discord person behind it can ask, and the link stays good", async () => {
   const { api, hands } = createSample();
   const settle = async <T,>(work: Promise<T>) => (await vi.advanceTimersByTimeAsync(600), work);

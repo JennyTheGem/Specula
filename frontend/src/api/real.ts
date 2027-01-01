@@ -78,6 +78,7 @@ export const createRealApi = (): Api => ({
   joinAnswer: none,
   reportPage: none,
   invite: async (token) => call("GET", path`/api/join/${token}`),
+  requestJoin: async (token, name, note) => call("POST", path`/api/join/${token}`, { name, note }),
 
   plan: notBuilt,
   cancelPlan: notBuilt,
@@ -108,5 +109,4 @@ export const createRealApi = (): Api => ({
   makeLink: notBuilt,
   endLink: notBuilt,
   uploadBackground: notBuilt,
-  requestJoin: notBuilt,
 });

@@ -1735,6 +1735,8 @@ export function createSample(changed = () => {}) {
       const server = get(id);
       if (isShutOut(behind(server), name, invite.discord)) return "refused";
       if (server.whitelist.some(same(name))) return "listed";
+      if (name === "Nobody") throw new ApiError("noSuchPlayer");
+      if (name === "MojangDown") return "later";
       if (link?.direct) {
         const answer = links.use(token, name);
         players.list(id, name, link.by, true);
