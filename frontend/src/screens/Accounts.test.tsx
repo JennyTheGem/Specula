@@ -584,6 +584,8 @@ test.each(["Cancel", "Remove account"])("the account is gone before %s is presse
   fireEvent.click(within(dialog).getByRole("button", { name: button }));
   await noQuestion();
   await vi.waitFor(() => expect(document.activeElement).toBe(title()));
+  // The answer comes late: its message must not reach the next test.
+  if (button === "Remove account") await vi.waitFor(() => expect(said()).toEqual(["mira's account was removed"]), 3000);
 });
 
 test("the question before removing or changing another owner closes once someone else is the main owner", async () => {
