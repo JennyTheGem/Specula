@@ -560,8 +560,7 @@
       "title": "One list of every call that leaves the server, with switches",
       "body": "An admin who turns calls to others off should know what still goes out, or off promises more than it does. The Minecraft server itself asks Mojang about everyone who joins, and downloads files when it starts.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T18:01:32.316Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -580,7 +579,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "The settings list every call that leaves the server, with a switch each for skins and for looking for a new version. Nothing looks for new versions yet."
     },
     {
       "id": "per-server-feature-toggles-e-g-disable",
@@ -734,8 +734,7 @@
       "title": "Backend: player faces from Mojang skins, cached",
       "body": "The app shows drawn default faces until the backend serves real ones: it cuts the face and the hat layer out of the skin, keeps them on disk and refreshes them weekly. Mojang's answer holds an address with http that the backend would open, and a picture it would unpack. A wrong one could lead it into its own network or fill the memory.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T18:01:32.804Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "depends": [
@@ -757,7 +756,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "Specula fetches a skin in the background, keeps only the face and shows it instead of the drawn one. Today for admins' own Minecraft names, players of a server follow with the whitelist and who is online."
     },
     {
       "id": "maps-for-servers-added-in-the-dashboard",
