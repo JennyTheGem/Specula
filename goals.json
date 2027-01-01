@@ -2034,18 +2034,24 @@
           "It runs the tests, builds, adds GitHub's proof of origin (attestation) and publishes a release with the update line in it.",
           "compose.yaml names our image with its exact version, never latest. Caddy, the Minecraft images and the Node base image have version and sha256 digest.",
           "Update: the install line with the new number, then docker compose up -d. Back: the old number and the database copy from before the update.",
-          "Once a day the backend asks GitHub for the newest version. It takes only a number like 1.2.3 out of the answer and shows admins a link to a fixed address. On at first, a switch in the settings turns it off."
+          "Once a day the backend asks GitHub for the newest version. It takes only a number like 1.2.3 out of the answer and shows admins a link to a fixed address. On at first, a switch in the settings turns it off.",
+          "Decided 2027-01-01: updating is easy in two ways. The page shows admins the finished lines with the new number to copy, for their system. And docker compose run --rm update finds the newest version by itself, then docker compose up -d starts it. The same on Linux and Windows, so no shell script.",
+          "The update command is a service in compose.yaml with a profile of its own, so up never starts it. It takes only the newest full release, never a pre-release and never an older one, makes the copy of the database first, then changes the plan. It never touches .env, data/ or compose.override.yaml, and never talks to Docker.",
+          "Still open: how an old image gets the compose.yaml of the new version, such as a file of the release with its checksum. The address is fixed in the code.",
+          "Decided 2027-01-01: no update button on the page and no automatic updates for now. Whoever breaks into the page could otherwise change what runs on the machine."
         ],
         "check": [
           "A test reads compose.yaml: every foreign image has @sha256, ours an exact version, nothing says latest.",
           "A marked .env, data/ and CLAUDE.local.md lie in the folder during a build: the marks are in no layer of the image.",
           "gh attestation verify accepts the released image and refuses one built by hand.",
           "A filled install is updated from the version before and goes back again, nothing is lost.",
-          "An answer with markup or another address shows nothing. Switched off, no call leaves."
+          "An answer with markup or another address shows nothing. Switched off, no call leaves.",
+          "On the newest version the update command says so and changes nothing. Without an answer from GitHub, or with a broken one, nothing is changed either.",
+          "From one version to the next with only the two lines: .env, data/ and compose.override.yaml are the same, and there is a copy of the database from before."
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "packages-are-updated-on-purpose",
