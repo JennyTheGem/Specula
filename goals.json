@@ -4422,16 +4422,19 @@
         "how": [
           "The page is there already for invite links: join/answer/<token>, with waiting, accepted with the server's address, and declined without a reason. Use it, build no second one.",
           "The bot decides by the Discord person and the server: an open request, on the whitelist or declined gives the answer page, everyone else the form. Its reply stays private.",
+          "Decided 2027-01-02: while the request is waiting, the page has a button to change it, for a name that was typed wrong. It opens the form with the name and note that were sent, and sending it replaces the request, never adds a second one. Every check and limit runs as for a new one.",
+          "Until the changed one is sent and passed its checks, the first request stays as it is. Accepted or declined meanwhile: the change is refused and the page shows the answer.",
           "Declined: the page also says when they can ask again, and after that time /whitelist gives the form as before.",
           "Who is banned hears the same as today, without a reason or an end.",
-          "The token is random and stored only as a hash, as for the other links. The page shows only the request of the person who typed the command.",
-          "To decide before it is built: how someone who mistyped their name asks again while the first request is open (suggestion: a button on the page that opens the form, and sending it replaces the request as today).",
+          "The token is random and stored only as a hash, as for the other links. The page shows and changes only the request of the person who typed the command.",
           "The rules in docs/agents/join.md change in the same piece of work."
         ],
         "check": [
           "Ask, then /whitelist again: the page says waiting, and the request is still there unchanged.",
+          "Change a wrong name: the team sees one request with the new name. A name nobody has is refused and the first request is still there.",
+          "Accept the request while the form for the change is open, then send: refused, the page says accepted, and the new name is not on the whitelist.",
           "Accept it while the page is open: it says so without a reload, with the address.",
-          "Declined with 1 hour: the page with the time, and after the hour the form.",
+          "Declined with 1 hour: the page with the time, no button to change, and after the hour the form.",
           "Taken off the whitelist later: /whitelist gives the form again.",
           "Another Discord person never gets this page for someone else's request."
         ]
