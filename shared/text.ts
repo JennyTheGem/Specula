@@ -15,11 +15,21 @@ export const plainLines = (text: string, max: number) => cut(unturned(text).repl
 /** False for text that only has spaces, control and invisible characters. */
 export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
 
+/** What people see of a name: two that only differ in invisible characters or in the kind of spaces look the same. */
+const lookOf = (name: string) =>
+  name
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .normalize("NFC")
+    .replace(/[\s\u2800]+/g, " ")
+    .trim()
+    .toLowerCase();
+
 /** The text that says what is wrong with a server's name. */
 export function nameProblem(name: string, others: { name: string }[]) {
-  const wanted = name.trim().toLowerCase();
-  if (!wanted || wanted.length > 32 || /\p{Cc}/u.test(wanted)) return "setup.serverNameError";
-  return others.some((s) => s.name.toLowerCase() === wanted) ? "servers.nameTaken" : undefined;
+  // With its letters turned around it would read as another name.
+  if (!canBeSeen(name) || name.trim().length > 32 || /\p{Cc}/u.test(name.trim()) || name !== unturned(name)) return "setup.serverNameError";
+  const wanted = lookOf(name);
+  return others.some((s) => lookOf(s.name) === wanted) ? "servers.nameTaken" : undefined;
 }
 
 /** Three parts with dots between them. Only Discord knows whether it works. */

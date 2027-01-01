@@ -22,6 +22,15 @@ test("a server's name is short, visible and free", () => {
   ]);
 });
 
+test("a server's name that nobody can see, or that looks like another one, is none", () => {
+  const problem = (name: string) => nameProblem(name, [{ name: "Sky Block" }]);
+  for (const name of ["\u200b", " \u200b\u2060 ", "\u3164", "\u202ekcolB ykS\u202c", "Sky\u2066"]) expect([name, problem(name)]).toEqual([name, "setup.serverNameError"]);
+  for (const name of ["Sky\u200b Block", "\ufeffsky block", "Sky\u00a0Block", "Sky  Block", "Sky Block\u2800"]) expect([name, problem(name)]).toEqual([name, "servers.nameTaken"]);
+  for (const name of ["Cafe\u0301", "Cafe\u034f\u0301"]) expect([name, nameProblem("Caf\u00e9", [{ name }])]).toEqual([name, "servers.nameTaken"]);
+  // These need such a character to look right.
+  for (const name of ["\u{1f469}\u200d\u{1f33e}", "\u2764\ufe0f", "\u0645\u06cc\u200c\u0631\u0648\u0645", "Skyblock", "Sky Block\u00b2"]) expect([name, problem(name)]).toEqual([name, undefined]);
+});
+
 test("typed text is one line without control characters, and never longer than allowed", () => {
   expect(plain("  a\r\nb\u0007c\u2028d  ", 50)).toBe("a b c d");
   expect(plain("🐝🐝🐝", 2)).toBe("🐝🐝");
