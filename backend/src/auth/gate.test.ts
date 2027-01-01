@@ -56,6 +56,7 @@ const LINES: Record<string, string> = {
   "POST /api/setup/code": "forbidden forbidden forbidden forbidden forbidden forbidden forbidden - in",
   "GET /api/setup/info": "signedOut forbidden forbidden in in in in - forbidden",
   "GET /api/events": "in in in in in in in - in",
+  "GET /api/join/:token": "in in in in in in in - in",
   "GET /api/activity": "signedOut forbidden forbidden forbidden in in in - signedOut",
   "GET /*": existsSync(BUILT) ? "in in in in in in in - in" : "unknown unknown unknown unknown unknown unknown unknown - unknown",
   "GET /api": "unknown unknown unknown unknown unknown unknown unknown - unknown",
@@ -67,7 +68,7 @@ const addNora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.accoun
 const addCora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.account("cora", { coOwner: true });
 const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
-const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /api/faces/:name", "GET /*", "GET /api", "GET /api/*"];
+const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /api/faces/:name", "GET /api/join/:token", "GET /*", "GET /api", "GET /api/*"];
 
 /** A second for each look at it, so these many sign ins are never too many a minute. */
 const slow = () => {

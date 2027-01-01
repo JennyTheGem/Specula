@@ -67,6 +67,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["command", () => api.command("one", "/wand"), "POST", "/api/servers/one/command", { command: "//wand" }],
   ["saveCommand", () => api.saveCommand("one", { id: "c1", name: "Wand", command: "//wand" }), "POST", "/api/servers/one/commands", { id: "c1", name: "Wand", command: "//wand" }],
   ["removeCommand", () => api.removeCommand("one", "a/b"), "DELETE", "/api/servers/one/commands/a%2Fb"],
+  ["invite", () => api.invite("a/b?c"), "GET", "/api/join/a%2Fb%3Fc"],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],
@@ -104,9 +105,8 @@ test("a sign in that needs a code is none", async () => {
   await expect(api.signIn("nora", "pw")).rejects.toBeInstanceOf(NotBuiltError);
 });
 
-test("nothing public is there yet, and an id that leads elsewhere is no id", async () => {
+test("no other public page is there yet, and an id that leads elsewhere is no id", async () => {
   expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one")]).toEqual([null, null, null, null]);
-  expect(await api.invite("one")).toEqual({ status: "expired" });
   await expect(api.removeAccount("..")).rejects.toBeInstanceOf(ApiError);
   expect(send).not.toHaveBeenCalled();
 });

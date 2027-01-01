@@ -77,7 +77,7 @@ export const createRealApi = (): Api => ({
   map: none,
   joinAnswer: none,
   reportPage: none,
-  invite: () => Promise.resolve({ status: "expired" }),
+  invite: async (token) => call("GET", path`/api/join/${token}`),
 
   plan: notBuilt,
   cancelPlan: notBuilt,

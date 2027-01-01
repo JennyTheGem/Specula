@@ -11,6 +11,9 @@ export type JoinText = keyof typeof JOIN_TEXTS;
 /** links: the team can make invite links, and those that are open work. Players do not get this one. note: for /whitelist, and what a new invite link starts with. */
 export type JoinPage = { links: boolean; look: PageLook; note: JoinNote; texts: PageTexts<JoinText> };
 
+/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. */
+export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
+
 const EMPTY: Record<JoinText, string> = { heading: "", intro: "", question: "", button: "", sent: "" };
 export const DEFAULT_JOIN_PAGE: JoinPage = { links: true, look: DEFAULT_PAGE_LOOK, note: "optional", texts: { en: EMPTY, de: EMPTY } };
 

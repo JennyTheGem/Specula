@@ -9,7 +9,7 @@ import type { Job, Skipped } from "../schedule";
 import type { ActivityFilter, ActivityPage } from "./activity";
 import type { DiscordBot, ServerDiscord } from "./discord";
 import type { Game } from "./game";
-import type { JoinPage } from "./joinPage";
+import type { Invite, JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
 import type { Language } from "./pageTexts";
 import type { Media, PageLook } from "./pageLook";
@@ -19,7 +19,7 @@ import type { PublicStatus, StatusPage } from "./statusPage";
 export type { Call, Calls } from "../../../shared/calls.ts";
 export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { Backup, Ban, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
-export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
+export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 
@@ -85,9 +85,6 @@ export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<Serv
 
 /** The public pages of a server that can have a background. */
 export type PublicPageName = "join" | "status";
-
-/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. */
-export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
 
 /** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
 export type JoinAnswer = { server: string; accent: string | null; icon: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { BOT_LIMITS, type LinkWish, type MadeLink } from "../../shared/bot.ts";
+import type { Invite } from "../../shared/joinPage.ts";
 import { isShutOut, MAX_REQUESTS } from "../../shared/joinRequests.ts";
+import { publicLook } from "../../shared/pageLook.ts";
 import { canBeSeen, plain } from "../../shared/text.ts";
 import { ID, object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
@@ -64,7 +66,20 @@ function clearOld({ db, clock, sessions }: Parts) {
   if (db.prepare(`SELECT 1 FROM joinLinks WHERE ${OVER}`).get(over)) sessions.change(() => db.prepare(`DELETE FROM joinLinks WHERE ${OVER}`).run(over));
 }
 
+/** What the page of a link shows, read again each time. Looking uses nothing up. A link of the team is unknown here until the team can make some. */
+function inviteOf({ db, config, clock }: Parts, token: string): Invite {
+  const now = clock();
+  const link = db.prepare<[object], { server: string; guild: string; discordName: string; until: number }>(`SELECT server, guild, discordName, until FROM joinLinks WHERE tokenHash = @hash AND guild IS NOT NULL AND NOT ${OVER}`).get({ hash: hashOf(token), now });
+  // Unknown, ended and over are the same answer.
+  if (!link || problemOf(db, link.server, link.guild)) return { status: "expired" };
+  const { name, accent, icon } = serverNow(db, config, link.server);
+  const { look, note, texts } = readSettings(db, link.server).join;
+  return { status: "open", server: name, accent, icon, discord: link.discordName, direct: false, expiresIn: Math.min(link.until - now, LINK_LASTS), page: { look: publicLook(look), note, texts } };
+}
+
 export function joinLinks(app: FastifyInstance, parts: Parts) {
+  app.get<{ Params: { token: string } }>("/api/join/:token", { config: { access: "public" } }, async ({ params }): Promise<Invite> => inviteOf(parts, params.token));
+
   const timer = setInterval(() => {
     try {
       if (parts.db.open) clearOld(parts);

@@ -1,6 +1,6 @@
-import type { Media, PageLook } from "../../../shared/pageLook.ts";
+import type { Media } from "../../../shared/pageLook.ts";
 
-export { checkPageLook, DEFAULT_PAGE_LOOK, type Media, type PageLook } from "../../../shared/pageLook.ts";
+export { checkPageLook, DEFAULT_PAGE_LOOK, publicLook, type Media, type PageLook } from "../../../shared/pageLook.ts";
 
 /** No svg, it can carry scripts. */
 export const MEDIA_ACCEPT = ".png,.jpg,.jpeg,.webp,.avif,.gif,.mp4,.webm";
@@ -17,9 +17,3 @@ export async function mediaKind(file: Blob): Promise<Media["kind"] | null> {
   const brand = text.slice(8, 12);
   return /^avi[fs]$/.test(brand) ? "image" : VIDEO_BRAND.test(brand) ? "video" : null;
 }
-
-/** The look as strangers get it, without the file name from someone's computer. */
-export const publicLook = ({ background, form }: PageLook): PageLook => ({
-  background: background && { ...background, name: `background${/\.\w+$/.exec(background.name)?.[0] ?? ""}` },
-  form,
-});

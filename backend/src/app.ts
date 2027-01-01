@@ -1,3 +1,4 @@
+import { maxHeaderSize } from "node:http";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import { accounts, ownSessions } from "./accounts.ts";
 import { activity } from "./activity.ts";
@@ -26,7 +27,8 @@ export const STRICT = { bodyLimit: 64 * 1024, ajv: { customOptions: { coerceType
 
 /** The order counts: the shield refuses before the gate reads a session, and the gate sees only the routes after it. */
 export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
-  const app = Fastify({ ...STRICT, ...shieldOptions(parts.config), ...options });
+  // No address is too long for its route: a broken link gets the answer of an unknown one.
+  const app = Fastify({ ...STRICT, ...shieldOptions(parts.config), routerOptions: { maxParamLength: maxHeaderSize }, ...options });
   // Only JSON.
   app.removeContentTypeParser("text/plain");
 

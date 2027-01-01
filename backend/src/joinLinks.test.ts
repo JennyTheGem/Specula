@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import type { LinkWish, MadeLink } from "../../shared/bot.ts";
+import { DEFAULT_JOIN_PAGE } from "../../shared/joinPage.ts";
 import { MAX_REQUESTS } from "../../shared/joinRequests.ts";
 import type { JoinRequest, Server } from "../../shared/server.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
+import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
 import { forgetServer } from "./forgetServer.ts";
 import { LOGGER } from "./http/shield.ts";
@@ -53,7 +55,12 @@ async function filled(publicUrl: string | null = PUBLIC) {
   const rows = () => db.prepare<[], [string, string, Buffer]>("SELECT server, discordName, tokenHash FROM joinLinks ORDER BY rowid").raw().all();
   /** Whose links there are. */
   const whose = () => rows().map(([server, name]) => `${server} ${name}`);
-  return { ...all, db, door, lines, tie, ask, made, rows, whose, past: (ms: number) => void (now += ms), now: () => now };
+  /** A stranger opens the page of a link. */
+  const look = async (token: string, app = all.app) => {
+    const { statusCode, body, headers } = await app.inject({ url: `/api/join/${encodeURIComponent(token)}`, headers: { host: "specula.example.org" } });
+    return { answer: [statusCode, JSON.parse(body)], headers };
+  };
+  return { ...all, db, door, lines, look, tie, ask, made, rows, whose, past: (ms: number) => void (now += ms), now: () => now };
 }
 const hashOf = (token: string) => createHash("sha256").update(token).digest();
 
@@ -214,4 +221,77 @@ test("the database takes no half link of a person, none without an end, and no t
   for (const values of ["randomblob(32), 'survival', 'g', 'p', NULL, 0, 1", "randomblob(32), 'survival', NULL, 'p', 'n', 0, 1", "randomblob(32), 'survival', 'g', NULL, NULL, 0, 1", "randomblob(32), 'survival', 'g', 'p', 'n', 0, NULL", "zeroblob(16), 'survival', NULL, NULL, NULL, 0, 1", "randomblob(32), 'nowhere', NULL, NULL, NULL, 0, 1"]) expect(add(values), values).toThrow(/constraint/i);
   // Links of the team have no person, so there can be many.
   for (let i = 0; i < 2; i++) add("randomblob(32), 'survival', NULL, NULL, NULL, 0, NULL")();
+});
+
+const EXPIRED = [200, { status: "expired" }];
+const { links: _, ...PAGE } = DEFAULT_JOIN_PAGE;
+
+test("a link opens as often as someone looks, with what the page needs and nothing else, and is not kept anywhere", async () => {
+  const { made, look, past, rows } = await filled();
+  const token = await made();
+  past(1000);
+  for (let i = 0; i < 3; i++) {
+    const { answer, headers } = await look(token);
+    expect(answer).toEqual([200, { status: "open", server: "survival", accent: null, icon: null, discord: "mo.ss", direct: false, expiresIn: LINK_LASTS - 1000, page: PAGE }]);
+    expect([headers["cache-control"], headers["referrer-policy"], headers["x-robots-tag"], headers["set-cookie"]]).toEqual(["no-store", "no-referrer", "noindex", undefined]);
+  }
+  expect(rows()).toHaveLength(1);
+});
+
+test("the page has the texts, the note and the form of now, and never a file that is not there", async () => {
+  const { made, look, db } = await filled();
+  const token = await made();
+  const texts = { en: { ...PAGE.texts.en, heading: "Hello {name}" }, de: PAGE.texts.de };
+  const save = (value: object) => db.prepare("INSERT OR REPLACE INTO settings VALUES ('survival', 'join', ?)").run(JSON.stringify(value));
+  save({ links: false, note: "required", texts, look: { background: { url: "/api/backgrounds/x.png", kind: "image", name: "holiday at home.png" }, form: "center" } });
+  const { answer } = await look(token);
+  expect(answer).toMatchObject([200, { status: "open" }]);
+  expect((answer[1] as { page: object }).page).toEqual({ note: "required", texts, look: { background: null, form: "center" } });
+});
+
+test("a link that is unknown, over, replaced or ended looks the same, however it ended", async () => {
+  const { made, look, past, tie, db, parts } = await filled();
+  const open = async (token: string) => ((await look(token)).answer[1] as { status: string }).status;
+  const [first, second] = [await made(), await made()];
+  for (const token of ["x", "a".repeat(43), "a".repeat(101), "a".repeat(300), `${second}x`, second.slice(1), second.toLowerCase(), " ", "'", "%", "..%2f", first, hashOf(second).toString("base64url"), hashOf(second).toString("hex")]) expect([token, (await look(token)).answer]).toEqual([token, EXPIRED]);
+  // Saved past the routes, so the row is still there. It works again when that was taken back.
+  for (const value of [{ whitelist: false }, { guild: TWO }, { guild: null }]) {
+    expect(await open(second)).toBe("open");
+    tie("survival", value);
+    expect((await look(second)).answer).toEqual(EXPIRED);
+    tie("survival", {});
+  }
+  past(LINK_LASTS - 1);
+  expect(await open(second)).toBe("open");
+  past(1);
+  expect((await look(second)).answer).toEqual(EXPIRED);
+  past(-3 * LINK_LASTS);
+  expect((await look(second)).answer).toEqual(EXPIRED);
+  const third = await made();
+  db.exec("UPDATE servers SET removedAt = 1 WHERE id = 'survival'");
+  expect((await look(third)).answer).toEqual(EXPIRED);
+  db.exec("UPDATE servers SET removedAt = NULL WHERE id = 'survival'");
+  tie("survival", {});
+  expect(await open(third)).toBe("open");
+  parts.sessions.change(() => forgetServer(db, "survival", 7));
+  expect((await look(third)).answer).toEqual(EXPIRED);
+  // One of the team: nobody can make them yet, so it opens nothing.
+  tie("creative", { guild: null });
+  db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt, until) VALUES (?, 'creative', 0, ?)").run(hashOf("team"), Number.MAX_SAFE_INTEGER);
+  expect((await look("team")).answer).toEqual(EXPIRED);
+});
+
+test("an error while a link opens says nothing of its token, in the answer and in the log", async () => {
+  const { made, look, parts, db } = await filled();
+  const token = await made();
+  const lines: string[] = [];
+  const app = buildApp(parts, { logger: { ...LOGGER, stream: { write: (line: string) => void lines.push(line) } } });
+  onTestFinished(() => app.close());
+  expect((await look(token, app)).answer[0]).toBe(200);
+  expect(lines).toEqual([]);
+  db.exec("DROP TABLE joinLinks");
+  expect((await look(token, app)).answer).toEqual([500, { error: "Something went wrong" }]);
+  expect(lines).toHaveLength(1);
+  expect(JSON.parse(lines[0]).req.route).toBe("/api/join/:token");
+  expect(lines[0]).not.toContain(token);
 });

@@ -1,7 +1,7 @@
 import { DEFAULT_JOIN_PAGE, type JoinPage } from "../../../shared/joinPage.ts";
 import { canBeSeen, plainLines } from "../../../shared/text.ts";
 
-export { checkJoinPage, DEFAULT_JOIN_PAGE, isJoinNote, JOIN_NOTES, JOIN_TEXTS, type JoinPage, type JoinText } from "../../../shared/joinPage.ts";
+export { checkJoinPage, DEFAULT_JOIN_PAGE, isJoinNote, JOIN_NOTES, JOIN_TEXTS, type Invite, type JoinPage, type JoinText } from "../../../shared/joinPage.ts";
 
 /** Of the note a player writes. */
 export const MAX_NOTE = 200;

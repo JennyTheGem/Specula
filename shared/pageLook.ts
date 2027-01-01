@@ -12,3 +12,9 @@ export function checkPageLook({ background, form }: PageLook, uploaded: Media[])
   if (own === undefined) throw new Error("Upload the background first");
   return { background: own, form };
 }
+
+/** The look as strangers get it, without the file name from someone's computer. */
+export const publicLook = ({ background, form }: PageLook): PageLook => ({
+  background: background && { ...background, name: `background${/\.\w+$/.exec(background.name)?.[0] ?? ""}` },
+  form,
+});
