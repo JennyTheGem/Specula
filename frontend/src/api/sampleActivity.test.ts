@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { commandText } from "../../../shared/activityText";
 import type { Activity, ActivityFilter } from "./activity";
 import { createSample } from "./sample";
-import { commandText } from "./sampleActivity";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import type { Api, ServerEvent } from "./types";
 

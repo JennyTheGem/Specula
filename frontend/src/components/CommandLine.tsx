@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type KeyboardEvent, type SubmitEvent } f
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
-import { api, type Server } from "../api";
+import { api, ApiError, type Server } from "../api";
 import { dangerOf } from "../dangerousCommand";
 import { asTyped, lineProblem, MAX_LINE, tidyCommand } from "../savedCommands";
 import { useRunning } from "../store";
@@ -16,6 +16,20 @@ import { CommandsDialog, SavedRow, type CommandsView } from "./SavedCommands";
 
 /** Letters of a command in the question. */
 const SHOWN = 60;
+
+/** Why it has no answer. Everything else was not sent, and there is nothing to do about it. */
+const PROBLEMS = new Map<unknown, "off" | "starting" | "noLine" | "full" | "wait" | "late" | "lost">([
+  ["notRunning", "off"],
+  ["starting", "starting"],
+  ["noLine", "noLine"],
+  ["full", "full"],
+  ["wait", "wait"],
+  ["noAnswer", "late"],
+  ["late", "late"],
+  ["mayHaveRun", "lost"],
+  ["unreachable", "lost"],
+  ["broken", "lost"],
+]);
 
 export default function CommandLine({ server }: { server: Server }) {
   const { t } = useTranslation();
@@ -50,11 +64,17 @@ export default function CommandLine({ server }: { server: Server }) {
     if (yes) await then();
   };
 
+  const failed = (error: unknown) => {
+    const code = error instanceof ApiError && error.code;
+    const problem = PROBLEMS.get(code);
+    return code === "busy" ? t("servers.removeBusy", { name: server.name }) : problem ? t(`console.problem.${problem}`, { name: server.name }) : t("console.failed");
+  };
+
   /** A typed command and a saved one take the same way. False when it was not sent. */
   const give = (command: string, key: string) => {
     if (past.current.at(-1) !== command) past.current = [...past.current.slice(-49), command];
     at.current = past.current.length;
-    return run(key, "send", () => api.command(server.id, command), { failed: t("console.failed") });
+    return run(key, "send", () => api.command(server.id, command), { failed });
   };
 
   const send = async (event: SubmitEvent) => {

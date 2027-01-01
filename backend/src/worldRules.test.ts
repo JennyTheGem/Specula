@@ -40,7 +40,7 @@ function game(era: Era, { without = [] as string[], answer = (_: string, real: (
     const [word, colon] = era === "26.4.1" ? ["Game rule", ""] : ["Gamerule", ":"];
     return `${word} ${name} is ${value ? "now" : "currently"} set to${colon} ${worlds[world].get(name)}`;
   }
-  const rcon: Rcon = { state: "connected", close() {}, send: async (command) => (sent.push(command), answer(command, () => run(command))) };
+  const rcon: Rcon = { state: "connected", blocked: null, close() {}, send: async (command) => (sent.push(command), answer(command, () => run(command))) };
   return { rcon, worlds, sent, sets: () => sent.filter((command) => /gamerule \S+ /.test(command)) };
 }
 const all = (result: string, but: Partial<Record<RuleKey, string>> = {}) => ({ ...Object.fromEntries(RULE_KEYS.map((key) => [key, result])), ...but });

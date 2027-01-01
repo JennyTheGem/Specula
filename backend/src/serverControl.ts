@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { By, Deed } from "../../shared/activity.ts";
+import { asTyped, lineProblem, tidyCommand } from "../../shared/command.ts";
 import type { Account, ServerType } from "../../shared/contract.ts";
 import { readGame } from "../../shared/game.ts";
 import type { ServerState as State, Trouble } from "../../shared/server.ts";
@@ -12,6 +13,7 @@ import { greetHelper } from "./greetHelper.ts";
 import { Refusal } from "./http/errors.ts";
 import { writeLogSettings } from "./logSettings.ts";
 import type { Parts } from "./parts.ts";
+import { RconError } from "./rcon.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { prepareStart, rconPasswordOf } from "./serverProperties.ts";
 import { serverNow } from "./servers.ts";
@@ -49,6 +51,37 @@ const isMadeFrom = ({ outdated, wanted: made }: ServerState, wanted: Wanted) => 
 /** Only 0 is a clean end. wasUp: it was seen running. Else 143, or no container, means that there was nothing to save yet. */
 const isClean = (now: ServerState | null, wasUp: boolean) => (now === null ? !wasUp : now.exitCode === null || now.exitCode === 0 || (now.exitCode === 143 && !wasUp));
 const unclean = (clean: boolean) => (clean ? {} : { unclean: true as const });
+
+/** A command that ends the server, for Paper in capitals too. With a condition nobody knows whether it does, so that one is sent. */
+const ENDS = /^(?:(?:minecraft:)?(?:execute|return) run )*(?:(?:minecraft:)?stop|(?<again>(?:spigot:)?restart(?: .*)?))$/i;
+/** Who has restart as a command. Without a script of its own it only ends the server, and nobody starts it again. */
+const RESTARTS = new Set<ServerType | undefined>(["Paper", "Purpur"]);
+/** In ms. The page gives up after 30 seconds, and what it gave up must not run later. */
+const LONGEST_WAIT = 20_000;
+/** What the page hears when a command failed. */
+function notAnswered(error: unknown) {
+  if (!(error instanceof RconError)) throw error;
+  return new Refusal(error.problem === "full" ? "full" : !error.mayHaveRun ? "noLine" : error.problem === "late" ? "noAnswer" : "mayHaveRun");
+}
+/** What stands before the command in the log. */
+const FAILED = new Map([["full", "Not sent, the commands before it took too long"], ["noLine", "Not sent, the connection broke before"]]);
+const plain = (text: string) => text.replace(/\u00a7[\da-fk-orx]/gi, "");
+/**
+ * Minecraft's answer as lines, without its colour codes: no page shows them. RCON glues messages together.
+ * The place of a mistake is the end of the command, after "..." when it is long. Minecraft's own help is one usage after the other.
+ */
+function answerLines(text: string, command: string): string {
+  const answer = plain(text).trimEnd();
+  if (answer.endsWith("<--[HERE]")) {
+    const body = answer.slice(0, -"<--[HERE]".length);
+    const typed = plain(command);
+    // At least 10 letters of the command follow the dots.
+    const dots = [...body.matchAll(/(?=\.\.\.)/g)].find(({ index }) => body.length - index >= 13 && typed.endsWith(body.slice(index + 3)));
+    const at = body.endsWith(typed) ? body.length - typed.length : dots?.index;
+    return at && body[at - 1] !== "\n" ? `${answer.slice(0, at)}\n${answer.slice(at)}` : answer;
+  }
+  return /^(?:minecraft:)?help(?: |$)/.test(command) && answer.startsWith("/") ? answer.replace(/(?<=[^\n])\/(?=[a-z])/g, "\n/") : answer;
+}
 
 export type ServerControl = ReturnType<typeof createServerControl>;
 
@@ -440,6 +473,41 @@ export function createServerControl(
       });
       if (begun.work) alone(id, begun.work).catch((error: unknown) => closed.signal.aborted || say(`${action} ${id}: ${String(error)}`));
       return begun.state;
+    },
+
+    /**
+     * Sends what someone typed and comes back once the server answered. Everyone with the console sees both in the log. Never sent twice.
+     * ask as for power. The entry in the activity log comes first: nothing runs without one.
+     */
+    async command(id: string, typed: string, ask: () => Account): Promise<void> {
+      const command = tidyCommand(typed);
+      if (lineProblem(command)) throw new Refusal("invalid");
+      const begin = () => {
+        const by = ask();
+        const { state } = keptOf(id);
+        if (state !== "online") throw new Refusal(state === "starting" ? "starting" : "notRunning");
+        log.add(by, { kind: "command", text: command }, id);
+        sessions.after(() => logs.write(id, `> ${asTyped(command)}`, "Console"));
+        return by;
+      };
+      // Sent as a command it would look like a crash, and nobody would end a server that hangs.
+      const ends = ENDS.exec(command);
+      const again = Boolean(ends?.groups?.again);
+      if (ends && (!again || RESTARTS.has(row.get(id)?.type))) return void this.power(id, again ? "restart" : "stop", begin);
+      const line = sessions.change(() => {
+        begin();
+        const found = watched.get(id)?.line();
+        if (!found || found.blocked) throw new Refusal(found?.blocked === "full" ? "full" : "noLine");
+        return found;
+      });
+      try {
+        const answer = answerLines(await line.send(command, LONGEST_WAIT), asTyped(command));
+        if (answer) logs.write(id, answer, "Server thread", answer.endsWith("<--[HERE]") ? "error" : "info");
+      } catch (error) {
+        const refusal = notAnswered(error);
+        logs.write(id, `${FAILED.get(refusal.code) ?? "No answer, it may have run"}: ${asTyped(command)}`, "Specula", "warn");
+        throw refusal;
+      }
     },
 
     /** Some were saved: a server that runs gets them at once, any other one when it is up. */

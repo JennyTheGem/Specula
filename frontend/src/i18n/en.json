@@ -227,6 +227,15 @@
     "stopped": "Start the server first",
     "send": "Send",
     "failed": "The command was not sent",
+    "problem": {
+      "off": "Not sent: {{name}} is off or shutting down",
+      "starting": "Not sent: {{name}} is still starting",
+      "noLine": "Not sent: Specula has no connection to {{name}} right now. Try again in a moment.",
+      "full": "Not sent: {{name}} still has too many commands to answer. Try again in a moment.",
+      "wait": "Not sent: that was more than 10 commands in a second",
+      "late": "{{name}} did not answer in time. The command may have run or may still run, so look at the log before you send it again.",
+      "lost": "The connection broke. The command may have run or may still run, so look at the log before you send it again."
+    },
     "sure": "Send {{command}} to {{name}}?",
     "sureSend": "Send",
     "danger": {

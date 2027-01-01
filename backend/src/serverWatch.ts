@@ -22,7 +22,7 @@ type Watched = {
   times?: typeof WATCH;
 };
 
-/** Follows a container that was started until it stands still: joins its network, keeps the line to it open and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. */
+/** Follows a container that was started until it stands still: joins its network, keeps the line to it open and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. line: the only one there is, for everyone who has a command, null before it was opened. */
 export function watchServer({ helper, id, password, port, saved, say, isUp, ended, times = WATCH }: Watched) {
   const closed = new AbortController();
   const { signal } = closed;
@@ -116,5 +116,5 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
     rcon?.close();
   }
   void follow();
-  return { stop, setRules: () => void (rcon?.state === "connected" && rules(rcon)) };
+  return { stop, line: () => rcon, setRules: () => void (rcon?.state === "connected" && rules(rcon)) };
 }

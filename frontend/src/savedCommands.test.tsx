@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "./api";
+import { api, ApiError, dev } from "./api";
 import { createSample } from "./api/sample";
 import type { Server } from "./api/types";
 import App from "./App";
+import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import i18n from "./i18n";
 import { commandProblem, lineProblem, MAX_COMMANDS, MAX_LINE } from "./savedCommands";
 import { useStore } from "./store";
@@ -41,6 +42,32 @@ test("what can be saved: a short name of its own and one line, at most 12", () =
   expect(check("A", "list", undefined, full)).toBe("full");
   expect(check("A", "list", "c3", full)).toBeNull();
   expect(check("A", "list", "gone")).toBe("gone");
+});
+
+test("a command that did not go through says why, and one that may have run says so", async () => {
+  const sent = vi.spyOn(api, "command");
+  open("survival");
+  const line = await screen.findByLabelText<HTMLInputElement>("Command");
+  for (const [code, text] of [
+    ["notRunning", "Not sent: Survival is off or shutting down"],
+    ["starting", "Not sent: Survival is still starting"],
+    ["noLine", /^Not sent: Specula has no connection to Survival/],
+    ["full", /^Not sent: Survival still has too many/],
+    ["wait", /more than 10 commands in a second$/],
+    ["busy", /^Something else is happening to Survival/],
+    ["noAnswer", /^Survival did not answer in time. The command may have run or may still run/],
+    ["late", /^Survival did not answer in time. The command may have run or may still run/],
+    ["mayHaveRun", /^The connection broke. The command may have run or may still run/],
+    ["unreachable", /^The connection broke. The command may have run or may still run/],
+    ["forbidden", "The command was not sent"],
+  ] as const) {
+    sent.mockRejectedValueOnce(new ApiError(code));
+    fireEvent.change(line, { target: { value: "list" } });
+    await act(async () => void fireEvent.submit(line));
+    // Not from the page: there the last message is still leaving, and two say the same.
+    await waitFor(() => expect(getToasts().map(({ message }) => message)).toEqual([expect.stringMatching(text)]));
+  }
+  expect(sent).toHaveBeenCalledTimes(11);
 });
 
 test("a command of 1401 bytes is refused in both forms and by the sample, one byte less goes through", async () => {

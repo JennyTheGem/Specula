@@ -26,7 +26,7 @@ const FIRST_TRY = 1000;
 const LAST_TRY = 30_000;
 
 /**
- * command, long: nothing Minecraft can take. full: too many wait. offline: the line is not there, or broke while this one waited.
+ * command, long: nothing Minecraft can take. full: too many wait, or this one did for too long. offline: the line is not there, or broke while this one waited.
  * lost: the line broke. late: no whole answer in 30 seconds. answer: the server sent something wrong or too much.
  * closed: this side closed the line.
  */
@@ -50,11 +50,13 @@ export type Rcon = {
   /**
    * Takes a command without the slash, as tidyCommand gives it and as Api.command and Server.commands have it: "list uuids".
    * One that still starts with a slash has it in its name: "/wand" is what someone types as "//wand".
-   * They run one after the other in their order. Fails with an RconError only.
+   * They run one after the other in their order. Fails with an RconError only. longest: in ms, one that still waits after that is not sent.
    * The answer is text from strangers, such as player names and mods, exactly as it came: never trust it, show it as text only.
    */
-  send(command: string): Promise<string>;
+  send(command: string, longest?: number): Promise<string>;
   readonly state: RconState | "closed";
+  /** Why no command can go out right now, null when one can. */
+  readonly blocked: "closed" | "offline" | "full" | null;
   /** For good. Whatever waits fails, and nothing of it keeps the process running. */
   close(): void;
 };
@@ -182,19 +184,31 @@ export function openRcon({ host, port, password, starts = false, onState }: Rcon
     return own;
   }
 
+  const blocked = () => (state === "closed" ? "closed" : state !== "connected" ? "offline" : waiting.length >= MAX_WAITING ? "full" : null);
+
   line = openLine();
   return {
-    send(command) {
-      const problem = lineProblem(command) ?? (state === "closed" ? "closed" : state !== "connected" ? "offline" : waiting.length >= MAX_WAITING ? "full" : null);
+    send(command, longest) {
+      const problem = lineProblem(command) ?? blocked();
       if (problem) return Promise.reject(new RconError(problem));
       return new Promise((resolve, reject) => {
         // Minecraft takes one slash off again.
-        waiting.push({ command: asTyped(command), resolve, reject });
+        const job = { command: asTyped(command), resolve, reject };
+        waiting.push(job);
         line?.next();
+        if (!longest || !waiting.includes(job)) return;
+        setTimeout(() => {
+          if (!waiting.includes(job)) return;
+          waiting = waiting.filter((other) => other !== job);
+          reject(new RconError("full"));
+        }, longest).unref();
       });
     },
     get state() {
       return state;
+    },
+    get blocked() {
+      return blocked();
     },
     close() {
       state = "closed";

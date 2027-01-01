@@ -5,7 +5,7 @@ import { createRealApi } from "./real";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "command", "createBackup", "deleteBackup", "deop", "disallow", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeMod",
+  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "disallow", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeCommand", "removeMod",
   "report", "requestJoin", "restoreBackup", "saveCommand", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
@@ -62,6 +62,9 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
+  ["command", () => api.command("a/b", "list"), "POST", "/api/servers/a%2Fb/command", { command: "list" }],
+  // One of a mod keeps its slash.
+  ["command", () => api.command("one", "/wand"), "POST", "/api/servers/one/command", { command: "//wand" }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],

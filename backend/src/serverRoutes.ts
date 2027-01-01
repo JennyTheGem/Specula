@@ -1,13 +1,35 @@
 import type { FastifyInstance } from "fastify";
 import type { NewServer } from "../../shared/contract.ts";
 import { askAgain } from "./auth/gate.ts";
+import { Refusal } from "./http/errors.ts";
 import { checkNewServer, NEW_SERVER, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 
-/** Adding and removing servers, for overall admins. Starting and stopping one, for whoever manages it. */
+/** How many commands a session may send in so many ms. */
+const COMMANDS = { most: 10, time: 1000 };
+const COMMAND = { type: "object", additionalProperties: false, required: ["command"], properties: { command: { type: "string" } } };
+
+/** Counts in memory. The function throws when this session has to wait. */
+function commandLimit({ steady }: Pick<Parts, "steady">) {
+  const sent = new Map<string, number[]>();
+  return (session: string) => {
+    const now = steady();
+    for (const [key, times] of sent) {
+      const left = times.filter((at) => now - at < COMMANDS.time);
+      if (left.length) sent.set(key, left);
+      else sent.delete(key);
+    }
+    const times = sent.get(session) ?? [];
+    if (times.length >= COMMANDS.most) throw new Refusal("wait", Math.ceil(times[0] + COMMANDS.time - now));
+    sent.set(session, [...times, now]);
+  };
+}
+
+/** Adding and removing servers, for overall admins. Starting and stopping one and its console, for whoever manages it. */
 export function serverRoutes(app: FastifyInstance, parts: Parts) {
   const { db, config, sessions, log, live, control } = parts;
+  const countCommand = commandLimit(parts);
 
   app.post<{ Body: NewServer }>("/api/servers", { config: { access: "admin" }, schema: { body: NEW_SERVER } }, async (request, reply) => {
     const values = request.body;
@@ -32,4 +54,14 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
     // It takes minutes, so this only says that it has begun.
     app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => ({ state: control.power(request.params.server, action, () => askAgain(parts, request).account) }));
   }
+
+  /** As it was typed: one slash in front goes. */
+  app.post<{ Params: { server: string }; Body: { command: string } }>("/api/servers/:server/command", { config: { access: { right: "manage" } }, schema: { body: COMMAND } }, async (request, reply) => {
+    await control.command(request.params.server, request.body.command, () => {
+      const { session, account } = askAgain(parts, request);
+      countCommand(session.id);
+      return account;
+    });
+    return reply.code(204).send();
+  });
 }

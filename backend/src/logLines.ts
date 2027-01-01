@@ -25,6 +25,8 @@ function clean(text: string) {
 }
 /** Neither half an emoji nor half a colour at the end. */
 const cut = (text: string) => (text.length <= LONGEST_LINE ? text : text.slice(0, LONGEST_LINE).replace(/[\ud800-\udbff]$|\x1b[^m]*$/, ""));
+/** The text of one line that comes another way, cut the same. */
+export const tidyLine = (text: string) => copy(cut(clean(text.slice(0, MOST_HELD))));
 /** A piece of a text keeps all of it in memory, a copy does not. */
 const copy = (text: string) => Buffer.from(text).toString();
 /** Without colours, the page shows none there. Only Specula itself may be called that, see leftOut. */

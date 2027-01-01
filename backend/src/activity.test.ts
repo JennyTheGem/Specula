@@ -49,9 +49,9 @@ const DEEDS: Deed[] = [
   { kind: "backupDownloaded", of: 5 },
   { kind: "backupRestored", of: 5 },
   { kind: "restoreFailed", of: 5 },
+  { kind: "command", text: "say hello" },
 ];
 const TYPED: Deed[] = [
-  { kind: "command", text: "login S3CRET" },
   ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind) => ({ kind, name: "S3CRET" })),
   { kind: "kicked", player: "Mossfox", reason: "S3CRET" },
   { kind: "banned", player: "Mossfox", reason: "S3CRET" },
@@ -72,6 +72,12 @@ test("what people type needs its rule first", () => {
   const { log, rows } = filled();
   for (const deed of TYPED) expect(() => log.add(adam, deed, "survival"), deed.kind).toThrow("no rule yet");
   expect(rows()).toEqual([]);
+});
+
+test("a command keeps its arguments only behind one of Minecraft's own that carries no secret, and no address", () => {
+  const { log, rows } = filled();
+  for (const text of ["login S3CRET", "/Login S3CRET", "msg Mossfox S3CRET", "execute as Mossfox run login S3CRET", "say join https://example.org/S3CRET now", "minecraft:give Mossfox dirt"]) log.add(adam, { kind: "command", text }, "survival");
+  expect(rows().map(({ details }) => JSON.parse(details).text)).toEqual(["login …", "Login …", "msg …", "execute as Mossfox run login …", "say join … now", "minecraft:give Mossfox dirt"]);
 });
 
 test("an entry says when, who and where, and its names stay", () => {

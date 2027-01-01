@@ -19,12 +19,22 @@ export const STATUS = {
   portsFull: 409,
   /** Only for a server that stands still. */
   running: 409,
+  /** Only for a server that is up. */
+  notRunning: 409,
+  starting: 409,
+  /** There is no room for one more. */
+  full: 409,
   wait: 429,
   /** Too much to do, or something else happens to this server already. */
   busy: 503,
   mojangDown: 503,
   /** Nobody can tell whether the server runs. */
   noDocker: 503,
+  /** Specula has no connection to the server right now. */
+  noLine: 503,
+  /** Both: the command went out, and nobody knows whether it ran. */
+  noAnswer: 503,
+  mayHaveRun: 503,
 } as const;
 export type RefusalCode = keyof typeof STATUS;
 

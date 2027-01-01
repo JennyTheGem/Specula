@@ -1,5 +1,6 @@
 import type { CodeNeeded, SignedIn } from "../../../shared/contract.ts";
 import { isPlayerName } from "../playerName";
+import { asTyped } from "../../../shared/command";
 import { call, path } from "./call";
 import { NotBuiltError } from "./confirm";
 import { createPower } from "./power";
@@ -60,6 +61,8 @@ export const createRealApi = (): Api => ({
   stop: power.stop,
   restart: power.restart,
 
+  command: async (id, text) => call("POST", path`/api/servers/${id}/command`, { command: asTyped(text) }),
+
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
 
@@ -81,7 +84,6 @@ export const createRealApi = (): Api => ({
   maintenance: notBuilt,
   startMaintenance: notBuilt,
   endMaintenance: notBuilt,
-  command: notBuilt,
   saveCommand: notBuilt,
   removeCommand: notBuilt,
   player: notBuilt,

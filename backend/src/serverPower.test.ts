@@ -48,7 +48,7 @@ async function powered({ containers = {}, silent = false, docker: more = {} }: {
   const docker = pretend(containers, "127.0.0.1");
   const said: string[] = [];
   const follow = vi.fn();
-  const logs = { follow, stop: vi.fn(), forget: vi.fn(), flush() {}, tail: () => [], close() {} };
+  const logs = { follow, write() {}, stop: vi.fn(), forget: vi.fn(), flush() {}, tail: () => [], close() {} };
   const given = { config: { dataDir }, logs, docker: { ...QUICK, pause: 5, tries: 1, helper: docker.helper, rconPort: game.port, say: (line: string) => void said.push(line), ...more } };
   const all = await filledApp(given);
   const { parts } = all;

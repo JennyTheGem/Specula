@@ -2,7 +2,7 @@ import { addAbortSignal } from "node:stream";
 import { setImmediate as breathe, setTimeout as sleep } from "node:timers/promises";
 import type { LogLine } from "../../shared/server.ts";
 import { DockerError, type DockerHelper } from "./dockerHelper.ts";
-import { readLines } from "./logLines.ts";
+import { readLines, tidyLine } from "./logLines.ts";
 
 /** What is kept of each server. A size is in bytes as JSON, the way a page gets it. */
 export const KEPT = { lines: 2000, size: 500 * 1024 };
@@ -17,9 +17,10 @@ const PAUSES = { first: 1000, longest: 30_000, steady: 60_000 };
 /** For how many lines one stands: itself, or those that were left out. */
 const counts = new WeakMap<LogLine, number>();
 export const countOf = (lines: LogLine[]) => lines.reduce((sum, line) => sum + (counts.get(line) ?? 1), 0);
+const timeNow = () => new Date().toTimeString().slice(0, 8);
 /** In English like everything else in Minecraft's log. */
 export function leftOut(count: number): LogLine {
-  const line: LogLine = { level: "warn", message: `${count.toLocaleString("en")} ${count === 1 ? "line" : "lines"} left out here, too many at once.`, source: "Specula", time: new Date().toTimeString().slice(0, 8) };
+  const line: LogLine = { level: "warn", message: `${count.toLocaleString("en")} ${count === 1 ? "line" : "lines"} left out here, too many at once.`, source: "Specula", time: timeNow() };
   counts.set(line, count);
   return line;
 }
@@ -67,7 +68,7 @@ export function createServerLogs(send: (serverId: string, lines: LogLine[]) => v
     }
     if (log.first > KEPT.lines) log.first = (log.kept.splice(0, log.first), 0);
     // After the first one that is skipped the others are too, until a line says so.
-    if (log.skipped || !fits(log, size)) log.skipped++;
+    if (log.skipped || !fits(log, size)) log.skipped += counts.get(line) ?? 1;
     else queue(log, line, size);
     timer ??= setInterval(tick, TICK).unref();
   }
@@ -162,6 +163,14 @@ export function createServerLogs(send: (serverId: string, lines: LogLine[]) => v
       const log = newLog();
       logs.set(id, log);
       void read(helper, id, since, log);
+    },
+    /** Adds what Minecraft does not log: a typed command and what it answered. Nothing for a server that has no log, such as a removed one. */
+    write(id: string, text: string, source: string, level: LogLine["level"] = "info") {
+      const log = logs.get(id);
+      if (!log) return;
+      const lines = text.split("\n");
+      for (const message of lines.slice(0, KEPT.lines)) add(log, { level, message: tidyLine(message), source, time: timeNow() });
+      if (lines.length > KEPT.lines) add(log, leftOut(lines.length - KEPT.lines));
     },
     /** Reads no further. The lines stay. */
     stop,

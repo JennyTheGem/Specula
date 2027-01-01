@@ -46,7 +46,7 @@ export class NotBuiltError extends Error {
   }
 }
 
-const REFUSALS = ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "portsFull", "running", "wait", "busy", "mojangDown", "noDocker"] as const;
+const REFUSALS = ["invalid", "tooCommon", "signedOut", "forbidden", "unknown", "noSuchPlayer", "taken", "portsFull", "running", "notRunning", "starting", "full", "wait", "busy", "mojangDown", "noDocker", "noLine", "noAnswer", "mayHaveRun"] as const;
 /** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. The rest is what the backend refuses. */
 export type ApiErrorCode = (typeof REFUSALS)[number] | "unreachable" | "late" | "broken" | "failed";
 

@@ -227,6 +227,15 @@
     "stopped": "Starte zuerst den Server",
     "send": "Senden",
     "failed": "Der Befehl wurde nicht gesendet",
+    "problem": {
+      "off": "Nicht gesendet: {{name}} ist aus oder fährt gerade herunter",
+      "starting": "Nicht gesendet: {{name}} startet noch",
+      "noLine": "Nicht gesendet: Specula hat gerade keine Verbindung zu {{name}}. Versuch es gleich noch einmal.",
+      "full": "Nicht gesendet: {{name}} muss noch zu viele Befehle beantworten. Versuch es gleich noch einmal.",
+      "wait": "Nicht gesendet: Das waren mehr als 10 Befehle in einer Sekunde",
+      "late": "{{name}} hat nicht rechtzeitig geantwortet. Vielleicht lief der Befehl trotzdem oder kommt noch dran. Schau ins Log, bevor du ihn noch einmal sendest.",
+      "lost": "Die Verbindung ist abgebrochen. Vielleicht lief der Befehl trotzdem oder kommt noch dran. Schau ins Log, bevor du ihn noch einmal sendest."
+    },
     "sure": "{{command}} an {{name}} senden?",
     "sureSend": "Senden",
     "danger": {
