@@ -18,7 +18,7 @@ function lookup() {
     },
     () => all.now,
   );
-  return Object.assign(all, { ask: (name = "mossfox", by?: string) => mojang.playerCalled(name, by).catch(({ code, waitFor }: Refusal) => (waitFor === undefined ? code : [code, waitFor])) });
+  return Object.assign(all, { nameOf: (uuid: string) => mojang.nameOf(uuid).catch(({ code }: Refusal) => code), ask: (name = "mossfox", by?: string) => mojang.playerCalled(name, by).catch(({ code, waitFor }: Refusal) => (waitFor === undefined ? code : [code, waitFor])) });
 }
 
 test("a name gives Mojang's spelling and the UUID with dashes", async () => {
@@ -32,6 +32,19 @@ test("only a name goes into the address", async () => {
   const { ask, called } = lookup();
   for (const wrong of ["", "..", "../x", "a/b", "abc?x", "@a", "a b", "Mossfox\n", "a".repeat(17), ["Mossfox"], null]) expect([wrong, await ask(wrong as string)]).toEqual([wrong, "invalid"]);
   expect(called).toEqual([]);
+});
+
+test("an id gives the name of today, and only an id goes into the address", async () => {
+  const all = lookup();
+  expect([await all.nameOf(UUID), all.called]).toEqual(["Mossfox", [`https://api.minecraftservices.com/minecraft/profile/lookup/${ID}`]]);
+  for (const wrong of ["", ID, "name/Mossfox", "../x", `${UUID}?x`, UUID.toUpperCase()]) expect([wrong, await all.nameOf(wrong)]).toEqual([wrong, "invalid"]);
+  all.answer = () => ({ id: `1${ID.slice(1)}`, name: "Mossfox" });
+  expect([await all.nameOf(UUID), all.called.length]).toEqual(["mojangDown", 2]);
+  all.answer = () => null;
+  expect(await all.nameOf(UUID)).toBe("noSuchPlayer");
+  // It counts with the others.
+  for (let i = 3; i < LOOKUPS; i++) await all.nameOf(UUID);
+  expect([await all.nameOf(UUID), await all.ask()]).toEqual(["wait", ["wait", expect.any(Number)]]);
 });
 
 test("nobody has the name, or Mojang gives no usable answer: two things", async () => {

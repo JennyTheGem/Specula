@@ -9,6 +9,7 @@ import type { ServerList, ServerState } from "./docker/helper.ts";
 import type { Wanted } from "./docker/template.ts";
 import { DockerError, openDockerHelper, type DockerHelper, type DockerProblem } from "./dockerHelper.ts";
 import { forgetServer } from "./forgetServer.ts";
+import type { LISTS } from "./gameLists.ts";
 import { greetHelper } from "./greetHelper.ts";
 import { Refusal } from "./http/errors.ts";
 import { writeLogSettings } from "./logSettings.ts";
@@ -19,7 +20,6 @@ import { prepareStart, rconPasswordOf } from "./serverProperties.ts";
 import { serverNow } from "./servers.ts";
 import { watchServer, type WATCH } from "./serverWatch.ts";
 import { savedStart } from "./settings.ts";
-import type { LISTS } from "./whitelist.ts";
 import { notePlayers } from "./whoPlays.ts";
 
 /** What this file asks of the Docker helper. */

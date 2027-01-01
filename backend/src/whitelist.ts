@@ -2,23 +2,16 @@ import type { FastifyInstance } from "fastify";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Account } from "../../shared/contract.ts";
 import { isPlayerName, isServerName, samePlayer } from "../../shared/playerName.ts";
-import type { ServerState } from "../../shared/server.ts";
 import { askAgain } from "./auth/gate.ts";
+import { createGameLists, isChanged, TRIES, type Line, type ListOptions } from "./gameLists.ts";
 import { Refusal } from "./http/errors.ts";
 import { closeRequests } from "./joinRequests.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { readWhitelist, whitelistMark, writeWhitelist } from "./playerLists.ts";
 import type { Rcon } from "./rcon.ts";
-import { serverFiles, ServerFolderError } from "./serverFiles.ts";
+import { serverFiles } from "./serverFiles.ts";
 import { serverNow, shownPlayers, whitelistOf } from "./servers.ts";
-
-/** In ms. look: how often the files are compared. broken: how often one that says nothing, it can take a second. most: how long the game may take for a change, asked every so often. waits: a change whose turn comes later than this after the request is refused. With the lookup in it and two times most after it, it ends before the 30 seconds after which the page gives up. */
-export const LISTS = { look: 10_000, broken: 60_000, most: 5000, often: 500, waits: 15_000 };
-
-/** So often a change or a repair is tried while someone else keeps changing the file. */
-const TRIES = 3;
-const isChanged = (error: unknown) => error instanceof ServerFolderError && error.problem === "changed";
 
 /** One player who comes onto the list, or leaves it with name null. done runs in the change that ends it, only when it worked: what belongs to it goes in there, such as the log. */
 export type Edit = { uuid: string; name: string | null; done(): void };
@@ -36,42 +29,24 @@ const withPlayer = (list: Player[], uuid: string, name: string | null) => [...li
 
 export type Whitelist = ReturnType<typeof createWhitelist>;
 
-/** The whitelists of all servers. Outside of maintenance the game's own file is right, SQLite follows it. line: the way to a server that answers, or null. */
+/** The whitelists of all servers. Outside of maintenance the game's own file is right, SQLite follows it. */
 export function createWhitelist(
   { config, db, clock, steady, sessions, live, skins }: Pick<Parts, "config" | "db" | "clock" | "steady" | "sessions" | "live" | "skins">,
-  line: (id: string) => Rcon | null,
-  { say = console.log, lists: times = LISTS }: { say?: (line: string) => void; lists?: typeof LISTS } = {},
+  line: Line,
+  options?: ListOptions,
 ) {
-  const stateOf = db.prepare<[string], ServerState>("SELECT state FROM servers WHERE id = ? AND removedAt IS NULL").pluck();
-  const isThere = (id: string) => stateOf.get(id) !== undefined;
+  const { times, once, stateOf, isThere, openLine, inTurn, ask, isClosed, close, begin } = createGameLists({ db }, line, "Whitelist", options);
   const save = db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name");
   const drop = db.prepare("DELETE FROM whitelist WHERE server = ? AND uuid = ?");
   const rowOf = db.prepare<[string, string], { row: number; name: string }>("SELECT rowid AS row, name FROM whitelist WHERE server = ? AND uuid = ?");
   // Another server can have the number by now.
   const moveTo = db.prepare("UPDATE whitelist SET rowid = @row WHERE server = @id AND uuid = @uuid AND NOT EXISTS (SELECT 1 FROM whitelist WHERE rowid = @row)");
-  const all = db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck();
   const filesOf = (id: string) => serverFiles(config.dataDir, id);
 
-  const closed = new AbortController();
   /** The game has not read the file since it was written. */
   const due = new Set<string>();
   /** The files that said nothing at the last look. */
   const broken = new Map<string, { mark: string; until: number }>();
-  const told = new Set<string>();
-  const once = (id: string, error: unknown) => {
-    const text = `Whitelist of ${id}: ${String(error)}`;
-    if (!closed.signal.aborted && !told.has(text)) say((told.add(text), text));
-  };
-
-  const turns = new Map<string, Promise<unknown>>();
-  /** One at a time for each server. */
-  function inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
-    const mine = (turns.get(id) ?? Promise.resolve()).then(work);
-    const end = mine.catch(() => {});
-    turns.set(id, end);
-    void end.then(() => turns.get(id) === end && turns.delete(id));
-    return mine;
-  }
 
   const tell = (id: string) => live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
   /** Inside a change. Writes only what is different, so the others keep their place. */
@@ -94,19 +69,6 @@ export function createWhitelist(
     return changed || gone.size > 0;
   }
 
-  /** An answer that does not come in time is none. What was sent may still run. */
-  async function ask(open: Rcon, command: string, most = times.most): Promise<string | null> {
-    const late = new AbortController();
-    try {
-      return await Promise.race([open.send(command, most), sleep(most, null, { signal: late.signal, ref: false })]).catch(() => null);
-    } finally {
-      late.abort();
-    }
-  }
-  const openLine = (id: string) => {
-    const open = stateOf.get(id) === "online" ? line(id) : null;
-    return open?.blocked === null ? open : null;
-  };
   /** Whether the game now has this name as often as the saved list does. */
   async function took(id: string, open: Rcon, name: string) {
     const end = steady() + times.most;
@@ -168,7 +130,7 @@ export function createWhitelist(
   /** Compares one server now. Never fails. calm: not one that said nothing a moment ago and is still the same. */
   const look = (id: string, calm = false) =>
     inTurn(id, async () => {
-      if (closed.signal.aborted || !isThere(id)) return;
+      if (isClosed() || !isThere(id)) return;
       const last = calm ? broken.get(id) : undefined;
       if (last && steady() < last.until && (await whitelistMark(filesOf(id))) === last.mark) return;
       // The game would lose everyone over a file that says nothing.
@@ -199,22 +161,13 @@ export function createWhitelist(
   return {
     look,
     /** Compares all servers, now and every 10 seconds. */
-    async begin() {
-      let first = true;
-      while (!closed.signal.aborted) {
-        try {
-          const ids = all.all();
-          // A change can have broken off before the game read it.
-          if (first) for (const id of ids) due.add(id);
-          first = false;
-          await Promise.all(ids.map((id) => look(id, true)));
-        } catch (error) {
-          once("all servers", error);
-        }
-        await sleep(times.look, undefined, { signal: closed.signal, ref: false }).catch(() => {});
-      }
-    },
-    close: () => closed.abort(),
+    begin: () =>
+      begin(
+        (id) => look(id, true),
+        // A change can have broken off before the game read it.
+        (ids) => ids.forEach((id) => due.add(id)),
+      ),
+    close,
 
     /** Runs work inside sessions.change while nobody is being put on this list or taken off it. came: as for change. */
     between: (id: string, work: () => void, came = steady()): Promise<void> =>
@@ -239,7 +192,7 @@ export function createWhitelist(
           const begun = sessions.change(() => {
             const edit = begin();
             if (!edit) return null;
-            const state = stateOf.get(id);
+            const state = stateOf(id);
             if (state === "stopping") throw new Refusal("busy");
             const open = openLine(id);
             if (state === "online" && !open) throw new Refusal(line(id)?.blocked === "full" ? "busy" : "noLine");

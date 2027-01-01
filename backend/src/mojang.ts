@@ -9,6 +9,8 @@ export type Player = { name: string; uuid: string };
 export type Mojang = {
   /** Who has this name now. Refuses with invalid, noSuchPlayer, wait or mojangDown. by: the account that asks, which then has a limit of its own. */
   playerCalled(name: string, by?: string): Promise<Player>;
+  /** The name this id has now. Refuses and counts in the same way. */
+  nameOf(uuid: string, by?: string): Promise<string>;
 };
 
 /** Lookups in a minute, for the whole install: Mojang shuts out an address that asks too much. */
@@ -22,22 +24,34 @@ export function createMojang(outside: Outside, steady: Clock): Mojang {
   /** When the last ones were, oldest first. */
   let asked: { at: number; by?: string }[] = [];
 
+  async function look(what: string, by?: string): Promise<Player> {
+    const now = steady();
+    asked = asked.filter(({ at }) => now - at < MINUTE);
+    const own = by === undefined ? [] : asked.filter((one) => one.by === by);
+    const first = asked.length >= LOOKUPS ? asked[0] : own.length >= LOOKUPS_EACH ? own[0] : null;
+    if (first) throw new Refusal("wait", Math.ceil(first.at + MINUTE - now));
+    asked.push({ at: now, by });
+    const body = await outside(`https://api.minecraftservices.com/minecraft/profile/lookup/${what}`, "application/json").catch((error: unknown) => {
+      throw error instanceof OutsideError ? new Refusal("mojangDown") : error;
+    });
+    if (!body) throw new Refusal("noSuchPlayer");
+    const player = playerIn(body);
+    if (!player) throw new Refusal("mojangDown");
+    return player;
+  }
+
   return {
     async playerCalled(name, by) {
       if (!isPlayerName(name)) throw new Refusal("invalid");
-      const now = steady();
-      asked = asked.filter(({ at }) => now - at < MINUTE);
-      const own = by === undefined ? [] : asked.filter((one) => one.by === by);
-      const first = asked.length >= LOOKUPS ? asked[0] : own.length >= LOOKUPS_EACH ? own[0] : null;
-      if (first) throw new Refusal("wait", Math.ceil(first.at + MINUTE - now));
-      asked.push({ at: now, by });
-      const body = await outside(`https://api.minecraftservices.com/minecraft/profile/lookup/name/${name}`, "application/json").catch((error: unknown) => {
-        throw error instanceof OutsideError ? new Refusal("mojangDown") : error;
-      });
-      if (!body) throw new Refusal("noSuchPlayer");
-      const player = playerIn(body);
-      if (!player || !samePlayer(player.name, name)) throw new Refusal("mojangDown");
+      const player = await look(`name/${name}`, by);
+      if (!samePlayer(player.name, name)) throw new Refusal("mojangDown");
       return player;
+    },
+    async nameOf(uuid, by) {
+      if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(uuid)) throw new Refusal("invalid");
+      const player = await look(uuid.replaceAll("-", ""), by);
+      if (player.uuid !== uuid) throw new Refusal("mojangDown");
+      return player.name;
     },
   };
 }

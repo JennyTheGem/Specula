@@ -45,7 +45,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
   });
   const docker = pretend({}, "127.0.0.1");
   const said: string[] = [];
-  const given = { config: { dataDir }, mojang: { playerCalled }, docker: { ...QUICK, lists, helper: docker.helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
+  const given = { config: { dataDir }, mojang: { playerCalled, nameOf: async () => "" }, docker: { ...QUICK, lists, helper: docker.helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
   const all = await filledApp(given);
   const { parts } = all;
   const { db } = parts;
