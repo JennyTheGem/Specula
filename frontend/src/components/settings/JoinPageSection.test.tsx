@@ -9,8 +9,8 @@ import JoinPageSection from "./JoinPageSection";
 
 const seen = vi.fn<(page: JoinPage) => void>();
 const value = () => seen.mock.lastCall![0];
-function Host({ onUpload, whitelist = true }: { onUpload: () => Promise<Media>; whitelist?: boolean }) {
-  const [page, setPage] = useState(DEFAULT_JOIN_PAGE);
+function Host({ onUpload, whitelist = true, first = DEFAULT_JOIN_PAGE }: { onUpload: () => Promise<Media>; whitelist?: boolean; first?: JoinPage }) {
+  const [page, setPage] = useState(first);
   const change = (patch: Partial<JoinPage>) => {
     seen({ ...page, ...patch });
     setPage({ ...page, ...patch });
@@ -130,4 +130,33 @@ test("the note is off, optional or required: the hint, the question and the prev
   expect(value().note).toBe("off");
   screen.getByText(`Players only send their name. ${both}`);
   expect([screen.queryByLabelText("Question"), preview.queryByText("Anything we should know?")]).toEqual([null, null]);
+});
+
+test("the wait after a decline is only there while /whitelist is on", () => {
+  const field = () => screen.queryByRole("spinbutton", { name: "Wait after a decline" });
+  render(<Host onUpload={() => Promise.resolve(sky)} />);
+  expect(field()).not.toBeNull();
+  cleanup();
+  render(<Host whitelist={false} onUpload={() => Promise.resolve(sky)} />);
+  expect(field()).toBeNull();
+});
+
+test("the wait never goes away under the focus: not when a wrong one is corrected, not when /whitelist goes off elsewhere", () => {
+  const field = () => screen.queryByRole<HTMLInputElement>("spinbutton", { name: "Wait after a decline" });
+  const upload = () => Promise.resolve(sky);
+  render(<Host whitelist={false} first={{ ...DEFAULT_JOIN_PAGE, waitHours: 169 }} onUpload={upload} />);
+  act(() => field()!.focus());
+  fireEvent.change(field()!, { target: { value: "24" } });
+  fireEvent.keyDown(field()!, { key: "Enter" });
+  expect([value().waitHours, field() !== null, document.activeElement === field()]).toEqual([24, true, true]);
+  cleanup();
+  // The minus button takes no focus.
+  render(<Host whitelist={false} first={{ ...DEFAULT_JOIN_PAGE, waitHours: 169 }} onUpload={upload} />);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Wait after a decline: less" }), { button: 0 });
+  expect([value().waitHours, field() !== null]).toEqual([168, true]);
+  cleanup();
+  const { rerender } = render(<Host onUpload={upload} />);
+  act(() => field()!.focus());
+  rerender(<Host whitelist={false} onUpload={upload} />);
+  expect([field() !== null, document.activeElement === field()]).toEqual([true, true]);
 });

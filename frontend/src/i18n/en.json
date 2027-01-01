@@ -1209,6 +1209,8 @@
     "noBot": "Not used right now. Turn on invite links here, or set up a Discord bot on the General tab (main owner only)",
     "onlyLinks": "Not used right now. Turn on invite links here",
     "linksHint": "Your team can let players in without Discord. When this is off, open links pause.",
+    "wait": "Wait after a decline",
+    "waitHint": "Hours until someone can ask again in Discord. 0 means no wait.",
     "background": "Background",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 or WebM, up to {{size}} MB. Videos loop without sound.",
     "drop": "Drop a file here",

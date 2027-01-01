@@ -559,3 +559,44 @@ test("names that are switched off can still be in the server list until the rest
   act(() => applyEvent({ type: "server", server: { ...now(), state: "online", restartNeeded: false } }));
   expect(hint()).toBeUndefined();
 }, 60_000);
+
+test("the wait after a decline is saved with the whitelist page and kept after a reload, a wrong one is marked and not sent", async () => {
+  const save = vi.spyOn(api, "saveSettings");
+  const fold = async () => {
+    await open("survival", "settings/pages");
+    fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+    return screen.getByRole<HTMLInputElement>("spinbutton", { name: "Wait after a decline" });
+  };
+  const wait = await fold();
+  const type = (value: string) => {
+    wait.focus();
+    fireEvent.change(wait, { target: { value } });
+    fireEvent.blur(wait);
+  };
+  const bar = () => screen.queryByRole("button", { name: "Save" });
+  expect(wait.value).toBe("1");
+  for (const [typed, shown] of [["169", "169"], ["-1", "-1"], ["1.5", ""], ["abc", ""], ["", ""]]) {
+    type("5");
+    type(typed);
+    expect([typed, wait.value, wait.getAttribute("aria-invalid")]).toEqual([typed, shown, "true"]);
+    screen.getByText("A whole number from 0 to 168");
+    press("Save");
+    press("Discard");
+    expect([typed, wait.value, bar()]).toEqual([typed, "1", null]);
+  }
+  expect(save).not.toHaveBeenCalled();
+
+  for (const hours of [0, 168, 1]) {
+    type(String(hours));
+    press("Save");
+    await vi.waitFor(() => expect(bar()).toBeNull());
+    expect(save.mock.lastCall).toEqual(["survival", { join: { waitHours: hours } }]);
+  }
+  type("24");
+  press("Save");
+  await vi.waitFor(() => expect(bar()).toBeNull());
+  cleanup();
+  const again = await fold();
+  expect(again.value).toBe("24");
+  await act(async () => void (await api.saveSettings("survival", { join: { ...(await api.settings("survival")).join, waitHours: 1 } })));
+});

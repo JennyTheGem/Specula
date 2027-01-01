@@ -248,3 +248,27 @@ test("whoever only typed their name on the report page has a page for an admin a
   expect(server("creative").mods!.map(({ name }) => name)).toContain("waldlicht-1.0.jar");
   await expect(api.forgetPlayer("Waldkauz")).rejects.toMatchObject({ code: "unknown" });
 }, 10_000);
+
+test("the time of a decline goes with the player, and with the server", async () => {
+  const link = () => hands.invites.set("theirs", { server: "survival", discord: "wanda.w", until: Date.now() + 60_000, used: false });
+  const ask = async (name: string, accept: boolean) => {
+    link();
+    expect(await api.requestJoin("theirs", name, "")).toBe("sent");
+    await api.answerRequest("survival", server("survival").requests.find((r) => r.name === name)!.id, accept);
+  };
+  await ask("Wandervogel", true);
+  await ask("Wander2", false);
+  link();
+  expect(await api.invite("theirs")).toMatchObject({ status: "expired" });
+  await api.forgetPlayer("Wandervogel");
+  expect(left("wanda.w")).toEqual([]);
+  link();
+  expect(await api.invite("theirs")).toMatchObject({ status: "open" });
+
+  await ask("Wander3", false);
+  hands.invites.clear();
+  expect(left("wanda.w")).toContain("store/survival/key");
+  hands.change("survival", { state: "offline", online: [] });
+  await api.removeServer("survival");
+  expect(left("wanda.w")).not.toContain("store/survival/key");
+}, 20_000);

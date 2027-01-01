@@ -14,6 +14,12 @@ export const MAX_REQUESTS = 100;
 /** How long an open one is kept, in ms. */
 export const REQUEST_LASTS = 30 * 24 * 60 * 60_000;
 
+/** In how many ms someone who was declined at that time can ask again, 0 for now. The wait that is saved now counts, whenever it was. A clock that was set back never makes it longer. */
+export function waitAfterDecline(at: number | undefined, waitHours: number, now: number) {
+  const wait = waitHours * 60 * 60_000;
+  return at === undefined ? 0 : Math.min(wait, Math.max(0, at + wait - now));
+}
+
 /** What came of the form, explained at requestJoin in the contract. */
 export type FormAnswer = "sent" | "note" | "listed" | "refused" | "later" | "expired" | "used";
 

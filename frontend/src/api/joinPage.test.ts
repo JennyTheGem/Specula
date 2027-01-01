@@ -214,3 +214,26 @@ test("/whitelist follows the server's value: a missing note uses nothing up, off
     expect(theirs()?.note).toBe(kept);
   }
 });
+
+test("after a decline the same Discord person gets no new link until the wait is over, by the number saved now", async () => {
+  const { api, dev } = createSampleDev();
+  const HOUR = 3_600_000;
+  const status = async (token: string) => ((await settle(api.invite(token))) as { status: string }).status;
+  const fresh = () => status(dev.invite("fresh", "survival"));
+  const wait = async (waitHours: number) => settle(api.saveSettings("survival", { join: { ...((await settle(api.settings("survival"))) as { join: JoinPage }).join, waitHours } }));
+  const first = dev.invite("fresh", "survival");
+  const before = dev.invite("fresh", "survival");
+  expect(await settle(api.requestJoin(first, "Wandervogel", ""))).toBe("sent");
+  const at = Date.now();
+  await settle(api.answerRequest("survival", dev.servers()[0].requests[0].id, false));
+  expect([await status(before), await status(first)]).toEqual(["expired", "used"]);
+  expect(await settle(api.requestJoin(before, "Wandervogel", ""))).toBe("expired");
+  vi.setSystemTime(at + HOUR - 60_000);
+  expect(await fresh()).toBe("expired");
+  vi.setSystemTime(at + HOUR + 60_000);
+  expect(await fresh()).toBe("open");
+  await wait(168);
+  expect(await fresh()).toBe("expired");
+  await wait(0);
+  expect(await fresh()).toBe("open");
+});

@@ -6,6 +6,7 @@ import { versionChange } from "../../../shared/minecraftVersions.ts";
 import { isStopped } from "../actions";
 import { ApiError, type Server, type ServerSettings as Settings, type SetupInfo } from "../api";
 import { takesRequests } from "../api/discord";
+import { isWaitHours, WAIT_LIMITS } from "../api/joinPage";
 import { canBeOff } from "../api/game";
 import { okDiscord } from "../api/statusPage";
 import Accordion from "../components/beyond/primitives/accordion";
@@ -110,7 +111,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     backups: { keep: changes.backups?.keep === undefined || isKeep(changes.backups.keep) ? undefined : t("game.range", KEEP_LIMITS) },
     schedule: { jobs: areJobs(changes.schedule?.jobs ?? []) ? undefined : t("setup.fix") },
     announce: {},
-    join: {},
+    join: { waitHours: changes.join?.waitHours === undefined || isWaitHours(changes.join.waitHours) ? undefined : t("game.range", WAIT_LIMITS) },
     status: { discord: changes.status?.discord === undefined || okDiscord(changes.status.discord) ? undefined : t("statusPage.inviteError") },
     map: {},
     report: {},

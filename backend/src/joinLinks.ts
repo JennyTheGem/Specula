@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { BOT_LIMITS, type LinkWish, type MadeLink } from "../../shared/bot.ts";
 import { MAX_WAIT_HOURS, type Invite } from "../../shared/joinPage.ts";
-import { isShutOut, MAX_REQUESTS, REQUEST_LASTS } from "../../shared/joinRequests.ts";
+import { isShutOut, MAX_REQUESTS, REQUEST_LASTS, waitAfterDecline } from "../../shared/joinRequests.ts";
 import { publicLook } from "../../shared/pageLook.ts";
 import { isPlayerName, samePlayer } from "../../shared/playerName.ts";
 import type { JoinNote } from "../../shared/server.ts";
@@ -61,8 +61,7 @@ export function nameProblem(parts: Parts, { server, discordName }: Pick<Person, 
 /** In how many ms someone who was declined can ask again, 0 for now and for who came by a link of the team: nobody knows them. The wait that is saved now counts, whenever it was. */
 function declinedFor({ db, clock }: Pick<Parts, "db" | "clock">, { server, discordId }: Pick<Person, "server" | "discordId">) {
   const at = db.prepare<[string, string | null], number>("SELECT at FROM declines WHERE server = ? AND discordId = ?").pluck().get(server, discordId);
-  const wait = readSettings(db, server).join.waitHours * HOUR;
-  return at === undefined ? 0 : Math.min(wait, Math.max(0, at + wait - clock()));
+  return waitAfterDecline(at, readSettings(db, server).join.waitHours, clock());
 }
 
 /** Why this person gets no link right now. */

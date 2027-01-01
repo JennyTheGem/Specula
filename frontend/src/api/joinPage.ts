@@ -1,6 +1,6 @@
 import { DEFAULT_JOIN_PAGE, type JoinPage } from "../../../shared/joinPage.ts";
 
-export { checkJoinPage, DEFAULT_JOIN_PAGE, isJoinNote, JOIN_NOTES, JOIN_TEXTS, MAX_NOTE, tidyNote, type Invite, type JoinPage, type JoinText } from "../../../shared/joinPage.ts";
+export { checkJoinPage, DEFAULT_JOIN_PAGE, isJoinNote, isWaitHours, JOIN_NOTES, JOIN_TEXTS, MAX_NOTE, tidyNote, WAIT_LIMITS, type Invite, type JoinPage, type JoinText } from "../../../shared/joinPage.ts";
 
 /** A page saved before the switch for links existed has them on, one from before the wait gets that of a new one. askNote is how the note was saved before it had three values. */
 export const readJoinPage = ({ askNote, ...saved }: Omit<JoinPage, "links" | "waitHours" | "note"> & Partial<JoinPage> & { askNote?: boolean }): JoinPage => ({

@@ -28,19 +28,30 @@ export function SwitchField({ label, hint, value, disabled, onChange }: Props<bo
   );
 }
 
-/** A number past its limits stays as typed, so the error can say what is wrong. An emptied field gets its value back. */
-export function NumberField({ label, hint, value, limits, error, onChange }: Props<number> & { limits: { min: number; max: number }; error?: string }) {
+const isWhole = (text: string) => /^\s*-?\d+\s*$/.test(text);
+
+/** A number past its limits stays as typed, so the error can say what is wrong. An emptied field gets its value back, a `strict` one is NaN once it is left with anything but a whole number. */
+export function NumberField({ label, hint, value, limits, error, strict, onChange }: Props<number> & { limits: { min: number; max: number }; error?: string; strict?: boolean }) {
   const { t, i18n } = useTranslation();
+  const leave = (text: string) => {
+    if (strict && !isWhole(text)) onChange(Number.NaN);
+  };
   return (
     <Field label={label} hint={hint} error={error} layout="inline">
       <NumberInput
         {...limits}
-        value={value}
+        value={Number.isNaN(value) ? null : value}
+        // Without groups, so what is shown reads as a whole number again.
+        format={strict ? String : undefined}
+        // NaN: a step goes on from the last number.
+        parse={strict ? (text) => (isWhole(text) ? Number(text) : Number.NaN) : undefined}
         clampOnCommit={false}
         locale={i18n.resolvedLanguage}
         decrementLabel={t("game.less", { label })}
         incrementLabel={t("game.more", { label })}
         onValueChange={(next) => next !== null && onChange(next)}
+        onKeyDown={(e) => e.key === "Enter" && leave(e.currentTarget.value)}
+        onBlur={(e) => leave(e.currentTarget.value)}
       />
     </Field>
   );

@@ -11,7 +11,7 @@ import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
 import { countFrom, isReportText, MAX_PAGE_REPORTS, PAGE_REPORTS_AN_HOUR, typedBy } from "../reports";
-import { answered, isShutOut, listed, MAX_REQUESTS, withRequest } from "../joinRequests";
+import { answered, isShutOut, listed, MAX_REQUESTS, waitAfterDecline, withRequest } from "../joinRequests";
 import { isPlayerName, isServerName, MAX_REASON } from "../playerName";
 import { commandProblem, lineProblem, tidyCommand } from "../savedCommands";
 import { areJobs, DAILY_BACKUP, nextRun, plansBackups, type Job } from "../schedule";
@@ -331,6 +331,8 @@ export function createSample(changed = () => {}) {
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
 
   const pages = createSamplePages();
+  // Per server, when a Discord name was declined: the sample knows no Discord ids.
+  const declines = new Map<string, Map<string, number>>();
   const joinPage = (id: string) => pages.of(id).join;
   const linksOf = (id: string) => (joinPage(id).links ? links.of(id) : null);
   /** Those that may be made or ended now. */
@@ -415,6 +417,7 @@ export function createSample(changed = () => {}) {
     if (!invite || !server) return { status: "expired" };
     if (invite.used) return { status: "used" };
     if (!takesRequests(discord.read(), discord.of(server.id))) return { status: "expired" };
+    if (waitAfterDecline(declines.get(server.id)?.get(invite.discord), joinPage(server.id).waitHours, Date.now())) return { status: "expired" };
     invite.until ||= Date.now() + INVITE;
     return invite.until > Date.now() ? opened(server, invite.discord, false, invite.note ?? joinPage(server.id).note, invite.until) : { status: "expired" };
   };
@@ -905,6 +908,7 @@ export function createSample(changed = () => {}) {
     const persons = (known.length ? known : servers.flatMap(({ requests }) => requests.filter((r) => same(name)(r.name)))).flatMap(({ discord }) => discord ?? []);
     for (const { id, banned, discordNames } of servers) if (banned.some((ban) => same(name)(ban.player))) stillOut.set(id, [...(stillOut.get(id) ?? []), ...discordNames.filter((known) => same(name)(known.player))]);
     for (const [token, { discord }] of invites) if (persons.includes(discord)) invites.delete(token);
+    for (const times of declines.values()) for (const person of persons) times.delete(person);
     const picked = maintenances.forgetPlayer(name);
     const parts = servers.map((server) => [server.id, withoutPlayer(server, { name, persons })] as const).filter(([, patch]) => Object.keys(patch).length);
     players.forgetPlayer(name);
@@ -1018,6 +1022,7 @@ export function createSample(changed = () => {}) {
   };
 
   const removed = (id: string) => {
+    declines.delete(id);
     dropEnded(id, []);
     send({ type: "removed", serverId: id });
     // After the event, only those with a role hear it. A role must not wait for the next server with this id.
@@ -1718,6 +1723,7 @@ export function createSample(changed = () => {}) {
       if (!request || !changes) throw new ApiError("gone");
       if (accept && isShutOut(behind(server), request.name, request.discord)) throw new ApiError("banned");
       if (accept && !server.whitelist.some(same(request.name))) players.list(id, request.name, by.name);
+      if (!accept && request.discord !== null) declines.set(id, (declines.get(id) ?? new Map()).set(request.discord, Date.now()));
       change(id, changes);
       activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));
     },

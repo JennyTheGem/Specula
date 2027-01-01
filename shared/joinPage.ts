@@ -14,6 +14,8 @@ export type JoinPage = { links: boolean; waitHours: number; look: PageLook; note
 
 /** The longest wait after a decline. */
 export const MAX_WAIT_HOURS = 168;
+export const WAIT_LIMITS = { min: 0, max: MAX_WAIT_HOURS };
+export const isWaitHours = (hours: unknown) => Number.isInteger(hours) && Number(hours) >= 0 && Number(hours) <= MAX_WAIT_HOURS;
 
 /** Of the note a player writes. */
 export const MAX_NOTE = 200;
@@ -35,6 +37,6 @@ export const DEFAULT_JOIN_PAGE: JoinPage = { links: true, waitHours: 1, look: DE
 export function checkJoinPage({ links, waitHours, look, note, texts }: JoinPage, uploaded: Media[]): JoinPage {
   if (!isJoinNote(note)) throw new Error("The note is off, optional or required");
   if (typeof links !== "boolean") throw new Error("The links are on or off");
-  if (!Number.isInteger(waitHours) || waitHours < 0 || waitHours > MAX_WAIT_HOURS) throw new Error("The wait is 0 to 168 whole hours");
+  if (!isWaitHours(waitHours)) throw new Error("The wait is 0 to 168 whole hours");
   return { links, waitHours, look: checkPageLook(look, uploaded), note, texts: checkTexts(JOIN_TEXTS, texts) };
 }

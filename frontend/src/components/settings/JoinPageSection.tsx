@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { JoinNote, Server } from "../../api";
-import { JOIN_NOTES, JOIN_TEXTS, type JoinText } from "../../api/joinPage";
+import { isWaitHours, JOIN_NOTES, JOIN_TEXTS, WAIT_LIMITS, type JoinText } from "../../api/joinPage";
 import type { Language } from "../../api/pageTexts";
 import Button, { Switch } from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
 import type { SectionProps } from "../GeneralSettings";
+import { NumberField } from "./fields";
 import JoinPreview from "./JoinPreview";
 import LookFields from "./LookFields";
 import { OwnTextField, OwnTextsHead } from "./OwnTexts";
@@ -24,7 +25,8 @@ type Props = Pick<SectionProps<"join">, "values" | "onChange"> & {
 export default function JoinPageSection({ values, onChange, server, whitelist }: Props) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<Language>(i18n.resolvedLanguage === "de" ? "de" : "en");
-  const { links, look, note, texts } = values;
+  const [waitUsed, setWaitUsed] = useState(false);
+  const { links, waitHours, look, note, texts } = values;
   // The preview and the grey texts show the only way in that is on.
   const byLink = links && !whitelist;
 
@@ -56,6 +58,12 @@ export default function JoinPageSection({ values, onChange, server, whitelist }:
           <Field label={t("links.title")} hint={t("joinPage.linksHint")} layout="inline">
             <Switch checked={links} onCheckedChange={(on) => onChange({ links: on })} />
           </Field>
+          {/* A wrong one stays in sight, or nothing would say why Save does nothing. Once used it stays too, it may have the focus or the pointer. */}
+          {(whitelist || waitUsed || !isWaitHours(waitHours)) && (
+            <div className="joinSettings__wait" onFocus={() => setWaitUsed(true)} onPointerDown={() => setWaitUsed(true)}>
+              <NumberField strict label={t("joinPage.wait")} hint={t("joinPage.waitHint")} value={waitHours} limits={WAIT_LIMITS} error={isWaitHours(waitHours) ? undefined : t("game.range", WAIT_LIMITS)} onChange={(next) => onChange({ waitHours: next })} />
+            </div>
+          )}
           <LookFields serverId={server.id} page="join" value={look} formLabel={t("joinPage.form")} onChange={(next) => onChange({ look: next })} />
           <OwnTextsHead language={language} onLanguage={setLanguage} hint={t("joinPage.textsHint")} />
           {textField("heading")}

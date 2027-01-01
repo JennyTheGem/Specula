@@ -1209,6 +1209,8 @@
     "noBot": "Wird gerade nicht benutzt. Schalte hier Einladungslinks ein oder richte im Tab Allgemein einen Discord-Bot ein (nur der Haupt-Owner)",
     "onlyLinks": "Wird gerade nicht benutzt. Schalte hier Einladungslinks ein",
     "linksHint": "Damit holt dein Team auch Spieler ohne Discord dazu. Solange das aus ist, pausieren offene Links.",
+    "wait": "Wartezeit nach Ablehnung",
+    "waitHint": "Stunden, bis jemand in Discord wieder anfragen kann. 0 heißt keine Wartezeit.",
     "background": "Hintergrund",
     "backgroundHint": "PNG, JPG, WebP, AVIF, GIF, MP4 oder WebM, bis {{size}} MB. Videos laufen in Schleife und ohne Ton.",
     "drop": "Datei hier ablegen",

@@ -19,6 +19,11 @@
   max-inline-size: 44rem;
 }
 
+.joinSettings__wait {
+  padding-block-start: var(--gap-lg);
+  border-block-start: 1px solid var(--surface-border);
+}
+
 .joinPreview__head {
   display: flex;
   flex-wrap: wrap;
