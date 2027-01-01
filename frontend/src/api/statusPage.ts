@@ -34,7 +34,7 @@ export type PublicStatus = {
   since?: number;
   address?: string;
   version?: string;
-  /** Empty while it is offline. */
+  /** Empty while it is offline. Missing too while nobody knows who plays, as players. */
   names?: string[];
   /** The last 90 days, today last. Only how long, never when or why. */
   uptime?: UptimeDay[];
@@ -89,13 +89,13 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
     ...(parts.address && { address: server.address }),
     ...(parts.version && { version: server.version }),
     ...(parts.join && (discord || whitelist) && { join: { discord: discord || null, whitelist } }),
-    ...(parts.names && { names: online ? server.online.map((p) => p.name) : [] }),
+    ...(parts.names && (!online || server.onlineKnown) && { names: online ? server.online.map((p) => p.name) : [] }),
     ...(parts.uptime && { uptime: uptime() }),
     ...(parts.map && { map: online ? strangersMap(server, mapPage) : null }),
     ...(mapPage.public && { mapPage: true }),
     ...(parts.report && reportPage && { report: true }),
     ...(online && {
-      ...(parts.players && { players: { online: server.online.length, max: server.maxPlayers } }),
+      ...(parts.players && server.onlineKnown && { players: { online: server.online.length, max: server.maxPlayers } }),
       // Beside maintenance it would read as when that started.
       ...(parts.since && !server.maintenance && { since: server.since }),
     }),

@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "./App";
-import { api } from "./api";
+import { api, NotBuiltError } from "./api";
 import ChatPreview from "./components/ChatPreview";
 import AnnounceSection from "./components/settings/AnnounceSection";
 import { chatLines, STANDARD, STANDARD_STEPS, type Announce } from "./countdown";
@@ -78,6 +78,38 @@ test("with nobody online it runs without asking", async () => {
   press("Restart");
   expect(restart).toHaveBeenCalledWith("survival");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("while nobody knows who plays, a server that runs asks first and one that starts does not", async () => {
+  const stop = vi.spyOn(api, "stop").mockResolvedValue();
+  open();
+  await ready();
+  act(() => applyEvent({ type: "server", server: { ...survival(), online: [], onlineKnown: false } }));
+  // At once: the sample sends its own news.
+  fireEvent.click(screen.getByRole("switch", { name: "Run Survival" }));
+  const dialog = within(screen.getByRole("dialog"));
+  dialog.getByText("It is not known yet who is playing.");
+  expect(stop).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  act(() => applyEvent({ type: "server", server: { ...survival(), state: "starting", online: [], onlineKnown: false } }));
+  fireEvent.click(screen.getByRole("button", { name: /Stop/ }));
+  expect([stop.mock.calls.length, screen.queryByRole("dialog")]).toEqual([1, null]);
+});
+
+test("a version without countdowns only offers right away", async () => {
+  vi.spyOn(api, "announce").mockRejectedValue(new NotBuiltError());
+  const restart = vi.spyOn(api, "restart").mockResolvedValue();
+  open();
+  await ready();
+  press("Restart");
+  const dialog = within(await screen.findByRole("dialog"));
+  dialog.getByText(/players are online and will be disconnected/);
+  const now = await dialog.findByRole("button", { name: "Restart now" });
+  expect([dialog.queryByRole("radio"), dialog.queryByLabelText("Message for the chat")]).toEqual([null, null]);
+  expect(document.activeElement).not.toBe(document.body);
+  fireEvent.click(now);
+  expect(restart).toHaveBeenCalledWith("survival");
 });
 
 test("the server list shows the time left", async () => {

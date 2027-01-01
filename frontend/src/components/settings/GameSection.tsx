@@ -19,7 +19,7 @@ import { timeOf } from "./timeOf";
 
 type Props = {
   /** Its version and state say when PvP, monsters, Nether and command blocks count (`timeOf`). */
-  server: Pick<Server, "name" | "online" | "version" | "state">;
+  server: Pick<Server, "name" | "online" | "onlineKnown" | "version" | "state">;
   /** The version in the draft, since names and addresses count from the next start. An old one always shows names and writes addresses (`canBeOff`). */
   version: string;
   values: GameSettings;
@@ -36,7 +36,7 @@ const plain = (message: string) => message.replace(/§./gu, "");
 
 function MessagePreview({ server, values: { icon, messageTop, messageBottom, maxPlayers } }: Pick<Props, "server" | "values">) {
   const { t } = useTranslation();
-  const { name, online } = server;
+  const { name, online, onlineKnown } = server;
   return (
     <figure className="serverEntry">
       <figcaption className="meta">{t("game.preview")}</figcaption>
@@ -51,7 +51,7 @@ function MessagePreview({ server, values: { icon, messageTop, messageBottom, max
         <div>
           <span className="serverEntry__name">
             <span>{name}</span>
-            <span className="meta">{`${online.length}/${maxPlayers}`}</span>
+            {onlineKnown && <span className="meta">{`${online.length}/${maxPlayers}`}</span>}
           </span>
           <p>{plain(messageTop)}</p>
           <p>{plain(messageBottom)}</p>

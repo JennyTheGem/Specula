@@ -32,7 +32,7 @@ async function open(id: string, version = "26.4.1", runs = version, state: Serve
       sent(patch);
       setDraft((now) => ({ ...now, ...patch }));
     };
-    return <GameSection server={{ name: "Survival", online: [], version: runs, state }} version={version} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
+    return <GameSection server={{ name: "Survival", online: [], onlineKnown: true, version: runs, state }} version={version} values={{ ...game, ...draft }} errors={gameErrors(i18n.t, "game", draft)} onChange={change} />;
   }
   render(<Page />);
   return sent;
@@ -84,6 +84,18 @@ test("the preview shows the message as plain text, without colour codes", async 
   expect(preview.textContent).toContain("0/20");
 });
 
+test("the preview counts nobody while it is not known who plays", async () => {
+  const { game } = await createSampleApi().settings("survival");
+  const page = (state: Server["state"], onlineKnown: boolean) => <GameSection server={{ name: "Survival", online: [], onlineKnown, version: "26.4.1", state }} version="26.4.1" values={game} onChange={() => {}} />;
+  const { rerender } = render(page("starting", false));
+  const name = () => screen.getByRole("figure").querySelector(".serverEntry__name")!.textContent;
+  expect(name()).toBe("Survival");
+  rerender(page("online", false));
+  expect(name()).toBe("Survival");
+  rerender(page("online", true));
+  expect(name()).toBe("Survival0/20");
+});
+
 test("seed and hardcore are only shown, and hardcore holds the difficulty", async () => {
   await open("modded");
   expect(screen.getByText("8678942899319966093").closest("dd")).not.toBeNull();
@@ -93,7 +105,7 @@ test("seed and hardcore are only shown, and hardcore holds the difficulty", asyn
 
 test("a seed nobody knows is not shown", async () => {
   const { game } = await createSampleApi().settings("survival");
-  render(<GameSection server={{ name: "Survival", online: [], version: "26.4.1", state: "offline" }} version="26.4.1" values={{ ...game, seed: "" }} onChange={() => {}} />);
+  render(<GameSection server={{ name: "Survival", online: [], onlineKnown: true, version: "26.4.1", state: "offline" }} version="26.4.1" values={{ ...game, seed: "" }} onChange={() => {}} />);
   expect([screen.queryByText("Seed"), screen.queryByText("Hardcore")]).toEqual([null, expect.anything()]);
 });
 
@@ -126,7 +138,7 @@ test("a picture that takes long to draw loses to a remove and goes into the page
   vi.mocked(drawIcon).mockImplementation(() => new Promise((resolve) => draws.push(resolve)));
   const { game } = await createSampleApi().settings("survival");
   const [first, second] = [vi.fn(), vi.fn()];
-  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [], version: "26.4.1", state: "online" }} version="26.4.1" values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
+  const page = (onChange: (patch: Partial<GameSettings>) => void) => <GameSection server={{ name: "Survival", online: [], onlineKnown: true, version: "26.4.1", state: "online" }} version="26.4.1" values={{ ...game, icon: testIcon([1, 2, 3]) }} onChange={onChange} />;
   const { rerender, unmount } = render(page(first));
   const said = () => document.body.textContent;
 

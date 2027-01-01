@@ -39,6 +39,30 @@ const later = (ms: number) => act(() => new Promise((resolve) => setTimeout(reso
 const real = (id: string) => useStore.getState().real.find((s) => s.id === id)!;
 const tell = (id: string, patch: Partial<Server>) => act(() => applyEvent({ type: "server", server: { ...real(id), ...patch } }));
 
+test.each(["/servers/survival", "/servers/survival/players"])("on %s nobody is said to be offline while that is not known", async (page) => {
+  open(page);
+  const pane = within((await screen.findByRole("heading", { name: "Playing now" })).closest("section")!);
+  for (const state of ["starting", "online"] as const) {
+    tell("survival", { state, online: [], onlineKnown: false });
+    pane.getByText("It is not known yet who is playing.");
+    expect([pane.queryByText(/of 20 players/), pane.queryByText("Nobody is online")]).toEqual([null, null]);
+  }
+  tell("survival", { state: "online", online: [], onlineKnown: true });
+  pane.getByText("0 of 20 players");
+  pane.getByText("Nobody is online");
+});
+
+test("the server list says since when it runs while nobody knows who plays", async () => {
+  open("/servers");
+  await power("Survival");
+  const row = () => screen.getByRole("switch", { name: "Run Survival" }).closest("li")!.textContent;
+  tell("survival", { online: [], onlineKnown: false });
+  expect(row()).toMatch(/Started/);
+  expect(row()).not.toMatch(/players/);
+  tell("survival", { online: [], onlineKnown: true });
+  expect(row()).toMatch(/0 of 20 players/);
+});
+
 /** The page gets every server once. After that only tell changes one: the sample's own news, every 2.5 seconds, would undo it. */
 function onlyTell() {
   const { connect } = api;

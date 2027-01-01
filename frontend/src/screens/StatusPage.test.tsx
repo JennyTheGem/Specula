@@ -3,8 +3,10 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import { api } from "../api";
+import { api, type Server } from "../api";
+import { DEFAULT_MAP_PAGE } from "../api/mapPage";
 import { SAMPLE_ICON } from "../api/sampleIcon";
+import { DEFAULT_STATUS_PAGE, publicStatus } from "../api/statusPage";
 import i18n from "../i18n";
 import { setLook } from "../look";
 import { usePublicAccent } from "../publicAccent";
@@ -55,6 +57,23 @@ test("anyone opens the status page, and an unknown server looks like one that is
     cleanup();
   }
   expect(texts.slice(0, 2)).toEqual(texts.slice(2));
+});
+
+test("while nobody knows who plays, strangers read neither a count nor that nobody is online", async () => {
+  let survival!: Server;
+  const stop = api.connect((event) => void (event.type === "server" && event.server.id === "survival" && (survival = event.server)));
+  await vi.waitFor(() => expect(survival).toBeDefined());
+  stop();
+  const page = { ...DEFAULT_STATUS_PAGE, parts: { ...DEFAULT_STATUS_PAGE.parts, players: true, names: true, uptime: false } };
+  for (const onlineKnown of [false, true]) {
+    const status = publicStatus({ ...survival, online: [], onlineKnown }, page, DEFAULT_MAP_PAGE, false, false, () => []);
+    vi.spyOn(api, "status").mockResolvedValue(status);
+    open("/status/survival");
+    await screen.findByRole("heading", { name: "Survival" });
+    screen.getByText("Online");
+    expect([screen.queryByText("0 of 20 playing"), screen.queryByText("Nobody is online")].map((one) => one !== null)).toEqual([onlineKnown, onlineKnown]);
+    cleanup();
+  }
 });
 
 test("the page asks every 15 seconds, rests in a hidden tab, and keeps the last state when nobody answers", async () => {

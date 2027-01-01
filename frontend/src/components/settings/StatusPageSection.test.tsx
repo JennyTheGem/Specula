@@ -130,6 +130,14 @@ test("the link to the report page shows once both are on, and its switch says wh
   expect([value().parts.report, link(on.container)]).toEqual([false, null]);
 });
 
+test("the preview shows its sample players also while nobody knows who plays", () => {
+  server = { ...server, state: "starting", online: [], onlineKnown: false };
+  const { container } = render(<Page saved={{ ...DEFAULT_STATUS_PAGE, parts: { ...DEFAULT_STATUS_PAGE.parts, players: true, names: true } }} />);
+  const preview = container.querySelector(".joinPreview__page")!.textContent;
+  expect(preview).toContain("4 of 20 playing");
+  expect(preview).toContain("Waldkauz");
+});
+
 test("the switch for names says when Minecraft's server list still shows them, only while it is off", () => {
   const usual = "The names and faces of everyone online";
   const still = usual + ". Minecraft's own server list still shows the names, its switch is on the Minecraft tab.";

@@ -236,7 +236,7 @@ export function ReportsPane({ server }: { server: Server }) {
 }
 
 export function OnlinePane({ server }: { server: Server }) {
-  const { state, online, maxPlayers } = server;
+  const { state, online, onlineKnown, maxPlayers } = server;
   const { t } = useTranslation();
   const { allowed, runs, looks, kick, ban, menu, discordOf } = usePlayer(server);
   // While it stops the players are still listed, but nothing reaches them.
@@ -262,8 +262,8 @@ export function OnlinePane({ server }: { server: Server }) {
     <PlayersPane
       serverId={server.id}
       title={t("players.online")}
-      note={t("servers.players", { online: online.length, max: maxPlayers })}
-      empty={t("players.noneOnline")}
+      note={onlineKnown ? t("servers.players", { online: online.length, max: maxPlayers }) : undefined}
+      empty={t(onlineKnown ? "players.noneOnline" : "players.notKnown")}
       rows={online.map(({ name, joinedAt }) => ({
         name,
         discord: discordOf(name),

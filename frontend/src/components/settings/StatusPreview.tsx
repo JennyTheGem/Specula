@@ -20,7 +20,7 @@ export default function StatusPreview({ page, map, server, whitelist, reportPage
     const stop = (ago: number, hours: number) => ({ from: now - ago * 24 * HOUR, to: now - (ago * 24 - hours) * HOUR });
     return uptimeDays({ since: 0, off: [stop(71, 5), stop(33, 14), stop(8, 2)], maintenance: [], unknown: [] }, now, "UTC");
   }, [now]);
-  const running: Server = { ...server, state: "online", since: now - 30 * HOUR, maintenance: null, online: PLAYERS.map((name) => ({ name, joinedAt: now })) };
+  const running: Server = { ...server, state: "online", since: now - 30 * HOUR, maintenance: null, online: PLAYERS.map((name) => ({ name, joinedAt: now })), onlineKnown: true };
   // Half a link is not one yet.
   const discord = okDiscord(page.discord) ? page.discord : "";
   return (

@@ -292,6 +292,7 @@
     "nameError": "3 to 16 letters, numbers or _",
     "already": "{{name}} is already on the whitelist",
     "noneOnline": "Nobody is online",
+    "notKnown": "It is not known yet who is playing.",
     "noneListed": "The whitelist is empty",
     "noneBanned": "Nobody is banned",
     "failed": "That did not work. Try again.",

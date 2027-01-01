@@ -21,19 +21,20 @@ const NOW = { restart: "countdown.restartNow", stop: "countdown.stopNow", backup
 
 function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boolean }) {
   const { t, i18n } = useTranslation();
-  const { id, online } = server;
+  const { id, online, onlineKnown } = server;
   const { action, now } = asked;
   const [picked, setPicked] = useState(5 * 60);
   const [message, setMessage] = useState("");
   const { data: announce, failed, again, trying } = useLive(useCallback(() => api.announce(id), [id]), undefined, null);
   const counting = asked.server.countdown !== null;
-  const wait = counting ? 0 : picked;
+  const notBuilt = again === undefined;
+  const wait = counting || notBuilt ? 0 : picked;
 
   // It worked after all: the button to try again left with the focus.
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
-    if (announce && document.activeElement === document.body) form.current?.querySelector("input")?.focus();
-  }, [announce]);
+    if ((announce || notBuilt) && document.activeElement === document.body) form.current?.querySelector<HTMLElement>(notBuilt ? "button" : "input")?.focus();
+  }, [announce, notBuilt]);
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -50,10 +51,9 @@ function Form({ asked, server, busy }: { asked: Asked; server: Server; busy: boo
 
   return (
     <form ref={form} className="stack whenForm" onSubmit={submit} noValidate>
-      <p>{[online.length ? t("power.online", { count: online.length }) : t("countdown.nobody"), action === "backup" && t("backups.stopHint")].filter(Boolean).join(" ")}</p>
-      {counting ? (
-        <p>{t("countdown.already")}</p>
-      ) : (
+      <p>{[online.length ? t("power.online", { count: online.length }) : t(onlineKnown ? "countdown.nobody" : "players.notKnown"), action === "backup" && t("backups.stopHint")].filter(Boolean).join(" ")}</p>
+      {counting && <p>{t("countdown.already")}</p>}
+      {!counting && !notBuilt && (
         <Field label={t("countdown.when")}>
           <Button.Group type="switcher" tone="field" className="waits" value={String(picked)} onValueChange={(value) => setPicked(Number(value))}>
             {[0, ...WAITS].map((seconds) => (

@@ -25,7 +25,7 @@ import { useTitle } from "../useTitle";
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id, name, state, online, maxPlayers, backingUp, restoring } = server;
+  const { id, name, state, online, onlineKnown, maxPlayers, backingUp, restoring } = server;
   const { requests, reports } = waitingIn(server);
   const page = `/servers/${id}`;
   const manage = useCan(id)("manage");
@@ -40,7 +40,7 @@ function ServerRow({ server }: { server: Server }) {
         leading={<ServerTile server={server} />}
         description={
           <>
-            {!running ? <StateText server={server} /> : server.countdown ? <CountdownText countdown={server.countdown} /> : t("servers.players", { online: online.length, max: maxPlayers })}
+            {!running ? <StateText server={server} /> : server.countdown ? <CountdownText countdown={server.countdown} /> : !onlineKnown ? <StateText server={server} /> : t("servers.players", { online: online.length, max: maxPlayers })}
             {server.maintenance && <span className="maintenanceWord">{`, ${t("maintenance.beside")}`}</span>}
           </>
         }
