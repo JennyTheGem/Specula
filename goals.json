@@ -169,6 +169,7 @@
       "body": "Start, stop and restart, with a console that shows the log and takes commands. Docker kills a server 10 seconds after a stop, and a big world needs longer to save. One broken mod can also write the log without end and fill the disk and Specula's memory.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T15:33:12.210Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -195,7 +196,8 @@
           "At most 10 commands a second per session.",
           "What a command answers comes from RCON, so the console shows that answer itself.",
           "The log comes with the event stream, a command is a normal call. There is no WebSocket.",
-          "specula-log4j2.xml takes the place of Mojang's own fix against log4shell, so it carries the same: %msg{nolookups} everywhere, and for every own jar and every version below 1.12 a filter that drops lines with ${...} in them, also with a line break in between."
+          "specula-log4j2.xml takes the place of Mojang's own fix against log4shell, so it carries the same: %msg{nolookups} everywhere, and for every own jar and every version below 1.12 a filter that drops lines with ${...} in them, also with a line break in between.",
+          "From Minecraft 1.21.9 on PvP, monsters, Nether and command blocks are on after every start until setWorldRules (backend/src/worldRules.ts) has run. So after a start RCON gets a try every second until the rules are set, not the growing pause of openRcon: that left a gap of 28 seconds. Call it each time RCON connects, and with the changed keys after a save on a running server. commandBlocks failed means that one may still run."
         ],
         "check": [
           "A test server that needs 100 seconds to stop: stop, restart and backup wait for it and it ends with 0.",
@@ -211,7 +213,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "online-offline-player-count-via-rcon-polling",
@@ -356,6 +358,7 @@
       "body": "The bot makes its category and channels by itself, nobody types in ids. The right it needs for that can delete every channel of a Discord server for good, so it must never touch one it did not make. A new bot can also be added by strangers to a Discord server that looks like yours.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T14:21:09.947Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -383,7 +386,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -654,6 +657,7 @@
       "body": "What the template leaves out becomes Docker's default: root, all memory, endless logs and no limit on processes. After a crash Docker and the database can also disagree, and then a server runs that nobody sees on the page. Until this is built the Add and Remove buttons run on sample data.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T14:24:06.259Z",
       "size": "L",
       "pointers": {
         "files": [
@@ -989,7 +993,6 @@
       "body": "Whoever may make containers owns the whole VPS. So the backend, which strangers can reach, never talks to Docker itself: a small helper of ours does, and it knows only our Minecraft servers. A bad mod sits in one network with the backend, so it must find neither the sign in nor another server there.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T17:38:24.645Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1094,7 +1097,7 @@
       "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T22:49:35.670Z",
+      "working": "2027-01-01T14:24:05.795Z",
       "size": "S",
       "pointers": {
         "files": [
@@ -1126,7 +1129,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "search-in-the-whitelist",
@@ -1459,7 +1462,6 @@
       "body": "The backend gives the bot its Discord token and takes join links from it, so this door needs a lock of its own. The backend also sits in the network of every Minecraft server, so a door that is open in all networks is open to a bad mod too. A broken package in the bot must not get more than the bot needs.",
       "phase": "next",
       "status": "planned",
-      "working": "2026-12-31T12:54:56.303Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1494,7 +1496,7 @@
       ],
       "created": "2026-12-27",
       "updated": "2027-01-01",
-      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). It gets its token from Specula, DISCORD_TOKEN is gone, tried with the real processes and a made up Discord. Since 2027-01-01 (0.19.66) a server's Discord and whitelist page settings are kept, with the rights of admins of single servers. Left: the token and the bot on the pages, join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the bot in Docker."
+      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). Since 2027-01-01: a server's Discord and whitelist page settings are kept (0.19.66), and the backend has the routes for the bot and its token, with a live event when the bot changes (0.19.73), tried with the real processes and a made up Discord. Left: the Discord page on these routes, join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the bot in Docker with a real token."
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -2915,17 +2917,11 @@
       "title": "Admins for single servers",
       "body": "An admin can do everything on every server today. Someone who should run only one server fully cannot be given that.",
       "phase": "now",
-      "status": "planned",
-      "working": "2026-12-31T22:04:43.664Z",
+      "status": "done",
       "size": "L",
       "pointers": {
         "how": [
-          "Asked for by the owner on 2026-12-31. A role admin on a server, beside moderator and helper (Role in shared/contract.ts, RIGHTS in shared/access.ts). Owners and overall admins stay as they are, above it.",
-          "On that server they can do what an overall admin can: start, stop, console, backups, settings, mods, players, operators.",
-          "Only overall: adding and removing servers, memory and CPU limits, accounts and roles, the activity log, the token of the Discord bot, forgetting a player, what is about the whole install. The right to manage without a server never comes from a role.",
-          "Every place that asks for manage is looked at once: with a server or without, in the backend, the live events, visible.ts and the pages. What asks without a server but is needed on a server's page, such as the state of the bot, gets a smaller answer for them.",
-          "Giving it asks for the password as every higher role does (isRaise). Taking it away ends their sessions.",
-          "Backend and shared rules are done in 0.19.39. Open: the pages and the sample. The account form needs the choice admin before anyone can get the role (it shows Select an option now), the sample has to ask maySave and mayTie before it saves settings, the shell asks for the bot when someone manages any server, and the README names the role."
+          "Pages and sample are built and checked on 2027-01-01, not landed: the last repairs are not committed yet."
         ],
         "check": [
           "Admin of Survival and helper on Creative: every call and event of both servers, each as a test. Creative gives no more than a helper gets.",
@@ -2933,8 +2929,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31",
-      "note": "Decided 2026-12-31: the token of the Discord bot is only for the main owner, see several-owners."
+      "updated": "2027-01-01",
+      "note": "Pages and sample in 0.19.77: an admin of one server gets everything there, except memory, CPU, removing it, and the Discord server. The switch for Discord bans follows with several-owners."
     },
     {
       "id": "several-owners",
@@ -2943,14 +2939,14 @@
       "body": "Exactly one account is the owner today. The owner wants more than one, with one main owner nobody can remove.",
       "phase": "now",
       "status": "planned",
-      "working": "2026-12-31T20:13:53.226Z",
+      "working": "2027-01-01T15:27:20.775Z",
       "size": "L",
       "pointers": {
         "depends": [
           "admins-for-single-servers"
         ],
         "how": [
-          "Decided by the owner on 2026-12-31: handing over the main owner role is red, stands last and apart in the menu, and its question warns that the own role goes away and offers to make them just an owner instead, so nobody hands it over by accident."
+          "Pages are built in two steps: the accounts first, then on the Discord page the token only for the main owner and mayBanThere at the switch for bans, after that page is connected to the backend."
         ],
         "check": [
           "An owner, an admin and a server admin try each call on the main owner, on another owner and on the token: refused, also when the right was lost a moment before.",
@@ -2958,7 +2954,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "backend-server-icon",
@@ -3026,6 +3022,28 @@
       },
       "created": "2026-12-31",
       "updated": "2026-12-31"
+    },
+    {
+      "id": "the-server-s-icon-shows-on-its-public-pages-too",
+      "section": 1,
+      "title": "The server's icon shows on its public pages too",
+      "body": "Asked for by the owner on 2027-01-01: pages like the status page still show a placeholder icon where the server's own icon should be.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2027-01-01T15:27:20.346Z",
+      "pointers": {
+        "files": [
+          "frontend/src/screens/StatusPage.tsx"
+        ],
+        "how": [
+          "Look at every page that names a server without a session: status, map, report, sign-up. With an own icon it shows there, without one the placeholder stays."
+        ],
+        "check": [
+          "A server with and one without an own icon, on each of these pages, signed out."
+        ]
+      },
+      "created": "2027-01-01",
+      "updated": "2027-01-01"
     },
     {
       "id": "server-properties-editor",
