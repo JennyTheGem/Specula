@@ -327,9 +327,18 @@ test("an account removed meanwhile ends at the sign in with the next try", async
   expect(screen.queryByText("Your password was not changed. Try again.")).toBeNull();
 });
 
-test("an answer from before the change does not bring the page back", async () => {
+/** The page asks who is there only after it is drawn. Waits until that question is answered, so the next one is not it or behind it. */
+async function openAsked() {
+  const session = vi.spyOn(api, "session");
   open("/settings");
   await page();
+  // The first question is the app's, the second the page's.
+  await vi.waitFor(() => expect(session).toHaveBeenCalledTimes(2));
+  await act(() => Promise.all(session.mock.results.map(({ value }) => value)));
+}
+
+test("an answer from before the change does not bring the page back", async () => {
+  await openAsked();
   const old = await api.session();
   let late = () => {};
   vi.spyOn(api, "session").mockImplementationOnce(() => new Promise((resolve) => (late = () => resolve(old))));
@@ -345,8 +354,7 @@ test("an answer from before the change does not bring the page back", async () =
 
 /** nils signed in elsewhere after lotte, and each question about the session is answered when told. */
 async function twoQuestions() {
-  open("/settings");
-  await page();
+  await openAsked();
   const lotte = await api.session();
   save({ name: "nils" });
   const nils = await api.session();
