@@ -1,7 +1,7 @@
 import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
-import type { Server, ServerState, Trouble } from "../../shared/server.ts";
+import type { SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { readSettings, type Settings } from "./settings.ts";
@@ -16,8 +16,11 @@ function waits(ran: Ran, game: GameSettings, version: string) {
   return ran.version !== version || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
 }
 
+/** The oldest first. */
+export const commandsOf = (db: Db, id: string) => db.prepare<[string], SavedCommand>("SELECT id, name, command FROM commands WHERE server = ? ORDER BY rowid").all(id);
+
 /** What a server is right now, with everything on it. serverControl.ts writes its state, nothing is known yet about who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, commands: SavedCommand[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -52,14 +55,14 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   map: null,
   countdown: null,
   maintenance: null,
-  commands: [],
+  commands,
   nextJob: null,
   mods: null,
 });
 
 const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
-export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), config));
+export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), config));
 
 /** One of them, for an event about it. It has to be there. */
-export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), config);
+export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), commandsOf(db, id), config);

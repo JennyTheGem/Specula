@@ -14,6 +14,7 @@ import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { owners } from "./owners.ts";
 import type { Parts } from "./parts.ts";
+import { savedCommands } from "./savedCommands.ts";
 import { serverRoutes } from "./serverRoutes.ts";
 import { serverSettings } from "./serverSettings.ts";
 import { setup } from "./setup.ts";
@@ -48,6 +49,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   calls(app, parts);
   faces(app, parts);
   serverRoutes(app, parts);
+  savedCommands(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

@@ -26,8 +26,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A long command breaks, it does not end in dots. */
+/* A long command breaks. Three lines tell it apart, the form has all of it. */
 .savedList .beyListRow__description {
-  overflow: visible;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   white-space: normal;
 }

@@ -8,12 +8,12 @@ import { askPassword, askSure, type Question } from "./sure";
 import type { Apply } from "./waiting";
 import { askWhen } from "./when";
 
-/** The question goes above the password, when the backend wants it, a function makes it only then. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. failed can look at the error, and one that gives none says it itself. */
-type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string | ((error: unknown) => string | null | undefined); question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown };
+/** The question goes above the password, when the backend wants it, a function makes it only then. undo and again get a button in the message that it worked or did not. about: a newer message about the same thing takes the place of the old one. failed can look at the error, and one that gives none says it itself. hopeless: again would fail the same way, so no button. */
+type Messages = { about?: string; done?: string | (() => string | undefined); failed?: string | ((error: unknown) => string | null | undefined); question?: Question | (() => Question); undo?: () => unknown; again?: () => unknown; hopeless?: (error: unknown) => boolean };
 
 /** Runs it and says how it went. False when it failed. A dangerous action asks for the password first if it has to, a cancel is silent. */
 export async function attempt(work: () => Promise<unknown>, messages: Messages = {}): Promise<boolean> {
-  const { done, failed = i18n.t("players.failed"), question = { title: i18n.t("confirm.title") }, undo, again, about } = messages;
+  const { done, failed = i18n.t("players.failed"), question = { title: i18n.t("confirm.title") }, undo, again, hopeless, about } = messages;
   const from = accountId();
   // Signed out meanwhile, or someone else signed in: not their question and not their news.
   const same = () => accountId() === from;
@@ -31,7 +31,7 @@ export async function attempt(work: () => Promise<unknown>, messages: Messages =
     if (error instanceof NotBuiltError) toast.error(i18n.t("load.notBuilt"), { key: about });
     else {
       const text = typeof failed === "function" ? failed(error) : failed;
-      if (text) toast.error(text, button(i18n.t("load.again"), again));
+      if (text) toast.error(text, button(i18n.t("load.again"), hopeless?.(error) ? undefined : again));
     }
     return false;
   }
@@ -59,10 +59,11 @@ type Instant = {
   apply: Apply;
   send: () => Promise<unknown>;
   done?: string;
-  failed: string;
+  failed: string | ((error: unknown) => string);
   /** For something only one person can do, such as answering a request: what it says when someone else was faster. */
   gone?: string;
   undo?: () => unknown;
+  hopeless?: (error: unknown) => boolean;
   /** For its messages, when it is not the key. */
   about?: string;
 };
@@ -73,9 +74,9 @@ const TOLD = 5000;
 export const LATE = 150;
 let nextChange = 0;
 
-/** For something small that can be taken back: the page shows it at once, the message comes with the answer. When it fails it is taken off again and the message has a button to try again. from: the button or row that may leave. */
+/** For something small that can be taken back: the page shows it at once, the message comes with the answer. When it fails it is taken off again and the message has a button to try again, unless it is hopeless. from: the button or row that may leave. */
 export async function instant(serverId: string, change: Instant, from?: Element | null): Promise<boolean> {
-  const { key, apply, send, done, failed, gone, undo, about = key } = change;
+  const { key, apply, send, done, failed, gone, undo, hopeless, about = key } = change;
   const id = ++nextChange;
   const account = accountId();
   const refocus = from && holdFocus(from);
@@ -93,7 +94,7 @@ export async function instant(serverId: string, change: Instant, from?: Element 
       if (faster && accountId() === account) toast.info(gone!, { key: `${serverId}/${about}` });
     }
   };
-  const worked = await attempt(work, { done: () => (faster ? undefined : done), failed, undo, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
+  const worked = await attempt(work, { done: () => (faster ? undefined : done), failed, undo, hopeless, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
   // Without live data nothing tells about it, so it stays until there is some again.
   const told = () => (useStore.getState().lost ? void setTimeout(told, TOLD) : takeOff(id));
   if (worked) setTimeout(told, TOLD);

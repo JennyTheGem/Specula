@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from "
 import { useTranslation } from "react-i18next";
 
 import { instant } from "../actions";
-import { api, type SavedCommand, type Server } from "../api";
-import { asTyped, commandProblem, MAX_COMMANDS, MAX_LINE, MAX_NAME, tidyCommand, type CommandProblem, type CommandValues } from "../savedCommands";
+import { api, ApiError, type SavedCommand, type Server } from "../api";
+import { asTyped, commandProblem, MAX_COMMANDS, MAX_LINE, MAX_NAME, tidyCommand, unturned, type CommandProblem, type CommandValues } from "../savedCommands";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { edit, play, plus, trash } from "./beyond/icons/plain";
@@ -23,6 +23,13 @@ let nextNew = 0;
 /** It is still on its way, so nobody can change it by its id. */
 const isNew = ({ id }: SavedCommand) => id.startsWith("new:");
 const sameName = (a: SavedCommand, b: SavedCommand) => a.name.toLowerCase() === b.name.toLowerCase();
+/** What the form could not know: someone else was faster. */
+const FASTER = new Map<unknown, CommandProblem>([
+  ["taken", "taken"],
+  ["full", "full"],
+  ["unknown", "gone"],
+]);
+const faster = (error: unknown) => FASTER.get(error instanceof ApiError && error.code);
 /** One for all of a server: a name that one change frees can be taken by the next, so they go out in order. */
 const KEY = "commands";
 
@@ -42,7 +49,11 @@ function useSave(serverId: string) {
       },
       send: () => api.saveCommand(serverId, values),
       done: t("commands.saved", { name: saved.name }),
-      failed: t("commands.notSaved", { name: saved.name }),
+      failed(error) {
+        const problem = faster(error);
+        return t("commands.notSaved", { name: saved.name }) + (problem ? `. ${t(`commands.problem.${problem}`, { count: MAX_COMMANDS })}` : "");
+      },
+      hopeless: (error) => faster(error) !== undefined,
       about: `${KEY}:${saved.name}`,
     });
   };
@@ -156,11 +167,13 @@ function List({ server, open, close }: { server: Server; open: (view: CommandsVi
   const remove = useRemove(server.id);
   const keys = useKeys(server.commands);
   const add = useRef<HTMLButtonElement>(null);
+  const all = useRef<HTMLDivElement>(null);
   const full = server.commands.length >= MAX_COMMANDS;
-  useEffect(() => add.current?.focus(), []);
+  // The first one, so a long list does not open at its end.
+  useEffect(() => all.current?.querySelector("button")?.focus(), []);
 
   return (
-    <div className="stack">
+    <div ref={all} className="stack">
       {server.commands.length ? (
         <ListRow.Group className="savedList">
           {server.commands.map((saved) => (
@@ -227,7 +240,8 @@ function Form({ server, view, back }: FormProps) {
           maxLength={MAX_NAME}
           autoComplete="off"
           onChange={(e) => {
-            setName(e.target.value);
+            // A copied name can bring them along, and nobody sees them in the field.
+            setName(unturned(e.target.value));
             setProblem(null);
           }}
           // A held Enter that opened the form must not send it too.

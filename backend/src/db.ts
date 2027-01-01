@@ -251,6 +251,16 @@ export const migrations = [
   ) STRICT;
   INSERT INTO skins (uuid, neededAt) SELECT minecraftUuid, unixepoch() * 1000 FROM accounts WHERE minecraftUuid IS NOT NULL;
   `,
+  // The saved commands of a console, in the order they were made. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE commands (
+    id TEXT NOT NULL PRIMARY KEY,
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    command TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX commandsByServer ON commands (server);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

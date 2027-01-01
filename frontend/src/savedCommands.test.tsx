@@ -70,6 +70,46 @@ test("a command that did not go through says why, and one that may have run says
   expect(sent).toHaveBeenCalledTimes(11);
 });
 
+test("a save that the backend refused says why when someone else was faster, and offers no second try that cannot work", async () => {
+  const sent = vi.spyOn(api, "saveCommand");
+  open("creative");
+  for (const [code, text] of [["taken", "Night was not saved. Another command has this name"], ["full", "Night was not saved. There are 12 already"], ["unknown", "Night was not saved. Someone removed this command"], ["failed", "Night was not saved"]] as const) {
+    sent.mockRejectedValueOnce(new ApiError(code));
+    fireEvent.click(await screen.findByRole("button", { name: "Save a command" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Name on the button"), { target: { value: "Night" } });
+    fireEvent.change(dialog.getByLabelText("Command"), { target: { value: "list" } });
+    await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Save" })));
+    await screen.findAllByText(text);
+    expect(getToasts().map(({ actionLabel }) => actionLabel)).toEqual([code === "failed" ? "Try again" : undefined]);
+  }
+});
+
+test("a copied name loses the signs that turn text around, which the backend refuses and nobody sees", async () => {
+  const sent = vi.spyOn(api, "saveCommand");
+  open("creative");
+  fireEvent.click(await screen.findByRole("button", { name: "Save a command" }));
+  const form = within(await screen.findByRole("dialog", { name: "Save a command" }));
+  const name = form.getByLabelText<HTMLInputElement>("Name on the button");
+  fireEvent.change(name, { target: { value: "\u2068Night\u2069 \u202egnp" } });
+  expect(name.value).toBe("Night gnp");
+  fireEvent.change(form.getByLabelText("Command"), { target: { value: "list" } });
+  await act(async () => void fireEvent.click(form.getByRole("button", { name: "Save" })));
+  expect(sent.mock.calls).toEqual([["creative", { id: undefined, name: "Night gnp", command: "list" }]]);
+});
+
+test("the list opens at its start, also after a form", async () => {
+  open("survival");
+  const focused = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
+  fireEvent.click(await screen.findByRole("button", { name: "Edit saved commands" }));
+  await screen.findByRole("dialog", { name: "Saved commands" });
+  const first = `Edit ${commandsOf("survival")[0].name}`;
+  await waitFor(() => expect(focused()).toBe(first));
+  fireEvent.click(screen.getByRole("button", { name: "Add command" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(focused()).toBe(first));
+});
+
 test("a command of 1401 bytes is refused in both forms and by the sample, one byte less goes through", async () => {
   expect([new TextEncoder().encode(TOO_LONG).length, TOO_LONG.length, lineProblem(TOO_LONG)]).toEqual([1401, MAX_LINE, "long"]);
   const sent = vi.spyOn(api, "command");

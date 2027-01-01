@@ -6,7 +6,7 @@ const cut = (text: string, max: number) =>
     .join("")
     .trimEnd();
 /** Without what turns the text around it. Arabic and Hebrew need none of these, and keep their own marks. */
-const unturned = (text: string) => text.replace(/[\u202a-\u202e\u2066-\u2069]/g, "");
+export const unturned = (text: string) => text.replace(/[\u202a-\u202e\u2066-\u2069]/g, "");
 /** One line of plain text, at most max characters. An emoji can be two UTF-16 units. */
 export const plain = (text: string, max: number) => cut(unturned(text).replace(/[\p{Cc}\u2028\u2029]+/gu, " "), max);
 /** The same, but line breaks stay. */

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, inOrder, KEEP_DAYS, type Activity, type ActivityKind, type ActivityPage, type By, type Deed } from "../../shared/activity.ts";
-import { commandText } from "../../shared/activityText.ts";
+import { commandText, unlinked } from "../../shared/activityText.ts";
 import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 
@@ -31,6 +31,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["maintenanceChanged", ["kicked"]],
   ["settingsSaved", ["tabs"]],
   ["command", ["text"]],
+  ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind): [ActivityKind, string[]] => [kind, ["name"]]),
   ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet", "deopped"] as const).map((kind): [ActivityKind, string[]] => [kind, ["player"]]),
   ["linkMade", ["direct", "uses", "lasts"]],
   ["linkEnded", ["account"]],
@@ -45,7 +46,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["restoreFailed", ["of"]],
 ]);
 /** They hold what people typed, which can be a secret. The first call that needs one brings its rule from shared/activityText.ts along. */
-const TYPED = new Set<ActivityKind>(["commandSaved", "commandChanged", "commandRemoved", "kicked", "banned"]);
+const TYPED = new Set<ActivityKind>(["kicked", "banned"]);
 
 /** added hears of every entry, also of one that only counts up. */
 export function createActivityLog(db: Db, clock: Clock, added = () => {}): ActivityLog {
@@ -58,7 +59,7 @@ export function createActivityLog(db: Db, clock: Clock, added = () => {}): Activ
   const takeBack = db.prepare("DELETE FROM activity WHERE id = ?");
 
   const add = db.transaction((by: By, given: Deed, server?: string) => {
-    const deed = given.kind === "command" ? { ...given, text: commandText(given.text) } : given;
+    const deed = given.kind === "command" ? { ...given, text: commandText(given.text) } : "name" in given ? { ...given, name: unlinked(given.name) } : given;
     if (TYPED.has(deed.kind)) throw new Error(`${deed.kind} has no rule yet for what may be in the log`);
     const now = clock();
     const counted = COUNTED.has(deed.kind);

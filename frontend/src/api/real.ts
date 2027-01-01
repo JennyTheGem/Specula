@@ -62,6 +62,8 @@ export const createRealApi = (): Api => ({
   restart: power.restart,
 
   command: async (id, text) => call("POST", path`/api/servers/${id}/command`, { command: asTyped(text) }),
+  saveCommand: async (id, values) => call("POST", path`/api/servers/${id}/commands`, values),
+  removeCommand: async (id, commandId) => call("DELETE", path`/api/servers/${id}/commands/${commandId}`),
 
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
@@ -84,8 +86,6 @@ export const createRealApi = (): Api => ({
   maintenance: notBuilt,
   startMaintenance: notBuilt,
   endMaintenance: notBuilt,
-  saveCommand: notBuilt,
-  removeCommand: notBuilt,
   player: notBuilt,
   forgetPlayer: notBuilt,
   playHours: notBuilt,

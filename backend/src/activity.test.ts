@@ -50,9 +50,9 @@ const DEEDS: Deed[] = [
   { kind: "backupRestored", of: 5 },
   { kind: "restoreFailed", of: 5 },
   { kind: "command", text: "say hello" },
+  ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind) => ({ kind, name: "Say hello" })),
 ];
 const TYPED: Deed[] = [
-  ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind) => ({ kind, name: "S3CRET" })),
   { kind: "kicked", player: "Mossfox", reason: "S3CRET" },
   { kind: "banned", player: "Mossfox", reason: "S3CRET" },
 ];
@@ -78,6 +78,12 @@ test("a command keeps its arguments only behind one of Minecraft's own that carr
   const { log, rows } = filled();
   for (const text of ["login S3CRET", "/Login S3CRET", "msg Mossfox S3CRET", "execute as Mossfox run login S3CRET", "say join https://example.org/S3CRET now", "minecraft:give Mossfox dirt"]) log.add(adam, { kind: "command", text }, "survival");
   expect(rows().map(({ details }) => JSON.parse(details).text)).toEqual(["login …", "Login …", "msg …", "execute as Mossfox run login …", "say join … now", "minecraft:give Mossfox dirt"]);
+});
+
+test("the name of a saved command keeps no address", () => {
+  const { log, rows } = filled();
+  log.add(adam, { kind: "commandSaved", name: "x.org/S3CRET map" }, "survival");
+  expect(JSON.parse(rows()[0].details)).toEqual({ name: "\u2026 map" });
 });
 
 test("an entry says when, who and where, and its names stay", () => {
