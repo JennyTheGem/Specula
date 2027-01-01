@@ -15,7 +15,10 @@ export default defineConfig({
           maxConcurrency: 3,
         },
       },
+      // Pages. jsdom takes over a second for each file.
       "frontend",
+      // No page: one that needs it says so in its first line, with Testing Library it is a .test.tsx.
+      { root: "frontend", test: { name: "frontend-node", environment: "node", include: ["src/**/*.test.ts"], setupFiles: "src/testClock.ts", testTimeout: 60_000 } },
     ],
   },
 });

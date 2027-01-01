@@ -48,6 +48,6 @@ export default defineConfig(({ mode }) => {
       // Else a file read in the middle of a save stays empty.
       watch: { awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 20 } },
     },
-    test: { name: "frontend", environment: "jsdom", setupFiles: "src/testClock.ts", testTimeout: 60_000, exclude: [...configDefaults.exclude, "**/.claude/**"] },
+    test: { name: "frontend", environment: "jsdom", include: ["src/**/*.test.tsx"], setupFiles: ["src/testClock.ts", "src/testPage.ts"], testTimeout: 60_000, exclude: [...configDefaults.exclude, "**/.claude/**"] },
   };
 });

@@ -25,12 +25,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = async (as: string, path = "/servers/survival/players") => {
+const PLAYERS = "/servers/survival/players";
+const open = async (as: string, path = PLAYERS) => {
   localStorage.setItem("specula-sample-session", as);
   // Else a second account in one test keeps the rights of the first.
   useStore.setState({ session: null, servers: [], loaded: false });
   render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
-  await screen.findByRole("heading", { name: "Playing now" }).catch(() => {});
+  await screen.findByRole("heading", path === PLAYERS ? { name: "Playing now" } : { level: 1 });
 };
 const pane = () => screen.queryByRole("heading", { name: "Reports" })?.closest("section");
 const rows = () => within(pane()!).queryAllByRole("listitem").length;

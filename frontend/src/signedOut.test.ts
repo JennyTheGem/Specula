@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "./api";
@@ -113,6 +114,8 @@ test("an ended session that comes before the answer to the own sign out is not t
 
 test("live data is not taken up again when someone else is signed in by then", async () => {
   const live = vi.spyOn(api, "connect");
+  // Only this test connects as mira: for an account that had live data before, it asks first.
+  setSession(await as("mira"));
   connect()();
   expect(live).toHaveBeenCalledOnce();
   localStorage.setItem("specula-sample-session", "jonas");

@@ -171,8 +171,11 @@ test("a hand over that was left with the back button still says how it went, and
     await vi.waitFor(() => expect(ends[password]).toBeTruthy());
   };
   const texts = { fails: "admin did not become the main owner. Try again.", typo: "admin did not become the main owner. Try again.", works: HANDED };
+  // Only what is seen: the text for screen readers stays.
+  const shown = () => [...document.querySelectorAll(".beyToast__message")].map((message) => message.textContent);
   for (const [password, text] of Object.entries(texts)) {
-    const said = screen.queryAllByText(text).length;
+    act(() => toast.clear());
+    await vi.waitFor(() => expect(shown()).toEqual([]));
     await send(password);
     await act(() => router.navigate("/settings"));
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -182,7 +185,7 @@ test("a hand over that was left with the back button still says how it went, and
     const cancel = within(await screen.findByRole("alertdialog", { name: "Other" })).getByRole<HTMLButtonElement>("button", { name: "Cancel" });
     expect(cancel.disabled).toBe(false);
     await act(async () => ends[password]());
-    await vi.waitFor(() => expect(screen.queryAllByText(text).length, password).toBeGreaterThan(said));
+    await vi.waitFor(() => expect(shown(), password).toContain(text));
     expect(screen.getByRole("alertdialog", { name: "Other" })).toBeTruthy();
     fireEvent.click(cancel);
     expect(await other).toBe(false);
