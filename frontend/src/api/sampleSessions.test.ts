@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSample } from "./sample";
-import { own } from "./testOwn";
+import { own, typed } from "./testOwn";
 import type { ServerEvent } from "./types";
 
 const MINUTE = 60_000;
@@ -84,12 +84,12 @@ test("a new password ends the others, counts as typed, and keeps when this sessi
 
 test("a password change that is under way is over with its session", async () => {
   const { api, hands, settle, ids } = setup();
-  const late = api.changePassword("a4", "old password", "long enough");
+  const late = api.changePassword("a4", typed("old password"), "long enough");
   hands.endSession();
   expect(await settle(late)).toBeInstanceOf(Error);
   as("mira");
   expect(await ids()).toHaveLength(2);
-  const other = api.changePassword("a2", "old password", "long enough");
+  const other = api.changePassword("a2", typed("old password"), "long enough");
   as("admin");
   expect(await settle(other)).toMatchObject({ code: "otherAccount" });
   expect(await ids()).toHaveLength(4);
@@ -98,7 +98,7 @@ test("a password change that is under way is over with its session", async () =>
 test("a form of someone else is refused before its password counts, also when they come while it is under way", async () => {
   const { api, settle } = setup();
   const signIn = (name: string, coOwner = false) => as(JSON.stringify({ name, admin: true, coOwner, typedAt: 0 }));
-  const forms = (password: string) => [() => api.confirmPassword("a4", password), () => api.changePassword("a4", password, "another long one"), () => api.giveUpOwner("a4", password)];
+  const forms = (password: string) => [() => api.confirmPassword("a4", typed(password)), () => api.changePassword("a4", typed(password), "another long one"), () => api.giveUpOwner("a4", typed(password))];
   for (const form of forms("long enough")) {
     signIn("admin", true);
     const late = form();

@@ -179,7 +179,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Type and version** (`useVersionPick`). The versions follow the type. A type without the picked version gets the next older one, and the hint under the fields says so in the same line, so nothing moves. Going back to the first type brings the first version back. What the world is too new for stays in the list, disabled, with its reason. When a save also needs the password, both are one question.
 
-**Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it. Two questions that could be mixed up look different: only the one with more at stake is red, and it offers the other one (`.instead`).
+**Password again** (`PasswordDialog`). A dangerous action's own question carries the password field when it is needed, never a second dialog after it. The field has focus, a mistake shows under it. Whoever has two-factor on finds a field for the code below it, and the mistake never says which of the two it was. Two questions that could be mixed up look different: only the one with more at stake is red, and it offers the other one (`.instead`).
 
 **Disabled.** A control that comes back stays in place, disabled with a dashed icon. It does not vanish.
 

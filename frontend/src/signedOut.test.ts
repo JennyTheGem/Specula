@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "./api";
+import { typed } from "./api/testOwn";
 import { accountNow, applyEvent, askWho, connect, giveUpOwner, readAgain, setSession, signIn, signOut, useStore } from "./store";
 
 beforeEach(async () => {
@@ -71,16 +72,16 @@ test("a sign out and a sign in tell the other tabs of this browser, a wrong pass
 });
 
 test("giving up the owner role is seen here and told to the other tabs, a wrong password does neither", async () => {
-  await api.giveOwner("a4", "long enough");
+  await api.giveOwner("a4", typed("long enough"));
   setSession(await as("admin"));
   const roles = () => [accountNow()?.name, accountNow()?.admin, accountNow()?.coOwner];
   const other = new BroadcastChannel("specula-session");
   const heard = vi.fn();
   other.onmessage = heard;
-  expect(await giveUpOwner("a4", "wrong")).toBeNull();
+  expect(await giveUpOwner("a4", typed("wrong"))).toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect([roles(), heard.mock.calls.length]).toEqual([["admin", true, true], 0]);
-  expect(await giveUpOwner("a4", "long enough")).toBeGreaterThan(0);
+  expect(await giveUpOwner("a4", typed("long enough"))).toBeGreaterThan(0);
   expect(roles()).toEqual(["admin", true, undefined]);
   await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
   other.close();
@@ -89,7 +90,7 @@ test("giving up the owner role is seen here and told to the other tabs, a wrong 
 test("a role that was given up counts as that, also when nobody can be asked who is signed in", async () => {
   vi.spyOn(api, "giveUpOwner").mockResolvedValue(600_000);
   vi.spyOn(api, "session").mockRejectedValue(new Error("no connection"));
-  expect(await giveUpOwner("a4", "long enough")).toBe(600_000);
+  expect(await giveUpOwner("a4", typed("long enough"))).toBe(600_000);
 });
 
 test("an ended session that comes before the answer to the own sign out is not told as one, a later one is", async () => {

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { create } from "zustand";
 
 import { confirm, type ConfirmOptions } from "./components/beyond/primitives/dialog";
-import type { Account, DiscordPerson } from "./api";
+import type { Account, DiscordPerson, Typed } from "./api";
 import i18n from "./i18n";
 import { accountId, passwordNeeded } from "./store";
 
@@ -35,8 +35,8 @@ function asker<Q extends object, A>(no: A) {
   return [use, ask] as const;
 }
 
-/** plain: without the password. send: the action itself takes the password, every time. It answers like api.confirmPassword, failed is said when it throws, a function gets what it threw. */
-type PasswordQuestion = Question & { plain?: boolean; send?: (password: string) => Promise<number | null>; failed?: string | ((error?: unknown) => string) };
+/** plain: without the password. send: the action itself takes the password and the code, every time. It answers like api.confirmPassword, failed is said when it throws, a function gets what it threw. */
+type PasswordQuestion = Question & { plain?: boolean; send?: (typed: Typed) => Promise<number | null>; failed?: string | ((error?: unknown) => string) };
 
 /** PasswordDialog's: true once the password was right, or right away for a plain one. */
 export const [useSure, askPassword] = asker<PasswordQuestion, boolean>(false);

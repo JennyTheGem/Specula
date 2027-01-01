@@ -42,7 +42,7 @@ import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
 import { createSampleTwoFactor } from "./sampleTwoFactor";
-import type { Access, Account, Api, Backup, Ban, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
+import type { Access, Account, Api, Backup, Ban, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn, Typed } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -518,6 +518,26 @@ export function createSample(changed = () => {}) {
     if (password === "wait") throw new ApiError("wait", 20_000);
     if (password === "busy") throw new ApiError("busy");
     return typeof password === "string" && password !== "" && password !== "wrong";
+  };
+
+  /** Whether the code counts, which uses it up. place: where wrong ones are counted. others: whether all else was right. */
+  const takesCode = (account: Kept, place: string, code: string, others = true) => {
+    twoFactor.begin(place, code);
+    const spend = twoFactor.find(account.id, code);
+    if (!spend || !others) {
+      twoFactor.wrong(place, code);
+      return false;
+    }
+    spend();
+    twoFactor.finished(place);
+    if (codeKind(code) === "recovery") activity.add(account, { kind: "recoveryCodeUsed" });
+    return true;
+  };
+  const inSession = (account: Kept) => `session ${account.id}`;
+  /** Whether that answers a question for the password. */
+  const proves = (account: Kept, { password, code }: Typed) => {
+    const right = isRightPassword(password);
+    return twoFactor.isOn(account.id) ? takesCode(account, inSession(account), code ?? "", right) : right;
   };
 
   const tell = ({ account: id, onEvent }: { account: string; onEvent: (event: ServerEvent) => void }, event: ServerEvent) => {
@@ -1032,6 +1052,7 @@ export function createSample(changed = () => {}) {
     if (replaced) tellAccount(replaced, { type: "ended" });
     closeStreams(replaced);
     wrongOnes = 0;
+    twoFactor.finished(inSession(account));
     saveSession(account.name);
     activity.add(account, { kind: "signIn" });
     return enter(account);
@@ -1074,24 +1095,18 @@ export function createSample(changed = () => {}) {
       waited();
       await wait(400);
       const account = waited();
-      twoFactor.begin(account.id, code);
-      const spend = twoFactor.find(account.id, code);
-      if (!spend) {
-        twoFactor.wrong(account.id, code);
+      if (!takesCode(account, account.id, code)) {
         twoFactor.wrongTicket();
         return { status: "wrong", clockOff: twoFactor.clockOff() };
       }
-      spend();
       twoFactor.useTicket();
-      twoFactor.finished(account.id);
-      if (codeKind(code) === "recovery") activity.add(account, { kind: "recoveryCodeUsed" });
       return signInAs(account);
     },
-    async confirmPassword(id, password) {
+    async confirmPassword(id, typed) {
       needSame(me(), id);
       await wait(400);
       const account = needSame(me(), id);
-      if (!isRightPassword(password)) return wrongPassword(account);
+      if (!proves(account, typed)) return wrongPassword(account);
       typedAgain();
       return confirmedFor();
     },
@@ -1121,8 +1136,8 @@ export function createSample(changed = () => {}) {
       await wait(400);
       const account = needSame(someone(signedIn()), id);
       realPassword(next, account.name);
-      if (!isRightPassword(current)) return wrongPassword(account);
-      if (next === current) throw new SamePasswordError();
+      if (!proves(account, current)) return wrongPassword(account);
+      if (next === current.password) throw new SamePasswordError();
       sessions.endOthers(account.id);
       twoFactor.endTicket(account.id);
       if (!account.ownPassword) passwordIsOwn(account.id, true);
@@ -1257,21 +1272,21 @@ export function createSample(changed = () => {}) {
       if (other.minecraftName) namesChanged();
       activity.add(own, { kind: "accountRemoved", account: other.name });
     },
-    async handOver(id, password) {
+    async handOver(id, typed) {
       const { by, other } = await asOwner(id);
       if (!other.admin) throw new Error("Only an admin can become the owner");
       // Before the password: the owner sees it in the list anyway, and nobody else gets here.
       if (!other.ownPassword) throw new NotOwnPasswordError();
-      if (!isRightPassword(password)) return wrongPassword(by);
+      if (!proves(by, typed)) return wrongPassword(by);
       typedAgain();
       giveTo(other, by);
       return confirmedFor();
     },
-    async giveOwner(id, password) {
+    async giveOwner(id, typed) {
       const { by, other } = await asOwner(id);
       if (!other.admin) throw new Error("Only an admin can become an owner");
       if (!other.ownPassword) throw new NotOwnPasswordError();
-      if (!isRightPassword(password)) return wrongPassword(by);
+      if (!proves(by, typed)) return wrongPassword(by);
       typedAgain();
       if (coOwners.has(id)) return confirmedFor();
       endSessions(id);
@@ -1280,9 +1295,9 @@ export function createSample(changed = () => {}) {
       activity.add(by, { kind: "ownerGiven", account: other.name });
       return confirmedFor();
     },
-    async takeOwner(id, password) {
+    async takeOwner(id, typed) {
       const { by, other } = await asOwner(id);
-      if (!isRightPassword(password)) return wrongPassword(by);
+      if (!proves(by, typed)) return wrongPassword(by);
       typedAgain();
       if (!coOwners.has(id)) return confirmedFor();
       endSessions(id);
@@ -1291,7 +1306,7 @@ export function createSample(changed = () => {}) {
       activity.add(by, { kind: "ownerTaken", account: other.name });
       return confirmedFor();
     },
-    async giveUpOwner(id, password) {
+    async giveUpOwner(id, typed) {
       const mine = () => {
         const account = me();
         if (!coOwners.has(account.id)) throw new ApiError("forbidden");
@@ -1300,7 +1315,7 @@ export function createSample(changed = () => {}) {
       mine();
       await wait(400);
       const by = mine();
-      if (!isRightPassword(password)) return wrongPassword(by);
+      if (!proves(by, typed)) return wrongPassword(by);
       sessions.endOthers(by.id);
       coOwners.delete(by.id);
       // Saves the role too.

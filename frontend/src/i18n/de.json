@@ -1396,7 +1396,10 @@
     "hint": "Du hast es zuletzt vor mehr als 10 Minuten eingegeben.",
     "always": "Dafür brauchst du immer dein Passwort.",
     "submit": "Bestätigen",
-    "wrong": "Das Passwort stimmt nicht"
+    "wrong": "Das Passwort stimmt nicht",
+    "wrongCode": "Passwort oder Code stimmt nicht. Jeder Code gilt nur einmal.",
+    "codeHint": "Oder einer deiner Wiederherstellungscodes",
+    "codeShort": "Gib die 6 Ziffern aus der App oder einen Wiederherstellungscode ein"
   },
   "bans": {
     "how": "Wie lange",

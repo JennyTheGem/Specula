@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DAILY_BACKUP, type Job } from "../schedule";
 import { ConfirmError } from "./confirm";
 import { createSample } from "./sample";
-import { own } from "./testOwn";
+import { own, typed } from "./testOwn";
 
 const MINUTE = 60_000;
 const access = { admin: false, servers: {} };
@@ -103,7 +103,7 @@ test("a wrong password confirms nothing, and nobody confirms for another session
   const { api, hands, settle, backup } = setup();
   expect(await settle(own(api).confirmPassword("wrong"))).toBeNull();
   expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
-  const late = api.confirmPassword("a1", "long enough");
+  const late = api.confirmPassword("a1", typed("long enough"));
   localStorage.setItem("specula-sample-session", "someone");
   expect(await settle(late)).toMatchObject({ code: "otherAccount" });
   expect(hands.session()).toMatchObject({ account: { name: "someone" }, confirmedFor: 0 });

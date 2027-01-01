@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ApiError, NotBuiltError } from "./confirm";
 import { createRealApi } from "./real";
+import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
@@ -39,12 +40,12 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["session", () => api.session(), "GET", "/api/session"],
   ["signIn", () => api.signIn("nora", "pw"), "POST", "/api/session", { name: "nora", password: "pw" }],
   ["signInCode", () => api.signInCode("123456"), "POST", "/api/session/code", { code: "123456" }],
-  ["confirmPassword", () => api.confirmPassword("a1", "pw"), "POST", "/api/session/confirm", { account: "a1", password: "pw" }],
+  ["confirmPassword", () => api.confirmPassword("a1", typed("pw")), "POST", "/api/session/confirm", { account: "a1", password: "pw" }],
   ["signOut", () => api.signOut(), "DELETE", "/api/session"],
   ["sessions", () => api.sessions(), "GET", "/api/sessions"],
   ["endSession", () => api.endSession("a/b"), "DELETE", "/api/sessions/a%2Fb"],
   ["endOtherSessions", () => api.endOtherSessions(), "DELETE", "/api/sessions"],
-  ["changePassword", () => api.changePassword("a1", "old", "new"), "POST", "/api/session/password", { account: "a1", current: "old", next: "new" }],
+  ["changePassword", () => api.changePassword("a1", typed("old"), "new"), "POST", "/api/session/password", { account: "a1", current: "old", next: "new" }],
   ["setMinecraftName", () => api.setMinecraftName(null), "PUT", "/api/session/minecraftName", { name: null }],
   ["setupAccess", () => api.setupAccess(), "GET", "/api/setup"],
   ["sendSetupCode", () => api.sendSetupCode("K7QM"), "POST", "/api/setup/code", { code: "K7QM" }],
@@ -54,10 +55,10 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["addAccount", () => api.addAccount({ name: "nora", password: "pw", admin: true, servers: {} }), "POST", "/api/accounts", { name: "nora", password: "pw", admin: true, servers: {} }],
   ["changeAccount", () => api.changeAccount("a?1", { servers: { one: null } }), "PATCH", "/api/accounts/a%3F1", { servers: { one: null } }],
   ["removeAccount", () => api.removeAccount("a1"), "DELETE", "/api/accounts/a1"],
-  ["handOver", () => api.handOver("a1", "pw"), "POST", "/api/owner", { id: "a1", password: "pw" }],
-  ["giveOwner", () => api.giveOwner("a1", "pw"), "POST", "/api/owners", { id: "a1", password: "pw" }],
-  ["takeOwner", () => api.takeOwner("a1", "pw"), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
-  ["giveUpOwner", () => api.giveUpOwner("a1", "pw"), "POST", "/api/owners/giveUp", { account: "a1", password: "pw" }],
+  ["handOver", () => api.handOver("a1", typed("pw")), "POST", "/api/owner", { id: "a1", password: "pw" }],
+  ["giveOwner", () => api.giveOwner("a1", typed("pw")), "POST", "/api/owners", { id: "a1", password: "pw" }],
+  ["takeOwner", () => api.takeOwner("a1", typed("pw")), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
+  ["giveUpOwner", () => api.giveUpOwner("a1", typed("pw")), "POST", "/api/owners/giveUp", { account: "a1", password: "pw" }],
   ["discord", () => api.discord(), "GET", "/api/discord"],
   ["setDiscordToken", () => api.setDiscordToken("one.two.three"), "PUT", "/api/discord/token", { token: "one.two.three" }],
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
@@ -91,9 +92,9 @@ test.each(calls)("%s goes to its address", async (_, work, method, address, body
 
 test("the answers are those of the contract: null for a wrong password, a boolean for a name, nothing for a change", async () => {
   expect(await api.signIn("nora", "pw")).toBeNull();
-  expect(await api.confirmPassword("a1", "pw")).toBeNull();
-  expect(await api.changePassword("a1", "old", "new")).toBeNull();
-  expect(await api.handOver("a1", "pw")).toBeNull();
+  expect(await api.confirmPassword("a1", typed("pw"))).toBeNull();
+  expect(await api.changePassword("a1", typed("old"), "new")).toBeNull();
+  expect(await api.handOver("a1", typed("pw"))).toBeNull();
   answer = false;
   expect(await api.setMinecraftName("Mossfox")).toBe(false);
   answer = undefined;
@@ -120,4 +121,14 @@ test("no other public page is there yet, and an id that leads elsewhere is no id
   expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one")]).toEqual([null, null, null, null]);
   await expect(api.removeAccount("..")).rejects.toBeInstanceOf(ApiError);
   expect(send).not.toHaveBeenCalled();
+});
+
+test("a code goes along with the password in the same call, and none is left out", async () => {
+  const answers = typed("pw", "123456");
+  for (const work of [() => api.confirmPassword("a1", answers), () => api.changePassword("a1", answers, "new"), () => api.handOver("a1", answers), () => api.giveOwner("a1", answers), () => api.takeOwner("a1", answers), () => api.giveUpOwner("a1", answers)]) {
+    send.mockClear();
+    await work();
+    expect(send).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(send.mock.lastCall![1]!.body)), String(work)).toMatchObject({ code: "123456" });
+  }
 });

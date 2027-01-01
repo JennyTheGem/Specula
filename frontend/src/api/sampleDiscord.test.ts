@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem, sameNamed } from "./discord";
 import { createSample } from "./sample";
+import { typed } from "./testOwn";
 import type { ServerEvent } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", ["admin", "owner"].includes(name) ? JSON.stringify({ name, admin: true, typedAt: Date.now() }) : name);
@@ -97,7 +98,7 @@ test("only the main owner sets or removes the token, an overall admin and anothe
     await refused();
   }
   as("owner");
-  expect(await settle(api.giveOwner("a4", "long enough"))).toEqual(expect.any(Number));
+  expect(await settle(api.giveOwner("a4", typed("long enough")))).toEqual(expect.any(Number));
   as("admin");
   await refused();
   // Whoever hands over loses it, and the next one has it.

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api, dev, type Account } from "../api";
-import { own } from "../api/testOwn";
+import { own, typed } from "../api/testOwn";
 import { toast } from "../components/beyond/primitives/toast";
 import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import i18n from "../i18n";
@@ -148,7 +148,7 @@ test("the hand over asks for the password right after it was typed too, and says
   send("long enough");
   // One press is one hand over.
   fireEvent.submit(field.form!);
-  expect(call.mock.calls).toEqual([["a4", "wrong"], ["a4", "long enough"]]);
+  expect(call.mock.calls).toEqual([["a4", typed("wrong")], ["a4", typed("long enough")]]);
   fail();
   await dialog.findByText("admin did not become the main owner. Try again.");
   expect(field.value).toBe("long enough");
@@ -163,7 +163,7 @@ test("a hand over that was left with the back button still says how it went, and
   as("owner");
   const router = await open();
   const ends: Record<string, () => void> = {};
-  vi.spyOn(api, "handOver").mockImplementation((_, password) => new Promise((resolve, reject) => {
+  vi.spyOn(api, "handOver").mockImplementation((_, { password }) => new Promise((resolve, reject) => {
     ends[password] = () => (password === "works" ? resolve(600_000) : password === "typo" ? resolve(null) : reject(new Error("no")));
   }));
   const send = async (password: string) => {
@@ -200,7 +200,7 @@ test("the open page of the new owner follows without a reload", async () => {
   await open();
   expect(buttons("owner")).toEqual([]);
   as("owner");
-  await act(() => api.handOver("a4", "long enough"));
+  await act(() => api.handOver("a4", typed("long enough")));
   await vi.waitFor(() => expect(roles()[0]).toBe("admin: Main owner"));
   expect(buttons("owner")).toEqual(["Edit owner", "Owner role of owner", "Remove owner"]);
 });
@@ -216,13 +216,13 @@ test("the open form of someone who becomes the owner closes for good, and no foc
   fireEvent.click(edit);
   await screen.findByRole("dialog", { name: "Edit nils" });
   as("owner");
-  await act(() => api.handOver(id, "long enough"));
+  await act(() => api.handOver(id, typed("long enough")));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await vi.waitFor(() => expect(document.activeElement?.closest(".serverList")).toBeTruthy());
   // The button in focus goes with the owner's row.
   screen.getByRole("button", { name: "Edit olaf" }).focus();
   as("nils");
-  await act(() => api.handOver(next, "long enough"));
+  await act(() => api.handOver(next, typed("long enough")));
   await vi.waitFor(() => expect(roles()[0]).toBe("olaf: Main owner"));
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -238,7 +238,7 @@ test("the form an admin has open closes when that person becomes another owner, 
   fireEvent.click(edit);
   await screen.findByRole("dialog", { name: "Edit admin" });
   as("owner");
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect([roles().find((line) => line.startsWith("admin")), buttons("admin")]).toEqual(["admin: Owner", []]);
   await vi.waitFor(() => expect(document.activeElement?.closest(".serverList")).toBeTruthy());
@@ -297,7 +297,7 @@ test("a wrong field gets the focus, the first one first", async () => {
 
 test("an admin can do nothing to another owner in the list, and the main owner cannot switch their admin role off", async () => {
   as("owner");
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   await addAdmin("nils");
   as("nils");
   await open();
@@ -323,7 +323,7 @@ test("the own account page says Main owner, and Owner once it is handed over", a
   await open("/account");
   await screen.findByRole("heading", { name: "Account" });
   await vi.waitFor(() => expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Main owner"));
-  await act(() => api.handOver("a4", "long enough"));
+  await act(() => api.handOver("a4", typed("long enough")));
   expect(screen.getByText("Role").nextElementSibling?.textContent).toBe("Owner");
 });
 
@@ -570,7 +570,7 @@ test("an admin's question before removing another admin closes and says why once
   await screen.findByRole("alertdialog");
   const mine = localStorage.getItem("specula-sample-session")!;
   as("owner");
-  await act(() => api.giveOwner(id, "long enough"));
+  await act(() => api.giveOwner(id, typed("long enough")));
   localStorage.setItem("specula-sample-session", mine);
   await noQuestion();
   expect(getToasts().map(({ message }) => message)).toEqual([GONE.replace("admin", "nils")]);
@@ -609,7 +609,7 @@ test("the question before removing or changing another owner closes once someone
       await open();
       await start();
       await screen.findByRole("alertdialog");
-      await act(() => api.handOver("a4", "long enough"));
+      await act(() => api.handOver("a4", typed("long enough")));
       await vi.waitFor(() => expect(roles()[0]).toBe("admin: Main owner"));
       await noQuestion();
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -636,7 +636,7 @@ test("the hand over offers to make an owner instead: that gives the role, hands 
   expect(within(second).queryByRole("button", { name: "Make an owner instead" })).toBeNull();
   answer(second, "Make owner");
   await vi.waitFor(() => expect(roles().slice(0, 2)).toEqual(["owner: Main owner", "admin: Owner"]));
-  expect([hand.mock.calls, give.mock.calls]).toEqual([[], [["a4", "long enough"]]]);
+  expect([hand.mock.calls, give.mock.calls]).toEqual([[], [["a4", typed("long enough")]]]);
   await noQuestion();
   // An owner already: nothing to offer.
   expect(within(await pick("admin", HAND)).queryByText(/You only want/)).toBeNull();
@@ -658,7 +658,7 @@ test("someone else is the main owner by now: an open question or crown menu clos
     useStore.setState({ session: null, servers: [], loaded: false });
     await open();
     await start();
-    await act(() => api.handOver("a7", "long enough"));
+    await act(() => api.handOver("a7", typed("long enough")));
     await noQuestion();
     await vi.waitFor(() => expect(roles().slice(0, 2)).toEqual(["finja: Main owner", "owner: Owner"]));
     expect(screen.queryByRole("menu")).toBeNull();
@@ -674,14 +674,14 @@ test("the role someone got elsewhere meanwhile turns the entry of the open menu,
   await open();
   const menu = await crownMenu("admin");
   within(menu).getByRole("menuitem", { name: GIVE }).focus();
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(entries(menu)).toEqual([TAKE, HAND]));
   expect(document.activeElement?.textContent).toBe(TAKE);
-  await act(() => api.takeOwner("a4", "long enough"));
+  await act(() => api.takeOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(entries(menu)).toEqual([GIVE, HAND]));
   fireEvent.click(within(menu).getByRole("menuitem", { name: GIVE }));
   const dialog = await screen.findByRole("alertdialog");
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   answer(dialog, "Make owner");
   await screen.findByText("admin is an owner now. You are still the main owner.");
   expect((await api.activity({}, undefined)).entries.filter((entry) => entry.kind === "ownerGiven")).toHaveLength(2);

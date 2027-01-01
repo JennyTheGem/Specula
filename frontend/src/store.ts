@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { can, type Right } from "./access";
-import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type CodeNeeded, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type CodeNeeded, type LogLine, type Server, type ServerEvent, type Session, type Typed } from "./api";
 import { lay, type Change } from "./waiting";
 
 /** late: it takes long enough to show it where nothing was pressed. */
@@ -309,9 +309,9 @@ export async function signOut() {
   tellTabs();
 }
 
-/** Null when the password is wrong. This page and the other tabs of the session stay signed in, and no event tells them the new role. */
-export async function giveUpOwner(account: string, password: string) {
-  const left = await api.giveUpOwner(account, password);
+/** Null when the password or the code is wrong. This page and the other tabs of the session stay signed in, and no event tells them the new role. */
+export async function giveUpOwner(account: string, typed: Typed) {
+  const left = await api.giveUpOwner(account, typed);
   if (left === null) return null;
   tellTabs();
   // It is given up, also when nobody answers this.

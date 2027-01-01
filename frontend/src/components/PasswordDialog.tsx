@@ -16,6 +16,7 @@ import Field from "./beyond/primitives/field";
 import PasswordInput from "./beyond/primitives/passwordInput";
 import { toast } from "./beyond/primitives/toast";
 import NextTry from "./NextTry";
+import { useCodeField } from "./useCodeField";
 
 type Props = { cancel: RefObject<HTMLButtonElement | null>; busy: boolean; onBusy: () => void; onDone: () => void };
 
@@ -27,14 +28,17 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string>();
   const { waiting, left: untilNext, start } = useWait(field);
+  const code = useCodeField();
+  const blocked = waiting && !code.mayGo;
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (busy || waiting) return;
+    if (busy || blocked) return;
     if (asked.plain) return asked.answer(true);
     field.current?.focus();
     if (!password) return setProblem(t("login.passwordMissing"));
     setProblem(undefined);
+    if (!code.check()) return;
     onBusy();
     const from = accountId();
     const failed = (error?: unknown) => (typeof asked.failed === "function" ? asked.failed(error) : asked.failed);
@@ -47,12 +51,14 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
       // Left meanwhile, with the back button. What was sent still has to say how it went.
       else if (left && accountId() === from) toast.error(left);
     };
+    const typed = code.typed(password);
     try {
-      const left = await (asked.send ? asked.send(password) : api.confirmPassword(asked.account, password));
+      const left = await (asked.send ? asked.send(typed) : api.confirmPassword(asked.account, typed));
       // Signed out meanwhile: the next session has not typed it.
       if (accountId() !== from) return onDone();
       setPassword("");
-      if (left === null) fail(t("confirm.wrong"));
+      code.clear();
+      if (left === null) fail(code.wrong);
       else {
         passwordConfirmed(left);
         asked.answer(true);
@@ -60,16 +66,18 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
     } catch (error) {
       if (await wasForSomeoneElse(asked.account, error)) {
         setPassword("");
+        code.clear();
         asked.answer(false);
         return onDone();
       }
+      if (waitOf(error)) code.refused();
       const text = failed(error);
       if (accountId() === from && !isHeldBack(error)) fail(problemText(error, text), text, waitOf(error));
     }
     onDone();
   };
 
-  const error = waiting ? t("login.wait") : problem;
+  const error = problem ?? (waiting ? code.wait : undefined);
   return (
     <form className="stack" onSubmit={submit} noValidate>
       {!asked.plain && (
@@ -91,6 +99,7 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
               capsLockLabel={t("login.caps")}
             />
           </Field>
+          {code.input(() => setProblem(undefined))}
           <NextTry left={untilNext} />
         </>
       )}
@@ -99,7 +108,7 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
         <Button ref={cancel} tone="secondary" disabled={busy} onClick={() => asked.answer(false)}>
           {t("power.cancel")}
         </Button>
-        <Button type="submit" tone={asked.destructive ? "danger" : "primary"} disabled={waiting} focusableWhenDisabled status={busy ? "loading" : "idle"}>
+        <Button type="submit" tone={asked.destructive ? "danger" : "primary"} disabled={blocked} focusableWhenDisabled status={busy ? "loading" : "idle"}>
           {asked.confirmLabel ?? t("confirm.submit")}
         </Button>
       </Dialog.Actions>

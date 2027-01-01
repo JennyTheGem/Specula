@@ -14,10 +14,11 @@ import PasswordInput from "../beyond/primitives/passwordInput";
 import { toast } from "../beyond/primitives/toast";
 import NewPassword from "../NewPassword";
 import NextTry from "../NextTry";
+import { useCodeField } from "../useCodeField";
 
 type Props = { onClose: () => void };
-/** children: its buttons, waiting while the next try does not count yet. currentHint: which password is meant. */
-type FormProps = { busy: boolean; onBusy: (busy: boolean) => void; onDone?: () => void; currentHint?: string; children: (waiting: boolean) => ReactNode };
+/** children: its buttons, blocked while the next try does not count yet. currentHint: which password is meant. */
+type FormProps = { busy: boolean; onBusy: (busy: boolean) => void; onDone?: () => void; currentHint?: string; children: (blocked: boolean) => ReactNode };
 
 /** It can also have failed because another tab changed the password, or because the session is over. */
 const meanwhile = () => askWho().catch(() => {});
@@ -33,11 +34,13 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
   const field = useRef<HTMLInputElement>(null);
   const { waiting, left: untilNext, start } = useWait(field);
-  const currentError = waiting ? t("login.wait") : errors.current;
+  const code = useCodeField();
+  const blocked = waiting && !code.mayGo;
+  const currentError = errors.current ?? (waiting ? code.wait : undefined);
 
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || waiting) return;
+    if (busy || blocked) return;
     const { elements } = event.currentTarget;
     const show = (found: typeof errors) => {
       setErrors(found);
@@ -46,17 +49,20 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
     };
     const found = { current: current ? undefined : t("login.passwordMissing"), next: isPassword(next, name ?? "") ? undefined : t("setup.passwordError") };
     if (found.current || found.next) return show(found);
+    if (!code.check()) return;
+    const typed = code.typed(current);
     const same = () => accountId() === from && accountNow()?.ownPassword === account?.ownPassword;
     onBusy(true);
     try {
       // Someone else can be signed in by now, in another window. The backend looks too: they can come after this answer.
       await askWho();
       if (!same()) return void isSomeoneElse(from);
-      const left = await api.changePassword(from, current, next);
+      const left = await api.changePassword(from, typed, next);
       if (left === null) {
         await meanwhile();
         setCurrent("");
-        show({ current: t("confirm.wrong") });
+        code.clear();
+        show({ current: code.wrong });
       } else {
         // The session can be over by now, and the next one is not this person's, nor is the news.
         if (accountId() === from) {
@@ -73,6 +79,7 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
       if (await wasForSomeoneElse(from, error)) {
         setCurrent("");
         setNext("");
+        code.clear();
         field.current?.focus();
         return onDone?.();
       }
@@ -80,9 +87,13 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
       const wait = waitOf(error);
       const refused = error instanceof SamePasswordError ? t("account.same") : passwordProblem(error);
       if (!same()) return;
+      // Password and code were right, so that one is used up.
+      if (error instanceof SamePasswordError) code.clear();
       if (refused) show({ next: refused });
-      else if (wait) start(wait);
-      else toast.error(problemText(error, t("account.changeFailed")));
+      else if (wait) {
+        code.refused();
+        start(wait);
+      } else toast.error(problemText(error, t("account.changeFailed")));
     } finally {
       onBusy(false);
     }
@@ -117,8 +128,9 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
           setErrors((now) => ({ ...now, next: undefined }));
         }}
       />
+      {code.input(() => setErrors((now) => ({ ...now, current: undefined })))}
       <NextTry left={untilNext} />
-      {children(waiting)}
+      {children(blocked)}
     </form>
   );
 }

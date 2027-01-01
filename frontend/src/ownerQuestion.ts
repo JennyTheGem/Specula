@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { mayChange } from "./access";
-import type { Account } from "./api";
+import type { Account, Typed } from "./api";
 import { toast } from "./components/beyond/primitives/toast";
 import i18n from "./i18n";
 import { accountId, accountNow } from "./store";
 import { askPassword, useSure, type Question } from "./sure";
 
-type OwnerQuestion = Question & { done: string; failed: string | ((error?: unknown) => string); send: (password: string) => Promise<number | null> };
+type OwnerQuestion = Question & { done: string; failed: string | ((error?: unknown) => string); send: (typed: Typed) => Promise<number | null> };
 
 /** After the button that was pressed may be gone. The title of a page that loads or is not there takes no focus, the page does. */
 export const toTitle = () =>
@@ -46,9 +46,9 @@ export function useOwnerQuestion(mine: boolean) {
     const sure = askPassword({
       ...question,
       // Says so in here: the question may be gone by then, after the back button.
-      send: async (password) => {
+      send: async (typed) => {
         const from = accountId();
-        const left = await send(password);
+        const left = await send(typed);
         if (left !== null && accountId() === from) toast.success(done);
         return left;
       },

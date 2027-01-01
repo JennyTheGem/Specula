@@ -202,9 +202,9 @@ export default function Accounts() {
       done: t(`accounts.${act}Done`, { name }),
       gone,
       failed: (error) => over ? "" : t(error instanceof NotOwnPasswordError ? "accounts.notOwnPassword" : `accounts.${act}Failed`, { name }),
-      send: async (password) => {
+      send: async (typed) => {
         const by = accountId();
-        const left = await api[act](id, password).catch(async (error: unknown) => {
+        const left = await api[act](id, typed).catch(async (error: unknown) => {
           const all = await load();
           over = all && accountId() === by ? gone(all) : undefined;
           if (over) sayGone(over);

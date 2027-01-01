@@ -5,7 +5,7 @@ import { call, path } from "./call";
 import { NotBuiltError } from "./confirm";
 import { createPower } from "./power";
 import { connect } from "./stream";
-import type { Api } from "./types";
+import type { Api, Typed } from "./types";
 
 /** The backend cannot do this yet. The test has the list, whoever builds one takes it off there. */
 const notBuilt = () => Promise.reject(new NotBuiltError());
@@ -13,6 +13,9 @@ const notBuilt = () => Promise.reject(new NotBuiltError());
 const none = () => Promise.resolve(null);
 
 const power = createPower(connect);
+
+/** The backend takes a code only as text. */
+const withCode = ({ code }: Typed) => (code === null ? {} : { code });
 
 /** The backend. What it does not have yet fails with a NotBuiltError and is never made up. */
 export const createRealApi = (): Api => ({
@@ -27,12 +30,12 @@ export const createRealApi = (): Api => ({
     const answer = await call<SignedIn | null>("POST", "/api/session/code", { code }, (at) => (clockOff = Math.abs(Date.now() - at) || 0));
     return answer ?? { status: "wrong", clockOff };
   },
-  confirmPassword: (account, password) => call("POST", "/api/session/confirm", { account, password }),
+  confirmPassword: (account, typed) => call("POST", "/api/session/confirm", { account, password: typed.password, ...withCode(typed) }),
   signOut: () => call("DELETE", "/api/session"),
   sessions: () => call("GET", "/api/sessions"),
   endSession: async (id) => call("DELETE", path`/api/sessions/${id}`),
   endOtherSessions: () => call("DELETE", "/api/sessions"),
-  changePassword: (account, current, next) => call("POST", "/api/session/password", { account, current, next }),
+  changePassword: (account, current, next) => call("POST", "/api/session/password", { account, current: current.password, next, ...withCode(current) }),
   setMinecraftName: (name) => call("PUT", "/api/session/minecraftName", { name }),
 
   setupAccess: () => call("GET", "/api/setup"),
@@ -44,10 +47,10 @@ export const createRealApi = (): Api => ({
   addAccount: (values) => call("POST", "/api/accounts", values),
   changeAccount: async (id, values) => call("PATCH", path`/api/accounts/${id}`, values),
   removeAccount: async (id) => call("DELETE", path`/api/accounts/${id}`),
-  handOver: (id, password) => call("POST", "/api/owner", { id, password }),
-  giveOwner: (id, password) => call("POST", "/api/owners", { id, password }),
-  takeOwner: (id, password) => call("POST", "/api/owners/take", { id, password }),
-  giveUpOwner: (account, password) => call("POST", "/api/owners/giveUp", { account, password }),
+  handOver: (id, typed) => call("POST", "/api/owner", { id, password: typed.password, ...withCode(typed) }),
+  giveOwner: (id, typed) => call("POST", "/api/owners", { id, password: typed.password, ...withCode(typed) }),
+  takeOwner: (id, typed) => call("POST", "/api/owners/take", { id, password: typed.password, ...withCode(typed) }),
+  giveUpOwner: (account, typed) => call("POST", "/api/owners/giveUp", { account, password: typed.password, ...withCode(typed) }),
   activity({ server, person, groups }, before) {
     const asked = Object.entries({ server, person, groups: groups?.join(), before }).filter((one): one is [string, string] => one[1] !== undefined);
     return call("GET", `/api/activity?${new URLSearchParams(asked)}`);

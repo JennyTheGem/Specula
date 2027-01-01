@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { typed } from "../api/testOwn";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
@@ -343,7 +344,7 @@ test.each(["switch", "combobox"] as const)("an admin role switched off before th
   edit.type("New password", NEXT);
   const role = edit.getByRole("switch");
   (used === "switch" ? role : edit.getByRole("combobox", { name: "Creative" })).focus();
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
   expect(edit.queryByRole("combobox")).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(role));
@@ -359,9 +360,9 @@ test("what was picked before they became an owner does not come back once that r
   const edit = await form("admin");
   edit.admin();
   edit.role("Creative", "Helper");
-  await act(() => api.giveOwner("a4", "long enough"));
+  await act(() => api.giveOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(isAdmin(edit)).toBe(true));
-  await act(() => api.takeOwner("a4", "long enough"));
+  await act(() => api.takeOwner("a4", typed("long enough")));
   await vi.waitFor(() => expect(edit.getByRole("switch").getAttribute("aria-readonly")).toBeNull());
   expect(isAdmin(edit)).toBe(true);
   const sent = vi.spyOn(api, "changeAccount");

@@ -24,6 +24,8 @@ export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusP
 export type { PageLook } from "./pageLook";
 export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 
+/** What answers a question for the password. code: 6 digits or a recovery code when Account.twoFactor is set, else null. Never left out, so no caller forgets it. */
+export type Typed = { password: string; code: string | null };
 /** clockOff: how many ms the clocks of this device and of the backend differ. */
 export type WrongCode = { status: "wrong"; clockOff: number };
 
@@ -100,8 +102,8 @@ export type Api = {
   signIn(name: string, password: string): Promise<SignedIn | CodeNeeded | null>;
   /** The second step, after the right password in this browser: 6 digits from the app or a recovery code, each works once. Fails with `expired` when the password has to be typed again: after 5 minutes, 5 wrong codes, a new password, or once it was used in another tab. Wrong digits count apart from wrong passwords, a recovery code never has to wait. */
   signInCode(code: string): Promise<SignedIn | WrongCode>;
-  /** The signed-in account's own password. account, here and below: the id of whom the form was opened for, kept from then on. With someone else signed in by now it fails with otherAccount, before the password counts for anything. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn, and 20 in a row end it. */
-  confirmPassword(account: string, password: string): Promise<number | null>;
+  /** The signed-in account's own password. With two-factor on every question for it needs a code too, in the same call: null does not say which one was wrong, and a code is used up once both were right. Wrong tries of any kind hold up the next one in this session, and wrong digits hold up the next digits for longer. account, here and below: the id of whom the form was opened for, kept from then on. With someone else signed in by now it fails with otherAccount, before the password counts for anything. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn, and 20 in a row end it. */
+  confirmPassword(account: string, typed: Typed): Promise<number | null>;
   signOut(): Promise<void>;
   /** These four work for everyone, and only on the own account. This session comes first, then the last used one. */
   sessions(): Promise<OpenSession[]>;
@@ -109,7 +111,7 @@ export type Api = {
   endSession(id: string): Promise<void>;
   endOtherSessions(): Promise<void>;
   /** Ends all other sessions, and the password is the person's own from then on. Fails with a SamePasswordError when it is the current one again. Returns the new confirmedFor, or null when the current password is wrong, which counts in this session as for confirmPassword. */
-  changePassword(account: string, current: string, next: string): Promise<number | null>;
+  changePassword(account: string, current: Typed, next: string): Promise<number | null>;
   /** The own Minecraft name, null removes it. Overall admins only, who loses that role loses the name. False when another account has it, ignoring case. isPlayerName has the rule. */
   setMinecraftName(name: string | null): Promise<boolean>;
   /** These two and finishSetup fail once there is an admin. */
@@ -128,13 +130,13 @@ export type Api = {
   changeAccount(id: string, values: AccessChanges & { password?: string }): Promise<void>;
   removeAccount(id: string): Promise<void>;
   /** Makes an overall admin or another owner the main owner, and the main owner another owner, in one step. Only the main owner can. Fails with a NotOwnPasswordError when someone else set that person's password, whatever password came with it. Needs the main owner's password every time, also when it was typed just now. Returns the new confirmedFor, or null when it is wrong, which counts in this session as for confirmPassword. */
-  handOver(id: string, password: string): Promise<number | null>;
+  handOver(id: string, typed: Typed): Promise<number | null>;
   /** Makes an overall admin another owner (Account.coOwner). Who can do it, to whom, how it fails and what it returns is as for handOver. Ends their sessions and live data, on someone who is one already it changes nothing. */
-  giveOwner(id: string, password: string): Promise<number | null>;
+  giveOwner(id: string, typed: Typed): Promise<number | null>;
   /** Takes that away, they stay an overall admin. As giveOwner, but it does not matter who set their password. */
-  takeOwner(id: string, password: string): Promise<number | null>;
+  takeOwner(id: string, typed: Typed): Promise<number | null>;
   /** Gives up being another owner, and stays an overall admin. Never for the main owner, who hands over. Password and answer as for handOver. This session goes on, the others of the account end. No event tells the pages of this session: call giveUpOwner in store.ts, which asks again for all of them. */
-  giveUpOwner(account: string, password: string): Promise<number | null>;
+  giveUpOwner(account: string, typed: Typed): Promise<number | null>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Overall admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
   /** Which calls to others are allowed, for the whole install. Overall admins only, as the next. */

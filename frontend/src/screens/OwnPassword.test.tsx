@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { instant, run } from "../actions";
 import App from "../App";
 import { api, ApiError, dev } from "../api";
+import { typed } from "../api/testOwn";
 import { toast } from "../components/beyond/primitives/toast";
 import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import { showDev } from "../dev/open";
@@ -410,7 +411,7 @@ test("someone else who signs in while the change is under way gets an empty form
   const change = vi.spyOn(api, "changePassword");
   const { id } = accountNow()!;
   send("old password", "long enough");
-  await vi.waitFor(() => expect(change).toHaveBeenCalledWith(id, "old password", "long enough"));
+  await vi.waitFor(() => expect(change).toHaveBeenCalledWith(id, typed("old password"), "long enough"));
   save({ name: "nils" });
   await screen.findByText(OTHER, { selector: ".beyToast__message" });
   expect([accountNow()?.name, current().value, next().value]).toEqual(["nils", "", ""]);

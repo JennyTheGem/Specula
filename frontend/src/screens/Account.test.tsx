@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, ApiError, dev } from "../api";
-import { own } from "../api/testOwn";
+import { own, typed } from "../api/testOwn";
 import App from "../App";
 import i18n from "../i18n";
 import { accountNow, applyEvent, passwordNeeded, signOut, startSession, useStore } from "../store";
@@ -231,6 +231,7 @@ test("a wrong password shows who is signed in now, also when news about the acco
   await vi.waitFor(() => expect(accountNow()?.name).toBe("jonas"));
 });
 
+const CODE = "Code from your authenticator app";
 const OTHER = "Someone else is signed in now. Nothing was changed.";
 const toastOf = (text: string) => screen.findByText(text, { selector: ".beyToast__message" });
 const sendChange = async () => {
@@ -245,7 +246,7 @@ test("someone else who signs in between the question who is there and the passwo
   await open();
   const change = vi.spyOn(api, "changePassword");
   await sendChange();
-  await vi.waitFor(() => expect(change).toHaveBeenCalledWith("a4", "old password", "long enough"));
+  await vi.waitFor(() => expect(change).toHaveBeenCalledWith("a4", typed("old password"), "long enough"));
   localStorage.setItem("specula-sample-session", "jonas");
   await toastOf(OTHER);
   expect(accountNow()?.name).toBe("jonas");
@@ -287,8 +288,9 @@ test.each([
   const dialog = within(await screen.findByRole("alertdialog"));
   const sent = vi.spyOn(api, call);
   fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  if (name === "finja") fireEvent.change(dialog.getByLabelText(CODE), { target: { value: "123456" } });
   fireEvent.click(dialog.getByRole("button", { name: button }));
-  await vi.waitFor(() => expect(sent).toHaveBeenCalledWith(id, "long enough"));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledWith(id, typed("long enough", name === "finja" ? "123456" : null)));
   localStorage.setItem("specula-sample-session", "jonas");
   await toastOf(OTHER);
   expect([accountNow()?.name, await (sure ?? false)]).toEqual(["jonas", false]);
@@ -548,8 +550,11 @@ test("a name set on another device shows here", async () => {
 const roleLine = () => screen.getByText("Role").nextElementSibling?.textContent;
 const title = () => screen.getByRole("heading", { name: "Account" });
 const askGiveUp = () => (press("Give up"), screen.findByRole("alertdialog", { name: "Give up your owner role?" }));
+/** Each one counts once. */
+let code = 200_000;
 const type = (dialog: HTMLElement, password: string) => {
   fireEvent.change(within(dialog).getByLabelText("Your password"), { target: { value: password } });
+  fireEvent.change(within(dialog).getByLabelText(CODE), { target: { value: String(++code) } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Give up role" }));
 };
 
@@ -569,7 +574,7 @@ test("giving up the owner role: asks every time, says what went wrong, then the 
   const dialog = await askGiveUp();
   within(dialog).getByText("This always needs your password.");
   type(dialog, "wrong");
-  await within(dialog).findByText("This password is wrong");
+  await within(dialog).findByText("Password or code is wrong. Each code works only once.");
   call.mockRejectedValueOnce(new Error("no"));
   type(dialog, "long enough");
   await within(dialog).findByText("You are still an owner. Try again.");
@@ -589,7 +594,7 @@ test("given up in another tab: the open question closes, the row goes and no mes
   await vi.waitFor(() => expect(held.spy).toHaveBeenCalled());
   held.spy.mockRestore();
   // The other tab, whose news did not come yet.
-  await act(() => own(api).giveUpOwner("long enough"));
+  await act(() => own(api).giveUpOwner("long enough", "654321"));
   await held.fail();
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await vi.waitFor(() => expect(roleLine()).toBe("Admin"));

@@ -31,9 +31,9 @@ export default function Account() {
       done: t("account.gaveUp"),
       // Gone already, from another tab: the page shows it.
       failed: () => (accountNow()?.coOwner ? t("account.giveUpFailed") : ""),
-      send: async (password) => {
+      send: async (typed) => {
         try {
-          return await giveUpOwner(id, password);
+          return await giveUpOwner(id, typed);
         } catch (error) {
           await askWho().catch(() => {});
           throw error;

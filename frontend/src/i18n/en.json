@@ -1396,7 +1396,10 @@
     "hint": "You last typed it more than 10 minutes ago.",
     "always": "This always needs your password.",
     "submit": "Confirm",
-    "wrong": "This password is wrong"
+    "wrong": "This password is wrong",
+    "wrongCode": "Password or code is wrong. Each code works only once.",
+    "codeHint": "Or one of your recovery codes",
+    "codeShort": "Enter the 6 digits from the app or a recovery code"
   },
   "bans": {
     "how": "How long",
