@@ -25,6 +25,9 @@ const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
 export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; rconPort?: number; watch?: typeof WATCH };
 
+/** How often a start goes out while nobody knows what became of it. */
+const STARTS = 3;
+
 type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; port: number | null; shouldRun: number; state: State };
 export type PowerAction = "start" | "stop" | "restart";
 
@@ -104,6 +107,18 @@ export function createServerControl(
     live.send({ type: "server", server: serverNow(db, config, id) });
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
+  /** For how something ended, inside alone. A full disk would leave it on its way for good, so it tries until it is written. */
+  async function written(id: string, work: () => void) {
+    for (let pause = again.first, told = false; ; pause = Math.min(2 * pause, again.longest), told = true) {
+      keptOf(id);
+      try {
+        return sessions.change(work);
+      } catch (error) {
+        if (!told) say(`Write the state of the server ${id}: ${String(error)}. Specula tries again.`);
+      }
+      await nap(pause);
+    }
+  }
 
   const watched = new Map<string, ReturnType<typeof watchServer>>();
   function unwatch(id: string) {
@@ -132,13 +147,16 @@ export function createServerControl(
         if (deed) log.add(by, deed, id);
       },
       ended(now) {
+        // All of it or nothing: when it cannot be written, this comes again.
+        sessions.change(() => {
+          const kept = row.get(id);
+          if (!kept) return;
+          // Someone wanted it off, only Docker did not manage it back then.
+          if (!kept.shouldRun) return hasStopped(id, "server", isClean(now, kept.state === "online"));
+          put(id, "crashed", { shouldRun: false });
+          log.add(deed && kept.state === "starting" ? by : "server", { kind: deed && kept.state === "starting" ? "startFailed" : "crashed" }, id);
+        });
         watched.delete(id);
-        const kept = row.get(id);
-        if (!kept) return;
-        // Someone wanted it off, only Docker did not manage it back then.
-        if (!kept.shouldRun) return hasStopped(id, "server", isClean(now, kept.state === "online"));
-        put(id, "crashed", { shouldRun: false });
-        log.add(deed && kept.state === "starting" ? by : "server", { kind: deed && kept.state === "starting" ? "startFailed" : "crashed" }, id);
       },
       times,
     });
@@ -197,17 +215,33 @@ export function createServerControl(
   async function run(id: string, by: By, deed: Deed | null, trouble: Trouble | null = null) {
     try {
       if (!helper) throw new DockerError("noHelper");
-      let now = await look(id);
+      // Only someone at the page does not wait for a slow Docker.
+      let now = await (by === "server" ? known(id) : look(id));
       const ran = now?.running ?? false;
       let begun = clock();
       if (!ran) {
         await prepare(id, now);
         begun = clock();
-        let failed: unknown;
-        await helper.start(id).catch((error: unknown) => (failed = error));
-        if (failed && !isUnknown(failed)) throw failed;
-        now = await known(id);
-        if (failed && !now?.running) throw failed;
+        for (let left = STARTS; ; left--) {
+          let failed: unknown;
+          await helper.start(id).catch((error: unknown) => (failed = error));
+          if (failed && !isUnknown(failed)) throw failed;
+          now = await known(id);
+          if (!failed || now?.running) break;
+          // Docker may still be at it. A start of one that runs does nothing.
+          if (left > 1) await nap(again.first);
+          else {
+            // So that it does not run later with nobody following it.
+            const off = await halt(id, false).catch((error: unknown) => {
+              if (!(error instanceof DockerError)) throw error;
+            });
+            if (off !== undefined) throw failed;
+            // Docker cannot stop it, so it runs.
+            now = await known(id);
+            break;
+          }
+          keptOf(id);
+        }
       }
       keptOf(id);
       // Also of one that ended at once: its log says why.
@@ -218,8 +252,10 @@ export function createServerControl(
       say(`Start the server ${id}: ${String(error)}`);
       const why = troubleOf(error);
       // Started by itself and nobody could ask Docker: the next start of Specula tries again.
-      put(id, "offline", { trouble: why, shouldRun: by === "server" && why === "noDocker" ? undefined : false });
-      log.add(by, { kind: "startFailed" }, id);
+      await written(id, () => {
+        put(id, "offline", { trouble: why, shouldRun: by === "server" && why === "noDocker" ? undefined : false });
+        log.add(by, { kind: "startFailed" }, id);
+      });
     }
   }
 
@@ -248,13 +284,17 @@ export function createServerControl(
     } catch (error) {
       if (error instanceof Closed || closed.signal.aborted) return;
       say(`Stop the server ${id}: ${String(error)}`);
-      put(id, wasUp ? "online" : "starting", { trouble: "notStopped" });
+      await written(id, () => put(id, wasUp ? "online" : "starting", { trouble: "notStopped" }));
       return watch(id, by, null, "notStopped");
     }
-    if (!restart) return hasStopped(id, by, clean);
+    if (!restart) return written(id, () => hasStopped(id, by, clean));
     const trouble = clean ? null : "unclean";
-    put(id, "starting", { trouble, fresh: true });
-    await run(id, by, { kind: "restarted", ...unclean(clean) }, trouble);
+    await written(id, () => {
+      // Now: nobody knows yet whether it comes up again.
+      if (!clean) log.add(by, { kind: "stopped", unclean: true }, id);
+      put(id, "starting", { trouble, fresh: true });
+    });
+    await run(id, by, { kind: "restarted" }, trouble);
   }
 
   /** Container and network of a removed server. False: there was nothing any more. Throws a DockerError. */
@@ -274,6 +314,8 @@ export function createServerControl(
       // Someone does something with it right now, or Specula ends.
       if (!(error instanceof Refusal && error.code === "busy") && !closed.signal.aborted) say(`${what} ${id}: ${String(error)}`);
     });
+  /** put, for when Specula starts: with a full disk the rest still goes on. */
+  const note = (...what: Parameters<typeof put>) => attempt(what[0], "Write the state of the server", async () => put(...what));
   /** What is saved of every server, the oldest first. */
   const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state"> & { id: string }>("SELECT id, shouldRun, state FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
 
@@ -281,25 +323,44 @@ export function createServerControl(
   async function comeBack(running: Set<string>) {
     /** Only when nobody did something with it since. */
     const pickUp = (id: string, shouldRun: boolean, state: State, work: () => Promise<unknown>) =>
-      attempt(id, "Pick up the server", () =>
-        alone(id, async () => {
-          if (watched.has(id) || Boolean(keptOf(id).shouldRun) !== shouldRun) return;
+      attempt(id, "Pick up the server", async () => {
+        const before = keptOf(id).state;
+        // Before its turn, so that it can be stopped while Docker does not answer.
+        await known(id);
+        await alone(id, async () => {
+          const kept = keptOf(id);
+          if (watched.has(id) || kept.state !== before || Boolean(kept.shouldRun) !== shouldRun) return;
           // What one ran with counts as long as it does.
-          put(id, state, { fresh: state === "starting" && !running.has(id) });
+          await note(id, state, { fresh: state === "starting" && !running.has(id) });
           await work();
-        }),
-      );
+        });
+      });
+    /** One that Docker was told to stop, or that it could not. */
+    const finish = async (id: string, restart: boolean) => {
+      const now = await known(id);
+      if (now?.running) logs.follow(helper!, id, now.since ?? clock());
+      await stop(id, "server", true, restart);
+    };
+    /** One that broke off at its stop. */
+    const restart = (id: string) => pickUp(id, true, "stopping", () => finish(id, true));
     const now = all();
-    await Promise.all(
+    const others = Promise.all(
       now.map(async ({ id, shouldRun, state }) => {
-        if (running.has(id)) return shouldRun ? pickUp(id, true, "starting", () => run(id, "server", null)) : void pickUp(id, false, "stopping", () => stop(id, "server", true));
+        if (running.has(id)) {
+          // A stop takes minutes.
+          if (!shouldRun) return void pickUp(id, false, "stopping", () => finish(id, false));
+          return state === "stopping" ? void restart(id) : pickUp(id, true, "starting", () => run(id, "server", null));
+        }
         // It ended while Specula was off.
         if (!shouldRun && isMoving(state)) return pickUp(id, false, "stopping", () => stop(id, "server", state === "stopping"));
       }),
     );
-    for (const { id } of now.filter(({ id, shouldRun }) => shouldRun && !running.has(id))) {
-      await pickUp(id, true, "starting", () => run(id, "server", { kind: "started" }));
-      for (let waited = 0; waited < waits.most && !closed.signal.aborted && row.get(id)?.state === "starting"; waited += waits.look) await nap(waits.look);
+    // One that Docker tells nothing about keeps no other one from its turn.
+    await Promise.race([others, nap(waits.most)]);
+    for (const { id, state } of now.filter(({ id, shouldRun }) => shouldRun && !running.has(id))) {
+      let begun = false;
+      void (state === "stopping" ? restart(id) : pickUp(id, true, "starting", () => run(id, "server", { kind: "started" }))).then(() => (begun = true));
+      for (let waited = 0; waited < waits.most && !closed.signal.aborted && (!begun || row.get(id)?.state === "starting"); waited += waits.look) await nap(waits.look);
       await nap(waits.gap);
       if (closed.signal.aborted) return;
     }
@@ -330,7 +391,7 @@ export function createServerControl(
     /** At each start, in the background: one line in the log about the helper, then compare, which also brings the servers back. It can come minutes later: it is asked again and again, with a new line only when the answer is another one. */
     async begin() {
       // Specula was off, so nobody knows. Without a helper none runs.
-      for (const { id, state } of all()) if (!helper ? isMoving(state) || state === "online" : state === "online") put(id, helper ? "starting" : "offline");
+      for (const { id, state } of all()) if (!helper ? isMoving(state) || state === "online" : state === "online") await note(id, helper ? "starting" : "offline");
       if (!helper) return;
       let said = "";
       for (let first = true; !closed.signal.aborted; first = false) {
@@ -354,22 +415,30 @@ export function createServerControl(
     power(id: string, action: PowerAction, ask: () => Account): State {
       const begun = sessions.change(() => {
         const by = ask();
-        const { state } = keptOf(id);
+        const { state, shouldRun } = keptOf(id);
         if (busy.has(id) || (isMoving(state) && action !== "stop")) throw new Refusal("busy");
         if (action === "start" && state === "online") return { state };
         if (action === "stop") {
-          const isOff = state === "offline" || state === "crashed";
-          put(id, isOff ? "offline" : "stopping", { shouldRun: false });
-          return isOff ? { state: "offline" as const } : { state: "stopping" as const, work: () => stop(id, by, state !== "starting") };
+          if (state === "offline" || state === "crashed") {
+            // How it ended stays. Only one that would come back changes.
+            if (shouldRun) {
+              db.prepare("UPDATE servers SET shouldRun = 0 WHERE id = ?").run(id);
+              log.add(by, { kind: "stopped" }, id);
+            }
+            return { state };
+          }
+          put(id, "stopping", { shouldRun: false });
+          return { state: "stopping" as const, work: () => stop(id, by, state !== "starting") };
         }
         if (action === "restart" && state === "online") {
-          put(id, "stopping");
+          // It is off after a stop that Docker refused.
+          put(id, "stopping", { shouldRun: true });
           return { state: "stopping" as const, work: () => stop(id, by, true, true) };
         }
         put(id, "starting", { shouldRun: true });
         return { state: "starting" as const, work: () => run(id, by, { kind: "started" }) };
       });
-      if (begun.work) alone(id, begun.work).catch((error: unknown) => say(`${action} ${id}: ${String(error)}`));
+      if (begun.work) alone(id, begun.work).catch((error: unknown) => closed.signal.aborted || say(`${action} ${id}: ${String(error)}`));
       return begun.state;
     },
 

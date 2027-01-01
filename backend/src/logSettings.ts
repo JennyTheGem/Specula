@@ -46,5 +46,5 @@ export function logSettings({ type, version }: { type: ServerType | null; versio
 `;
 }
 
-/** serverControl.ts will call it before each start: the server can write into its folder too. Throws like write of serverFiles. */
+/** serverControl.ts calls it before each start: the server can write into its folder too. Throws like write of serverFiles. */
 export const writeLogSettings = (files: Pick<ReturnType<typeof serverFiles>, "write">, server: Parameters<typeof logSettings>[0]) => files.write(LOG_SETTINGS, logSettings(server));

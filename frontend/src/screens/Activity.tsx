@@ -46,8 +46,7 @@ function useWords() {
       case "codeMissing":
         return { text: t(`activity.did.${entry.kind}`, { count: entry.count ?? 1 }) };
       case "stopped":
-      case "restarted":
-        return { text: t(`activity.did.${entry.kind}`), more: entry.unclean && t("activity.unclean") };
+        return { text: t("activity.did.stopped"), more: entry.unclean && t("activity.unclean") };
       case "sessionEnded": {
         const { browser, system } = entry;
         return { text: t("activity.did.sessionEnded"), more: browser && system ? t("account.on", { browser, system }) : (browser ?? system ?? t("account.unknown")) };

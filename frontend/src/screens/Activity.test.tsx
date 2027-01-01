@@ -116,6 +116,17 @@ test("the newest day comes first, names lead on, and what is gone is only text",
   for (const row of gone) expect(within(row).queryByRole("link")).toBeNull();
 });
 
+test("a stop that was not clean and a start that failed say so", async () => {
+  const real = api.activity;
+  vi.spyOn(api, "activity").mockImplementation(async (...args) => {
+    const page = await real(...args);
+    const own = { at: Date.now(), by: { id: "a4", name: "admin" }, server: { id: "survival", name: "Survival" } };
+    return { ...page, entries: [{ ...own, kind: "startFailed", id: "999" }, { ...own, kind: "stopped", unclean: true, id: "998" }, { ...own, kind: "stopped", id: "997" }, ...page.entries] };
+  });
+  const { texts } = await open();
+  expect(texts().slice(0, 3)).toEqual([expect.stringContaining("Starting the server failed"), expect.stringMatching(/Stopped the server.*it did not end cleanly/), expect.not.stringContaining("cleanly")]);
+});
+
 test("a new entry comes in on top, a filter keeps out what does not match", async () => {
   const { texts } = await open("?kind=players&server=survival&person=a2");
   const before = texts();

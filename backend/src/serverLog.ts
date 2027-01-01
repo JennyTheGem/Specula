@@ -152,7 +152,7 @@ export function createServerLogs(send: (serverId: string, lines: LogLine[]) => v
   const stop = (id: string) => logs.get(id)?.stop.abort();
   return {
     /**
-     * serverControl.ts will call this one and stop. After each start, and for each server that runs when Specula starts: since is when the container started, in ms.
+     * serverControl.ts calls this one. After each start, and for each server that runs when Specula starts: since is when the container started, in ms.
      * Takes the place of the last run's log. Ends by itself once the container stands still, and the lines stay.
      */
     follow(helper: Pick<DockerHelper, "logs" | "state">, id: string, since: number) {

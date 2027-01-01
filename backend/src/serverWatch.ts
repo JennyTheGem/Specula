@@ -27,27 +27,44 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
   const closed = new AbortController();
   const { signal } = closed;
   let rcon: Rcon | null = null;
-  /** Ends the wait for the next look. */
+  /** Ends the wait for the next look, and for the next try of the rules. */
   let wake = new AbortController();
-  let line = 0;
+  let wakeRules = new AbortController();
+  let setting = false;
+  /** Saved again, or a new line, since the rules were begun. */
+  let anew = false;
   const told = new Set<string>();
-  const fail = (error: unknown) => say(`World rules of ${id}: ${String(error)}`);
   const once = (text: string) => void (told.has(text) || (told.add(text), say(text)));
 
+  /** One run at a time, or many saves would fill the line. It reads what is saved before each rule, and goes once more when that changed meanwhile. */
   async function rules(own: Rcon) {
-    const mine = ++line;
-    const isOver = () => signal.aborted || mine !== line || own.state !== "connected";
-    for (let pause = times.rules; ; pause = Math.min(2 * pause, times.longest)) {
-      const results = await setWorldRules(own, saved);
+    anew = true;
+    wakeRules.abort();
+    if (setting) return;
+    setting = true;
+    try {
       // The next line does it again.
-      if (isOver()) return;
-      isUp();
-      const failed = Object.entries(results).flatMap(([key, result]) => (result === "failed" || result === "notValid" ? [key] : []));
-      if (!failed.length) return;
-      once(`World rules of ${id} that could not be set: ${failed.join(", ")}.${failed.includes("commandBlocks") ? " A command block may still run and change the others." : ""} Specula tries again.`);
-      await sleep(pause, undefined, { signal, ref: false }).catch(() => {});
-      if (isOver()) return;
+      for (let pause = times.rules; !signal.aborted && own.state === "connected"; pause = Math.min(2 * pause, times.longest)) {
+        if (anew) pause = times.rules;
+        anew = false;
+        wakeRules = new AbortController();
+        const wrong = await tryRules(own).catch((error: unknown) => `World rules of ${id}: ${String(error)}`);
+        if (anew || signal.aborted || own.state !== "connected") continue;
+        if (wrong === null) return;
+        once(wrong);
+        await sleep(pause, undefined, { signal: wakeRules.signal, ref: false }).catch(() => {});
+      }
+    } finally {
+      setting = false;
     }
+  }
+  /** What to say when it did not work, else null. */
+  async function tryRules(own: Rcon) {
+    const results = await setWorldRules(own, saved);
+    if (signal.aborted || own.state !== "connected") return null;
+    isUp();
+    const failed = Object.entries(results).flatMap(([key, result]) => (result === "failed" || result === "notValid" ? [key] : []));
+    return failed.length ? `World rules of ${id} that could not be set: ${failed.join(", ")}.${failed.includes("commandBlocks") ? " A command block may still run and change the others." : ""} Specula tries again.` : null;
   }
 
   async function connect(host: string) {
@@ -64,7 +81,7 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
       password,
       starts: true,
       onState(state) {
-        if (state === "connected") rules(own).catch(fail);
+        if (state === "connected") void rules(own);
         // It can be because the server ended.
         else wake.abort();
       },
@@ -78,14 +95,13 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
         const now = await helper.state(id);
         if (signal.aborted) return;
         if (!now?.running) {
-          stop();
-          return ended(now);
+          ended(now);
+          return stop();
         }
         if (!rcon && now.address) await connect(now.address);
       } catch (error) {
-        if (!(error instanceof DockerError)) throw error;
-        // Nobody can tell right now.
-        if (!signal.aborted) once(`Connect the server ${id}: ${String(error)}`);
+        // Nobody can tell right now, or it could not be written.
+        if (!signal.aborted) once(`${error instanceof DockerError ? "Connect the server" : "Watch"} ${id}: ${String(error)}`);
       }
       if (signal.aborted) return;
       wake = new AbortController();
@@ -96,8 +112,9 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
   function stop() {
     closed.abort();
     wake.abort();
+    wakeRules.abort();
     rcon?.close();
   }
-  follow().catch((error: unknown) => say(`Watch ${id}: ${String(error)}`));
-  return { stop, setRules: () => void (rcon?.state === "connected" && rules(rcon).catch(fail)) };
+  void follow();
+  return { stop, setRules: () => void (rcon?.state === "connected" && rules(rcon)) };
 }
