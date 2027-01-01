@@ -168,7 +168,7 @@
       "title": "Server start/stop/restart with live console + RCON",
       "body": "Start, stop and restart, with a console that shows the log and takes commands. Docker kills a server 10 seconds after a stop, and a big world needs longer to save. One broken mod can also write the log without end and fill the disk and Specula's memory.",
       "phase": "next",
-      "status": "planned",
+      "status": "partial",
       "working": "2027-01-01T15:33:12.210Z",
       "size": "L",
       "pointers": {
@@ -1688,7 +1688,7 @@
       "title": "Backend alone writes server.properties",
       "body": "The Minecraft image writes server.properties too: at the first start it turns the whitelist off, and it leaves the RCON password in two more files. A backslash at the end of the server list text swallows the next line, so the whitelist can be off without a word.",
       "phase": "next",
-      "status": "planned",
+      "status": "partial",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1716,7 +1716,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "turn-on-github-s-secret-scanning-when-the-repo",
@@ -2876,6 +2876,7 @@
       "body": "Two people share a browser. In the short moment after the second one signed in and before the first one's tab hears it, a password form there still goes out with the new session. The page alone cannot close that.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T19:00:07.618Z",
       "size": "S",
       "pointers": {
         "files": [
@@ -2891,7 +2892,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "a-server-s-icon-in-specula-is-its-minecraft-icon",
