@@ -128,7 +128,8 @@ test("a worktree uses the private terms of the main checkout, and nothing privat
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-}, 120_000);
+// Some 70 processes one after the other: a minute or more on a busy computer.
+}, 600_000);
 
 test("checks the staged version too, file names, and private files added by force", () => {
   const root = mkdtempSync(join(tmpdir(), "check-public-"));

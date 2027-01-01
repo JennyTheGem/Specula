@@ -72,7 +72,7 @@ async function powered({ containers = {}, silent = false, docker: more = {} }: {
   return {
     ...all, given, again, docker, game, rules, stuck, ran, mute, pause, said, follow, logs, file, dataDir, as, now,
     log: () => parts.db.prepare("SELECT kind, name, details FROM activity WHERE kind <> 'signIn' ORDER BY id").raw().all().map((one) => (one as string[]).filter((part) => part !== "{}").join(" ")),
-    until: (state: string, id?: string) => expect.poll(() => now(id)[0], { timeout: 4000 }).toBe(state),
+    until: (state: string, id?: string) => expect.poll(() => now(id)[0]).toBe(state),
   };
 }
 const states = (events: object[]) => events.flatMap((event) => ("server" in event && (event.server as Server).id === "survival" ? [[(event.server as Server).state, (event.server as Server).trouble]] : []));
@@ -611,7 +611,7 @@ test("a broken line is opened again and the rules are set again, and rules that 
   await expect.poll(() => rules.get("command_blocks_work")).toBe("false");
   rules.set("pvp", "false");
   game.cut();
-  await expect.poll(() => rules.get("pvp"), { timeout: 3000 }).toBe(String(DEFAULT_GAME.pvp));
+  await expect.poll(() => rules.get("pvp")).toBe(String(DEFAULT_GAME.pvp));
   expect([now()[0], game.opened]).toEqual(["online", 2]);
 });
 
@@ -624,7 +624,7 @@ test("many saves at once do not hold up the last one", async () => {
   pause.ms = 5;
   for (let i = 0; i < 25; i++) await page.call("PATCH", "/api/servers/survival/settings", { game: { pvp: i % 2 === 0 }, rules: { sleepPercent: i } });
   await page.call("PATCH", "/api/servers/survival/settings", { game: { pvp: false } });
-  await expect.poll(() => [rules.get("pvp"), rules.get("players_sleeping_percentage")], { timeout: 4000 }).toEqual(["false", "24"]);
+  await expect.poll(() => [rules.get("pvp"), rules.get("players_sleeping_percentage")]).toEqual(["false", "24"]);
   await expect.poll(() => ran.length).toBeGreaterThan(50);
   // Two runs, and not one for each save.
   await new Promise((resolve) => setTimeout(resolve, 300));

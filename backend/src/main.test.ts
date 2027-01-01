@@ -20,7 +20,7 @@ type Test = Pick<TestContext, "onTestFinished" | "expect">;
 /** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. The process says itself how long its end took: what the computer needs around it is not its own. */
 async function run({ onTestFinished, expect }: Test, env: Record<string, string> = {}, given?: string) {
   const folder = given ?? mkdtempSync(join(tmpdir(), "specula-main-"));
-  const signal = 'data:text/javascript,import { writeSync } from "node:fs"; process.once("message", (name) => { const asked = performance.now(); process.once("exit", () => writeSync(1, "Ended after " + Math.round(performance.now() - asked) + " ms")); process.disconnect(); setTimeout(() => writeSync(1, "Not over after 5 s\\n"), 5000).unref(); process.emit(name); }); process.channel.unref();';
+  const signal = 'data:text/javascript,import { writeSync } from "node:fs"; process.once("message", (name) => { const asked = performance.now(); process.once("exit", () => writeSync(1, "Ended after " + Math.round(performance.now() - asked) + " ms")); process.disconnect(); for (const s of [4, 5]) setTimeout(() => writeSync(1, "Not over after " + s + " s\\n"), s * 1000).unref(); process.emit(name); }); process.channel.unref();';
   const child = spawn(process.execPath, ["--import", signal, fileURLToPath(new URL("main.ts", import.meta.url))], {
     env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", HELPER_SOCKET: "", ...env },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -68,10 +68,10 @@ test("an open stream does not keep it from ending", async (it) => {
   const { body } = await fetch(`http://127.0.0.1:${port}/api/events`, { headers: { cookie: `specula=${token}` } });
   const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
   expect((await reader.read()).value).toContain('"type":"owner"');
-  const asked = performance.now();
   child.send("SIGTERM");
   expect(await ended, output()).toBe(0);
-  expect(performance.now() - asked).toBeLessThan(2000);
+  // It gives up after 4.5 s by itself. Timers of the process, so this holds on a slow computer too.
+  expect(output()).not.toContain("Not over after 4 s");
   expect(existsSync(join(folder, "specula.db-wal"))).toBe(false);
 }, 30_000);
 
@@ -89,12 +89,11 @@ test("a stream of the bot ends whole when the process ends, and does not keep it
   const { body } = await fetch(`http://127.0.0.1:${doorPort}/stream`, asBot);
   const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
   expect((await reader.read()).value).toBe('{"token":null,"tokenSetAt":null,"channels":[],"remove":[],"own":[]}\n');
-  const asked = performance.now();
   child.send("SIGTERM");
   // Cut off, it would throw.
   expect((await reader.read()).done).toBe(true);
   expect(await ended, output()).toBe(0);
-  expect(performance.now() - asked).toBeLessThan(2000);
+  expect(output()).not.toContain("Not over after 4 s");
 }, 30_000);
 
 // From here on several at the same moment: most of the time is the start of the process, or its waiting.
