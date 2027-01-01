@@ -9,7 +9,7 @@ import { gc, stopTime } from "./testTime.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
 const SECRET = Buffer.alloc(32, "door").toString("base64");
-const all = (tokenSetAt: number | null): Wanted => ({ token: tokenSetAt === null ? null : TOKEN, tokenSetAt, channels: [], remove: [], own: [] });
+const all = (tokenSetAt: number | null): Wanted => ({ token: tokenSetAt === null ? null : TOKEN, tokenSetAt, channels: [], remove: [], own: [], whitelist: [] });
 const line = (tokenSetAt: number | null) => `${JSON.stringify(all(tokenSetAt))}\n`;
 const starting = (tokenSetAt: number): BotReport => ({ tokenSetAt, state: "starting" });
 type Answer = (response: ServerResponse, request: IncomingMessage) => void;

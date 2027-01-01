@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { BOT_LIMITS, type BotGuild, type BotReport, type DiscordBot, type OwnReport, type Wanted } from "../../../shared/bot.ts";
 import { plain } from "../../../shared/text.ts";
 import type { Sessions } from "../auth/sessions.ts";
+import type { Config } from "../config.ts";
 import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
 import { BEATS, finish, isLost, LOOK } from "../live.ts";
@@ -10,6 +11,7 @@ import type { Clock } from "../parts.ts";
 import type { SecretBox } from "../secretBox.ts";
 import { createChannels } from "./channels.ts";
 import { readGuilds } from "./state.ts";
+import { whitelistNow } from "./whitelist.ts";
 
 /** sent is the last line, timer looks for a new one, report what the bot said since it opened. */
 type Stream = { out: Readable; response: ServerResponse; sent: string; timer?: NodeJS.Timeout; report?: Pick<BotReport, "state" | "tokenSetAt"> };
@@ -38,7 +40,7 @@ export type Bot = {
 };
 
 /** What the Discord bot has to do. It is built again for every look, so also what another process changed gets there. */
-export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: Sessions; secrets: SecretBox; clock: Clock }): Bot {
+export function createBot({ db, config, sessions, secrets, clock }: { db: Db; config: Config; sessions: Sessions; secrets: SecretBox; clock: Clock }): Bot {
   const token = db.prepare<[], { sealed: Buffer; tokenSetAt: number }>("SELECT sealed, tokenSetAt FROM bot JOIN secrets ON purpose = token");
   const saved = db.prepare<[], { tokenSetAt: number; name: string | null; applicationId: string | null; guilds: string }>("SELECT tokenSetAt, name, applicationId, guilds FROM bot");
   const channels = createChannels(db);
@@ -53,7 +55,7 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
 
   const lineNow = () => {
     const row = token.get();
-    const wanted: Wanted = { ...(row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null }), ...channels.wanted(saved.get()) };
+    const wanted: Wanted = { ...(row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null }), ...channels.wanted(saved.get()), whitelist: whitelistNow(db, config) };
     return `${JSON.stringify(wanted)}\n`;
   };
 

@@ -60,7 +60,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
       const needed = Object.entries(it.servers).flatMap(([server, { guild, log = true, status = true, name = server }]) => (guild ? [...(log ? ["log" as const] : []), ...(status ? ["status" as const] : [])].map((kind) => ({ guild, server, kind, name, id: idOf(guild, server, kind) })) : []));
       const categories = [...new Set(needed.map(({ guild }) => guild))].map((guild) => ({ guild, server: null, kind: "category" as const, name: null, id: idOf(guild, null, "category") }));
       const channels = [...categories, ...needed];
-      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id) };
+      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [] };
     },
     send() {
       const wanted = it.wanted();

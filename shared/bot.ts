@@ -16,6 +16,8 @@ export type Wanted = {
   remove: { guild: string; id: string }[];
   /** The ids of everything this application ever made. */
   own: string[];
+  /** Where players can type /whitelist: each Discord server with the Minecraft servers that take requests there. Empty without a PUBLIC_URL. */
+  whitelist: { guild: string; servers: { id: string; name: string }[] }[];
 };
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };

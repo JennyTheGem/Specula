@@ -37,10 +37,10 @@ async function* linesOf(body: AsyncIterable<Uint8Array>, onBytes: () => void) {
 }
 
 function readWanted(line: string): Wanted {
-  const { token, tokenSetAt, channels, remove, own } = JSON.parse(line);
-  if (![channels, remove, own].every(Array.isArray)) throw new Error("Not what the backend sends");
+  const { token, tokenSetAt, channels, remove, own, whitelist } = JSON.parse(line);
+  if (![channels, remove, own, whitelist].every(Array.isArray)) throw new Error("Not what the backend sends");
   if (token === null ? tokenSetAt !== null : typeof token !== "string" || !Number.isSafeInteger(tokenSetAt)) throw new Error("Not what the backend sends");
-  return { token, tokenSetAt, channels, remove, own };
+  return { token, tokenSetAt, channels, remove, own, whitelist };
 }
 
 /** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. */
