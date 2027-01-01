@@ -685,7 +685,8 @@
           "The least memory is LEAST_MEMORY (2 GB, shared/newServer.ts), the helper refuses less. The slider, the sample and the check of the setup still take 1 GB.",
           "Nothing is made before Mojang's terms are in the table eula: the template always sends EULA=TRUE.",
           "Not before newer-minecraft-versions-which-settings-became. Calls prepareStart (backend/src/serverProperties.ts) once at a time for each server, tells it about maintenance, and removing a server calls forgetRconPassword in its transaction. Seed and hardcore stay as the world was made.",
-          "Before the first start specula-log4j2.xml has to lie in the server's folder, or there is no log. Look with lstat before each start, call join again after every new container of the backend. Exit code 143 after a stop means it was still getting ready, no crash."
+          "Before the first start specula-log4j2.xml has to lie in the server's folder, or there is no log. Look with lstat before each start, call join again after every new container of the backend. Exit code 143 after a stop means it was still getting ready, no crash.",
+          "Decided 2026-12-31: adding a server makes no container, only its row and folder, and answers at once. The container is made at the first start, as it is when it is outdated. So there is no state making."
         ],
         "check": [
           "A test compares the whole request with a saved one, so no field changes without being seen.",
@@ -705,7 +706,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "accounts-with-roles-admin-moderator-helper",
@@ -1413,7 +1414,7 @@
       "title": "Backend checks every name and text before a command, file or log",
       "body": "Without a check a ban of @a hits everyone. Looked up on 2026-12-27: kick, ban and say also read @a and @e inside their text, so a mail address in a ban reason becomes a list of everything on the map. On newer versions a text over 256 signs makes the whole command fail, and the ban does not happen.",
       "phase": "next",
-      "status": "planned",
+      "status": "partial",
       "size": "S",
       "pointers": {
         "depends": [
@@ -1425,7 +1426,8 @@
           "SQLite, the log and the player page keep the text without it. A reason read back from banned-players.json loses it again.",
           "With these signs the text has at most 256 UTF-16 units, else it is cut. `cut` in shared/text.ts counts units too and never halves a character.",
           "Countdowns and own messages go out only as `tellraw @a` with JSON.stringify({ text }), never with `say`.",
-          "plain and plainLines also take out U+202A to U+202E and U+2066 to U+2069. They turn the reading direction, and notes come from strangers."
+          "plain and plainLines also take out U+202A to U+202E and U+2066 to U+2069. They turn the reading direction, and notes come from strangers.",
+          "Built in 0.19.70: shared/commandText.ts (safeText, typedText, tellAll, playerCommand), plain and plainLines without turning characters, isServerName at most 16 letters with the dot. A ban counts as ours when the reason in the file is safeText of the kept one, a long one was cut. Open: only the check with a real player on 1.20.1 and the newest version, together with the goal that starts servers."
         ],
         "check": [
           "No selector is left in @admin, @everyone, mail@example.org and @a[.",
@@ -1436,7 +1438,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "status-page-uses-the-whole-page-and-shows-uptime",
@@ -1491,8 +1493,8 @@
         "specula:discord-page-set-change-and-check-the-bot-and"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-31",
-      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). It gets its token from Specula, DISCORD_TOKEN is gone, tried with the real processes and a made up Discord. Left: join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the check in Docker."
+      "updated": "2027-01-01",
+      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). It gets its token from Specula, DISCORD_TOKEN is gone, tried with the real processes and a made up Discord. Since 2027-01-01 (0.19.66) a server's Discord and whitelist page settings are kept, with the rights of admins of single servers. Left: the token and the bot on the pages, join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the bot in Docker."
     },
     {
       "id": "security-review-of-everything-built-so-far",
