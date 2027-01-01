@@ -53,7 +53,7 @@ No proof, no commit and no push (decided 2026-12-27). It holds for every point o
 - Each point is shown by a test, a command or a picture, and the report says what was really seen. Reading the code is no proof, a green build is none for a button: click it.
 - A test counts once it failed without the change. The bad cases count too: wrong input, no right, server off, empty, slow, failed, reload.
 - Changed after the proof: prove that point again. Not seen working: say "not checked" and why, never "should work".
-- Every change except docs and goals gets a code review with fresh eyes before its commit (`/coderev`). One that touches security gets a security review too (`/security-review`): sign in, roles, rights, passwords, tokens, uploads, commands, addresses from outside, public pages, deleting, backups.
+- Every change except docs and goals gets a code review with fresh eyes before it reaches `main` (`/coderev`), once for a branch of 2 to 4 related goals and at most about 800 changed lines (decided 2027-01-01). One that touches security gets a security review too (`/security-review`), also once for the branch: passwords, tokens, uploads, commands, addresses from outside, public pages. Sign in, roles, rights, deleting and backups get both at once, before anything is built on top of them.
 
 ## Commit messages
 
