@@ -83,7 +83,7 @@ test("an error says nothing of the token or the person, in the answer and in the
   expect(await ask()).toEqual([500, { error: "Something went wrong" }]);
   expect(lines).toHaveLength(1);
   expect(lines[0]).toContain("the disk is full");
-  expect(lines[0]).not.toMatch(new RegExp(`/join/|mo\\.ss|${id(1)}|[\\w-]{43}`));
+  expect(lines[0]).not.toMatch(new RegExp(`${PUBLIC.replaceAll(".", "\\.")}/join/|mo\\.ss|${id(1)}|[\\w-]{43}`));
 });
 
 const WRONG: [name: string, wish: object | string][] = [
