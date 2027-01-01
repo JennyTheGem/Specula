@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
+import { lay } from "../waiting";
 import { getToasts, toast } from "./beyond/primitives/toast/toastQueue";
 
 beforeEach(async () => {
@@ -178,6 +179,14 @@ test("a ban can have an end: the question says so and the list shows what is lef
 });
 
 const survival = () => useStore.getState().servers.find((server) => server.id === "survival")!;
+/** What the backend tells about the whitelist. */
+const tellList = (whitelist: string[]) =>
+  act(() =>
+    useStore.setState(({ real: old, waiting }) => {
+      const real = old.map((server) => (server.id === "survival" ? { ...server, whitelist } : server));
+      return { real, ...lay(real, waiting) };
+    }),
+  );
 const said = () => getToasts().map(({ message }) => message);
 /** The next calls wait until they are let through, or fail. */
 function hold(key: "answerRequest" | "allow" | "disallow" | "unban" | "kick" | "ban") {
@@ -269,6 +278,7 @@ test("off the whitelist at once, Undo puts the name on it at once", async () => 
   expect(said()).toEqual(["Kupferkessel is off the whitelist"]);
   const on = hold("allow");
   await again("Undo");
+  expect(on.spy.mock.calls).toEqual([["survival", "Kupferkessel", true]]);
   expect(names(white)[0]).toBe("Kupferkessel");
   await on.fail();
   expect(names(white)).not.toContain("Kupferkessel");
@@ -314,6 +324,72 @@ test("adding empties the field at once, a failure gives the name back unless som
   fireEvent.change(field, { target: { value: "Neu" } });
   await call.fail();
   expect(field.value).toBe("Neu");
+});
+
+test("no Undo for a player who is shown by an id or a Bedrock name", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const id = "00000000-0000-4000-8000-000000000001";
+  tellList([id, ".Steve", ...survival().whitelist]);
+  for (const name of [id, ".Steve"]) {
+    toast.clear();
+    await act(async () => void fireEvent.click(white.getByRole("button", { name: `Remove ${name}` })));
+    expect(getToasts().map(({ message, actionLabel }) => [message, actionLabel])).toEqual([[`${name} is off the whitelist`, undefined]]);
+  }
+});
+
+test("other news of the server with the name in it is no answer yet: after a refusal the field has the name again", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const field = white.getByLabelText<HTMLInputElement>("Minecraft name");
+  const before = survival().whitelist;
+  const add = async (ends: () => Promise<void>) => {
+    fireEvent.change(field, { target: { value: "neuling1" } });
+    let end = (_: Promise<void>) => {};
+    vi.spyOn(api, "allow").mockReturnValueOnce(new Promise((resolve) => (end = resolve)));
+    fireEvent.submit(field.closest("form")!);
+    tellList(["Neuling1", ...before]);
+    expect(field.value).toBe("");
+    await act(async () => end(ends()));
+  };
+  // The refusal can come before the news that takes the name off again.
+  await add(() => Promise.reject(new ApiError("notTaken")));
+  tellList(before);
+  expect([field.value, said()]).toEqual(["neuling1", ["neuling1 was not added to the whitelist. Survival did not confirm the change, so the whitelist is as before."]]);
+  toast.clear();
+  await add(() => Promise.resolve());
+  expect([field.value, said()]).toEqual(["", ["Neuling1 is on the whitelist"]]);
+  tellList(before);
+  expect(field.value).toBe("");
+});
+
+test("a list the server did not take says why, and a name nobody has gets no other try", async () => {
+  open("mira");
+  const white = await pane("Whitelist");
+  const field = white.getByLabelText<HTMLInputElement>("Minecraft name");
+  const add = async (code: ConstructorParameters<typeof ApiError>[0]) => {
+    toast.clear();
+    vi.spyOn(api, "allow").mockRejectedValueOnce(new ApiError(code));
+    fireEvent.change(field, { target: { value: "Neuling_1" } });
+    await act(async () => void fireEvent.submit(field.closest("form")!));
+    return getToasts().map(({ message, actionLabel }) => [message, actionLabel]);
+  };
+  const not = "Neuling_1 was not added to the whitelist";
+  expect(await add("noSuchPlayer")).toEqual([["There is no Minecraft account called Neuling_1", undefined]]);
+  expect(field.value).toBe("Neuling_1");
+  expect(await add("wait")).toEqual([[`${not}. Specula looked up too many names at Mojang. Try again in a minute.`, "Try again"]]);
+  expect(await add("mojangDown")).toEqual([[`${not}. Mojang does not answer right now. Try again later.`, "Try again"]]);
+  expect(await add("busy")).toEqual([[`${not}. Something else is happening to Survival right now. Try again in a moment.`, "Try again"]]);
+  expect(await add("full")).toEqual([[`${not}. The whitelist is full.`, "Try again"]]);
+  expect(await add("failed")).toEqual([[not, "Try again"]]);
+  toast.clear();
+  vi.spyOn(api, "disallow").mockRejectedValueOnce(new ApiError("notTaken"));
+  await act(async () => void fireEvent.click(white.getByRole("button", { name: "Remove Kupferkessel" })));
+  expect(said()).toEqual(["Kupferkessel was not taken off the whitelist. Survival did not confirm the change, so the whitelist is as before."]);
+  vi.spyOn(api, "disallow").mockRejectedValueOnce(new ApiError("noLine"));
+  await i18n.changeLanguage("de");
+  await act(async () => void fireEvent.click(white.getByRole("button", { name: "Kupferkessel entfernen" })));
+  expect(said().at(-1)).toBe("Kupferkessel ist noch auf der Whitelist. Specula hat gerade keine Verbindung zu Survival. Versuch es gleich noch einmal.");
 });
 
 test("a kick shows on its button, cannot be pressed twice, and keeps the reason for another try", async () => {

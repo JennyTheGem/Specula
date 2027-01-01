@@ -286,15 +286,12 @@ function AddPlayer({ server }: { server: Server }) {
   const { allow } = usePlayer(server);
   const [typed, setTyped] = useState("");
   // What was typed is on its way: the field is empty meanwhile, and has it back when that fails.
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState("");
   const waits = useWaiting(server.id, playerKey(typed)) !== undefined;
   const real = useRealServer(server.id)?.whitelist;
-  if (sent && real?.some((other) => samePlayer(other, typed))) {
-    setSent(false);
-    setTyped("");
-  }
-  const name = sent && waits ? "" : typed;
+  // Any other news of the server can have the name in it before the game took it.
+  const name = sent !== null && (waits || real?.some((other) => samePlayer(other, typed))) ? "" : typed;
 
   const add = (event: SubmitEvent) => {
     event.preventDefault();
@@ -302,8 +299,12 @@ function AddPlayer({ server }: { server: Server }) {
     if (!isPlayerName(player)) return setError(t("players.nameError"));
     if (server.whitelist.some((other) => samePlayer(other, player))) return setError(t("players.already", { name: player }));
     setTyped(player);
-    setSent(true);
-    allow(player);
+    setSent(player);
+    const then = () => {
+      setSent((now) => (now === player ? null : now));
+      setTyped((now) => (now === player ? "" : now));
+    };
+    allow(player, { then });
   };
 
   return (
@@ -318,7 +319,7 @@ function AddPlayer({ server }: { server: Server }) {
           spellCheck={false}
           onChange={(e) => {
             setTyped(e.target.value);
-            setSent(false);
+            setSent(null);
             setError("");
           }}
         />

@@ -58,7 +58,7 @@ type Instant = {
   key: string;
   apply: Apply;
   send: () => Promise<unknown>;
-  done?: string;
+  done?: string | (() => string);
   failed: string | ((error: unknown) => string);
   /** For something only one person can do, such as answering a request: what it says when someone else was faster. */
   gone?: string;
@@ -88,13 +88,15 @@ export async function instant(serverId: string, change: Instant, from?: Element 
       await inTurn(`${serverId}/${key}`, send);
     } catch (error) {
       const server = useStore.getState().real.find((one) => one.id === serverId);
-      if (error instanceof ConfirmError || !server || apply(server) !== null) throw error;
+      // notTaken: what it told last can still have the change in it.
+      const isBack = error instanceof ApiError && error.code === "notTaken";
+      if (error instanceof ConfirmError || isBack || !server || apply(server) !== null) throw error;
       // It is so anyway: only the answer got lost, or someone else did it.
       faster = gone !== undefined;
       if (faster && accountId() === account) toast.info(gone!, { key: `${serverId}/${about}` });
     }
   };
-  const worked = await attempt(work, { done: () => (faster ? undefined : done), failed, undo, hopeless, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
+  const worked = await attempt(work, { done: () => (faster ? undefined : typeof done === "function" ? done() : done), failed, undo, hopeless, about: `${serverId}/${about}`, again: () => instant(serverId, change) });
   // Without live data nothing tells about it, so it stays until there is some again.
   const told = () => (useStore.getState().lost ? void setTimeout(told, TOLD) : takeOff(id));
   if (worked) setTimeout(told, TOLD);

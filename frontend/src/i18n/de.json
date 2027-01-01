@@ -318,6 +318,12 @@
     "answered": "{{name}} hat schon eine Antwort von jemand anderem",
     "addFailed": "{{name}} kam nicht auf die Whitelist",
     "removeFailed": "{{name}} ist noch auf der Whitelist",
+    "problem": {
+      "wait": "Specula hat bei Mojang zu viele Namen nachgeschlagen. Versuch es in einer Minute noch einmal.",
+      "noLine": "Specula hat gerade keine Verbindung zu {{name}}. Versuch es gleich noch einmal.",
+      "notTaken": "{{name}} hat die Änderung nicht bestätigt, darum ist die Whitelist wie vorher.",
+      "full": "Die Whitelist ist voll."
+    },
     "unbanFailed": "{{name}} ist noch gebannt",
     "kickFailed": "{{name}} wurde nicht gekickt",
     "banFailed": "{{name}} wurde nicht gebannt"

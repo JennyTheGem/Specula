@@ -68,6 +68,9 @@ export const createRealApi = (): Api => ({
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
 
+  allow: async (id, player, back) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : "")),
+  disallow: async (id, player) => call("DELETE", path`/api/servers/${id}/whitelist/${player}`),
+
   discord: () => call("GET", "/api/discord"),
   setDiscordToken: (token) => call("PUT", "/api/discord/token", { token }),
   removeDiscordToken: () => call("DELETE", "/api/discord/token"),
@@ -93,8 +96,6 @@ export const createRealApi = (): Api => ({
   kick: notBuilt,
   ban: notBuilt,
   unban: notBuilt,
-  allow: notBuilt,
-  disallow: notBuilt,
   deop: notBuilt,
   uploadMod: notBuilt,
   switchMod: notBuilt,

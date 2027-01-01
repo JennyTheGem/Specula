@@ -187,8 +187,9 @@ export type Api = {
   ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null): Promise<void>;
   /** Also lifts the ban in Discord that came with it, once the bot can, unless a ban on another server still needs it. */
   unban(id: string, player: string): Promise<void>;
-  /** Closes the open requests of that name. */
-  allow(id: string, player: string): Promise<void>;
+  /** Closes the open requests of that name. Both settle once the server has the new list, or once it is saved while it is off or starts. Fails with noSuchPlayer, wait or mojangDown when Mojang gives no player, and both with busy, noLine or notTaken: then the list is as before. back: the one who was just taken off under this name, also when Mojang knows someone else by it today. Fails with unknown when that is too long ago. */
+  allow(id: string, player: string, back?: boolean): Promise<void>;
+  /** player as in Server.whitelist. */
   disallow(id: string, player: string): Promise<void>;
   /** Takes operator in the game away, also from the last one. Needs the right to manage. Someone who is none changes nothing. Fails while the server starts, stops or gets a backup back. Nothing here makes someone an operator, that is /op in the console. */
   deop(id: string, player: string): Promise<void>;

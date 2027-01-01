@@ -5,7 +5,7 @@ import { createRealApi } from "./real";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "allow", "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "disallow", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeMod",
+  "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
@@ -69,6 +69,9 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["removeCommand", () => api.removeCommand("one", "a/b"), "DELETE", "/api/servers/one/commands/a%2Fb"],
   ["invite", () => api.invite("a/b?c"), "GET", "/api/join/a%2Fb%3Fc"],
   ["requestJoin", () => api.requestJoin("a/b?c", "Mossfox", "Hi"), "POST", "/api/join/a%2Fb%3Fc", { name: "Mossfox", note: "Hi" }],
+  ["allow", () => api.allow("a/b", "Mossfox"), "PUT", "/api/servers/a%2Fb/whitelist/Mossfox"],
+  ["allow back", () => api.allow("one", "Mossfox", true), "PUT", "/api/servers/one/whitelist/Mossfox?back=1"],
+  ["disallow", () => api.disallow("one", "a/b"), "DELETE", "/api/servers/one/whitelist/a%2Fb"],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],

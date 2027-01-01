@@ -5,12 +5,12 @@ import { useShallow } from "zustand/react/shallow";
 
 import { can } from "../access";
 import { copy, instant, playerKey, run } from "../actions";
-import { api, type JoinRequest, type Report, type Server } from "../api";
+import { api, ApiError, type JoinRequest, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
 import { answered, listed } from "../joinRequests";
 import { onlyAsOperator, openTo } from "../maintenance";
 import { deopLock, operatorOn } from "../operators";
-import { MAX_REASON, playerPath, samePlayer } from "../playerName";
+import { isPlayerName, MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { mayHaveWorked } from "../problem";
 import { accountId, accountNow, useCan, useRunning, useServer, useStore } from "../store";
 import { askBan, askSure } from "../sure";
@@ -45,6 +45,16 @@ export const onlyOnce = (event: MouseEvent) => {
   event.preventDefault();
   event.stopPropagation();
 };
+
+/** What the backend says when a player does not come onto the whitelist or off it. */
+const LIST_PROBLEMS = new Map<unknown, "players.problem.wait" | "players.problem.noLine" | "players.problem.notTaken" | "players.problem.full" | "servers.removeBusy" | "account.mojangDown">([
+  ["wait", "players.problem.wait"],
+  ["noLine", "players.problem.noLine"],
+  ["notTaken", "players.problem.notTaken"],
+  ["full", "players.problem.full"],
+  ["busy", "servers.removeBusy"],
+  ["mojangDown", "account.mojangDown"],
+]);
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
 export function usePlayer(server: Server) {
@@ -102,13 +112,26 @@ export function usePlayer(server: Server) {
       from,
     );
 
-  const allow = (name: string) =>
+  const notListed = (text: string) => (error: unknown) => {
+    const problem = LIST_PROBLEMS.get(error instanceof ApiError && error.code);
+    return problem ? `${text}. ${t(problem, { name: server.name })}` : text;
+  };
+  const isUnknown = (error: unknown) => error instanceof ApiError && error.code === "noSuchPlayer";
+
+  /** back: for Undo. then: once it worked, also by Try again. */
+  const allow = (name: string, { back, then }: { back?: boolean; then?: () => void } = {}) =>
     void instant(id, {
       key: playerKey(name),
       apply: (now) => (now.whitelist.some((other) => samePlayer(other, name)) && !now.requests.some((request) => samePlayer(request.name, name)) ? null : listed(now, name)),
-      send: () => api.allow(id, name),
-      done: t("players.added", { name }),
-      failed: t("players.addFailed", { name }),
+      send: () => api.allow(id, name, back),
+      done: () => {
+        then?.();
+        // As Mojang writes it.
+        const real = useStore.getState().real.find((one) => one.id === id)?.whitelist;
+        return t("players.added", { name: real?.find((other) => samePlayer(other, name)) ?? name });
+      },
+      failed: (error) => (isUnknown(error) ? t("account.playerUnknown", { name }) : notListed(t("players.addFailed", { name }))(error)),
+      hopeless: (error) => isUnknown(error) || (error instanceof ApiError && error.code === "unknown"),
     });
 
   const remove = (from: Element, name: string) =>
@@ -119,8 +142,9 @@ export function usePlayer(server: Server) {
         apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? { whitelist: now.filter((other) => !samePlayer(other, name)) } : null),
         send: () => api.disallow(id, name),
         done: t("players.removed", { name }),
-        failed: t("players.removeFailed", { name }),
-        undo: () => allow(name),
+        failed: notListed(t("players.removeFailed", { name })),
+        // An id, or the name of a Bedrock player: the backend takes neither.
+        undo: isPlayerName(name) ? () => allow(name, { back: true }) : undefined,
       },
       from,
     );
