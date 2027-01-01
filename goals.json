@@ -167,7 +167,7 @@
       "section": 1,
       "title": "Server start/stop/restart with live console + RCON",
       "body": "Start, stop and restart, with a console that shows the log and takes commands. Docker kills a server 10 seconds after a stop, and a big world needs longer to save. One broken mod can also write the log without end and fill the disk and Specula's memory.",
-      "phase": "next",
+      "phase": "now",
       "status": "partial",
       "working": "2027-01-01T15:33:12.210Z",
       "size": "L",
@@ -220,8 +220,9 @@
       "section": 1,
       "title": "Online/offline + player count via RCON polling (`list uuids`)",
       "body": "Online or offline, how many play and who, asked over RCON, without the separate query protocol. Players can write whole lines into the log that look real, so nothing Specula knows may come from there. Plain `list` puts the team's prefix into the names, only `list uuids` gives the clean name and the id.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T20:23:31.708Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -245,14 +246,14 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "per-server-resource-limits-memory-cpu-caps-so",
       "section": 1,
       "title": "Per-server resource limits (memory/CPU caps) so servers can't starve each other",
       "body": "The number people type is the limit of the whole container. Java needs a part of it for itself, else the system kills the server as soon as many chunks are loaded. Without a rule for swap a server may take the same amount again on the disk and slow down all others.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -276,7 +277,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "crash-handling-auto-restart-by-default",
@@ -314,7 +315,7 @@
       "section": 1,
       "title": "Whitelist flow, with limits and without banned people",
       "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "size": "L",
       "pointers": {
@@ -349,14 +350,14 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
       "section": 1,
       "title": "The bot makes its own Discord channels, with few rights and only in your Discord servers",
       "body": "The bot makes its category and channels by itself, nobody types in ids. The right it needs for that can delete every channel of a Discord server for good, so it must never touch one it did not make. A new bot can also be added by strangers to a Discord server that looks like yours.",
-      "phase": "next",
+      "phase": "now",
       "status": "partial",
       "working": "2027-01-01T16:20:28.474Z",
       "size": "M",
@@ -394,7 +395,7 @@
       "section": 1,
       "title": "Discord messages about crash, backup, start and stop, closed for members at first",
       "body": "The bot posts these four to a channel of the server. The status page hides crashes and backups from strangers on purpose, but in an open channel everyone in the Discord server would read them with the time. Someone who found a way to crash the server would see at once that it worked.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -419,14 +420,14 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "live-status-voice-channel-per-server",
       "section": 1,
       "title": "Live status voice channel per server",
       "body": "Live status voice channel per server, renamed on a poll timer (every 5-10 min) to show online/offline + player count, respecting Discord's 2-renames/10min limit",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "pointers": {
         "depends": [
@@ -435,7 +436,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "backups-create-list-download-delete-zip-tar",
@@ -483,8 +484,9 @@
       "section": 1,
       "title": "Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove",
       "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T20:37:05.877Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -514,7 +516,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -557,7 +559,7 @@
       "section": 1,
       "title": "One list of every call that leaves the server, with switches",
       "body": "An admin who turns calls to others off should know what still goes out, or off promises more than it does. The Minecraft server itself asks Mojang about everyone who joins, and downloads files when it starts.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "working": "2027-01-01T18:01:32.316Z",
       "size": "S",
@@ -584,7 +586,7 @@
       "id": "per-server-feature-toggles-e-g-disable",
       "section": 1,
       "title": "Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them)",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "pointers": {
         "depends": [
@@ -592,7 +594,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "connect-frontend-to-backend",
@@ -731,7 +733,7 @@
       "section": 1,
       "title": "Backend: player faces from Mojang skins, cached",
       "body": "The app shows drawn default faces until the backend serves real ones: it cuts the face and the hat layer out of the skin, keeps them on disk and refreshes them weekly. Mojang's answer holds an address with http that the backend would open, and a picture it would unpack. A wrong one could lead it into its own network or fill the memory.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "working": "2027-01-01T18:01:32.804Z",
       "size": "S",
@@ -863,7 +865,7 @@
       "section": 1,
       "title": "Two-factor sign in, optional or required by an admin",
       "body": "Asked for by the owner on 2026-12-27: after the password the sign in asks for a code from an authenticator app, each account turns it on for itself, admins can require it. It breaks most easily between password and code, and where it is turned on or off. Someone at an open session could lock the real person out with their own phone, and a lost key could turn it off for everyone without a word.",
-      "phase": "now",
+      "phase": "later",
       "status": "planned",
       "working": "2027-01-01T19:58:23.332Z",
       "size": "L",
@@ -918,11 +920,11 @@
       "section": 1,
       "title": "No passwords over plain HTTP",
       "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
-      "phase": "now",
+      "phase": "next",
       "status": "planned",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2026-12-28",
+      "updated": "2027-01-01",
       "note": "Backend part done 2026-12-27: it refuses to start open without https unless ALLOW_PLAIN_HTTP=yes. Left: the warning in the app, comes with the real pages."
     },
     {
@@ -1097,7 +1099,7 @@
       "section": 1,
       "title": "Newer Minecraft versions: which settings became world rules",
       "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
-      "phase": "next",
+      "phase": "later",
       "status": "partial",
       "working": "2027-01-01T14:24:05.795Z",
       "size": "S",
@@ -1374,7 +1376,7 @@
       "section": 1,
       "title": "Specula runs on Linux and Windows",
       "body": "Decided 2026-12-27: everything has to work on both, installing, running, building and developing. Rules: paths only with node:path, file names with exact upper and lower case, no shell commands of one system in scripts, line endings LF or CRLF both read, Docker reached over the socket on Linux and Docker Desktop on Windows, world folders as Docker volumes and not host paths.",
-      "phase": "now",
+      "phase": "next",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -1383,7 +1385,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-27"
+      "updated": "2027-01-01"
     },
     {
       "id": "the-map-keeps-the-nav",
@@ -1419,7 +1421,7 @@
       "section": 1,
       "title": "Backend checks every name and text before a command, file or log",
       "body": "Without a check a ban of @a hits everyone. Looked up on 2026-12-27: kick, ban and say also read @a and @e inside their text, so a mail address in a ban reason becomes a list of everything on the map. On newer versions a text over 256 signs makes the whole command fail, and the ban does not happen.",
-      "phase": "next",
+      "phase": "now",
       "status": "partial",
       "size": "S",
       "pointers": {
@@ -1463,7 +1465,7 @@
       "section": 1,
       "title": "The bot proves who it is to the backend, and gets only what it needs",
       "body": "The backend gives the bot its Discord token and takes join links from it, so this door needs a lock of its own. The backend also sits in the network of every Minecraft server, so a door that is open in all networks is open to a bad mod too. A broken package in the bot must not get more than the bot needs.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -2050,7 +2052,7 @@
       "section": 1,
       "title": "Packages are updated on purpose, never on their first day",
       "body": "One bad version of a package deep inside the backend is enough to take the whole VPS, and bad versions are mostly found within days. Nothing says when packages are updated, and nobody hears of a known hole.",
-      "phase": "now",
+      "phase": "next",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -2069,7 +2071,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "where-worlds-lie-and-who-owns-them",
@@ -2217,7 +2219,7 @@
       "section": 1,
       "title": "Backgrounds can be uploaded, without the place they were taken",
       "body": "The backend takes only small JSON today, so a background cannot be uploaded. The way in has to be one small exception, not a looser rule for all calls. Photos and videos also hold where they were taken, and strangers can download them.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -2248,14 +2250,14 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "public-pages-have-a-limit-for-strangers",
       "section": 1,
       "title": "Public pages have a limit for strangers and stay out of search engines",
       "body": "The status page, the map and the faces answer strangers as often as they ask, so one of them can make the dashboard slow for all. Search engines could also list the sign in page and the player names on a status page.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -2277,7 +2279,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "own-server-jar",
@@ -2396,7 +2398,7 @@
       "section": 1,
       "title": "Backend: the activity log",
       "body": "The page exists on sample data, the backend writes nothing yet, although every change by a person has to land in the log. Strangers could bury what counts under failed sign ins. Someone who guesses the password inside an open session leaves no trace at all.",
-      "phase": "now",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -2422,7 +2424,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-29",
+      "updated": "2027-01-01",
       "note": "On main since 2026-12-29 (0.16.75): the table, writing for everything the backend can do so far, reading with filters, 90 days, counts for wrong sign ins and for wrong passwords in an open session, people by id, the role in the entry. Left: rules for commands and reasons, kinds for two-factor and the script that names an owner, and the live event, also when only a count goes up."
     },
     {
@@ -2430,7 +2432,7 @@
       "section": 1,
       "title": "GitHub settings that are still open",
       "body": "Secret scanning, push protection and private bug reports are on since 2026-12-28. Whoever can push here or move a version tag still decides what runs on every VPS with Specula, so the rest has to follow before the first release.",
-      "phase": "now",
+      "phase": "next",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -2450,7 +2452,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "one-account-cannot-block-the-password-checks-of",
@@ -2599,7 +2601,7 @@
       "section": 1,
       "title": "Backend: invite links, with hashed tokens and limits for strangers",
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "size": "L",
       "scope": [
@@ -2625,7 +2627,7 @@
         "specula:whitelist-flow"
       ],
       "created": "2026-12-29",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "choose-the-message-channel",
@@ -2678,7 +2680,7 @@
       "section": 1,
       "title": "Backend: mods and plugins on a server",
       "body": "Fabric is the default type, but today nobody can add a mod without copying files on the machine by hand. The file manager and the mod manager come much later. This is only the simple part: a list of the mods and an upload. A mod is a program that runs on the machine, so the container is the wall, never a look into the file.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "scope": [
@@ -2875,7 +2877,7 @@
       "section": 1,
       "title": "A form says which account it is for, so nobody changes the next person's password",
       "body": "Two people share a browser. In the short moment after the second one signed in and before the first one's tab hears it, a password form there still goes out with the new session. The page alone cannot close that.",
-      "phase": "next",
+      "phase": "now",
       "status": "planned",
       "working": "2027-01-01T19:00:07.618Z",
       "size": "S",
@@ -2964,7 +2966,7 @@
       "section": 1,
       "title": "Backend: a server's icon has its own address",
       "body": "The page shows Server.icon as the server's tile. The real backend always answers null, so real servers keep their letters.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -2978,7 +2980,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "split-claude-md",
@@ -3007,7 +3009,7 @@
       "section": 1,
       "title": "Backend: operators from Minecraft's own list",
       "body": "The page shows Server.operators and can take operator away. The real backend always sends an empty list and has no call for it yet.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -3024,7 +3026,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "the-server-s-icon-shows-on-its-public-pages-too",
