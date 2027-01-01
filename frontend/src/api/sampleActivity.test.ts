@@ -4,6 +4,7 @@ import { commandText } from "../../../shared/activityText";
 import type { Activity, ActivityFilter } from "./activity";
 import { createSample } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import { own } from "./testOwn";
 import type { Api, ServerEvent } from "./types";
 
 const DAY = 86_400_000;
@@ -69,8 +70,8 @@ test("no action leaves a password, token, code or link in the log", async () => 
     },
     endLink: () => api.endLink("survival", hands.servers()[0].links![0].id),
     confirmPassword: async () => {
-      await api.confirmPassword("wrong");
-      return api.confirmPassword(S);
+      await own(api).confirmPassword("wrong");
+      return own(api).confirmPassword(S);
     },
     endSession: async () => api.endSession((await api.sessions())[1].id),
     endOtherSessions: () => api.endOtherSessions(),
@@ -78,7 +79,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
       await api.setMinecraftName("Birkenrinde");
       await api.setMinecraftName(null);
     },
-    changePassword: () => api.changePassword(S, `${S} long enough`),
+    changePassword: () => own(api).changePassword(S, `${S} long enough`),
     addAccount: () => api.addAccount({ name: "nils", password: `${S} long enough`, admin: false, servers: {} }),
     changeAccount: () => api.changeAccount("a3", { password: `${S} long enough`, admin: false, servers: {} }),
     removeAccount: () => api.removeAccount("a3"),
@@ -86,7 +87,7 @@ test("no action leaves a password, token, code or link in the log", async () => 
     // a4 is the main owner now, and a1 another one.
     takeOwner: () => api.takeOwner("a1", `${S} long enough`),
     giveOwner: () => api.giveOwner("a1", `${S} long enough`),
-    giveUpOwner: () => { justSignedIn("owner"); return api.giveUpOwner(`${S} long enough`).finally(() => justSignedIn()); },
+    giveUpOwner: () => { justSignedIn("owner"); return own(api).giveUpOwner(`${S} long enough`).finally(() => justSignedIn()); },
     addServer: () => api.addServer({ name: "New", type: "Fabric", version: "26.4.1", memory: 2 }),
     removeServer: () => api.removeServer("new"),
     start: () => api.start("creative"),
@@ -278,18 +279,18 @@ test("a wrong password in a session is counted apart, and the twentieth in a row
   const heard: string[] = [];
   api.connect(({ type }) => heard.push(type));
   const newest = async (count: number) => (await all()).slice(0, count).map((e) => [e.kind, typeof e.by === "object" && e.by.name, "count" in e && e.count]);
-  const questions = [() => api.confirmPassword("wrong"), () => api.changePassword("wrong", "long enough"), () => api.handOver("a4", "wrong")];
+  const questions = [() => own(api).confirmPassword("wrong"), () => own(api).changePassword("wrong", "long enough"), () => api.handOver("a4", "wrong")];
   for (const ask of questions) expect(await settle(ask(), 500)).toBeNull();
   expect(await newest(1)).toEqual([["passwordWrong", "owner", 3]]);
   // A right one starts over.
-  await settle(api.confirmPassword("long enough"), 500);
+  await settle(own(api).confirmPassword("long enough"), 500);
   const wrong = async (times: number) => {
-    for (let i = 0; i < times; i++) expect(await settle(api.confirmPassword("wrong"), 500)).toBeNull();
+    for (let i = 0; i < times; i++) expect(await settle(own(api).confirmPassword("wrong"), 500)).toBeNull();
   };
   await wrong(19);
   expect([hands.session().status, await newest(1)]).toEqual(["signedIn", [["passwordWrong", "owner", 22]]]);
   expect(heard).not.toContain("ended");
-  expect(await settle(api.confirmPassword("wrong"), 500)).toBeInstanceOf(Error);
+  expect(await settle(own(api).confirmPassword("wrong"), 500)).toBeInstanceOf(Error);
   expect([hands.session().status, heard.at(-1)]).toEqual(["signedOut", "ended"]);
   justSignedIn();
   expect(await newest(2)).toEqual([["triedTooOften", "owner", false], ["passwordWrong", "owner", 23]]);

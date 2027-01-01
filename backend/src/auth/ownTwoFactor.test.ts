@@ -6,8 +6,8 @@ import { codeAt, stepAt } from "./totp.ts";
 const MINUTE = 60_000;
 type Page = ReturnType<typeof browser>;
 const URL_ = "/api/session/two-factor";
-const start = (page: Page, password = PASSWORD, code?: string) => page.call("POST", URL_, { password, code });
-const finish = (page: Page, code: string) => page.call("POST", `${URL_}/finish`, { code });
+const start = (page: Page, password = PASSWORD, code?: string) => page.call("POST", URL_, { account: page.me(), password, code });
+const finish = (page: Page, code: string) => page.call("POST", `${URL_}/finish`, { account: page.me(), code });
 const own = async (page: Page) => (await page.call("GET", URL_))[1];
 const status = async (page: Page) => (await page.send("GET", "/api/session")).json().status;
 const EXPIRED = [409, { error: "expired" }];
@@ -55,11 +55,11 @@ test("turning it on asks for the password in the same call, also right after the
 test("the first code turns it on, shows ten recovery codes once and ends every other session and known browser", async () => {
   const { app, as, scan, kinds, parts, ids, db, time } = await filled();
   const [page, other, stranger] = [await as("mira"), await as("mira"), await as("jonas")];
-  const copy = browser(app, new Map(page.cookies));
+  const copy = browser(app, new Map(page.cookies), page.me());
   const code = await scan(page);
   time.now += 9 * MINUTE;
   expect([await finish(page, "000000"), await own(page), await status(other)]).toEqual([[200, null], { on: false, codesLeft: 0 }, "signedIn"]);
-  const answer = await page.send("POST", `${URL_}/finish`, { code: code() });
+  const answer = await page.send("POST", `${URL_}/finish`, { account: page.me(), code: code() });
   expect(answer.json()).toHaveLength(10);
   expect(answer.cookies.map(({ name, maxAge }) => [name, maxAge])).toEqual([["specula", 30 * 86_400 - 9 * 60]]);
   expect([await own(page), await Promise.all([page, other, copy, stranger].map(status))]).toEqual([{ on: true, codesLeft: 10 }, ["signedIn", "signedOut", "signedOut", "signedIn"]]);
@@ -67,7 +67,7 @@ test("the first code turns it on, shows ten recovery codes once and ends every o
   expect(parts.sessions.list(ids.mira)).toHaveLength(1);
   expect(kinds()).toEqual(["twoFactorOn"]);
   // It counts as used.
-  expect(await page.call("POST", "/api/session/confirm", { password: PASSWORD, code: code() })).toEqual([200, null]);
+  expect(await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD, code: code() })).toEqual([200, null]);
   expect(await finish(page, code(1))).toEqual(EXPIRED);
 });
 
@@ -112,7 +112,7 @@ test("the open pages of admins hear when it is turned on or off, and nothing cha
   const next = await scan(page, code());
   expect(await hears(() => finish(page, next()))).toEqual(["activity"]);
   time.now += MINUTE;
-  expect(await hears(() => page.call("POST", `${URL_}/off`, { password: PASSWORD, code: next() }))).toEqual(["accounts", "activity"]);
+  expect(await hears(() => page.call("POST", `${URL_}/off`, { account: page.me(), password: PASSWORD, code: next() }))).toEqual(["accounts", "activity"]);
 });
 
 test("a secret counts only for the session that started it, for ten minutes, once", async () => {
@@ -132,7 +132,7 @@ test("a secret counts only for the session that started it, for ten minutes, onc
 test("nobody can guess the first code: five are free, then even the right one waits, also for a new secret", async () => {
   const { app, as, scan, time } = await filled(true);
   const page = await as("mira");
-  const thief = browser(app, new Map(page.cookies));
+  const thief = browser(app, new Map(page.cookies), page.me());
   // Nothing waits, so nothing counts.
   for (let i = 0; i < 6; i++) expect(await finish(thief, "000000")).toEqual(EXPIRED);
   await scan(page);
@@ -140,7 +140,7 @@ test("nobody can guess the first code: five are free, then even the right one wa
   const code = await scan(page);
   expect(await finish(thief, code())).toEqual([429, { error: "wait", waitFor: MINUTE }]);
   // The questions for the password go on.
-  expect(await page.call("POST", "/api/session/confirm", { password: PASSWORD })).toEqual([200, 10 * MINUTE]);
+  expect(await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD })).toEqual([200, 10 * MINUTE]);
   time.now += MINUTE;
   expect((await finish(page, code()))[1]).toHaveLength(10);
 });
@@ -153,7 +153,7 @@ test("off, new recovery codes and set up again need password and code, and chang
   const before = state();
   for (const what of ["", "/off", "/codes"]) {
     for (const [password, typed] of [[PASSWORD], [PASSWORD, "000000"], [PASSWORD, code()], ["wrong", code(1)], ["wrong", codes[0]]]) {
-      expect([what, ...(await page.call("POST", URL_ + what, { password, code: typed }))]).toEqual([what, 200, null]);
+      expect([what, ...(await page.call("POST", URL_ + what, { account: page.me(), password, code: typed }))]).toEqual([what, 200, null]);
     }
   }
   expect(state()).toEqual(before);
@@ -163,14 +163,14 @@ test("new recovery codes end the old ones, and off ends everything", async () =>
   const { as, turnOn, db, kinds, time, open } = await filled();
   const page = await as("mira");
   const { code, codes } = await turnOn(page);
-  const [, next] = await page.call("POST", `${URL_}/codes`, { password: PASSWORD, code: codes[0] }) as unknown as [number, string[]];
+  const [, next] = await page.call("POST", `${URL_}/codes`, { account: page.me(), password: PASSWORD, code: codes[0] }) as unknown as [number, string[]];
   expect([next.length, next.some((each) => codes.includes(each)), await own(page)]).toEqual([10, false, { on: true, codesLeft: 10 }]);
-  const off = (typed: string) => page.call("POST", `${URL_}/off`, { password: PASSWORD, code: typed });
+  const off = (typed: string) => page.call("POST", `${URL_}/off`, { account: page.me(), password: PASSWORD, code: typed });
   time.now += MINUTE;
   expect([await off(codes[1]), await off(code())]).toEqual([[200, null], [200, 10 * MINUTE]]);
   expect([await own(page), ["twoFactor", "recoveryCodes"].map((table) => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get()), db.prepare("SELECT purpose FROM secrets").pluck().all()]).toEqual([{ on: false, codesLeft: 0 }, [0, 0], ["check"]]);
   expect(kinds()).toEqual(["twoFactorOn", "recoveryCodeUsed", "recoveryCodesMade", "passwordWrong", "twoFactorOff"]);
-  for (const what of ["off", "codes"]) expect(await page.call("POST", `${URL_}/${what}`, { password: PASSWORD })).toEqual([404, { error: "unknown" }]);
+  for (const what of ["off", "codes"]) expect(await page.call("POST", `${URL_}/${what}`, { account: page.me(), password: PASSWORD })).toEqual([404, { error: "unknown" }]);
   expect((await open().signIn("mira")).json().status).toBe("signedIn");
 });
 

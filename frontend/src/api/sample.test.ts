@@ -6,6 +6,7 @@ import { TooOldError } from "./confirm";
 import { createSample, createSampleApi } from "./sample";
 import { createSampleDev } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import { own } from "./testOwn";
 import type { Server, ServerEvent, SettingsChanges } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
@@ -290,7 +291,7 @@ test("accounts: names are unique, your own stays, a removed one is out at once",
   as("admin");
   const settle = async (work: Promise<unknown>) => (await Promise.all([work.catch((error: Error) => error.message), vi.advanceTimersByTimeAsync(500)]))[0];
   const access = { admin: false, servers: { modded: "helper", constructor: "helper" } } as const;
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   expect(await settle(api.addAccount({ ...access, name: "MIRA", password: "long enough" }))).toBe("taken");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "short" }))).toBe("invalid");
   expect(await settle(api.addAccount({ ...access, name: "nils", password: "long enough" }))).toBeUndefined();

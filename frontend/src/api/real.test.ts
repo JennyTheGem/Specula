@@ -38,12 +38,12 @@ const values: SetupValues = { user: "nora", password: "long enough", discordToke
 const calls: [name: string, work: () => Promise<unknown>, method: string, address: string, body?: object][] = [
   ["session", () => api.session(), "GET", "/api/session"],
   ["signIn", () => api.signIn("nora", "pw"), "POST", "/api/session", { name: "nora", password: "pw" }],
-  ["confirmPassword", () => api.confirmPassword("pw"), "POST", "/api/session/confirm", { password: "pw" }],
+  ["confirmPassword", () => api.confirmPassword("a1", "pw"), "POST", "/api/session/confirm", { account: "a1", password: "pw" }],
   ["signOut", () => api.signOut(), "DELETE", "/api/session"],
   ["sessions", () => api.sessions(), "GET", "/api/sessions"],
   ["endSession", () => api.endSession("a/b"), "DELETE", "/api/sessions/a%2Fb"],
   ["endOtherSessions", () => api.endOtherSessions(), "DELETE", "/api/sessions"],
-  ["changePassword", () => api.changePassword("old", "new"), "POST", "/api/session/password", { current: "old", next: "new" }],
+  ["changePassword", () => api.changePassword("a1", "old", "new"), "POST", "/api/session/password", { account: "a1", current: "old", next: "new" }],
   ["setMinecraftName", () => api.setMinecraftName(null), "PUT", "/api/session/minecraftName", { name: null }],
   ["setupAccess", () => api.setupAccess(), "GET", "/api/setup"],
   ["sendSetupCode", () => api.sendSetupCode("K7QM"), "POST", "/api/setup/code", { code: "K7QM" }],
@@ -56,7 +56,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["handOver", () => api.handOver("a1", "pw"), "POST", "/api/owner", { id: "a1", password: "pw" }],
   ["giveOwner", () => api.giveOwner("a1", "pw"), "POST", "/api/owners", { id: "a1", password: "pw" }],
   ["takeOwner", () => api.takeOwner("a1", "pw"), "POST", "/api/owners/take", { id: "a1", password: "pw" }],
-  ["giveUpOwner", () => api.giveUpOwner("pw"), "POST", "/api/owners/giveUp", { password: "pw" }],
+  ["giveUpOwner", () => api.giveUpOwner("a1", "pw"), "POST", "/api/owners/giveUp", { account: "a1", password: "pw" }],
   ["discord", () => api.discord(), "GET", "/api/discord"],
   ["setDiscordToken", () => api.setDiscordToken("one.two.three"), "PUT", "/api/discord/token", { token: "one.two.three" }],
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
@@ -87,8 +87,8 @@ test.each(calls)("%s goes to its address", async (_, work, method, address, body
 
 test("the answers are those of the contract: null for a wrong password, a boolean for a name, nothing for a change", async () => {
   expect(await api.signIn("nora", "pw")).toBeNull();
-  expect(await api.confirmPassword("pw")).toBeNull();
-  expect(await api.changePassword("old", "new")).toBeNull();
+  expect(await api.confirmPassword("a1", "pw")).toBeNull();
+  expect(await api.changePassword("a1", "old", "new")).toBeNull();
   expect(await api.handOver("a1", "pw")).toBeNull();
   answer = false;
   expect(await api.setMinecraftName("Mossfox")).toBe(false);

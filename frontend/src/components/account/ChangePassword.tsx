@@ -5,6 +5,7 @@ import { isPassword } from "../../access";
 import { api, SamePasswordError } from "../../api";
 import { passwordProblem, problemText, waitOf } from "../../problem";
 import { accountId, accountNow, applyEvent, askWho, passwordConfirmed, reconnect, useAccount } from "../../store";
+import { isSomeoneElse, wasForSomeoneElse } from "../../someoneElse";
 import { useWait } from "../../useWait";
 import Button from "../beyond/primitives/button";
 import Dialog from "../beyond/primitives/dialog";
@@ -25,6 +26,8 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
   const { t } = useTranslation();
   const account = useAccount();
   const name = account?.name;
+  /** Whom the form was opened for. */
+  const [from] = useState(() => accountId() ?? "");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
@@ -43,14 +46,13 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
     };
     const found = { current: current ? undefined : t("login.passwordMissing"), next: isPassword(next, name ?? "") ? undefined : t("setup.passwordError") };
     if (found.current || found.next) return show(found);
-    const from = accountId();
     const same = () => accountId() === from && accountNow()?.ownPassword === account?.ownPassword;
     onBusy(true);
     try {
-      // Someone else can be signed in by now, in another window: it would change their password.
+      // Someone else can be signed in by now, in another window. The backend looks too: they can come after this answer.
       await askWho();
-      if (!same()) return;
-      const left = await api.changePassword(current, next);
+      if (!same()) return void isSomeoneElse(from);
+      const left = await api.changePassword(from, current, next);
       if (left === null) {
         await meanwhile();
         setCurrent("");
@@ -68,6 +70,12 @@ export function ChangePasswordForm({ busy, onBusy, onDone, currentHint, children
         onDone?.();
       }
     } catch (error) {
+      if (await wasForSomeoneElse(from, error)) {
+        setCurrent("");
+        setNext("");
+        field.current?.focus();
+        return onDone?.();
+      }
       await meanwhile();
       const wait = waitOf(error);
       const refused = error instanceof SamePasswordError ? t("account.same") : passwordProblem(error);

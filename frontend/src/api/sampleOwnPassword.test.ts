@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MustChangePasswordError, NotOwnPasswordError, SamePasswordError } from "./confirm";
 import { createSample } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import { own } from "./testOwn";
 import type { ServerEvent } from "./types";
 
 const MINUTE = 60_000;
@@ -61,15 +62,15 @@ test("a new account and a password set by someone else are marked, any other cha
 test("only a change by the person takes the mark off, a wrong or short one does not", async () => {
   const { api, settle, isOwn } = setup();
   as("lotte");
-  expect(await settle(api.changePassword("wrong", NEW))).toBeNull();
-  expect(await settle(api.changePassword("old password", "short"))).toBeInstanceOf(Error);
+  expect(await settle(own(api).changePassword("wrong", NEW))).toBeNull();
+  expect(await settle(own(api).changePassword("old password", "short"))).toBeInstanceOf(Error);
   expect(await isOwn("lotte")).toBe(false);
-  expect(await settle(api.changePassword("old password", NEW))).toBe(10 * MINUTE);
+  expect(await settle(own(api).changePassword("old password", NEW))).toBe(10 * MINUTE);
   expect(await isOwn("lotte")).toBe(true);
   as("admin");
   await settle(api.changeAccount("a3", { admin: false, servers: {}, password: NEW }));
   as("lotte");
-  await settle(api.changePassword(NEW, "another long one"));
+  await settle(own(api).changePassword(NEW, "another long one"));
   expect(await isOwn("jonas")).toBe(false);
   as("admin");
   await settle(api.changeAccount("a5", { admin: true, servers: {}, password: NEW }));
@@ -104,7 +105,7 @@ test("a hand over to a marked admin is refused before the password is judged, an
   }
   expect(await owner()).toEqual(["owner"]);
   as("lotte");
-  await settle(api.changePassword("old password", NEW));
+  await settle(own(api).changePassword("old password", NEW));
   as("owner");
   expect(await settle(api.handOver("a5", NEW))).toBe(10 * MINUTE);
   expect(await owner()).toEqual(["lotte"]);
@@ -115,7 +116,7 @@ test("a password set between the question and the answer still stops the hand ov
   as("admin");
   await settle(api.addAccount({ name: "nils", password: NEW, admin: true, servers: {} }));
   as("nils");
-  await settle(api.changePassword("old password", NEW));
+  await settle(own(api).changePassword("old password", NEW));
   const { id } = (await api.accounts()).find((a) => a.name === "nils")!;
   // Sent first and through first, while the hand over is under way.
   as("admin");
@@ -167,10 +168,10 @@ test("only the person and those who manage accounts get the mark", async () => {
 
   // The list says who, the event does not. The person hears it with the answer.
   as("jonas");
-  await settle(api.changePassword("old password", NEW));
+  await settle(own(api).changePassword("old password", NEW));
   expect(told()).toEqual({ owner: [{ type: "accounts" }], admin: [{ type: "accounts" }], mira: [], jonas: [] });
   // Nothing about it changed.
-  await settle(api.changePassword(NEW, "another long one"));
+  await settle(own(api).changePassword(NEW, "another long one"));
   expect(told()).toEqual({ owner: [], admin: [], mira: [], jonas: [] });
   as("admin");
   await settle(api.changeAccount("a3", { admin: false, servers: {}, password: NEW }));
@@ -196,11 +197,11 @@ test("a session keeps it over a reload, and one saved before it existed counts a
   await settle(api.addAccount({ name: "nils", password: NEW, admin: true, servers: {} }));
   await settle(api.signIn("nils", NEW));
   expect(await session()).toBe(false);
-  await settle(api.changePassword(NEW, "another long one"));
+  await settle(own(api).changePassword(NEW, "another long one"));
   expect(await session()).toBe(true);
   await settle(api.signIn("lotte", NEW));
   expect(await session()).toBe(false);
-  await settle(api.changePassword(NEW, "another long one"));
+  await settle(own(api).changePassword(NEW, "another long one"));
   expect(await session()).toBe(true);
 
   for (const name of ["boss", "jonas", "owner", "admin"]) {
@@ -213,11 +214,11 @@ test("a session keeps it over a reload, and one saved before it existed counts a
 test("the same password again is refused and clears nothing, a wrong current one is only wrong", async () => {
   const { api, settle, isOwn } = setup();
   as("lotte");
-  expect(await settle(api.changePassword(NEW, NEW))).toBeInstanceOf(SamePasswordError);
-  expect(await settle(api.changePassword(NEW, NEW))).toMatchObject({ code: "same" });
+  expect(await settle(own(api).changePassword(NEW, NEW))).toBeInstanceOf(SamePasswordError);
+  expect(await settle(own(api).changePassword(NEW, NEW))).toMatchObject({ code: "same" });
   expect(await isOwn("lotte")).toBe(false);
   // Else it would tell that a guess was right.
-  expect(await settle(api.changePassword("wrong", "wrong but long"))).toBeNull();
+  expect(await settle(own(api).changePassword("wrong", "wrong but long"))).toBeNull();
   as("owner");
   expect(await settle(api.handOver("a5", NEW))).toMatchObject({ code: "notOwnPassword" });
 });
@@ -243,7 +244,7 @@ test("with a password from someone else every call is refused, except session, t
   expect(await api.map("survival")).toBeNull();
   expect(await api.status("survival")).not.toBeNull();
 
-  expect(await settle(api.changePassword(NEW, "another long one"))).toBe(10 * MINUTE);
+  expect(await settle(own(api).changePassword(NEW, "another long one"))).toBe(10 * MINUTE);
   expect(await api.accounts()).toHaveLength(7);
   expect(await api.map("survival")).not.toBeNull();
   api.connect((event) => events.push(event));
@@ -272,7 +273,7 @@ test("another tab with its own sample follows a change of the password", async (
   const other = createSample().api;
   await settle(api.signIn("lotte", NEW));
   await expect(other.accounts()).rejects.toBeInstanceOf(MustChangePasswordError);
-  await settle(api.changePassword(NEW, "another long one"));
+  await settle(own(api).changePassword(NEW, "another long one"));
   expect(await other.session()).toMatchObject({ account: { ownPassword: true } });
   expect(await other.accounts()).toHaveLength(7);
 });

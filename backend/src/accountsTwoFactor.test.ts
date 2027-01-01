@@ -83,7 +83,7 @@ test("never for the owner, oneself or an id that is not there, and only right af
   time.now += 11 * MINUTE;
   expect(await reset(adam, ids.jonas)).toEqual([403, { error: "confirm" }]);
   expect(on()).toHaveLength(4);
-  await olivia.call("POST", "/api/session/confirm", { password: "correct-horse-battery", code: codes.olivia() });
+  await olivia.call("POST", "/api/session/confirm", { account: olivia.me(), password: "correct-horse-battery", code: codes.olivia() });
   expect([await reset(olivia, ids.adam), on()]).toEqual([[204, ""], ["jonas", "mira", "olivia"]]);
   // A new password from an admin leaves it on: they know the password then, but not the code.
   await adam.signIn("adam");

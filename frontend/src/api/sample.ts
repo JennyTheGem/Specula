@@ -551,6 +551,11 @@ export function createSample(changed = () => {}) {
   };
   const me = () => someone(withOwnPassword());
   const own = () => me().id;
+  /** A form that was opened for someone else than who is signed in now. */
+  const needSame = (account: Kept, id: string) => {
+    if (account.id !== id) throw new ApiError("otherAccount");
+    return account;
+  };
   /** What a question says to a wrong password. The last one ends the session. */
   const wrongPassword = (account: Kept) => {
     activity.add(account, { kind: "passwordWrong" });
@@ -1042,11 +1047,10 @@ export function createSample(changed = () => {}) {
       activity.add(account, { kind: "signIn" });
       return enter(account);
     },
-    async confirmPassword(password) {
-      const before = withOwnPassword();
+    async confirmPassword(id, password) {
+      needSame(me(), id);
       await wait(400);
-      const account = withOwnPassword();
-      if (!account || account.id !== before?.id) throw new Error("Another session started");
+      const account = needSame(me(), id);
       if (!isRightPassword(password)) return wrongPassword(account);
       typedAgain();
       return confirmedFor();
@@ -1072,11 +1076,10 @@ export function createSample(changed = () => {}) {
       tellAccount(account.id, { type: "sessions" });
       if (some) activity.add(account, { kind: "otherSessionsEnded" });
     },
-    async changePassword(current, next) {
-      const before = someone(signedIn()).id;
+    async changePassword(id, current, next) {
+      needSame(someone(signedIn()), id);
       await wait(400);
-      const account = someone(signedIn());
-      if (account.id !== before) throw new Error("Another session started");
+      const account = needSame(someone(signedIn()), id);
       realPassword(next, account.name);
       if (!isRightPassword(current)) return wrongPassword(account);
       if (next === current) throw new SamePasswordError();
@@ -1246,11 +1249,15 @@ export function createSample(changed = () => {}) {
       activity.add(by, { kind: "ownerTaken", account: other.name });
       return confirmedFor();
     },
-    async giveUpOwner(password) {
-      const before = own();
+    async giveUpOwner(id, password) {
+      const mine = () => {
+        const account = me();
+        if (!coOwners.has(account.id)) throw new ApiError("forbidden");
+        return needSame(account, id);
+      };
+      mine();
       await wait(400);
-      const by = me();
-      if (by.id !== before || !coOwners.has(by.id)) throw new Error("Not allowed");
+      const by = mine();
       if (!isRightPassword(password)) return wrongPassword(by);
       sessions.endOthers(by.id);
       coOwners.delete(by.id);
@@ -1785,6 +1792,12 @@ export function createSample(changed = () => {}) {
       saveSession("");
       tellAccount(account, { type: "ended" });
       closeStreams(account);
+    },
+    /** As if someone else signed in in another tab, and this page did not hear it yet. */
+    swapPerson() {
+      const now = signedIn()?.id;
+      const next = accounts.find((a) => a.ownPassword && a.id !== now);
+      if (next) saveSession(next.name);
     },
     /** As if the owner handed over to another admin on another device. */
     moveOwner() {

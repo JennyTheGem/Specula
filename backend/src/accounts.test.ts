@@ -80,7 +80,7 @@ test("everyone sees where they are signed in, this one first, then the last used
 test("one of the own sessions ends at once, this one and those of others do not", async () => {
   const { as, app, parts, ids, lines } = await filled();
   const [page, phone, stranger] = [await as("mira"), await as("mira"), await as("jonas")];
-  const copy = browser(app, new Map(phone.cookies));
+  const copy = browser(app, new Map(phone.cookies), phone.me());
   const heard: string[][] = [];
   parts.sessions.onEnd((gone) => heard.push(gone));
   const [own, other] = await sessionsOf(page);
@@ -159,8 +159,8 @@ test("a new person gets in once they chose an own password, and again after an a
   expect((await page.signIn("nils", NEXT)).json().account).toMatchObject({ name: "nils", ownPassword: false });
   lines.length = 0;
   const closed = [403, { error: "mustChangePassword" }];
-  const change = (current: string, next: string) => page.call("POST", "/api/session/password", { current, next });
-  const refused = async () => expect([await page.call("GET", "/api/accounts"), await remove(page, ids.mira), await page.call("DELETE", "/api/sessions"), await page.call("POST", "/api/session/confirm", { password: NEXT })]).toEqual(Array(4).fill(closed));
+  const change = (current: string, next: string) => page.call("POST", "/api/session/password", { account: page.me(), current, next });
+  const refused = async () => expect([await page.call("GET", "/api/accounts"), await remove(page, ids.mira), await page.call("DELETE", "/api/sessions"), await page.call("POST", "/api/session/confirm", { account: page.me(), password: NEXT })]).toEqual(Array(4).fill(closed));
   await refused();
   // A reload finds the same.
   expect((await page.send("GET", "/api/session")).json()).toMatchObject({ status: "signedIn", account: { ownPassword: false } });
@@ -176,7 +176,7 @@ test("a new person gets in once they chose an own password, and again after an a
   expect(await page.call("GET", "/api/accounts")).toEqual([401, { error: "signedOut" }]);
   await page.signIn("nils", NEXT);
   await refused();
-  const copy = browser(app, new Map(page.cookies));
+  const copy = browser(app, new Map(page.cookies), page.me());
   expect([await page.call("DELETE", "/api/session"), await status(copy)]).toEqual([[204, ""], "signedOut"]);
 });
 
@@ -216,7 +216,7 @@ test("a new account that may not be is refused before any work, the reasons in t
   ];
   for (const [values, status, error] of refused) expect([values, ...(await add(page, values))]).toEqual([values, status, { error }]);
   expect([late.hashed, tries, lines, await people(page)]).toEqual([0, [], [], before]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   expect(await add(page)).toEqual([204, ""]);
 });
 
@@ -366,7 +366,7 @@ test("an admin sets one password at a time, over all sessions, so nobody else ha
   const owner = await as("olivia");
   late.hashed = 0;
   const many = Promise.all(Array.from({ length: 14 }, (_, i) => (i % 2 ? add(pages[0], { name: `nils${i}` }) : patch(pages[1], ids.mira, { password: NEXT }))));
-  const [added, confirmed] = [await add(owner, { name: "nora" }), await owner.call("POST", "/api/session/confirm", { password: PASSWORD })];
+  const [added, confirmed] = [await add(owner, { name: "nora" }), await owner.call("POST", "/api/session/confirm", { account: owner.me(), password: PASSWORD })];
   expect([added, confirmed]).toEqual([[204, ""], [200, 10 * MINUTE]]);
   expect(await many).toEqual([[204, ""], ...Array(13).fill([429, { error: "wait", waitFor: 1000 }])]);
   expect(late.hashed).toBe(2);
@@ -378,7 +378,7 @@ test("an admin sets one password at a time, over all sessions, so nobody else ha
 test("setting passwords holds up neither the own password question nor the own sign in, or a copy of a session keeps the owner out", async () => {
   const { as, ids } = await filled({ limits: createLimits(() => performance.now()) });
   const [stolen, desk, phone] = [await as("olivia"), await as("olivia"), await as("olivia")];
-  const confirm = () => desk.call("POST", "/api/session/confirm", { password: PASSWORD });
+  const confirm = () => desk.call("POST", "/api/session/confirm", { account: desk.me(), password: PASSWORD });
   const signIn = async () => [(await phone.signIn("olivia")).statusCode];
   // The second one shows that the first still runs.
   for (const [check, answer] of [[confirm, [200, 10 * MINUTE]], [signIn, [200]]] as const) {
@@ -432,7 +432,7 @@ test("giving or raising a role asks for the password, taking or lowering one doe
   ];
   for (const [servers, after] of works) expect([servers, ...(await change({ servers }))]).toEqual([servers, 204, after, 1]);
   expect(await change({ servers: { ...start, old: "moderator" } })).toEqual([204, start, 0]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   expect(await change({ servers: { survival: null, creative: "moderator" } })).toEqual([204, { creative: "moderator" }, 1]);
 });
 
@@ -479,7 +479,7 @@ test("a role taken from someone who was just made an admin does not come back wi
   // It changes an admin.
   time.now += 11 * MINUTE;
   expect(await patch(page, ids.mira, { servers: { creative: null } })).toEqual([403, { error: "confirm" }]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   await patch(page, ids.mira, { admin: false });
   expect(await one(page, "mira")).toMatchObject({ admin: false, servers: { creative: "helper" } });
   expect(stored(all, ids.mira).roles).toEqual([{ server: "creative", role: "helper" }]);
@@ -493,7 +493,7 @@ test("making someone admin of a server asks for the password, taking or lowering
   const role = (admin: number, moderator: number, helper: number) => ({ admin, moderator, helper });
   /** The password was typed 11 minutes ago, or just now. */
   const step = async (servers: object, typed: boolean) => {
-    if (typed) await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+    if (typed) await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
     const device = await as("mira");
     const [code] = await patch(page, ids.mira, { servers });
     return [code, roles(), await status(device), lines.map(([, deed]) => (deed as { role?: object }).role)];
@@ -511,7 +511,7 @@ test("making someone admin of a server asks for the password, taking or lowering
   await step({ survival: "admin" }, true);
   time.now += 11 * MINUTE;
   expect(await step({ survival: null }, false)).toEqual([204, {}, "signedOut", [role(0, 0, 0)]]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   expect(await add(page, { servers: { survival: "admin", creative: "helper", old: "admin" } })).toEqual([204, ""]);
   expect([await one(page, "nils"), lines.at(-1)![1]]).toMatchObject([{ admin: false, servers: { survival: "admin", creative: "helper" } }, { kind: "accountAdded", role: role(1, 0, 1) }]);
   time.now += 11 * MINUTE;
@@ -591,7 +591,7 @@ test("what may not be changed stays, the reasons in their order", async () => {
   expect([everyone.map((id) => stored(all, id)), lines, late.hashed, tries]).toEqual([before.map((each, i) => (everyone[i] === ids.adam ? { ...each, sessions: 1 } : each)), [], 0, []]);
   // Taking a role works without the password, the rest once it was typed.
   expect(await patch(page, ids.jonas, { servers: { survival: null } })).toEqual([204, ""]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   expect([await patch(page, ids.mira, { password: NEXT }), await patch(page, second, { admin: false })]).toEqual([[204, ""], [204, ""]]);
 });
 
@@ -674,14 +674,14 @@ test("nobody removes the owner or themselves, and an admin only right after the 
   expect([await names(), lines]).toEqual([before, []]);
   // Someone who is no admin goes without it.
   expect(await remove(page, ids.jonas)).toEqual([204, ""]);
-  await page.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD });
   expect([await remove(page, second), await names()]).toEqual([[204, ""], ["olivia", "adam", "mira"]]);
 });
 
 const handOver = (page: Page, id: string, password = PASSWORD) => page.call("POST", "/api/owner", { id, password });
 /** Gives the role of another owner, or takes it. */
 const ownersCall = (page: Page, what: "" | "/take", id: string, password = PASSWORD) => page.call("POST", `/api/owners${what}`, { id, password });
-const giveUp = (page: Page, password = PASSWORD) => page.call("POST", "/api/owners/giveUp", { password });
+const giveUp = (page: Page, password = PASSWORD) => page.call("POST", "/api/owners/giveUp", { account: page.me(), password });
 /** The filled app and who the owners are. */
 async function handing() {
   const all = await filled();
@@ -709,7 +709,7 @@ test("the main owner makes an admin the main owner and stays an owner, both go o
   // The last one is an owner below them now.
   expect(await handOver(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
   expect(await remove(olivia, ids.adam)).toEqual([403, { error: "forbidden" }]);
-  await adam.call("POST", "/api/session/confirm", { password: PASSWORD });
+  await adam.call("POST", "/api/session/confirm", { account: adam.me(), password: PASSWORD });
   expect(await patch(adam, ids.olivia, { admin: false })).toEqual([403, { error: "forbidden" }]);
   expect([await status(olivia), await ownersCall(adam, "/take", ids.olivia), await status(olivia)]).toEqual(["signedIn", [200, 10 * MINUTE], "signedOut"]);
   expect(await patch(adam, ids.olivia, { admin: false })).toEqual([204, ""]);
@@ -742,7 +742,7 @@ test("a password that was not really changed is still not an own one", async () 
   const { as, ids, fill, owners } = await handing();
   const second = await fill.account("second", { admin: true, ownPassword: false });
   const [page, other] = [await as("olivia"), await as("second")];
-  const change = (next: string) => other.call("POST", "/api/session/password", { current: PASSWORD, next });
+  const change = (next: string) => other.call("POST", "/api/session/password", { account: other.me(), current: PASSWORD, next });
   expect(await change(PASSWORD)).toEqual([400, { error: "same" }]);
   expect(await handOver(page, second)).toEqual([409, { error: "notOwnPassword" }]);
   expect(owners()).toEqual([ids.olivia]);
@@ -892,7 +892,8 @@ test("giving, taking and giving up need the right password and a real target, an
   expect(await giveUp(cora, "wrong")).toEqual([200, null]);
   expect(await giveUp(olivia)).toEqual([403, { error: "forbidden" }]);
   for (const url of ["/api/owners", "/api/owners/take"]) for (const body of [{ id: ids.second }, { password: PASSWORD }, { id: [ids.second], password: PASSWORD }, { id: ids.second, password: PASSWORD, owner: true }]) expect([body, ...(await olivia.call("POST", url, body))]).toEqual([body, 400, { error: "invalid" }]);
-  for (const body of [{}, { password: null }, { password: PASSWORD, id: ids.second }]) expect([body, ...(await cora.call("POST", "/api/owners/giveUp", body))]).toEqual([body, 400, { error: "invalid" }]);
+  const account = ids.cora;
+  for (const body of [{}, { account, password: null }, { account, password: PASSWORD, id: ids.second }]) expect([body, ...(await cora.call("POST", "/api/owners/giveUp", body))]).toEqual([body, 400, { error: "invalid" }]);
   expect([everything(), lines, tries.map(({ outcome }) => outcome)]).toEqual([before, Array(3).fill([expect.anything(), { kind: "passwordWrong" }]), ["wrong", "wrong", "wrong"]]);
 });
 
@@ -902,7 +903,7 @@ test("with two-factor on a code is needed too", async () => {
   const codes = [withTwoFactor(parts, ids.cora), withTwoFactor(parts, ids.olivia)];
   expect([await giveUp(cora), await ownersCall(olivia, "", ids.second), others()]).toEqual([[200, null], [200, null], ["cora"]]);
   expect(await olivia.call("POST", "/api/owners", { id: ids.second, password: PASSWORD, code: codes[1].code() })).toEqual([200, 10 * MINUTE]);
-  expect(await cora.call("POST", "/api/owners/giveUp", { password: PASSWORD, code: codes[0].code() })).toEqual([200, 10 * MINUTE]);
+  expect(await cora.call("POST", "/api/owners/giveUp", { account: cora.me(), password: PASSWORD, code: codes[0].code() })).toEqual([200, 10 * MINUTE]);
   expect(others()).toEqual(["second"]);
 });
 

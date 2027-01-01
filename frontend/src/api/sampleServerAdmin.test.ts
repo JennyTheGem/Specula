@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSample } from "./sample";
+import { own } from "./testOwn";
 import type { Api, Role, ServerEvent, SettingsChanges } from "./types";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -122,7 +123,7 @@ test("a player's page never tells them of other servers", async () => {
 test("an account keeps the admin role of one server, also a new one, and a made up role is refused", async () => {
   const { api, settle } = setup("admin");
   const roles = async (name: string) => (await api.accounts()).find((one) => one.name === name)?.servers;
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   await settle(api.addAccount({ name: "nils", password: "another long one", admin: false, servers: { creative: "admin" } }));
   await settle(api.changeAccount("a3", { servers: { survival: "admin" } }));
   expect([await roles("nils"), await roles("jonas")]).toEqual([{ creative: "admin" }, { survival: "admin" }]);

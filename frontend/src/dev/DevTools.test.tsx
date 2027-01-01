@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -56,6 +56,24 @@ test("the owner of the role switch is finja, and the main owner stays its own bu
   expect(useStore.getState().session).toMatchObject({ status: "signedIn", account: { name: "finja", admin: true, coOwner: true } });
   // The sign in page takes any password for her.
   await expect(api.signIn("finja", "anything at all")).resolves.toMatchObject({ account: { name: "finja", coOwner: true } });
+});
+
+test("someone else signs in without a word to this page, and the next form says so", async () => {
+  useStore.setState({ session: null, servers: [], loaded: false, ended: false });
+  showDev(true);
+  render(<MemoryRouter initialEntries={["/account"]}><App /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("tab", { name: "Data" }));
+  fireEvent.click(screen.getByRole("button", { name: "Someone else here" }));
+  const shown = () => useStore.getState().session;
+  expect(shown()).toMatchObject({ account: { name: "admin" } });
+  await expect(api.session()).resolves.toMatchObject({ status: "signedIn", account: { name: "owner" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Change password" }));
+  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  fireEvent.click(form.getByRole("button", { name: "Change password" }));
+  await screen.findByText("Someone else is signed in now. Nothing was changed.", { selector: ".beyToast__message" });
+  expect(shown()).toMatchObject({ account: { name: "owner" } });
 });
 
 test("the panel opens again on the tab it was closed on", async () => {

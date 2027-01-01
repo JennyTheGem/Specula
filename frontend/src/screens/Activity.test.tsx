@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "../api";
+import { own } from "../api/testOwn";
 import App from "../App";
 import i18n from "../i18n";
 import { setSession, useStore } from "../store";
@@ -174,11 +175,11 @@ const choices = () => screen.getAllByRole("option").map((option) => option.textC
 
 test("people are picked by their id, and a removed one says so, so two with the same name differ", async () => {
   await api.removeAccount("a2");
-  await api.confirmPassword("long enough");
+  await own(api).confirmPassword("long enough");
   await api.addAccount({ name: "mira", password: "long enough", admin: false, servers: {} });
   await api.setRestartAfterCrash("survival", false);
   localStorage.setItem("specula-sample-session", "mira");
-  expect(await api.changePassword("wrong", "long enough 2")).toBeNull();
+  expect(await own(api).changePassword("wrong", "long enough 2")).toBeNull();
   localStorage.setItem("specula-sample-session", "admin");
   const { router, texts } = await open();
   fireEvent.click(field("Person"));
@@ -284,7 +285,7 @@ test("failed sign ins say how often, one reads as it always did, and the number 
 test("a wrong password in a session and what the last one does have their own words", async () => {
   const { texts } = await open("?kind=accounts");
   expect(texts().join()).toContain("jonasTyped a wrong password 3 times while signed in");
-  await act(() => api.confirmPassword("wrong"));
+  await act(() => own(api).confirmPassword("wrong"));
   await vi.waitFor(() => expect(texts()[0]).toContain("adminTyped a wrong password while signed in"));
   const real = api.activity;
   vi.spyOn(api, "activity").mockImplementation(async (...args) => {
@@ -311,7 +312,7 @@ test("everything about two-factor has its words in both languages", async () => 
 
 test("a new and a changed account say what they may do now, a password alone and an old entry do not", async () => {
   const none = { password: "long enough", admin: false, servers: {} };
-  await api.confirmPassword("long enough");
+  await own(api).confirmPassword("long enough");
   await api.addAccount({ ...none, name: "nils", servers: { survival: "moderator", creative: "helper", modded: "helper" } });
   await api.addAccount({ ...none, name: "nobody" });
   await api.addAccount({ ...none, name: "second", admin: true });

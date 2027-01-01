@@ -238,7 +238,7 @@ test("with a password that someone else set the code comes first, then the own p
   const page = await waiting();
   expect((await send(page, code()))[1]).toMatchObject({ status: "signedIn", account: { ownPassword: false, twoFactor: true } });
   expect(await page.call("GET", "/api/sessions")).toEqual([403, { error: "mustChangePassword" }]);
-  const change = (typed?: string) => page.call("POST", "/api/session/password", { current: PASSWORD, next: NEXT, code: typed });
+  const change = (typed?: string) => page.call("POST", "/api/session/password", { account: page.me(), current: PASSWORD, next: NEXT, code: typed });
   expect([await change(), await change(code()), await change(code(1))]).toEqual([[200, null], [200, null], [200, 10 * MINUTE]]);
   expect((await page.call("GET", "/api/sessions"))[0]).toBe(200);
 });

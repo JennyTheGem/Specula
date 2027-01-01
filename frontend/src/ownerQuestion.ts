@@ -9,8 +9,13 @@ import { askPassword, useSure, type Question } from "./sure";
 
 type OwnerQuestion = Question & { done: string; failed: string | ((error?: unknown) => string); send: (password: string) => Promise<number | null> };
 
-/** After the button that was pressed may be gone. */
-export const toTitle = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
+/** After the button that was pressed may be gone. The title of a page that loads or is not there takes no focus, the page does. */
+export const toTitle = () =>
+  requestAnimationFrame(() => {
+    const title = document.querySelector<HTMLElement>("h1:not([inert] *)");
+    title?.focus();
+    if (!title || document.activeElement !== title) document.querySelector("main")?.focus({ preventScroll: true });
+  });
 
 /** Closes a question about an account that is not theirs to change any more, and says why unless their own role changed. One that was removed stays: that is told when it is answered. */
 export const notMine = ({ id, name }: Pick<Account, "id" | "name">) => {

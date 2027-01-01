@@ -132,7 +132,7 @@ test("the first token asks nothing, replacing and removing ask for the password 
   expect([await put("the.second.one"), await remove()]).toEqual([CONFIRM, CONFIRM]);
   expect([stored(), kinds()]).toEqual(["the.first.one", ["olivia discordTokenSet"]]);
 
-  const typed = () => page.call("POST", "/api/session/confirm", { password: "correct-horse-battery" });
+  const typed = () => page.call("POST", "/api/session/confirm", { account: page.me(), password: "correct-horse-battery" });
   await typed();
   time.now++;
   expect(await put("the.second.one")).toEqual(DONE);

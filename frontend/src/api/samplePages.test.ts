@@ -8,6 +8,7 @@ import { SAMPLE_ICON } from "./sampleIcon";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { createSampleDev } from "./sampleDev";
 import { DEFAULT_STATUS_PAGE, type StatusPage } from "./statusPage";
+import { own } from "./testOwn";
 import type { SettingsChanges } from "./types";
 
 const PNG = "\x89PNG\r\n\x1a\n";
@@ -151,7 +152,7 @@ test("a server that is removed and a new setup leave no page and no file", async
   const background = await upload("status");
   await save("survival", { status: { look: { form: "side", background } }, map: { public: true } });
   hands.change("survival", { state: "offline" });
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   await api.removeServer("survival");
   expect(revoked).toEqual([background.url]);
   hands.saveSession(null);

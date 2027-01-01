@@ -31,8 +31,8 @@ async function filled(name: "olivia" | "mira" = "mira", limited = false) {
   const kinds = () => db.prepare("SELECT kind FROM activity WHERE kind NOT IN ('signIn', 'passwordWrong') ORDER BY id").pluck().all();
   return { ...all, page, time, slow, code, recovery, state, kinds, db };
 }
-const confirm = (page: Page, code?: string, password = PASSWORD) => page.call("POST", "/api/session/confirm", { password, code });
-const change = (page: Page, code?: string, current = PASSWORD, next = NEXT) => page.call("POST", "/api/session/password", { current, next, code });
+const confirm = (page: Page, code?: string, password = PASSWORD) => page.call("POST", "/api/session/confirm", { account: page.me(), password, code });
+const change = (page: Page, code?: string, current = PASSWORD, next = NEXT) => page.call("POST", "/api/session/password", { account: page.me(), current, next, code });
 
 test("without a right code the right password does nothing in any question, and the answer is that of a wrong password", async () => {
   const { page, code, recovery, state, ids, time } = await filled("olivia");
@@ -61,7 +61,7 @@ test("password and code together confirm, change the password and hand over, eac
 
 test("the same code twice at once counts once", async () => {
   const { page, app, parts, ids, code, recovery } = await filled();
-  const other = browser(app);
+  const other = browser(app, new Map(), ids.mira);
   other.cookies.set("specula", parts.sessions.change(({ open }) => open(ids.mira, { address: "192.0.2.1", userAgent: "" })).token);
   for (const typed of [code(), recovery[0]]) {
     const answers = await Promise.all([confirm(page, typed), confirm(other, typed)]);
@@ -75,7 +75,7 @@ test("without two-factor a code that comes along means nothing, and a body of a 
   await jonas.signIn("jonas");
   expect(await confirm(jonas, "000000")).toEqual([200, 10 * MINUTE]);
   slow.ran = 0;
-  for (const code of [123456, null, ["123456"], "1".repeat(1001)]) expect(await page.call("POST", "/api/session/confirm", { password: PASSWORD, code })).toEqual([400, { error: "invalid" }]);
+  for (const code of [123456, null, ["123456"], "1".repeat(1001)]) expect(await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD, code })).toEqual([400, { error: "invalid" }]);
   expect(slow.ran).toBe(0);
 });
 

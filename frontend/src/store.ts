@@ -292,8 +292,8 @@ export async function signOut() {
 }
 
 /** Null when the password is wrong. This page and the other tabs of the session stay signed in, and no event tells them the new role. */
-export async function giveUpOwner(password: string) {
-  const left = await api.giveUpOwner(password);
+export async function giveUpOwner(account: string, password: string) {
+  const left = await api.giveUpOwner(account, password);
   if (left === null) return null;
   tellTabs();
   // It is given up, also when nobody answers this.

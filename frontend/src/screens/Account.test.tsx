@@ -2,10 +2,12 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
+import { own } from "../api/testOwn";
 import App from "../App";
 import i18n from "../i18n";
 import { accountNow, applyEvent, passwordNeeded, signOut, startSession, useStore } from "../store";
+import { askPassword } from "../sure";
 import { toast } from "../components/beyond/primitives/toast";
 
 beforeEach(async () => {
@@ -227,6 +229,98 @@ test("a wrong password shows who is signed in now, also when news about the acco
   fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
   fireEvent.click(form.getByRole("button", { name: "Change password" }));
   await vi.waitFor(() => expect(accountNow()?.name).toBe("jonas"));
+});
+
+const OTHER = "Someone else is signed in now. Nothing was changed.";
+const toastOf = (text: string) => screen.findByText(text, { selector: ".beyToast__message" });
+const sendChange = async () => {
+  press("Change password");
+  const form = within(await screen.findByRole("dialog", { name: "Change password" }));
+  fireEvent.change(form.getByLabelText("Current password"), { target: { value: "old password" } });
+  fireEvent.change(form.getByLabelText("New password"), { target: { value: "long enough" } });
+  fireEvent.click(form.getByRole("button", { name: "Change password" }));
+};
+
+test("someone else who signs in between the question who is there and the password change: nothing changes, and the page says so", async () => {
+  await open();
+  const change = vi.spyOn(api, "changePassword");
+  await sendChange();
+  await vi.waitFor(() => expect(change).toHaveBeenCalledWith("a4", "old password", "long enough"));
+  localStorage.setItem("specula-sample-session", "jonas");
+  await toastOf(OTHER);
+  expect(accountNow()?.name).toBe("jonas");
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText(/Your password is changed|was not changed/)).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
+});
+
+test("the same when they signed in before the form was sent", async () => {
+  await open();
+  const change = vi.spyOn(api, "changePassword");
+  localStorage.setItem("specula-sample-session", "jonas");
+  await sendChange();
+  await toastOf(OTHER);
+  expect(change).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
+});
+
+test("refused for someone else who is gone again: the form stays and can be sent once more", async () => {
+  await open();
+  vi.spyOn(api, "changePassword").mockRejectedValueOnce(new ApiError("otherAccount"));
+  await sendChange();
+  await toastOf("Your password was not changed. Try again.");
+  expect(screen.queryByText(OTHER)).toBeNull();
+  const dialog = screen.getByRole("dialog", { name: "Change password" });
+  expect(within(dialog).getByLabelText("Current password")).toHaveProperty("value", "old password");
+});
+
+test.each([
+  ["the password question", "admin", "confirmPassword", "Confirm"],
+  // The next person is no owner, so that is what the backend refuses first.
+  ["giving up the owner role", "finja", "giveUpOwner", "Give up role"],
+] as const)("%s of the last person closes when someone else signed in meanwhile, and says so", async (_, name, call, button) => {
+  await open(name);
+  const id = accountNow()!.id;
+  let sure: Promise<boolean> | undefined;
+  if (call === "giveUpOwner") press("Give up");
+  else act(() => void (sure = askPassword({ title: "Sure?" })));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  const sent = vi.spyOn(api, call);
+  fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(dialog.getByRole("button", { name: button }));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledWith(id, "long enough"));
+  localStorage.setItem("specula-sample-session", "jonas");
+  await toastOf(OTHER);
+  expect([accountNow()?.name, await (sure ?? false)]).toEqual(["jonas", false]);
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Account" })));
+});
+
+test.each([
+  // Both have a title there that cannot take the focus, and the one of the loading console goes with it.
+  ["while their servers still load", "/servers/survival/console", "Console", "finja"],
+  ["on a server they cannot see", "/servers/modded/mods", "This server does not exist", "jonas"],
+])("focus is on the page for the next person %s", async (_, path, title, next) => {
+  localStorage.setItem("specula-sample-session", "admin");
+  render(<MemoryRouter initialEntries={[path]} useTransitions={false}><App /></MemoryRouter>);
+  await vi.waitFor(() => expect(useStore.getState().loaded).toBe(true));
+  const real = api.connect;
+  let come = () => {};
+  vi.spyOn(api, "connect").mockImplementation((onEvent) => ((come = () => void real(onEvent)), () => {}));
+  act(() => void askPassword({ title: "Sure?" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  const sent = vi.spyOn(api, "confirmPassword");
+  fireEvent.change(dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+  localStorage.setItem("specula-sample-session", next);
+  await toastOf(OTHER);
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  expect(useStore.getState().loaded).toBe(false);
+  act(() => come());
+  await screen.findByRole("heading", { name: title });
+  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
 const busy = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-busy") === "true";
@@ -495,7 +589,7 @@ test("given up in another tab: the open question closes, the row goes and no mes
   await vi.waitFor(() => expect(held.spy).toHaveBeenCalled());
   held.spy.mockRestore();
   // The other tab, whose news did not come yet.
-  await act(() => api.giveUpOwner("long enough"));
+  await act(() => own(api).giveUpOwner("long enough"));
   await held.fail();
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await vi.waitFor(() => expect(roleLine()).toBe("Admin"));

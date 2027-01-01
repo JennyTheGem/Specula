@@ -77,7 +77,7 @@ export function owners(app: FastifyInstance, parts: Parts) {
     });
   });
 
-  app.post<{ Body: Typed }>("/api/owners/giveUp", { config: { access: "coOwner" }, schema: questionOf("password") }, (request) =>
+  app.post<{ Body: Typed }>("/api/owners/giveUp", { config: { access: "coOwner", ownForm: true }, schema: questionOf("account", "password") }, (request) =>
     withPassword(parts, request, request.body, ({ end }, { account: me, session }) => {
       mark.run(0, me.id);
       end({ account: me.id, except: session.id });

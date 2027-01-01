@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createSample } from "./sample";
 import { createSampleDev, lookOf } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import { own } from "./testOwn";
 import type { Account, Api, ServerEvent } from "./types";
 
 const MINUTE = 60_000;
@@ -44,7 +45,7 @@ function setup() {
     const before = localStorage.getItem(KEY)!;
     await settle(api.addAccount({ ...access, admin: true, name, password: "long enough" }));
     as(name);
-    await settle(api.changePassword("long enough", "another long one"));
+    await settle(own(api).changePassword("long enough", "another long one"));
     localStorage.setItem(KEY, before);
     return (await api.accounts()).find((a) => a.name === name)!.id;
   };
@@ -86,7 +87,7 @@ test("the owner's own name, role and account stay, the own password can change",
   const { api, settle, refused } = setup();
   await refused(api.changeAccount("a1", access), "Not your own account");
   await refused(api.removeAccount("a1"), "Not your own account");
-  expect(await settle(api.changePassword("old password", "long enough"))).toBeGreaterThan(0);
+  expect(await settle(own(api).changePassword("old password", "long enough"))).toBeGreaterThan(0);
 });
 
 test("an owner field from the page is dropped, in a new account and in a change", async () => {
@@ -156,7 +157,7 @@ test("only the owner hands over, and only to another admin that is there", async
 test("handing over needs the right password every time, also right after it was typed", async () => {
   const { api, hands, settle, owners } = setup();
   const marks = async () => (await api.activity({})).entries.filter((e) => e.kind === "handedOver").length;
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   expect(hands.session()).toMatchObject({ confirmedFor: expect.toSatisfy((left: number) => left > 9 * MINUTE) });
   for (const password of ["wrong", ""]) expect(await settle(api.handOver("a4", password)), password).toBeNull();
   // @ts-expect-error Without one it is wrong too.
@@ -267,15 +268,16 @@ test("the main owner gives and takes the role of another owner, whom no admin ca
   as("nils");
   await api.session();
   for (const work of [() => api.changeAccount("a4", { password: "another long one" }), () => api.removeAccount("a4")]) expect(await settle(work())).toEqual(no("Not an owner's account"));
-  for (const work of [() => api.giveOwner("a4", "long enough"), () => api.takeOwner("a4", "long enough"), () => api.giveUpOwner("long enough")]) expect(await settle(work())).toEqual(no("Not allowed"));
+  for (const work of [() => api.giveOwner("a4", "long enough"), () => api.takeOwner("a4", "long enough")]) expect(await settle(work())).toEqual(no("Not allowed"));
+  expect(await settle(own(api).giveUpOwner("long enough"))).toMatchObject({ code: "forbidden" });
   as("owner");
   expect([await settle(api.takeOwner("a4", "long enough")), await role("a4")]).toEqual([10 * MINUTE, [true, undefined]]);
   await settle(api.giveOwner("a4", "long enough"));
   // Their Minecraft name counts for maintenance as before.
   expect(await api.maintenance("survival")).toMatchObject({ admins: ["Kupferkessel", "Nachtfalter"] });
   as("admin");
-  expect(await settle(api.giveUpOwner("wrong"))).toBeNull();
-  expect([await settle(api.giveUpOwner("long enough")), await role("a4"), hands.session()]).toMatchObject([10 * MINUTE, [true, undefined], { status: "signedIn" }]);
+  expect(await settle(own(api).giveUpOwner("wrong"))).toBeNull();
+  expect([await settle(own(api).giveUpOwner("long enough")), await role("a4"), hands.session()]).toMatchObject([10 * MINUTE, [true, undefined], { status: "signedIn" }]);
   expect((await api.activity({ groups: ["accounts"] })).entries.map((e) => e.kind).filter((kind) => kind.startsWith("owner"))).toEqual(["ownerGivenUp", "ownerGiven", "ownerTaken", "ownerGiven"]);
 });
 
@@ -285,7 +287,7 @@ test("finja is another owner, in the role switch too, and giving it up reaches t
   const { api, settle } = setup();
   const other = createSample().api;
   for (const tab of [api, other]) expect(await tab.session()).toMatchObject({ account: { name: "finja", admin: true, coOwner: true } });
-  expect(await settle(api.giveUpOwner("long enough"))).toBe(10 * MINUTE);
+  expect(await settle(own(api).giveUpOwner("long enough"))).toBe(10 * MINUTE);
   for (const tab of [api, other, createSample().api]) {
     const session = await tab.session();
     expect(session).toMatchObject({ account: { name: "finja", admin: true } });
@@ -347,6 +349,6 @@ test("who may do what to whom with the owner roles, editing and removing", async
     }
     const { api, hands, settle } = setup();
     hands.saveSession(NAMES[who]);
-    expect(!((await settle(api.giveUpOwner("long enough"))) instanceof Error), `${who} gives up`).toBe(who === "owner");
+    expect(!((await settle(own(api).giveUpOwner("long enough"))) instanceof Error), `${who} gives up`).toBe(who === "owner");
   }
 });

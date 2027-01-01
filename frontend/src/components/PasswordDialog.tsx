@@ -5,6 +5,7 @@ import { useLocation } from "react-router";
 import { api } from "../api";
 import { problemText, waitOf } from "../problem";
 import { accountId, isHeldBack, passwordConfirmed, useAccount } from "../store";
+import { wasForSomeoneElse } from "../someoneElse";
 import { useSure } from "../sure";
 import { useWait } from "../useWait";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
@@ -47,7 +48,7 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
       else if (left && accountId() === from) toast.error(left);
     };
     try {
-      const left = await (asked.send ?? api.confirmPassword)(password);
+      const left = await (asked.send ? asked.send(password) : api.confirmPassword(asked.account, password));
       // Signed out meanwhile: the next session has not typed it.
       if (accountId() !== from) return onDone();
       setPassword("");
@@ -57,6 +58,11 @@ function Form({ cancel, busy, onBusy, onDone }: Props) {
         asked.answer(true);
       }
     } catch (error) {
+      if (await wasForSomeoneElse(asked.account, error)) {
+        setPassword("");
+        asked.answer(false);
+        return onDone();
+      }
       const text = failed(error);
       if (accountId() === from && !isHeldBack(error)) fail(problemText(error, text), text, waitOf(error));
     }

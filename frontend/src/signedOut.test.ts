@@ -77,10 +77,10 @@ test("giving up the owner role is seen here and told to the other tabs, a wrong 
   const other = new BroadcastChannel("specula-session");
   const heard = vi.fn();
   other.onmessage = heard;
-  expect(await giveUpOwner("wrong")).toBeNull();
+  expect(await giveUpOwner("a4", "wrong")).toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect([roles(), heard.mock.calls.length]).toEqual([["admin", true, true], 0]);
-  expect(await giveUpOwner("long enough")).toBeGreaterThan(0);
+  expect(await giveUpOwner("a4", "long enough")).toBeGreaterThan(0);
   expect(roles()).toEqual(["admin", true, undefined]);
   await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
   other.close();
@@ -89,7 +89,7 @@ test("giving up the owner role is seen here and told to the other tabs, a wrong 
 test("a role that was given up counts as that, also when nobody can be asked who is signed in", async () => {
   vi.spyOn(api, "giveUpOwner").mockResolvedValue(600_000);
   vi.spyOn(api, "session").mockRejectedValue(new Error("no connection"));
-  expect(await giveUpOwner("long enough")).toBe(600_000);
+  expect(await giveUpOwner("a4", "long enough")).toBe(600_000);
 });
 
 test("an ended session that comes before the answer to the own sign out is not told as one, a later one is", async () => {

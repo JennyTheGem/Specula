@@ -176,9 +176,9 @@ export function signIn(app: FastifyInstance, parts: Parts) {
     return reply.code(204).send();
   });
 
-  app.post<{ Body: Typed }>("/api/session/confirm", { config: { access: "account" }, schema: questionOf("password") }, (request) => withPassword(parts, request, request.body, () => {}));
+  app.post<{ Body: Typed }>("/api/session/confirm", { config: { access: "account", ownForm: true }, schema: questionOf("account", "password") }, (request) => withPassword(parts, request, request.body, () => {}));
 
-  app.post<{ Body: { current: string; next: string; code?: string } }>("/api/session/password", { config: { access: "account", givenPassword: true }, schema: questionOf("current", "next") }, async (request, reply) => {
+  app.post<{ Body: { current: string; next: string; code?: string } }>("/api/session/password", { config: { access: "account", givenPassword: true, ownForm: true }, schema: questionOf("account", "current", "next") }, async (request, reply) => {
     const { current, next, code } = request.body;
     const { name } = sessions.change(() => askAgain(parts, request)).account;
     const problem = passwords.problem(next, name);

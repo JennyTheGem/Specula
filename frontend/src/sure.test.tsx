@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { attempt } from "./actions";
 import { api, ConfirmError, dev } from "./api";
+import { own } from "./api/testOwn";
 import App from "./App";
 import i18n from "./i18n";
 import { passwordNeeded, setSession, startSession, useStore } from "./store";
@@ -31,7 +32,7 @@ function open(path: string) {
   return router;
 }
 /** Right now, as after a sign in. */
-const confirmNow = () => act(async () => void (await api.confirmPassword("long enough"), setSession(await api.session())));
+const confirmNow = () => act(async () => void (await own(api).confirmPassword("long enough"), setSession(await api.session())));
 const press = (name: string | RegExp, inside: Pick<typeof screen, "getByRole"> = screen) => fireEvent.click(inside.getByRole("button", { name }));
 const server = (id: string) => useStore.getState().servers.find((s) => s.id === id);
 

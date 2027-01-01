@@ -40,8 +40,8 @@ async function filled({ settings = { N: 16, r: 1, p: 1 }, fails = false, limited
   const one = (sql: string, ...values: unknown[]) => all.parts.db.prepare(sql).pluck().get(...values);
   return { ...all, slow, lines, time, one, hashOf: (name: string) => one("SELECT hash FROM accounts WHERE name = ?", name) as string };
 }
-const confirm = (page: ReturnType<typeof browser>, password = PASSWORD) => page.call("POST", "/api/session/confirm", { password });
-const change = (page: ReturnType<typeof browser>, next = NEXT, current = PASSWORD) => page.call("POST", "/api/session/password", { current, next });
+const confirm = (page: ReturnType<typeof browser>, password = PASSWORD) => page.call("POST", "/api/session/confirm", { account: page.me(), password });
+const change = (page: ReturnType<typeof browser>, next = NEXT, current = PASSWORD) => page.call("POST", "/api/session/password", { account: page.me(), current, next });
 const status = async (page: ReturnType<typeof browser>) => (await page.send("GET", "/api/session")).json().status;
 
 test("a sign in opens a session, says who it is and sets both cookies", async () => {
@@ -87,8 +87,8 @@ test("a body of a wrong form is refused before any work", async () => {
   for (const body of [{}, [], { name: "mira" }, { ...all, name: ["mira"] }, { ...all, password: 1 }, { ...all, password: null }, { ...all, owner: true }, { ...all, password: "x".repeat(1001) }, "{", '{"name":"mira","password":"x","__proto__":{}}']) {
     expect([body, ...(await page.call("POST", "/api/session", body))]).toEqual([body, 400, { error: "invalid" }]);
   }
-  expect(await page.call("POST", "/api/session/confirm", { password: PASSWORD, id: "x" })).toEqual([400, { error: "invalid" }]);
-  expect(await page.call("POST", "/api/session/password", { current: PASSWORD, next: 1234567890 })).toEqual([400, { error: "invalid" }]);
+  expect(await page.call("POST", "/api/session/confirm", { account: page.me(), password: PASSWORD, id: "x" })).toEqual([400, { error: "invalid" }]);
+  expect(await page.call("POST", "/api/session/password", { account: page.me(), current: PASSWORD, next: 1234567890 })).toEqual([400, { error: "invalid" }]);
   expect([slow.ran, tries]).toEqual([[], []]);
 });
 
@@ -203,7 +203,7 @@ test("signing out ends the session at once, and twice is fine", async () => {
   const { open, app, ids, parts, lines } = await filled();
   const page = open();
   await page.signIn("mira");
-  const copy = browser(app, new Map(page.cookies));
+  const copy = browser(app, new Map(page.cookies), page.me());
   const ended: string[][] = [];
   parts.sessions.onEnd((gone) => ended.push(gone));
   const answer = await page.send("DELETE", "/api/session");
@@ -251,7 +251,7 @@ test("a wrong password in a session is in the log for each question, a right one
   expect(lines).toEqual([wrong, wrong, wrong]);
   await confirm(page);
   await change(page, "short", "wrong");
-  await browser(app).call("POST", "/api/session/confirm", { password: "wrong" });
+  await browser(app).call("POST", "/api/session/confirm", { account: page.me(), password: "wrong" });
   expect(lines).toHaveLength(3);
   // The session is over once scrypt is through: it still was a wrong try.
   slow.during = () => parts.sessions.change(({ end }) => end({ account: ids.olivia }));
@@ -324,10 +324,10 @@ test("a copy of the cookies is worth nothing after a new password", async () => 
   const { open, app, parts, ids, time } = await filled();
   const page = open();
   const signedIn = (await page.signIn("mira")).json();
-  const copy = browser(app, new Map(page.cookies));
+  const copy = browser(app, new Map(page.cookies), page.me());
   expect(await status(copy)).toBe(signedIn.status);
   time.now += 10 * 86_400_000;
-  const answer = await page.send("POST", "/api/session/password", { current: PASSWORD, next: NEXT });
+  const answer = await page.send("POST", "/api/session/password", { account: page.me(), current: PASSWORD, next: NEXT });
   // The session goes on, but not for longer.
   expect(answer.cookies.find(({ name }) => name === "specula")?.maxAge).toBe(20 * 86_400);
   expect([await status(page), await status(copy)]).toEqual(["signedIn", "signedOut"]);

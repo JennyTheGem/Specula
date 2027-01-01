@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api, dev, type Account } from "../api";
+import { own } from "../api/testOwn";
 import { toast } from "../components/beyond/primitives/toast";
 import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import i18n from "../i18n";
@@ -32,7 +33,7 @@ async function addAdmin(name: string) {
   const before = localStorage.getItem("specula-sample-session")!;
   await api.addAccount({ name, password: "long enough", admin: true, servers: {} });
   as(name);
-  await api.changePassword("long enough", "another long one");
+  await own(api).changePassword("long enough", "another long one");
   localStorage.setItem("specula-sample-session", before);
 }
 
@@ -400,7 +401,7 @@ test("the open page follows when the password changes, in both ways, and the foc
   await open();
   crownOf("lotte").focus();
   as("lotte");
-  await act(() => api.changePassword("old password", "long enough"));
+  await act(() => own(api).changePassword("old password", "long enough"));
   await vi.waitFor(() => expect(row("lotte").textContent).not.toContain(WHY));
   expect(document.activeElement).toBe(crownOf("lotte"));
   as("admin");

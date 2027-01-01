@@ -128,7 +128,7 @@ test("it asks for the password when that is long ago, and only for one that coul
   docker.there.set("survival", false);
   expect(await page.call(...REMOVE)).toEqual([403, { error: "confirm" }]);
   expect(servers()).toEqual(["survival", "creative"]);
-  await page.send("POST", "/api/session/confirm", { password: "correct-horse-battery" });
+  await page.send("POST", "/api/session/confirm", { account: page.me(), password: "correct-horse-battery" });
   expect(await page.call(...REMOVE)).toEqual(DONE);
 });
 

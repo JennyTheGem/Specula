@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DAILY_BACKUP, type Job } from "../schedule";
 import { ConfirmError } from "./confirm";
 import { createSample } from "./sample";
+import { own } from "./testOwn";
 
 const MINUTE = 60_000;
 const access = { admin: false, servers: {} };
@@ -20,7 +21,7 @@ function setup() {
   const { api, hands } = createSample();
   /** What it answers, or how it fails. */
   const settle = async <T>(work: Promise<T>) => (await Promise.all([work.catch((error: Error) => error), vi.advanceTimersByTimeAsync(500)]))[0];
-  const confirm = () => settle(api.confirmPassword("long enough"));
+  const confirm = () => settle(own(api).confirmPassword("long enough"));
   const [backup] = hands.servers()[0].backups;
   return { api, hands, settle, confirm, backup };
 }
@@ -100,14 +101,14 @@ test("signing in counts, a reload keeps it, and after 10 minutes it is over", as
 
 test("a wrong password confirms nothing, and nobody confirms for another session", async () => {
   const { api, hands, settle, backup } = setup();
-  expect(await settle(api.confirmPassword("wrong"))).toBeNull();
+  expect(await settle(own(api).confirmPassword("wrong"))).toBeNull();
   expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
-  const late = api.confirmPassword("long enough");
+  const late = api.confirmPassword("a1", "long enough");
   localStorage.setItem("specula-sample-session", "someone");
-  expect(await settle(late)).toMatchObject({ message: "Another session started" });
+  expect(await settle(late)).toMatchObject({ code: "otherAccount" });
   expect(hands.session()).toMatchObject({ account: { name: "someone" }, confirmedFor: 0 });
   hands.saveSession("");
-  expect(await settle(api.confirmPassword("long enough"))).toBeInstanceOf(Error);
+  expect(await settle(own(api).confirmPassword("long enough"))).toBeInstanceOf(Error);
 });
 
 test("who may not do it hears that, not a question for the password", async () => {
@@ -120,13 +121,13 @@ test("who may not do it hears that, not a question for the password", async () =
 test("the password is saved nowhere", async () => {
   const { api, settle } = setup();
   await settle(api.signIn("owner", "very secret one"));
-  await settle(api.confirmPassword("very secret one"));
+  await settle(own(api).confirmPassword("very secret one"));
   expect(JSON.stringify({ ...localStorage })).not.toContain("secret");
 });
 
 test("an admin's password asks too when the same change takes the admin right away", async () => {
   const { api, hands, settle } = setup();
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   await settle(api.changeAccount("a2", { admin: true }));
   hands.expirePassword();
   expect(await settle(api.changeAccount("a2", { admin: false, password: "long enough" }))).toBeInstanceOf(ConfirmError);
@@ -135,8 +136,8 @@ test("an admin's password asks too when the same change takes the admin right aw
 
 test("an empty password confirms nothing, and a clock that was set back makes it ask", async () => {
   const { api, settle, backup } = setup();
-  expect(await settle(api.confirmPassword(""))).toBeNull();
-  await settle(api.confirmPassword("long enough"));
+  expect(await settle(own(api).confirmPassword(""))).toBeNull();
+  await settle(own(api).confirmPassword("long enough"));
   vi.setSystemTime(Date.now() - 24 * 60 * MINUTE);
   expect(await settle(api.backupLink("survival", backup.id))).toBeInstanceOf(ConfirmError);
 });

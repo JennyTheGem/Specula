@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Role } from "../../shared/contract.ts";
+import type { Role, SignedIn } from "../../shared/contract.ts";
 import type { ServerEvent } from "../../shared/server.ts";
 import { buildApp } from "./app.ts";
 import type { Limits, Outcome, Who } from "./auth/limits.ts";
@@ -50,8 +50,8 @@ export function filler({ db, clock, passwords }: Parts) {
   };
 }
 
-/** A browser on the page of Specula, it keeps its cookies. */
-export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>()) {
+/** A browser on the page of Specula, it keeps its cookies. me: the id of who signed in here, for a copy of its cookies it is given. */
+export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>(), me = "") {
   const cookie = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
   const send = async (method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object | string) => {
     const answer = await app.inject({
@@ -70,10 +70,12 @@ export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<stri
       if (value) cookies.set(name, value);
       else cookies.delete(name);
     }
+    if (method === "POST" && url.startsWith("/api/session")) me = (answer.json() as SignedIn | null)?.account?.id ?? me;
     return answer;
   };
   return {
     cookies,
+    me: () => me,
     send,
     /** Status and body in one. */
     async call(...what: Parameters<typeof send>) {

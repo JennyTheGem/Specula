@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createSample } from "./sample";
+import { own } from "./testOwn";
 import type { ServerEvent } from "./types";
 
 const MINUTE = 60_000;
@@ -68,13 +69,13 @@ test("a new password ends the others, counts as typed, and keeps when this sessi
   const { api, listen, settle, ids } = setup();
   const events = listen();
   const [{ signedInAt }] = await api.sessions();
-  expect(await settle(api.changePassword("wrong", "long enough"))).toBeNull();
-  expect(await settle(api.changePassword("", "long enough"))).toBeNull();
-  expect(await settle(api.changePassword("old password", "short"))).toMatchObject({ message: "invalid" });
+  expect(await settle(own(api).changePassword("wrong", "long enough"))).toBeNull();
+  expect(await settle(own(api).changePassword("", "long enough"))).toBeNull();
+  expect(await settle(own(api).changePassword("old password", "short"))).toMatchObject({ message: "invalid" });
   expect(await ids()).toHaveLength(4);
   expect(events()).toEqual([]);
   // The question for the password would be a second one.
-  expect(await settle(api.changePassword("old password", "long enough"))).toBe(10 * MINUTE);
+  expect(await settle(own(api).changePassword("old password", "long enough"))).toBe(10 * MINUTE);
   expect(events()).toEqual(["sessions"]);
   expect(await api.sessions()).toMatchObject([{ current: true, signedInAt }]);
   expect(await api.session()).toMatchObject({ status: "signedIn", confirmedFor: 10 * MINUTE - 100 });
@@ -83,15 +84,32 @@ test("a new password ends the others, counts as typed, and keeps when this sessi
 
 test("a password change that is under way is over with its session", async () => {
   const { api, hands, settle, ids } = setup();
-  const late = api.changePassword("old password", "long enough");
+  const late = api.changePassword("a4", "old password", "long enough");
   hands.endSession();
   expect(await settle(late)).toBeInstanceOf(Error);
   as("mira");
   expect(await ids()).toHaveLength(2);
-  const other = api.changePassword("old password", "long enough");
+  const other = api.changePassword("a2", "old password", "long enough");
   as("admin");
-  expect(await settle(other)).toMatchObject({ message: "Another session started" });
+  expect(await settle(other)).toMatchObject({ code: "otherAccount" });
   expect(await ids()).toHaveLength(4);
+});
+
+test("a form of someone else is refused before its password counts, also when they come while it is under way", async () => {
+  const { api, settle } = setup();
+  const signIn = (name: string, coOwner = false) => as(JSON.stringify({ name, admin: true, coOwner, typedAt: 0 }));
+  const forms = (password: string) => [() => api.confirmPassword("a4", password), () => api.changePassword("a4", password, "another long one"), () => api.giveUpOwner("a4", password)];
+  for (const form of forms("long enough")) {
+    signIn("admin", true);
+    const late = form();
+    signIn("owner2", true);
+    expect(await settle(late)).toMatchObject({ code: "otherAccount" });
+  }
+  // More often than wrong tries end a session.
+  for (let i = 0; i < 21; i++) for (const form of forms("wrong")) expect(await settle(form())).toMatchObject({ code: "otherAccount" });
+  const session = await api.session();
+  expect(session).toMatchObject({ status: "signedIn", confirmedFor: 0, account: { name: "owner2", coOwner: true } });
+  expect((await api.activity({})).entries.filter(({ kind }) => kind === "passwordWrong" || kind === "passwordChanged" || kind === "ownerGivenUp").filter(({ by }) => typeof by === "object" && by.name === "owner2")).toEqual([]);
 });
 
 test("a new sign in is told to that account alone, and so is the end of a session", async () => {
@@ -138,11 +156,11 @@ test("a changed or removed account loses all its sessions", async () => {
   as("mira");
   const mira = listen();
   as("admin");
-  await settle(api.confirmPassword("long enough"));
+  await settle(own(api).confirmPassword("long enough"));
   await settle(api.changeAccount("a2", { password: "set by an admin" }));
   expect(mira()).toEqual(["ended"]);
   as("mira");
-  await settle(api.changePassword("set by an admin", "long enough"));
+  await settle(own(api).changePassword("set by an admin", "long enough"));
   expect(await ids()).toHaveLength(1);
 
   hands.addSession();
@@ -151,5 +169,5 @@ test("a changed or removed account loses all its sessions", async () => {
   await settle(api.removeAccount("a2"));
   expect(again()).toEqual(["ended"]);
   as("mira");
-  for (const work of [() => api.sessions(), () => api.endSession("s1"), () => api.endOtherSessions(), () => api.changePassword("old password", "long enough")]) await expect(work()).rejects.toThrow("signedOut");
+  for (const work of [() => api.sessions(), () => api.endSession("s1"), () => api.endOtherSessions(), () => own(api).changePassword("old password", "long enough")]) await expect(work()).rejects.toThrow("signedOut");
 });

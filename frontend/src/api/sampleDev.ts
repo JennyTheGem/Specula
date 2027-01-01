@@ -260,6 +260,7 @@ export function createSampleDev() {
     moveOwner: () => sample.hands.moveOwner(),
     swapPassword: () => sample.hands.swapPassword(),
     endSession: () => sample.hands.endSession(),
+    swapPerson: () => sample.hands.swapPerson(),
     /** A new sign-up link, its token. */
     invite(kind: InviteKind, server: string) {
       const token = `${kind}-${++count}`;

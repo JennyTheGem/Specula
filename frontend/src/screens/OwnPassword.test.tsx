@@ -4,15 +4,16 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { instant, run } from "../actions";
 import App from "../App";
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
 import { toast } from "../components/beyond/primitives/toast";
 import { getToasts } from "../components/beyond/primitives/toast/toastQueue";
 import { showDev } from "../dev/open";
 import i18n from "../i18n";
-import { applyEvent, reconnect, useStore } from "../store";
+import { accountNow, applyEvent, reconnect, useStore } from "../store";
 import { askPassword } from "../sure";
 
 const KEY = "specula-sample-session";
+const OTHER = "Someone else is signed in now. Nothing was changed.";
 const save = (more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name: "lotte", admin: true, ownPassword: false, typedAt: Date.now(), ...more }));
 
 beforeEach(async () => {
@@ -216,7 +217,7 @@ test("a change sent after someone else signed in in another window never reaches
   expect(change).not.toHaveBeenCalled();
   expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ name: "nils", ownPassword: false });
   expect([current().value, next().value, button().getAttribute("aria-busy")]).toEqual(["", "", null]);
-  expect(getToasts()).toEqual([]);
+  await vi.waitFor(() => expect(getToasts().map(({ message }) => message)).toEqual([OTHER]));
 });
 
 test("a wrong password in the dialog, while another tab signed someone else in, shows them nothing of the last person", async () => {
@@ -388,6 +389,34 @@ test.each(["tab", "form"])("nobody else's password is changed when the %s asked 
   if (first === "tab") await answer(0, "lotte");
   await answer(first === "tab" ? 1 : 0, "nils");
   expect(change).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(getToasts().map(({ message }) => message)).toEqual([OTHER]));
+});
+
+test("someone else who signs in while the change is under way gets an empty form for their own password, and is told", async () => {
+  open("/servers");
+  await page();
+  const change = vi.spyOn(api, "changePassword");
+  const { id } = accountNow()!;
+  send("old password", "long enough");
+  await vi.waitFor(() => expect(change).toHaveBeenCalledWith(id, "old password", "long enough"));
+  save({ name: "nils" });
+  await screen.findByText(OTHER, { selector: ".beyToast__message" });
+  expect([accountNow()?.name, current().value, next().value]).toEqual(["nils", "", ""]);
+  expect(document.activeElement).toBe(current());
+});
+
+test("refused for someone else, and nobody answers who it is: nothing that was typed stays", async () => {
+  open("/servers");
+  await page();
+  vi.spyOn(api, "changePassword").mockImplementation(async () => {
+    vi.spyOn(api, "session").mockRejectedValue(new ApiError("unreachable"));
+    throw new ApiError("otherAccount");
+  });
+  send("old password", "long enough");
+  await screen.findByText(OTHER, { selector: ".beyToast__message" });
+  expect([current().value, next().value]).toEqual(["", ""]);
+  expect(document.activeElement).toBe(current());
+  expect(button().getAttribute("aria-busy")).not.toBe("true");
 });
 
 test("an answer from before the sign in does not end it", async () => {

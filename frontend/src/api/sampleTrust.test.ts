@@ -6,6 +6,7 @@ import en from "../i18n/en.json";
 import { isBotToken } from "./discord";
 import { createSample } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
+import { own } from "./testOwn";
 import type { ServerEvent } from "./types";
 
 const FAKES = ["@a", "@a[gamemode=survival]", "Foo Bar\n[Server] fake", "", "ab", "x".repeat(100_000), "https://example.org/join/T0KEN", ["Mossfox"], null];
@@ -172,7 +173,7 @@ test("the setup checks everything before it changes anything", async () => {
 test("no account name looks like another one", async () => {
   as("admin");
   const { api } = createSample();
-  await api.confirmPassword("long enough");
+  await own(api).confirmPassword("long enough");
   const add = (name: string) => api.addAccount({ name, password: "long enough", admin: false, servers: {} });
   expect(await taken(NOT_NAMES, add)).toEqual([]);
   await add("Nils.b-2_x");
@@ -186,7 +187,7 @@ test("a removed server takes its roles along, and those who had one still hear o
   const hear = vi.fn<(event: ServerEvent) => void>();
   const stop = api.connect(hear);
   as("admin");
-  await api.confirmPassword("long enough");
+  await own(api).confirmPassword("long enough");
   await api.removeServer("creative");
   stop();
   expect(hear).toHaveBeenCalledWith({ type: "removed", serverId: "creative" });

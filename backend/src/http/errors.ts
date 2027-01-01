@@ -12,6 +12,8 @@ export const STATUS = {
   noSuchPlayer: 404,
   /** What this browser had started is over: it begins again. */
   expired: 409,
+  /** A form of someone who is not signed in here any more. */
+  otherAccount: 409,
   taken: 409,
   notOwnPassword: 409,
   oldToken: 409,

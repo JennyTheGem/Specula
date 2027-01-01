@@ -304,6 +304,9 @@ function SampleTools() {
             >
               {t("dev.endSession")}
             </Press>
+            <Press disabled={!on} onClick={dev.swapPerson}>
+              {t("dev.swapPerson")}
+            </Press>
             <Press onClick={dev.moveOwner}>{t("dev.moveOwner")}</Press>
             <Press
               onClick={() => {

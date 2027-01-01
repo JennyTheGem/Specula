@@ -194,7 +194,7 @@ test("a new password ends every other session, and what the own browser has open
   const { as } = await filled();
   const [page, other] = [await as("mira"), await as("mira")];
   const [mine, elsewhere] = [await page.listen(), await other.listen()];
-  expect((await page.send("POST", "/api/session/password", { current: PASSWORD, next: "another-long-one" })).statusCode).toBe(200);
+  expect((await page.send("POST", "/api/session/password", { account: page.me(), current: PASSWORD, next: "another-long-one" })).statusCode).toBe(200);
   await settle();
   expect([elsewhere.heard().at(-1), elsewhere.over(), mine.over()]).toEqual([...ENDED, true, true]);
   // It is no end: the page connects again with its new token.
@@ -215,7 +215,7 @@ test("what is open with the old token ends too when the browser is gone before t
   const { over } = await page.listen();
   const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   const headers = { origin, "x-specula": "1", "content-type": "application/json", cookie: [...page.cookies].map((pair) => pair.join("=")).join("; ") };
-  await expect(fetch(`${origin}/api/session/password`, { method: "POST", headers, body: JSON.stringify({ current: PASSWORD, next: "another-long-one" }) })).rejects.toThrow();
+  await expect(fetch(`${origin}/api/session/password`, { method: "POST", headers, body: JSON.stringify({ account: page.me(), current: PASSWORD, next: "another-long-one" }) })).rejects.toThrow();
   // Without a look: that clock stands still here.
   await expect.poll(over).toBe(true);
 });
@@ -300,8 +300,8 @@ test("every change tells the open pages of those it is for, once", async () => {
     ["a wrong password", () => phone.signIn("mira", "wrong"), [[activity], [activity], []]],
     ["another one, which only counts up", () => phone.signIn("mira", "wrong"), [[activity], [activity], []]],
     ["a name nobody has", () => phone.signIn("nobody", "wrong"), [[activity], [activity], []]],
-    ["a wrong password in a question", () => mira.send("POST", "/api/session/confirm", { password: "wrong" }), [[activity], [activity], []]],
-    ["the right one", () => mira.send("POST", "/api/session/confirm", { password: PASSWORD }), [[], [], []]],
+    ["a wrong password in a question", () => mira.send("POST", "/api/session/confirm", { account: mira.me(), password: "wrong" }), [[activity], [activity], []]],
+    ["the right one", () => mira.send("POST", "/api/session/confirm", { account: mira.me(), password: PASSWORD }), [[], [], []]],
     ["the other sessions, without any", () => mira.send("DELETE", "/api/sessions"), [[], [], []]],
     ["a new account", () => olivia.send("POST", "/api/accounts", { name: "lotte", password: PASSWORD, admin: false, servers: {} }), [[accounts, activity], [accounts, activity], []]],
     ["the same name again", () => olivia.send("POST", "/api/accounts", { name: "lotte", password: PASSWORD, admin: false, servers: {} }), [[], [], []]],
@@ -315,7 +315,7 @@ test("every change tells the open pages of those it is for, once", async () => {
     ["the same one again", () => olivia.send("POST", "/api/owners", { id: second, password: PASSWORD }), [[], [], []]],
     ["one owner less", () => olivia.send("POST", "/api/owners/take", { id: second, password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
     ["an owner signs in", () => phone.signIn("cora"), [[activity], [activity], []]],
-    ["and gives it up", () => phone.send("POST", "/api/owners/giveUp", { password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
+    ["and gives it up", () => phone.send("POST", "/api/owners/giveUp", { account: phone.me(), password: PASSWORD }), [[accounts, activity], [accounts, activity], []]],
     ["a hand over", () => olivia.send("POST", "/api/owner", { id: ids.adam, password: PASSWORD }), Array(2).fill([{ type: "owner", id: ids.adam }, activity]).concat([[]])],
   ];
   const refused = new Set(["the same name again"]);
@@ -333,7 +333,7 @@ test("an own password is told to that account, and to the admins as a changed ac
   const { as } = await filled();
   const [admin, page] = [await (await as("adam")).listen(), await as("mira")];
   const [mine, before] = [await page.listen(), admin.heard().length];
-  await page.send("POST", "/api/session/password", { current: PASSWORD, next: "another-long-one" });
+  await page.send("POST", "/api/session/password", { account: page.me(), current: PASSWORD, next: "another-long-one" });
   await settle();
   expect(mine.heard().slice(-2)).toEqual([{ type: "ready" }, { type: "password", own: true }]);
   expect(admin.heard().slice(before)).toEqual([{ type: "accounts" }, { type: "activity" }]);

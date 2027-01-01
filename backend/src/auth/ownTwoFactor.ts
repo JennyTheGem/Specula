@@ -11,7 +11,7 @@ import { codesLeft, finishWaiting, isOn, makeRecoveryCodes, SETUP, startWaiting,
 /** Everyone turns two-factor on and off for themselves. */
 export function ownTwoFactor(app: FastifyInstance, parts: Parts) {
   const { db, sessions, log, live } = parts;
-  const ASKS = { config: { access: "account" as const }, schema: questionOf("password") };
+  const ASKS = { config: { access: "account" as const, ownForm: true as const }, schema: questionOf("account", "password") };
   const needsOn = (account: string) => {
     if (!isOn(db, account)) throw new Refusal("unknown");
   };
@@ -32,7 +32,7 @@ export function ownTwoFactor(app: FastifyInstance, parts: Parts) {
   });
 
   /** The first code of the new secret. Answers the recovery codes, this once. null: wrong code. */
-  app.post<{ Body: { code: string } }>("/api/session/two-factor/finish", { config: { access: "account" }, schema: bodyOf("code") }, async (request, reply): Promise<string[] | null> => {
+  app.post<{ Body: { code: string } }>("/api/session/two-factor/finish", { config: { access: "account", ownForm: true }, schema: bodyOf("account", "code") }, async (request, reply): Promise<string[] | null> => {
     const { account, session } = request.me!;
     // Else someone with a copy of the session could try every code, and take the account with the recovery codes.
     const done = await tryOnce(parts, { codeOf: account.name, browser: `setup ${session.id}`, code: "app" }, async (ended) => {

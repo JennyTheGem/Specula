@@ -4,16 +4,16 @@ import { create } from "zustand";
 import { confirm, type ConfirmOptions } from "./components/beyond/primitives/dialog";
 import type { Account, DiscordPerson } from "./api";
 import i18n from "./i18n";
-import { passwordNeeded } from "./store";
+import { accountId, passwordNeeded } from "./store";
 
 /** box: a choice that belongs to the question, such as DeopBox. It stands below the text, whoever asks keeps what was chosen. A function hears whether the answer is on its way. gone: for a question about an account, asked with every new list while it is open. undefined: it still stands. Anything else closes it, a text is said too. back: who gets the focus when it closes, null is whoever had it. */
 export type Question = Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "destructive"> & { box?: ReactNode | ((busy: boolean) => ReactNode); gone?: (accounts: Account[]) => string | undefined; back?: () => HTMLElement | null | undefined };
 
 let nextId = 0;
 
-/** A dialog's question and the way to ask it. asked stays while it closes, a newer question gives an open one `no`. */
+/** A dialog's question and the way to ask it. account: whose it is, empty for nobody. asked stays while it closes, a newer question gives an open one `no`. */
 function asker<Q extends object, A>(no: A) {
-  type Asked = Q & { id: number; answer: (answer: A) => void };
+  type Asked = Q & { id: number; account: string; answer: (answer: A) => void };
   const use = create<{ asked: Asked | null; open: boolean }>(() => ({ asked: null, open: false }));
   const ask = (question: Q) => {
     const { open, asked: old } = use.getState();
@@ -22,6 +22,7 @@ function asker<Q extends object, A>(no: A) {
       const asked: Asked = {
         ...question,
         id: ++nextId,
+        account: accountId() ?? "",
         answer(answer) {
           // Closed first: the focus is back where it was before the caller takes a row away.
           use.setState((s) => (s.asked === asked ? { open: false } : s));

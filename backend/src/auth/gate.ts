@@ -39,6 +39,8 @@ declare module "fastify" {
     access: RouteAccess;
     /** Lets in who has a password that someone else set, too. Only for changing it, every other route that is not public refuses them. */
     givenPassword?: true;
+    /** For what changes the own password or sign in: the body says in `account` whom the form was opened for, and only a session of theirs may send it. */
+    ownForm?: true;
   }
   interface FastifyRequest {
     /** Who asks, null for nobody. Only for reading: a change calls askAgain. */
@@ -133,6 +135,13 @@ const ONLY = new Map<unknown, string>([
 /** The files of the app and Docker's check: a stranger can ask for them as often as they like. */
 const UNCOUNTED = new Set<string | undefined>(["/*", "/api/health"]);
 
+/** An ownForm without an account in its body would refuse everyone, and a body with one that nobody compares is worth nothing. */
+function formProblem({ ownForm }: { ownForm?: unknown } = {}, schema?: { body?: unknown }) {
+  const { required } = Object(schema?.body) as { required?: unknown };
+  const named = Array.isArray(required) && required.includes("account");
+  return named === (ownForm === true) && (named || ownForm === undefined) ? null : "needs both an ownForm and an account in its body, or none of them";
+}
+
 /** What is wrong with who may call a route, or null. */
 function accessProblem(url: string, { access, givenPassword }: { access?: unknown; givenPassword?: unknown } = {}) {
   const byRight = typeof access === "object" && access !== null && "right" in access && RIGHTS.has(access.right);
@@ -142,11 +151,16 @@ function accessProblem(url: string, { access, givenPassword }: { access?: unknow
   return ONLY.has(access) && ONLY.get(access) !== url ? "has an access that is not for it" : null;
 }
 
+/** Two people share a browser: a form that one left open never works on the account of the other. */
+function checkForm({ body, routeOptions }: FastifyRequest, me: Me | null) {
+  if (routeOptions.config.ownForm && (body as { account: string }).account !== me?.account.id) throw new Refusal("otherAccount");
+}
+
 /** The one gate: every route needs an access, and nobody else gets in. Has to come before every route, it does not see those added earlier. */
 export function gate(app: FastifyInstance, parts: Parts) {
   if (app.printRoutes() !== "(empty tree)") throw new Error("A route was added before the gate");
-  app.addHook("onRoute", ({ method, url, config }) => {
-    const problem = accessProblem(url, config);
+  app.addHook("onRoute", ({ method, url, config, schema }) => {
+    const problem = accessProblem(url, config) ?? formProblem(config, schema);
     if (problem) throw new Error(`The route ${String(method)} ${url} ${problem}`);
   });
 
@@ -163,6 +177,8 @@ export function gate(app: FastifyInstance, parts: Parts) {
     check(parts, request, request.me);
     if (request.me) parts.sessions.use(request.me.session.id);
   });
+  // The body is there now, and no password was looked at.
+  app.addHook("preHandler", async (request) => checkForm(request, request.me));
 }
 
 /** The same for the end of the setup, where nobody is signed in yet: there is still no main owner, and this browser typed the code. */
@@ -171,11 +187,12 @@ export function askSetupAgain(parts: Parts, request: FastifyRequest) {
   checkAccess(parts, request, "setup", null);
 }
 
-/** Session, account and right of this request as they are now, or it throws the Refusal. Call it first inside sessions.change. confirmed: also asks for the password when it was typed too long ago. */
+/** Session, account and right of this request as they are now, and whose form it is, or it throws the Refusal. Call it first inside sessions.change. confirmed: also asks for the password when it was typed too long ago. */
 export function askAgain(parts: Parts, request: FastifyRequest, { confirmed = false }: { confirmed?: boolean } = {}): Me {
   if (!parts.db.inTransaction) throw new Error("askAgain belongs into sessions.change");
   const me = signedIn(whoAsks(parts, request));
   check(parts, request, me);
+  checkForm(request, me);
   if (confirmed && parts.sessions.confirmedFor(me.session) === 0) throw new Refusal("confirm");
   return me;
 }

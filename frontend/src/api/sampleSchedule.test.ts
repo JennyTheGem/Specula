@@ -4,6 +4,7 @@ import { DAILY_BACKUP, type Job } from "../schedule";
 import { createSampleApi } from "./sample";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { createSampleDev } from "./sampleDev";
+import { own } from "./testOwn";
 import type { Server } from "./types";
 
 const as = (name: string) => localStorage.setItem("specula-sample-session", name);
@@ -31,7 +32,7 @@ afterEach(() => {
 
 const save = async (api: ReturnType<typeof createSampleApi>, id: string, jobs: Job[]) => {
   // New times for a backup need it.
-  const work = api.confirmPassword("long enough").then(() => api.saveSettings(id, { schedule: { jobs } })).then(() => "saved", (error: Error) => error.message);
+  const work = own(api).confirmPassword("long enough").then(() => api.saveSettings(id, { schedule: { jobs } })).then(() => "saved", (error: Error) => error.message);
   await pass(800);
   return work;
 };
@@ -218,7 +219,7 @@ test("a job that was removed during its countdown does not come back when the se
 
 test("a countdown that starts with the save uses the texts of that save", async () => {
   const { api, chat } = await setup([]);
-  await Promise.all([api.confirmPassword("long enough"), pass(400)]);
+  await Promise.all([own(api).confirmPassword("long enough"), pass(400)]);
   await Promise.all([api.saveSettings("survival", { announce: { start: "Soon!" }, schedule: { jobs: [backup({ time: "03:10" })] } }), pass(400)]);
   expect(chat).toEqual(["Soon!"]);
 });
@@ -257,7 +258,7 @@ test("the timers end with a removed server and with the sample, the first server
   expect(vi.getTimerCount()).toBe(0);
 
   const api = createSampleApi();
-  const sure = api.confirmPassword("long enough");
+  const sure = own(api).confirmPassword("long enough");
   await pass(600);
   await sure;
   const before = vi.getTimerCount();

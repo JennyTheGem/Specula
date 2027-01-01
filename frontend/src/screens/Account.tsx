@@ -23,7 +23,7 @@ export default function Account() {
   const isOwner = account?.coOwner === true;
   const askOwner = useOwnerQuestion(isOwner);
 
-  const giveUp = async () => {
+  const giveUp = async (id: string) => {
     const gone = await askOwner({
       title: t("account.giveUpTitle"),
       description: t("account.giveUpHint"),
@@ -33,7 +33,7 @@ export default function Account() {
       failed: () => (accountNow()?.coOwner ? t("account.giveUpFailed") : ""),
       send: async (password) => {
         try {
-          return await giveUpOwner(password);
+          return await giveUpOwner(id, password);
         } catch (error) {
           await askWho().catch(() => {});
           throw error;
@@ -74,7 +74,7 @@ export default function Account() {
               <div className="settings__name">{t("account.ownerRole")}</div>
               <p className="meta">{t("account.ownerRoleHint")}</p>
             </div>
-            <Button tone="secondary" onClick={() => void giveUp()}>
+            <Button tone="secondary" onClick={() => void giveUp(account.id)}>
               {t("account.giveUp")}
             </Button>
           </div>

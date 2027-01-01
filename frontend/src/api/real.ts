@@ -24,12 +24,12 @@ export const createRealApi = (): Api => ({
     if (answer?.status === "code") throw new NotBuiltError();
     return answer;
   },
-  confirmPassword: (password) => call("POST", "/api/session/confirm", { password }),
+  confirmPassword: (account, password) => call("POST", "/api/session/confirm", { account, password }),
   signOut: () => call("DELETE", "/api/session"),
   sessions: () => call("GET", "/api/sessions"),
   endSession: async (id) => call("DELETE", path`/api/sessions/${id}`),
   endOtherSessions: () => call("DELETE", "/api/sessions"),
-  changePassword: (current, next) => call("POST", "/api/session/password", { current, next }),
+  changePassword: (account, current, next) => call("POST", "/api/session/password", { account, current, next }),
   setMinecraftName: (name) => call("PUT", "/api/session/minecraftName", { name }),
 
   setupAccess: () => call("GET", "/api/setup"),
@@ -44,7 +44,7 @@ export const createRealApi = (): Api => ({
   handOver: (id, password) => call("POST", "/api/owner", { id, password }),
   giveOwner: (id, password) => call("POST", "/api/owners", { id, password }),
   takeOwner: (id, password) => call("POST", "/api/owners/take", { id, password }),
-  giveUpOwner: (password) => call("POST", "/api/owners/giveUp", { password }),
+  giveUpOwner: (account, password) => call("POST", "/api/owners/giveUp", { account, password }),
   activity({ server, person, groups }, before) {
     const asked = Object.entries({ server, person, groups: groups?.join(), before }).filter((one): one is [string, string] => one[1] !== undefined);
     return call("GET", `/api/activity?${new URLSearchParams(asked)}`);

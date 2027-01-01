@@ -513,9 +513,11 @@ test("two starts at once make one, and a start and a removal never both happen",
   expect(changes(docker)).toEqual(["create survival", "start survival"]);
   expect(await page.call("DELETE", "/api/servers/survival")).toEqual([409, { error: "running" }]);
   // The removal first.
+  const before = docker.asked.length;
   const goOn = docker.hold("state");
   const gone = page.call("DELETE", "/api/servers/creative");
-  await expect.poll(() => docker.asked.at(-1)).toBe("state creative");
+  // Not the last one: survival is watched and asks on.
+  await expect.poll(() => docker.asked.slice(before)).toContain("state creative");
   expect(await other.call(...POWER("start", "creative"))).toEqual(BUSY);
   goOn();
   expect(await gone).toEqual([204, ""]);
