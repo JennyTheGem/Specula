@@ -39,7 +39,7 @@ async function filled(given: Parameters<typeof filledApp>[0] = {}) {
   tie("creative", { ...DEFAULT_SERVER_DISCORD, guild: id(20) });
   tie("old", { ...DEFAULT_SERVER_DISCORD, guild: id(30) });
   const set = (token = "a.bot.token") => sessions.change(() => bot.setToken(token));
-  const report = (guilds = [10, 20, 30].map(guild), name = "Specula") => bot.report({ tokenSetAt: bot.seen()!.tokenSetAt, state: "online", name, applicationId: id(9), guilds, away: [] });
+  const report = (guilds = [10, 20, 30].map(guild), name = "Specula", isPublic?: boolean) => bot.report({ tokenSetAt: bot.seen()!.tokenSetAt, state: "online", name, applicationId: id(9), isPublic, guilds, away: [] });
   const as = async (name: string) => {
     const page = open();
     if (name) await page.signIn(name);
@@ -54,7 +54,7 @@ test("who manages everything gets the bot with all its Discord servers and what 
   set();
   report();
   const [ten, twenty, thirty] = [10, 20, 30].map(guild);
-  const all = { tokenSetAt: parts.bot.seen()!.tokenSetAt, state: "offline", name: "Specula", applicationId: id(9), guilds: [{ ...ten, servers: ["survival"] }, { ...twenty, servers: ["creative"] }, { ...thirty, servers: [] }] };
+  const all = { tokenSetAt: parts.bot.seen()!.tokenSetAt, state: "offline", name: "Specula", applicationId: id(9), isPublic: null, guilds: [{ ...ten, servers: ["survival"] }, { ...twenty, servers: ["creative"] }, { ...thirty, servers: [] }] };
   for (const name of ["adam", "cora", "olivia"]) expect([name, await read(name)]).toEqual([name, [200, all]]);
 });
 
@@ -71,6 +71,15 @@ test("the admin of one server gets only its Discord server, and nothing there te
   expect((await read("adam"))[1].guilds.map(({ servers }) => servers)).toEqual([["survival", "creative"], [], []]);
   tie("survival", DEFAULT_SERVER_DISCORD);
   expect((await read("nora"))[1].guilds).toEqual([]);
+});
+
+test("only who manages everything gets to know whether strangers can add the bot", async () => {
+  const { set, report, read } = await filled();
+  set();
+  for (const isPublic of [true, false]) {
+    report(undefined, undefined, isPublic);
+    for (const [name, seen] of [["olivia", isPublic], ["cora", isPublic], ["adam", isPublic], ["nora", null]] as const) expect([name, await read(name)]).toMatchObject([name, [200, { isPublic: seen }]]);
+  }
 });
 
 test("nobody else gets anything", async () => {
@@ -137,7 +146,7 @@ test("the first token asks nothing, replacing and removing ask for the password 
   time.now++;
   expect(await put("the.second.one")).toEqual(DONE);
   // Another token is another bot.
-  expect((await read("olivia"))[1]).toEqual({ tokenSetAt: time.now, state: "offline", name: null, applicationId: null, guilds: [] });
+  expect((await read("olivia"))[1]).toEqual({ tokenSetAt: time.now, state: "offline", name: null, applicationId: null, isPublic: null, guilds: [] });
   time.now += CONFIRMED;
   expect(await remove()).toEqual(CONFIRM);
   await typed();
@@ -202,7 +211,7 @@ test("two at once: each token gets a number of its own, and the last one stays",
   expect([stored(), kinds().slice(2)]).toEqual(["the.third.one", ["olivia discordTokenRemoved", "olivia discordTokenSet"]]);
   expect(await Promise.all([remove(), remove()])).toEqual([DONE, [404, { error: "unknown" }]]);
   await put("the.fourth.one");
-  expect(bot.seen()).toEqual({ tokenSetAt: second + 2, state: "offline", name: null, applicationId: null, guilds: [] });
+  expect(bot.seen()).toEqual({ tokenSetAt: second + 2, state: "offline", name: null, applicationId: null, isPublic: null, guilds: [] });
 });
 
 test("what is no token is refused before anything is stored, and none is in an answer or the log", async () => {
@@ -294,6 +303,8 @@ test("everything the page shows is heard of once, and the same again is not", as
     [[{ ...ten, channels: [] }, twenty]],
     [[{ ...ten, channels: [], roles: [{ ...ten.roles[0], power: true }] }, twenty]],
     [[twenty]],
+    [[twenty], undefined, true],
+    [[twenty], undefined, false],
   ];
   for (const one of reports) {
     report(...one);

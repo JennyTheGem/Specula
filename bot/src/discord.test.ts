@@ -189,6 +189,68 @@ test("a login that takes too long is given up and tried again", async () => {
   expect([discord.logins, discord.online()]).toEqual([[ONE], [ONE]]);
 });
 
+const publics = (told: (BotReport | null)[]) => told.flatMap((report) => (report?.state === "online" ? [report.isPublic] : []));
+
+test("whether everyone can add the bot is told after the login, and again when it is switched in Discord", async () => {
+  const { discord, bot, told, log, pass, becomes } = await started();
+  const asked = () => discord.askedPublic.length;
+  discord.isPublic.set(ONE, true);
+  bot.want({ token: ONE, tokenSetAt: 1 });
+  await becomes(() => publics(told), [null, true], LOOK);
+  discord.isPublic.set(ONE, false);
+  // Once in 60 seconds.
+  await pass(50_000);
+  expect(asked()).toBe(1);
+  await becomes(() => publics(told), [null, true, false], 15_000);
+  // The same again is no news.
+  await pass(60_000);
+  expect([asked(), publics(told).length, log.length]).toEqual([3, 3, 1]);
+  // Nobody asks for a token that is gone.
+  bot.want({ token: null, tokenSetAt: null });
+  await pass(200_000);
+  expect(asked()).toBe(3);
+});
+
+test.each([500, 403, 401])("while Discord answers only that with %i the bot goes on and what was known stays", async (status) => {
+  const { discord, bot, told, log, send, pass, becomes } = await started();
+  discord.isPublic.set(ONE, true);
+  bot.want({ token: ONE, tokenSetAt: 1 });
+  await becomes(() => publics(told), [null, true], LOOK);
+  discord.hidesPublic = status;
+  for (const times of [2, 3, 4]) {
+    await pass(60_000);
+    await becomes(() => discord.askedPublic.length, times);
+  }
+  await send("USER_UPDATE", { id: testId(1), username: "Mossbot" });
+  await pass(LOOK);
+  expect(told.at(-1)).toMatchObject({ state: "online", name: "Mossbot", isPublic: true });
+  // It still has its token for everything else.
+  bot.want({ token: ONE, tokenSetAt: 1, channels: [{ guild: testId(1000), server: null, kind: "category", name: null, id: null }, { guild: testId(1000), server: "survival", kind: "log", name: "Survival", id: null }] });
+  await becomes(() => discord.calls.length, 2, LOOK);
+  expect([log.slice(1), discord.online(), discord.logins]).toEqual([[expect.stringMatching(new RegExp(`^Discord did not say whether everyone can add the bot, it asks again \\(.*status ${status}, method GET\\)\\.$`))], [ONE], [ONE]]);
+  Object.assign(discord, { hidesPublic: 0 });
+  discord.isPublic.set(ONE, false);
+  await becomes(() => publics(told).at(-1), false, 65_000);
+});
+
+test("the bot is online although that answer never comes, and says nothing of it for another token", async () => {
+  const { discord, bot, told, states, last, send, pass, becomes } = await started();
+  discord.hidesPublic = "cut";
+  bot.want({ token: ONE, tokenSetAt: 1 });
+  await becomes(states, ["1 starting", "1 online"]);
+  await send("USER_UPDATE", { id: testId(1), username: "Mossbot" });
+  await becomes(() => publics(told), [null, null], LOOK);
+  discord.hidesPublic = 0;
+  discord.isPublic.set(TWO, true);
+  bot.want({ token: TWO, tokenSetAt: 2 });
+  await becomes(() => publics(told), [null, null, null, true], LOOK);
+  // Nothing is known of this one.
+  bot.want({ token: THREE, tokenSetAt: 3 });
+  await becomes(last, "3 online");
+  await pass(LOOK);
+  expect(publics(told)).toEqual([null, null, null, true, null]);
+});
+
 test("changes in Discord make one report, and nothing else does", async () => {
   const { send, bot, told, count, pass, becomes } = await started();
   bot.want({ token: ONE, tokenSetAt: 1 });

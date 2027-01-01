@@ -125,10 +125,10 @@ export function fit(report: Online): Online {
   return next;
 }
 
-/** Everything the backend wants to know of a bot that is online. isOwn: whether it made a channel itself, or may have. */
-export function readBot(client: Client<true>, tokenSetAt: number, strong: Strong, isOwn: (guild: string, channel: string) => boolean): Online {
+/** Everything the backend wants to know of a bot that is online. isOwn: whether it made a channel itself, or may have. isPublic: what Discord last said. */
+export function readBot(client: Client<true>, tokenSetAt: number, strong: Strong, isOwn: (guild: string, channel: string) => boolean, isPublic: boolean | null): Online {
   // One that has an outage since the login has only its id.
   const [away, guilds] = client.guilds.cache.partition(({ name }) => name === undefined);
   const inOrder = [...guilds.values()].sort((a, b) => a.joinedTimestamp - b.joinedTimestamp || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
-  return fit({ tokenSetAt, state: "online", name: client.user.username, applicationId: client.application.id, guilds: inOrder.slice(0, BOT_LIMITS.guilds).map((guild) => readGuild(guild, strong, isOwn)), away: [...away.keys()].slice(0, BOT_LIMITS.guilds) });
+  return fit({ tokenSetAt, state: "online", name: client.user.username, applicationId: client.application.id, isPublic, guilds: inOrder.slice(0, BOT_LIMITS.guilds).map((guild) => readGuild(guild, strong, isOwn)), away: [...away.keys()].slice(0, BOT_LIMITS.guilds) });
 }

@@ -1,4 +1,4 @@
-import { Client, DiscordjsErrorCodes, Events, GatewayCloseCodes, GatewayIntentBits, SimpleShardingStrategy, Status, type ClientOptions } from "discord.js";
+import { Client, DiscordjsErrorCodes, Events, GatewayCloseCodes, GatewayIntentBits, Routes, SimpleShardingStrategy, Status, type ClientOptions } from "discord.js";
 import type { Wanted } from "../../shared/bot.ts";
 import type { Backend } from "./backend.ts";
 import { createChannels } from "./channels.ts";
@@ -13,6 +13,8 @@ const FIRST_WAIT = 5;
 const LONGEST_WAIT = 300;
 /** So long a login may take, and so long discord.js may try to get a lost connection back by itself. */
 const PATIENCE = 120;
+/** So often it asks whether everyone can add it: Discord sends no event for that, and allows 50 calls a second. */
+const ASK = 60;
 
 export type Discord = {
   /** What the backend wants now, also at each new connection to it. Another tokenSetAt is another token. */
@@ -65,9 +67,12 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
   let retry: NodeJS.Timeout | undefined;
   let gather: NodeJS.Timeout | undefined;
   let patience: NodeJS.Timeout | undefined;
+  let asking: NodeJS.Timeout | undefined;
+  /** Whether everyone can add the bot of this token, as Discord last said. */
+  let isPublic: boolean | null = null;
 
   async function leave() {
-    for (const timer of [retry, gather, patience]) clearTimeout(timer);
+    for (const timer of [retry, gather, patience, asking]) clearTimeout(timer);
     gather = patience = undefined;
     const old = login;
     login = null;
@@ -101,7 +106,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
     };
     const isHere = () => client.isReady() && client.ws.shards.every(({ status }) => status === Status.Ready);
     const look = () => channels.look({ client, tokenSetAt, now: () => (login === mine && wanted?.tokenSetAt === tokenSetAt && isHere() ? wanted : null) });
-    const read = (client: Client<true>) => readBot(client, tokenSetAt, strong, (guild, id) => wanted?.own.includes(id) || channels.isFresh(client.application.id, guild, id));
+    const read = (client: Client<true>) => readBot(client, tokenSetAt, strong, (guild, id) => wanted?.own.includes(id) || channels.isFresh(client.application.id, guild, id), isPublic);
     const serversOf = (guild: string) => wanted?.whitelist.find((one) => one.guild === guild)?.servers ?? [];
     const command = keepCommand(client as Client<true>, (guild) => (login === mine && isHere() ? serversOf(guild).length > 0 : null), second);
     const report = () => {
@@ -119,6 +124,24 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
     const strong = watchChannels(client, later);
     const giveTime = () => {
       patience ??= setTimeout(() => fail(null), PATIENCE * second);
+    };
+    let couldAsk = true;
+    const ask = async () => {
+      try {
+        // With its own header: after a 401 for client.application.fetch() discord.js would forget the token for every other call too.
+        const { bot_public } = (await client.rest.get(Routes.currentApplication(), { auth: false, headers: { authorization: `Bot ${token}` } })) as { bot_public?: unknown };
+        if (login !== mine) return;
+        couldAsk = true;
+        if (typeof bot_public === "boolean" && bot_public !== isPublic) {
+          isPublic = bot_public;
+          later();
+        }
+      } catch (error) {
+        if (login !== mine) return;
+        if (couldAsk) writeError("Discord did not say whether everyone can add the bot, it asks again", error);
+        couldAsk = false;
+      }
+      asking = setTimeout(ask, ASK * second);
     };
     Object.assign(mine, { look, lookAtCommand: command.look, later });
     const isBack = () => {
@@ -142,6 +165,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       report();
       look();
       command.look();
+      void ask();
     }));
     client.on(Events.InteractionCreate, on((asked) => void answer(asked, serversOf, link)));
     for (const back of [Events.ShardResume, Events.ShardReady] as const) client.on(back, on(() => {
@@ -179,6 +203,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       }
       wait = FIRST_WAIT;
       hasFailed = false;
+      isPublic = null;
       void leave();
       if (next.token !== null && next.tokenSetAt !== null) return logIn(next.token, next.tokenSetAt);
       tell(null);

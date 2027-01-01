@@ -5,8 +5,8 @@ import { Refusal } from "../http/errors.ts";
 export const ID = { type: "string", pattern: "^\\d{17,20}$" };
 const NAME = { type: "string" };
 const YES_NO = { type: "boolean" };
-/** Exactly these fields, and all of them. */
-export const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+/** Exactly these fields, and all of them but the optional ones. */
+export const object = (properties: Record<string, object>, optional: Record<string, object> = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties: { ...properties, ...optional } });
 const list = (maxItems: number, properties: Record<string, object>) => ({ type: "array", maxItems, items: object(properties) });
 
 const tokenSetAt = { type: "integer" };
@@ -26,7 +26,7 @@ export const REPORT = {
     body: {
       anyOf: [
         object({ tokenSetAt, state: { enum: ["starting", "refused"] } }),
-        object({ tokenSetAt, state: { const: "online" }, name: NAME, applicationId: ID, guilds: GUILDS, away: { type: "array", maxItems: BOT_LIMITS.guilds, items: ID } }),
+        object({ tokenSetAt, state: { const: "online" }, name: NAME, applicationId: ID, guilds: GUILDS, away: { type: "array", maxItems: BOT_LIMITS.guilds, items: ID } }, { isPublic: { type: ["boolean", "null"] } }),
       ],
     },
   },

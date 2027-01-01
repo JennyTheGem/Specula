@@ -43,8 +43,8 @@ function filled(db: Db = openDb(":memory:"), token: string | null = "a.bot.token
 }
 const OK = [204, ""];
 const INVALID = [400, "invalid"];
-const NEVER = { tokenSetAt: 1000, name: null, applicationId: null, guilds: [] };
-const SEEN = { tokenSetAt: 1000, name: "Specula", applicationId: id(9), guilds: [guild()] };
+const NEVER = { tokenSetAt: 1000, name: null, applicationId: null, isPublic: null, guilds: [] };
+const SEEN = { tokenSetAt: 1000, name: "Specula", applicationId: id(9), isPublic: null, guilds: [guild()] };
 
 test("the bot is offline without a stream, starting until it reports, then what it says", async () => {
   const { put, connect, seen } = filled();
@@ -89,6 +89,27 @@ test("another token forgets the old bot, a late report of it counts for nothing,
   expect(seen()).toBeNull();
   expect(await put(online({ tokenSetAt: 2000 }))).toEqual([409, "oldToken"]);
   expect(seen()).toBeNull();
+});
+
+test("whether everyone can add the bot stays until it says otherwise or there is another token", async () => {
+  const { time, set, put, connect, seen } = filled();
+  connect();
+  const says = async (what: object) => [await put(online(what)), seen()!.isPublic];
+  // An older bot says nothing of it.
+  expect(await says({})).toEqual([OK, null]);
+  expect(await says({ isPublic: true })).toEqual([OK, true]);
+  for (const nothing of [{}, { isPublic: null }]) expect(await says(nothing)).toEqual([OK, true]);
+  expect([await put({ tokenSetAt: 1000, state: "starting" }), seen()]).toEqual([OK, { ...SEEN, isPublic: true, state: "starting" }]);
+  connect();
+  expect(seen()!.isPublic).toBe(true);
+  expect(await says({ isPublic: false })).toEqual([OK, false]);
+  await says({ isPublic: true });
+  time.now = 2000;
+  set("another.bot.token");
+  expect(seen()!.isPublic).toBeNull();
+  // A late one about the old token, and the new one before Discord told it.
+  expect([await says({ isPublic: true }), await says({ tokenSetAt: 2000, isPublic: null })]).toEqual([[[409, "oldToken"], null], [OK, null]]);
+  expect(await says({ tokenSetAt: 2000, isPublic: false })).toEqual([OK, false]);
 });
 
 test("a Discord server with an outage stays as it was last seen, one that is gone does not", async () => {
@@ -142,6 +163,8 @@ test.each<[string, object | string]>([
     [`${JSON.stringify(id)} as channel`, online({ guilds: [{ ...guild(), channels: [{ ...channel, id }] }] })],
     [`${JSON.stringify(id)} as role`, online({ guilds: [{ ...guild(), roles: [{ ...role, id }] }] })],
   ]),
+  ...["true", 1, [true], {}].map((isPublic): [string, object] => [`${JSON.stringify(isPublic)} as whether everyone can add it`, online({ isPublic })]),
+  ["whether everyone can add it while it starts", { tokenSetAt: 1000, state: "starting", isPublic: true }],
   ["outages as text", online({ away: id(1) })],
   ["an outage that is no id", online({ away: ["1"] })],
   ["too many outages", online({ away: many(BOT_LIMITS.guilds + 1, (n) => id(100 + n)) })],

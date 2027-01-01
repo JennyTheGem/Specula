@@ -49,12 +49,14 @@ export type DiscordBot = {
   /** Its name and application id in Discord, as last seen. Null until it was online once. */
   name: string | null;
   applicationId: string | null;
+  /** Whether everyone can add it to their own Discord server, as last seen. Null while Discord did not say, and for whoever is no overall admin. */
+  isPublic: boolean | null;
   /** As last seen. */
   guilds: Guild[];
 };
 
-/** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. away: ids of Discord servers with an outage that the bot is in and knows nothing of, so what was last seen of them stays. */
-export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[]; away: string[] });
+/** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. away: ids of Discord servers with an outage that the bot is in and knows nothing of, so what was last seen of them stays. isPublic: null or left out when Discord did not say, then that stays too. */
+export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; isPublic?: boolean | null; guilds: BotGuild[]; away: string[] });
 
 /** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. own: bytes of one OwnReport, link of one LinkWish. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
 export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, own: 1024, link: 1024, report: 4 * 1024 * 1024 };

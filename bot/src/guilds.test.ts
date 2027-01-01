@@ -34,7 +34,7 @@ function read(...guilds: Raw[]) {
     client.emit("raw", { t: "GUILD_CREATE", d: raw }, 0);
     made.guilds._add(raw);
   }
-  return readBot(client as Client<true>, 1000, strong, (_, channel) => channel === OWN);
+  return readBot(client as Client<true>, 1000, strong, (_, channel) => channel === OWN, true);
 }
 const only = (raw: Raw) => read(raw).guilds[0];
 
@@ -45,6 +45,7 @@ test("it has the name and the id of the bot, and its Discord servers in the orde
     state: "online",
     name: "Specula",
     applicationId: id(8),
+    isPublic: true,
     guilds: [{ id: id(2), name: "Mossfox & Friends", mayBan: false, mayGiveRoles: false, channels: [], roles: [] }, expect.objectContaining({ id: id(4), name: "Later" })],
     // With an outage since the login nobody knows its name yet.
     away: [id(5)],
@@ -136,7 +137,7 @@ const full = (guilds: number, channels: number, roles: number, name = NAME): Bot
     channels: Array.from({ length: channels }, (_, n) => ({ id: id(1000 * g + n), name, category: name, open: false })),
     roles: Array.from({ length: roles }, (_, n) => ({ id: id(1000 * g + n), name, canGive: false, power: false })),
   }));
-const report = (guilds: BotGuild[]) => ({ tokenSetAt: 1000, state: "online" as const, name: NAME, applicationId: id(8), guilds, away: [] });
+const report = (guilds: BotGuild[]) => ({ tokenSetAt: 1000, state: "online" as const, name: NAME, applicationId: id(8), isPublic: null, guilds, away: [] });
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 test("more than there is room for is left out: first by number, then from the end of the longest lists", () => {

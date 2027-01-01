@@ -22,7 +22,7 @@ const GUILDS: Kept["guilds"] = [
   },
   { id: "000000000000000002", name: "Creative Corner", mayBan: false, mayGiveRoles: false, roles: [role(211, "Member")], channels: [channel(201, "general", null, true)] },
 ];
-const SEEN = { name: "Specula", applicationId: "000000000000000000", guilds: GUILDS };
+const SEEN = { name: "Specula", applicationId: "000000000000000000", isPublic: false, guilds: GUILDS };
 export const TOKEN_AGE = 58 * DAY;
 
 /** The bot and what each server wants from it. The caller asks for the right and the password. */
@@ -47,7 +47,7 @@ export function createSampleDiscord(now: number, changed: () => void) {
     /** Kept, but never given back. What the bot of an older one saw is gone. One that starts with "wrong" is refused. */
     setToken(token: string) {
       if (!isBotToken(token)) throw new Error("Not a bot token");
-      const starting: Kept = { name: null, applicationId: null, guilds: [], tokenSetAt: Date.now(), state: "starting" };
+      const starting: Kept = { name: null, applicationId: null, isPublic: null, guilds: [], tokenSetAt: Date.now(), state: "starting" };
       put(starting);
       login = setTimeout(() => put(token.startsWith("wrong") ? { ...starting, state: "refused" } : { ...starting, state: "online", ...SEEN }), LOGIN);
     },

@@ -94,6 +94,12 @@ export async function testDiscord(port = 0) {
     deaf: false,
     /** The application id of a token, when it is not the usual one. */
     applications: new Map<string, string>(),
+    /** What it says of the application of each token: whether everyone can add the bot. Nothing of one that is not in here. */
+    isPublic: new Map<string, boolean>(),
+    /** The token of each time it was asked that. */
+    askedPublic: [] as string[],
+    /** What it answers to that instead, or cut for no answer at all. */
+    hidesPublic: 0 as number | "cut",
     /** Every call that makes, changes or deletes something. */
     calls: [] as Call[],
     /** So long the answer to such a call takes, in ms. What it asks for happens before. */
@@ -231,6 +237,12 @@ export async function testDiscord(port = 0) {
     const token = (request.headers.authorization ?? "").replace("Bot ", "");
     const answer = (status: number, body: object) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     const [path, query = ""] = decodeURIComponent(request.url ?? "").replace(/^\/api\/v\d+/, "").split("?");
+    if (path === "/applications/@me") {
+      it.askedPublic.push(token);
+      if (it.hidesPublic === "cut") return;
+      if (it.hidesPublic || !it.bots.has(token)) return answer(it.hidesPublic || 401, { message: `Not for ${token}`, code: 0 });
+      return answer(200, { id: it.applications.get(token) ?? testId(8), name: "Specula", ...(it.isPublic.has(token) && { bot_public: it.isPublic.get(token) }) });
+    }
     if (path !== "/gateway/bot") {
       let text = "";
       for await (const part of request) text += part;

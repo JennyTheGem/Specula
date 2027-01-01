@@ -46,6 +46,8 @@ export function createBot({ db, config, sessions, secrets, clock }: { db: Db; co
   const channels = createChannels(db);
   const save = db.prepare("UPDATE bot SET name = ?, applicationId = ?, guilds = ? WHERE tokenSetAt = ?");
   let stream: Stream | null = null;
+  /** Whether everyone can add the bot of this token, as it last said. */
+  let known: { tokenSetAt: number; isPublic: boolean } | null = null;
   let closed = false;
   /** When the newest token was stored, also one that is removed. */
   let latest = 0;
@@ -131,6 +133,7 @@ export function createBot({ db, config, sessions, secrets, clock }: { db: Db; co
       const row = saved.get();
       if (row?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
       if (report.state === "online") save.run(plain(report.name, BOT_LIMITS.userName), report.applicationId, JSON.stringify(readGuilds(report, () => JSON.parse(row.guilds))), tokenSetAt);
+      if (report.state === "online" && typeof report.isPublic === "boolean") known = { tokenSetAt, isPublic: report.isPublic };
       const before = stateOf(tokenSetAt);
       if (stream) stream.report = { state, tokenSetAt };
       // The small ones can come quickly.
@@ -149,7 +152,7 @@ export function createBot({ db, config, sessions, secrets, clock }: { db: Db; co
       if (!row) return null;
       const own = channels.own(row.applicationId);
       const guilds: BotGuild[] = JSON.parse(row.guilds);
-      return { ...row, state: stateOf(row.tokenSetAt), guilds: guilds.map((guild) => ({ ...guild, channels: guild.channels.filter(({ id }) => !own.has(id)) })) };
+      return { ...row, state: stateOf(row.tokenSetAt), isPublic: known?.tokenSetAt === row.tokenSetAt ? known.isPublic : null, guilds: guilds.map((guild) => ({ ...guild, channels: guild.channels.filter(({ id }) => !own.has(id)) })) };
     },
     onChange: (listener) => void listeners.push(listener),
     close() {
