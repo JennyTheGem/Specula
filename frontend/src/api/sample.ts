@@ -101,6 +101,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       memory: { used: 4.6, limit: 6 },
       cpu: 38,
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
+      onlineKnown: true,
       whitelist: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter", "Birkenrinde", "oxid4te", "PixelPaula"],
       banned: [{ player: "xX_griefer_Xx", until: now + 2 * DAY, reason: "Took apart three houses at spawn", discord: "done" }],
       operators: ["Mossfox"],
@@ -156,6 +157,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       memory: { used: 0, limit: 3 },
       cpu: 0,
       online: [],
+      onlineKnown: true,
       whitelist: ["Mossfox", "lena_baut", "PixelPaula"],
       discordNames: [{ player: "lena_baut", discord: "lena.b" }],
       banned: [],
@@ -193,6 +195,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       memory: { used: 0, limit: 6 },
       cpu: 0,
       online: [],
+      onlineKnown: true,
       whitelist: ["Kupferkessel", "TinkerTom", "oxid4te"],
       discordNames: [{ player: "oxid4te", discord: "oxid" }],
       banned: [],
@@ -641,6 +644,7 @@ export function createSample(changed = () => {}) {
     const server = { ...old, ...patch };
     server.mods = mods.of(server);
     server.icon = iconOf(id);
+    server.onlineKnown = server.state !== "starting";
     if (["starting", "online"].includes(server.state)) server.world = { type: server.type, version: server.version };
     const interrupted = server.state !== "online" && server.countdown !== null;
     if (interrupted) {
@@ -958,6 +962,7 @@ export function createSample(changed = () => {}) {
       memory: { used: 0, limit: memory },
       cpu: 0,
       online: [],
+      onlineKnown: true,
       whitelist: [],
       discordNames: [],
       banned: [],

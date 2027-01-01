@@ -68,6 +68,7 @@ const SURVIVAL: Server = {
   memory: { used: 0, limit: 4 },
   cpu: 0,
   online: [],
+  onlineKnown: true,
   whitelist: [],
   banned: [],
   operators: [],

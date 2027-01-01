@@ -13,12 +13,15 @@ const COMMAND = (command: string, id = "survival") => ["POST", `/api/servers/${i
 const SENT = [204, ""];
 const refused = (status: number, error: string) => [status, { error }];
 
+/** What Specula sends by itself. */
+const isOwn = (command: string) => /gamerule|list uuids$/.test(command);
+
 /** Specula starts while survival runs, and talks to it over a real line. answer: what a command says. */
 async function running({ answer = (command) => `did ${command}`, up = true, steady = () => 0 }: { answer?: (command: string) => string | Promise<string>; up?: boolean; steady?: () => number } = {}) {
-  const game = await fakeRcon({ answer: (command) => (command.includes("gamerule") ? "" : answer(command)) });
+  const game = await fakeRcon({ answer: (command) => (isOwn(command) ? "" : answer(command)) });
   onTestFinished(() => game.close());
   const docker = pretend({ survival: true }, "127.0.0.1");
-  const all = await filledApp({ config: { dataDir: testFolder() }, steady, docker: { helper: docker.helper, rconPort: game.port, say() {}, tries: 1, pause: 5, again: { first: 5, longest: 20 }, watch: { soon: 5, look: 20, rules: 60_000, longest: 60_000 } } });
+  const all = await filledApp({ config: { dataDir: testFolder() }, steady, docker: { helper: docker.helper, rconPort: game.port, say() {}, tries: 1, pause: 5, again: { first: 5, longest: 20 }, watch: { soon: 5, look: 20, players: 60_000, rules: 60_000, longest: 60_000 } } });
   const { parts } = all;
   const { db, config, secrets, control, live, logs } = parts;
   onTestFinished(() => (control.close(), live.close(), logs.close()));
@@ -31,7 +34,7 @@ async function running({ answer = (command) => `did ${command}`, up = true, stea
   if (up) await expect.poll(now).toEqual(["online", 1, null]);
   return {
     ...all, docker, game, now,
-    ran: () => game.ran.filter((command) => !command.includes("gamerule")),
+    ran: () => game.ran.filter((command) => !isOwn(command)),
     texts: () => logs.tail("survival", KEPT.size).map(({ source, message }) => `${source}: ${message}`),
     lines: () => logs.tail("survival", KEPT.size),
     log: () => db.prepare("SELECT kind, name, details FROM activity WHERE kind <> 'signIn' ORDER BY id").raw().all().map((one) => (one as string[]).filter((part) => part !== "{}").join(" ")),

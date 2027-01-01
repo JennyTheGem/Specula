@@ -27,20 +27,22 @@ function read(answer: string, name: string): Heard {
   return /^Unknown dimension 'minecraft:the_(nether|end)'$/.test(text) ? "noDimension" : null;
 }
 
+type Line = Pick<Rcon, "send">;
+
 /** Null: the line broke. Then only the next question tells whether it ran. */
-const send = (rcon: Rcon, command: string) =>
+const send = (rcon: Line, command: string) =>
   rcon.send(command).catch((error: unknown) => {
     if (error instanceof RconError) return null;
     throw error;
   });
 
-async function ask(rcon: Rcon, name: string, where = ""): Promise<Heard> {
+async function ask(rcon: Line, name: string, where = ""): Promise<Heard> {
   const answer = await send(rcon, `${where}gamerule ${name}`);
   return answer === null ? null : read(answer, name);
 }
 
 /** Which names the server knows, and where it keeps its rules. It says so itself, since an own jar can be another version than the typed one. */
-async function look(rcon: Rcon): Promise<{ range: RuleRange; places: string[] } | null> {
+async function look(rcon: Line): Promise<{ range: RuleRange; places: string[] } | null> {
   let { rule: known } = RULES.keepInventory;
   let heard = await ask(rcon, known);
   let range: RuleRange = "lines";
@@ -67,7 +69,7 @@ async function look(rcon: Rcon): Promise<{ range: RuleRange; places: string[] } 
 }
 
 /** One rule in one place. It sets only a rule that is there and has another value, and only the next question says whether that worked. changed: it was not right at first and is now. */
-async function settle(rcon: Rcon, name: string, where: string, wanted: () => string | null): Promise<RuleResult | "changed" | "noDimension" | "error"> {
+async function settle(rcon: Line, name: string, where: string, wanted: () => string | null): Promise<RuleResult | "changed" | "noDimension" | "error"> {
   for (let left = 2, was: "set" | "changed" = "set"; ; left--) {
     const heard = await ask(rcon, name, where);
     if (heard === null) return "failed";
@@ -86,10 +88,10 @@ async function settle(rcon: Rcon, name: string, where: string, wanted: () => str
  * Sets the world rules as they are saved and tells for each one what came of it. All of them after a start, as an update, an old world or someone in the game can have changed them, else only `keys`.
  * `saved` is asked again before each command, so of two calls at once the newest save wins. Only for a server with an open line; when that breaks, the rest is "failed": call it again once it is back.
  * commandBlocks failed: one may still run and turn the others back, even those that are "set".
- * serverWatch.ts calls it each time RCON connects and after each save of a running server.
+ * serverWatch.ts calls it each time RCON connects, with minecraft: before each command when the server knows that, and after each save of a running server.
  * From 1.21.9 on everyone can fight and command blocks run until this is done.
  */
-export async function setWorldRules(rcon: Rcon, saved: () => Saved, keys: readonly RuleKey[] = RULE_KEYS): Promise<Partial<Record<RuleKey, RuleResult>>> {
+export async function setWorldRules(rcon: Line, saved: () => Saved, keys: readonly RuleKey[] = RULE_KEYS): Promise<Partial<Record<RuleKey, RuleResult>>> {
   const results: Partial<Record<RuleKey, RuleResult>> = {};
   const server = await look(rcon);
   // A command block could turn the others on again.

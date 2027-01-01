@@ -26,6 +26,7 @@ const FIELDS: Fields = {
   memory: "all",
   cpu: "all",
   online: "all",
+  onlineKnown: "all",
   whitelist: ["players", []],
   banned: ["players", []],
   operators: ["manage", []],

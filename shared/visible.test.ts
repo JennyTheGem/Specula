@@ -30,6 +30,7 @@ const SERVER: Server = {
   memory: { used: 1, limit: 4 },
   cpu: 5,
   online: [{ name: "Mossfox", joinedAt: 1 }],
+  onlineKnown: true,
   whitelist: ["Mossfox"],
   banned: [{ player: "Birkenrinde", until: null, reason: "" }],
   operators: ["Mossfox"],
@@ -50,7 +51,7 @@ const SERVER: Server = {
   nextJob: { action: "backup", at: 9, timeZone: "Europe/Berlin" },
   mods: [{ name: "better-lanterns-2.1.0.jar", size: 1, on: true }],
 };
-const HELPER = ["id", "name", "type", "version", "address", "accent", "icon", "state", "since", "trouble", "restartAfterCrash", "restartNeeded", "maxPlayers", "memory", "cpu", "online", "requests", "map", "countdown", "maintenance"];
+const HELPER = ["id", "name", "type", "version", "address", "accent", "icon", "state", "since", "trouble", "restartAfterCrash", "restartNeeded", "maxPlayers", "memory", "cpu", "online", "onlineKnown", "requests", "map", "countdown", "maintenance"];
 const MODERATOR = [...HELPER, "whitelist", "banned", "links", "joinNote", "reports", "discordBans", "discordNames"];
 
 /** The names of the fields that came through as they are. */

@@ -15,7 +15,7 @@ import { pretend } from "./testHelper.ts";
 import { fakeRcon, rconPacket } from "./testRcon.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
-const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, rules: 20, longest: 40 } };
+const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, players: 60_000, rules: 20, longest: 40 } };
 /** For what is about the wait of begin() for each server: a slow computer must not use it up. */
 const PATIENT = { comeBack: { ...QUICK.comeBack, most: 60_000 } };
 const POWER = (action: string, id = "survival") => ["POST", `/api/servers/${id}/${action}`] as const;
@@ -40,7 +40,7 @@ async function powered({ containers = {}, silent = false, docker: more = {} }: {
       ran.push(text);
       const [, name = "", value] = /gamerule (\w+)(?: (\S+))?$/.exec(text) ?? [];
       if (value && !stuck.has(name)) rules.set(name, value);
-      const answer = rconPacket(id, 0, rules.has(name) ? `Gamerule ${name} is ${value ? "now" : "currently"} set to: ${rules.get(name) === "x" ? "true" : rules.get(name)}` : `No game rule called '${name}' is available`);
+      const answer = rconPacket(id, 0, text === "list uuids" ? "There are 0 of a max of 20 players online: " : rules.has(name) ? `Gamerule ${name} is ${value ? "now" : "currently"} set to: ${rules.get(name) === "x" ? "true" : rules.get(name)}` : `No game rule called '${name}' is available`);
       if (pause.ms) setTimeout(() => socket.write(answer), pause.ms);
       else socket.write(answer);
       return true;

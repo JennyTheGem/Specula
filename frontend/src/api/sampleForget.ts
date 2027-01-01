@@ -18,6 +18,7 @@ const FIELDS: { [Field in keyof Server]: "stays" | ((value: Server[Field], is: (
   operators: "stays",
   // Nobody is forgotten while they play.
   online: "stays",
+  onlineKnown: "stays",
   // No player in these. links and countdown name accounts.
   id: "stays",
   name: "stays",

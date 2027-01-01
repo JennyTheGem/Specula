@@ -302,6 +302,8 @@ export const migrations = [
   CREATE INDEX whitelistByName ON whitelist (name);
   CREATE INDEX whitelistByPlayer ON whitelist (uuid);
   `,
+  // Who plays right now as JSON, see whoPlays.ts. Null while the server stands still and until it said so after a start.
+  "ALTER TABLE servers ADD COLUMN online TEXT",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

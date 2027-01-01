@@ -59,6 +59,8 @@ export type Server = {
   /** Percent of the server's CPU cap. */
   cpu: number;
   online: Player[];
+  /** False while nobody knows who plays, online is empty then: it is starting, or runs and has not said so yet. */
+  onlineKnown: boolean;
   whitelist: string[];
   banned: Ban[];
   /** Who is an operator in the game, whatever they are in Specula: Minecraft's own list, also while the server is off. Always empty without the right to manage. */

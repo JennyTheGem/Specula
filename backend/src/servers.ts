@@ -2,20 +2,28 @@ import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
 import { isServerName } from "../../shared/playerName.ts";
-import type { JoinRequest, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
+import type { JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Player } from "./mojang.ts";
 import { readSettings, type Settings } from "./settings.ts";
+import type { Playing } from "./whoPlays.ts";
 
 type Ran = { game: GameSettings; version: string };
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; ranWith: string | null };
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; ranWith: string | null; online: string | null };
 
 /** Whether something that is saved only counts from the next start on. */
 function waits(ran: Ran, game: GameSettings, version: string) {
   const isNow = (key: string) => (UNTIL_RULES as readonly string[]).includes(key) && ruleTime(key as RuleKey, ran.version, version) === "now";
   const keys = Object.keys(game) as (keyof GameSettings)[];
   return ran.version !== version || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
+}
+
+/** Who played before Specula started again shows only once the server said so. */
+function playersOf({ state, online }: Pick<Row, "state" | "online">): { online: Online[]; onlineKnown: boolean } {
+  if (state === "offline" || state === "crashed") return { online: [], onlineKnown: true };
+  if (state === "starting" || online === null) return { online: [], onlineKnown: false };
+  return { online: (JSON.parse(online) as Playing[]).map(({ name, joinedAt }) => ({ name, joinedAt })), onlineKnown: true };
 }
 
 /** The oldest first. */
@@ -40,8 +48,8 @@ export function shownPlayers(list: Player[]) {
   });
 }
 
-/** What a server is right now, with everything on it. serverControl.ts writes its state, nothing is known yet about who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+/** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -59,7 +67,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   maxPlayers: (ran?.game ?? game).maxPlayers,
   memory: { used: 0, limit: memory },
   cpu: 0,
-  online: [],
+  ...playersOf({ state, online }),
   whitelist: shownPlayers(whitelist).map(({ shown }) => shown),
   banned: [],
   operators: [],
@@ -81,7 +89,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith FROM servers WHERE removedAt IS NULL";
+const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
 export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelistOf(db, row.id), requestsOf(db, row.id), config));
 

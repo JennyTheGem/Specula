@@ -20,6 +20,7 @@ import { serverNow } from "./servers.ts";
 import { watchServer, type WATCH } from "./serverWatch.ts";
 import { savedStart } from "./settings.ts";
 import type { LISTS } from "./whitelist.ts";
+import { notePlayers } from "./whoPlays.ts";
 
 /** What this file asks of the Docker helper. */
 type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
@@ -134,8 +135,10 @@ export function createServerControl(
     if (!kept) throw new Error("This server is not there any more.");
     return kept;
   }
-  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), ranWith = iif(@fresh, NULL, ranWith) WHERE id = @id AND removedAt IS NULL");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is. fresh: what it ran with does not count any more. */
+  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
+  /** Who is saved can be from before Specula started. */
+  const forgetPlayers = db.prepare("UPDATE servers SET online = NULL WHERE id = ?");
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is. fresh: what it ran with and who played does not count any more. Who plays on one that is starting counts only once it is up. */
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed" }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh) }).changes) return;
     live.send({ type: "server", server: serverNow(db, config, id) });
@@ -168,6 +171,7 @@ export function createServerControl(
     } catch {
       // It was locked with another key.
     }
+    let heard = false;
     const watching = watchServer({
       helper: helper!,
       id,
@@ -175,8 +179,16 @@ export function createServerControl(
       port: rconPort,
       saved: () => savedStart(db, id),
       say,
+      plays(players) {
+        sessions.change(() => {
+          // Before it is up the pages do not show them.
+          if (notePlayers(db, id, players, clock()) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow(db, config, id) });
+        });
+        heard = true;
+      },
       isUp() {
         if (row.get(id)?.state !== "starting") return;
+        if (!heard) forgetPlayers.run(id);
         put(id, "online", { trouble, since });
         if (deed) log.add(by, deed, id);
         // Changes that came while it started.
@@ -428,7 +440,10 @@ export function createServerControl(
     /** At each start, in the background: one line in the log about the helper, then compare, which also brings the servers back. It can come minutes later: it is asked again and again, with a new line only when the answer is another one. */
     async begin() {
       // Specula was off, so nobody knows. Without a helper none runs.
-      for (const { id, state } of all()) if (!helper ? isMoving(state) || state === "online" : state === "online") await note(id, helper ? "starting" : "offline");
+      for (const { id, state } of all()) {
+        if (state === "online" || (!helper && isMoving(state))) await note(id, helper ? "starting" : "offline");
+        else if (state === "stopping") await attempt(id, "Write the state of the server", async () => (forgetPlayers.run(id), live.send({ type: "server", server: serverNow(db, config, id) })));
+      }
       if (!helper) return;
       let said = "";
       for (let first = true; !closed.signal.aborted; first = false) {

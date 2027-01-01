@@ -23,7 +23,7 @@ const PUT = (name: string, server = "survival") => ["PUT", `/api/servers/${serve
 const DELETE = (name: string, server = "survival") => ["DELETE", `/api/servers/${server}/whitelist/${encodeURIComponent(name)}`] as const;
 const DONE = [204, ""];
 const refused = (status: number, error: string) => [status, { error }];
-const QUICK = { again: { first: 5, longest: 20 }, watch: { soon: 5, look: 20, rules: 60_000, longest: 60_000 }, pause: 5, tries: 1, lists: { look: 20, broken: 60_000, most: 300, often: 20, waits: 2000 } };
+const QUICK = { again: { first: 5, longest: 20 }, watch: { soon: 5, look: 20, players: 60_000, rules: 60_000, longest: 60_000 }, pause: 5, tries: 1, lists: { look: 20, broken: 60_000, most: 300, often: 20, waits: 2000 } };
 
 /** The filled app with a Mojang that knows a few players, and a game that reads its file only for a reload. */
 async function filled({ lists = QUICK.lists } = {}) {
