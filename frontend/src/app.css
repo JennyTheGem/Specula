@@ -1015,6 +1015,19 @@ dt {
   text-overflow: ellipsis;
 }
 
+/* Beside a long button a narrow pane has no room for a name. */
+.addPlayer {
+  flex-wrap: wrap;
+}
+
+.addPlayer > :first-child {
+  flex-basis: 9rem;
+}
+
+.addPlayer .beyField__errorSlot {
+  margin-block-start: 0;
+}
+
 /* The placeholder says it on screen, the label stays for screen readers. */
 :is(.addPlayer, .commandLine) .beyField {
   gap: 0;
