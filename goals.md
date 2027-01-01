@@ -22,7 +22,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `whitelist-flow` Whitelist flow, with limits and without banned people (now, partial, working on)
 - `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (now, partial, working on)
 - `discord-status-notifications-crash-backup-start` Discord messages about crash, backup, start and stop, closed for members at first (later)
-- `live-status-voice-channel-per-server` Live status voice channel per server (now)
+- `live-status-voice-channel-per-server` Live status voice channel per server (now, working on)
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
 - `player-list-kick-ban-teleport-gamemode-toggle` Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove (now, partial, working on)
 - `live-minimap-via-bluemap-replaces-dynmap` Live map with BlueMap as a mod, Specula only reads its files (later)

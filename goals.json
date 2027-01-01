@@ -431,10 +431,14 @@
       "body": "Live status voice channel per server, renamed on a poll timer (every 5-10 min) to show online/offline + player count, respecting Discord's 2-renames/10min limit",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T22:54:23.740Z",
       "pointers": {
         "depends": [
           "bot-auto-creates-needed-discord-channels",
           "online-offline-player-count-via-rcon-polling"
+        ],
+        "how": [
+          "Decided 2027-01-01: '🟢 survival: 5/20', online without a number while nobody knows it, offline also after a crash, since everyone in Discord sees it. Starting and stopping change nothing. Of Discord's two renames in 10 minutes one is for the number of players, the other for online and offline, which come at once."
         ]
       },
       "created": "2026-12-26",
