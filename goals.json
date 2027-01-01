@@ -3187,6 +3187,7 @@
       "body": "Asked for by the owner on 2027-01-02. Someone types /whitelist and right away their Minecraft name, and the sign-up page opens with that name already in the field. It replaces the line 'no arguments' in docs/agents/join.md.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T23:28:44.635Z",
       "size": "S",
       "scope": [
         "backend",
@@ -4378,7 +4379,8 @@
           "docs/agents/join.md"
         ],
         "depends": [
-          "backend-invite-links,whitelist-flow"
+          "whitelist-flow",
+          "backend-invite-links"
         ],
         "how": [
           "Each server has its own switch for it, off at first, and next to it a setting for how many at most for each player.",
@@ -4391,6 +4393,47 @@
           "Switch off: nobody can make a link, and links made before answer as expired.",
           "One more than the limit is refused, also with two at the same moment.",
           "Someone who is not on the whitelist gets no link. Someone who is banned loses the open ones."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "a-second-whitelist-shows-how-your-request-stands",
+      "section": 2,
+      "title": "A second /whitelist shows how your request stands",
+      "body": "Asked for by the owner on 2027-01-02. Someone who already asked and types /whitelist again gets a link to a page that says whether they are on the whitelist, still waiting or declined. Today they get a new empty form, and sending it replaces their first request.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "bot",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/join.md"
+        ],
+        "depends": [
+          "whitelist-flow",
+          "backend-invite-links"
+        ],
+        "how": [
+          "The page is there already for invite links: join/answer/<token>, with waiting, accepted with the server's address, and declined without a reason. Use it, build no second one.",
+          "The bot decides by the Discord person and the server: an open request, on the whitelist or declined gives the answer page, everyone else the form. Its reply stays private.",
+          "Declined: the page also says when they can ask again, and after that time /whitelist gives the form as before.",
+          "Who is banned hears the same as today, without a reason or an end.",
+          "The token is random and stored only as a hash, as for the other links. The page shows only the request of the person who typed the command.",
+          "To decide before it is built: how someone who mistyped their name asks again while the first request is open (suggestion: a button on the page that opens the form, and sending it replaces the request as today).",
+          "The rules in docs/agents/join.md change in the same piece of work."
+        ],
+        "check": [
+          "Ask, then /whitelist again: the page says waiting, and the request is still there unchanged.",
+          "Accept it while the page is open: it says so without a reload, with the address.",
+          "Declined with 1 hour: the page with the time, and after the hour the form.",
+          "Taken off the whitelist later: /whitelist gives the form again.",
+          "Another Discord person never gets this page for someone else's request."
         ]
       },
       "created": "2027-01-02",
