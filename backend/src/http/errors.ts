@@ -44,6 +44,10 @@ export const STATUS = {
   /** Both: the command went out, and nobody knows whether it ran. */
   noAnswer: 503,
   mayHaveRun: 503,
+  /** This request to join was answered already, or it never was there. */
+  gone: 410,
+  /** A ban lasts, for the player or for who is behind them in Discord. */
+  banned: 409,
   /** The server did not do it, and all is as before. */
   notTaken: 503,
 } as const;

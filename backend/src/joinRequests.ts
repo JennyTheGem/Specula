@@ -5,7 +5,7 @@ import { isPlayerName } from "../../shared/playerName.ts";
 import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
-import { endLink, isFull, nameProblem, openLink, personKey, useUp, type OpenLink } from "./joinLinks.ts";
+import { askProblem, endLink, isFull, openLink, personKey, useUp, type OpenLink } from "./joinLinks.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
@@ -33,7 +33,7 @@ const keep = (parts: Parts, token: string, { name, uuid }: Player, note: string)
     const link = read(parts, token, { name, note });
     if (typeof link === "string") return link;
     const { server, discordId, discordName } = link;
-    const problem = nameProblem(parts, link, { name, uuid });
+    const problem = askProblem(parts, link, { name, uuid });
     if (problem) return problem;
     db.prepare("DELETE FROM joinRequests WHERE server = ? AND discordId = ?").run(server, discordId);
     db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, link.note, clock());
@@ -52,7 +52,7 @@ async function send(parts: Parts, token: string, form: Form): Promise<FormAnswer
   // After the last name the link is over, also once an older name does not count any more.
   const endAfterLast = () => void (names.waitOf(person) > 0 && sessions.change(() => endLink(db, token)));
   try {
-    const answer = nameProblem(parts, link, form) ?? keep(parts, token, await mojang.playerCalled(form.name), form.note);
+    const answer = askProblem(parts, link, form) ?? keep(parts, token, await mojang.playerCalled(form.name), form.note);
     if (answer === "later" || answer === "note") giveBack();
     if (answer !== "sent") endAfterLast();
     return answer;
@@ -68,6 +68,14 @@ async function send(parts: Parts, token: string, form: Form): Promise<FormAnswer
 /** Takes an open request off the list, for an answer. Runs inside the caller's `sessions.change`, and the caller sends the live event. */
 export const takeRequest = (db: Db, server: string, id: string) =>
   (db.prepare("DELETE FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ? RETURNING uuid, name, discordId").get(server, id) ?? null) as { uuid: string; name: string; discordId: string | null } | null;
+
+/** An open request with who is behind it, null when it was answered or never was there. */
+export const openRequest = (db: Db, server: string, id: string) =>
+  db.prepare<[string, string], { uuid: string; name: string; discordId: string | null; discordName: string | null }>("SELECT uuid, name, discordId, discordName FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ?").get(server, id) ?? null;
+
+/** These players are on the whitelist now, so nobody asks for them any more. Inside the change that put them there, and the caller sends the live event. True when one was open. */
+export const closeRequests = (db: Db, server: string, uuids: string[]) =>
+  db.prepare("DELETE FROM joinRequests WHERE server = ? AND uuid IN (SELECT value FROM json_each(?))").run(server, JSON.stringify(uuids)).changes > 0;
 
 /** The sign-up form of a link, for strangers. */
 export function joinRequests(app: FastifyInstance, parts: Parts) {

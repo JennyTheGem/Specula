@@ -23,6 +23,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO commands VALUES ('c1', 'one', 'Day', 'time set day'), ('c2', 'one-2', 'Day', 'time set day');
     INSERT INTO whitelist VALUES ('one', '${"1".repeat(36)}', 'Mossfox'), ('one-2', '${"1".repeat(36)}', 'Mossfox');
     INSERT INTO seenPlayers VALUES ('one', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0), ('one-2', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0);
+    INSERT INTO discordNames VALUES ('one', 'u', 'Mossfox', '1', 'mo.ss'), ('one-2', 'u', 'Mossfox', '1', 'mo.ss');
     INSERT INTO settings VALUES ('one', 'join', '{}'), ('one', 'discord', '{}'), ('one-2', 'join', '{}');
     INSERT INTO joinLinks (tokenHash, server, createdAt) VALUES (zeroblob(32), 'one', 0), (randomblob(32), 'one-2', 0);
     INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
@@ -37,6 +38,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT server FROM joinRequests").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM whitelist").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM seenPlayers").pluck().all()).toEqual(["one-2"]);
+  expect(db.prepare("SELECT server FROM discordNames").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
 });

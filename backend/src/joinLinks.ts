@@ -10,6 +10,7 @@ import { ID, object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { newToken } from "./http/cookies.ts";
 import { Refusal, type RefusalCode } from "./http/errors.ts";
+import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 import { readSettings } from "./settings.ts";
@@ -38,6 +39,14 @@ export const personKey = ({ server, discordId }: Pick<Person, "server" | "discor
 /** Whether nobody else can ask there. A new request would take the place of the person's own. */
 export const isFull = (db: Db, { server, discordId }: Pick<Person, "server" | "discordId">) =>
   db.prepare<[string, string], number>("SELECT count(*) FROM joinRequests WHERE server = ? AND discordId IS NOT ?").pluck().get(server, discordId)! >= MAX_REQUESTS;
+
+/** nameProblem for the person too: a ban of any player they came in with counts. They are known by their id, as their user name can change and be someone else's tomorrow. */
+export function askProblem(parts: Parts, { server, discordId }: Pick<Person, "server"> & { discordId: string | null }, player: Parameters<typeof nameProblem>[2]) {
+  // Nobody has an empty one.
+  const person = { server, discordId: "", discordName: "" };
+  const theirs = parts.db.prepare<[string, string | null], Player>("SELECT uuid, name FROM discordNames WHERE server = ? AND discordId = ?").all(server, discordId);
+  return theirs.some((one) => nameProblem(parts, person, one) === "refused") ? "refused" : nameProblem(parts, person, player);
+}
 
 /** Why this person may not ask with this name, null for none yet. The one place that looks at bans and the whitelist: serverNow has neither today, and this works once it does. Both hold only names so far. Once they hold UUIDs, that of the lookup counts here, and the Discord person by discordId: a user name can change. */
 export function nameProblem({ db, config }: Parts, { server, discordName }: Person, player: { name: string; uuid?: string } | null): "refused" | "listed" | null {

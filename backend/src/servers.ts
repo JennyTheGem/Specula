@@ -46,8 +46,19 @@ export function shownPlayers(list: Player[]) {
   });
 }
 
+/** Who in Discord is behind a player, the newest first, each player called as on the whitelist. Someone who is not on it is left out while another one there has that name. */
+function discordNamesOf(db: Db, server: string, whitelist: Player[]): Server["discordNames"] {
+  // Strangers wait for this too, so each list is gone through once.
+  const shown = new Map(shownPlayers(whitelist).map((one) => [one.uuid, one.shown]));
+  const taken = new Set([...shown.values()].map((name) => name.toLowerCase()));
+  return db.prepare<[string], { uuid: string; name: string; discord: string }>("SELECT uuid, name, discordName AS discord FROM discordNames WHERE server = ? ORDER BY rowid DESC").all(server).flatMap(({ uuid, name, discord }) => {
+    const player = shown.get(uuid) ?? (taken.has(name.toLowerCase()) ? null : name);
+    return player === null ? [] : [{ player, discord }];
+  });
+}
+
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -74,7 +85,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   joinNote: join.note,
   reports: null,
   discordBans: null,
-  discordNames: [],
+  discordNames,
   backups: [],
   backingUp: false,
   restoring: null,
@@ -88,8 +99,12 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
 });
 
 const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online FROM servers WHERE removedAt IS NULL";
+function readServer(db: Db, config: Config, row: Row): Server {
+  const whitelist = whitelistOf(db, row.id);
+  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, discordNamesOf(db, row.id, whitelist), requestsOf(db, row.id), config);
+}
 /** Every server that was not removed, the oldest first. */
-export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelistOf(db, row.id), requestsOf(db, row.id), config));
+export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(db, config, row));
 
 /** One of them, for an event about it. It has to be there. */
-export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), commandsOf(db, id), whitelistOf(db, id), requestsOf(db, id), config);
+export const serverNow = (db: Db, config: Config, id: string): Server => readServer(db, config, db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!);

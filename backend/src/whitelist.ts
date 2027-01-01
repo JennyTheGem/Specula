@@ -5,6 +5,7 @@ import { isPlayerName, isServerName, samePlayer } from "../../shared/playerName.
 import type { ServerState } from "../../shared/server.ts";
 import { askAgain } from "./auth/gate.ts";
 import { Refusal } from "./http/errors.ts";
+import { closeRequests } from "./joinRequests.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { readWhitelist, whitelistMark, writeWhitelist } from "./playerLists.ts";
@@ -134,7 +135,12 @@ export function createWhitelist(
       const open = openLine(id);
       if (!open || namesIn((await ask(open, "whitelist list")) ?? "")?.length !== 0) return { counts: false, mark };
     }
-    sessions.change(() => adopt(id, file.entries) && tell(id));
+    sessions.change(() => {
+      const before = new Set(whitelistOf(db, id).map(({ uuid }) => uuid));
+      if (!adopt(id, file.entries)) return;
+      closeRequests(db, id, file.entries.flatMap(({ uuid }) => (before.has(uuid) ? [] : uuid)));
+      tell(id);
+    });
     return { counts: true, mark };
   }
   /** Writes the list of SQLite where the file says nothing, or over what Specula wrote, given by its mark. True when the file of someone else counts instead. */
@@ -210,6 +216,13 @@ export function createWhitelist(
     },
     close: () => closed.abort(),
 
+    /** Runs work inside sessions.change while nobody is being put on this list or taken off it. came: as for change. */
+    between: (id: string, work: () => void, came = steady()): Promise<void> =>
+      inTurn(id, async () => {
+        if (steady() - came > times.waits) throw new Refusal("busy");
+        sessions.change(work);
+      }),
+
     /** Right before the server starts: the last look at its file, which is written again when it says nothing. */
     beforeStart: (id: string) => inTurn(id, () => mend(id)).catch((error: unknown) => once(id, error)),
 
@@ -276,7 +289,7 @@ const BACK = 10 * 60_000;
 
 /** For whoever has the right for players on that server. */
 export function whitelist(app: FastifyInstance, parts: Parts) {
-  const { db, sessions, log, mojang, steady, whitelist } = parts;
+  const { db, config, sessions, live, log, mojang, steady, whitelist } = parts;
   type Route = { Params: { server: string; player: string }; Querystring: { back?: string } };
   /** Who was taken off a moment ago. Mojang can know someone else by that name today. */
   const off = new Map<string, Player & { at: number }>();
@@ -293,20 +306,26 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
     const came = steady();
     const { server, player: typed } = request.params;
     if (!isPlayerName(typed)) throw new Refusal("invalid");
-    const isOn = () =>
+    const isOn = (sure: boolean) =>
       sessions.change(() => {
         askAgain(parts, request);
-        return shown(server, typed) !== undefined;
+        const one = shown(server, typed);
+        // Specula can have ended before an accept was through.
+        if (one && sure && closeRequests(db, server, [one.uuid])) live.send({ type: "server", server: serverNow(db, config, server) });
+        return one !== undefined;
       });
     // Someone can have taken them off in the game just now.
-    if (isOn()) await whitelist.look(server);
-    if (isOn()) return reply.code(204).send();
+    if (isOn(false)) await whitelist.look(server);
+    if (isOn(true)) return reply.code(204).send();
     forgetOld();
     const player = request.query.back !== undefined ? off.get(keyOf(server, typed)) : await mojang.playerCalled(typed, request.me!.account.id);
     if (!player) throw new Refusal("unknown");
     const begin = () => {
       const { account } = askAgain(parts, request);
-      return putOn(parts, server, player, logged(account, "listed", player.name, server));
+      return putOn(parts, server, player, () => {
+        closeRequests(db, server, [player.uuid]);
+        logged(account, "listed", player.name, server)();
+      });
     };
     await whitelist.change(server, begin, came);
     return reply.code(204).send();

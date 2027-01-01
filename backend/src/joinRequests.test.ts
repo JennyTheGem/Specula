@@ -12,6 +12,7 @@ import { CLEAR, LINK_LASTS } from "./joinLinks.ts";
 import { takeRequest } from "./joinRequests.ts";
 import { LOOKUPS } from "./mojang.ts";
 import { OutsideError } from "./outside.ts";
+import type { Parts } from "./parts.ts";
 import { filledApp } from "./testAccounts.ts";
 import { BOT_SECRET } from "./testParts.ts";
 
@@ -208,13 +209,20 @@ test("five requests that went through are five names too", async () => {
   expect(await link()).toEqual({ error: "noNamesLeft", waitFor: HOUR });
 });
 
-test("a ban of the Discord person counts for every name they send", async () => {
-  const { link, send, rows } = await filled();
+/** The first person came in as Griefer, who is banned. */
+function banFirst(db: Parts["db"]) {
+  db.prepare("INSERT INTO discordNames VALUES ('survival', 'u', 'Griefer', ?, 'an.older.name')").run(id(1));
+  known = { banned: [{ player: "Griefer", until: null, reason: "" }] };
+}
+
+test("a ban of the Discord person counts for every name they send on that server, and Mojang is not asked", async () => {
+  const { link, send, rows, db, mojang } = await filled();
   const token = await link();
-  known = { banned: [{ player: "Griefer", until: null, reason: "" }], discordNames: [{ player: "griefer", discord: "person1" }] };
-  expect([await send(token, "Waldkauz"), await send(await link(2), "Waldkauz")]).toEqual(["refused", "sent"]);
+  banFirst(db);
+  expect([await send(token, "Waldkauz"), mojang.lookups.length]).toEqual(["refused", 0]);
+  expect([await send(await link(2), "Waldkauz"), await send(await link(1, "creative"), "Waldkauz")]).toEqual(["sent", "sent"]);
   known = {};
-  expect([await send(token, "Waldkauz"), rows().length]).toEqual(["sent", 2]);
+  expect([await send(token, "Waldkauz"), rows().length]).toEqual(["sent", 3]);
 });
 
 test("a name nobody has costs a try", async () => {
@@ -335,6 +343,7 @@ test("what changed while the name was looked up counts, and nothing is kept", as
     ["expired", ({ parts, db }) => parts.sessions.change(() => forgetServer(db, "survival", 7))],
     ["note", ({ note }) => note("required")],
     ["refused", () => (known = { banned: [{ player: "mossfox", until: null, reason: "" }] })],
+    ["refused", ({ db }) => banFirst(db)],
     ["listed", () => (known = { whitelist: ["Mossfox"] })],
     ["later", ({ crowd }) => crowd(MAX_REQUESTS)],
   ];

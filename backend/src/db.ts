@@ -316,6 +316,17 @@ export const migrations = [
   ) STRICT;
   CREATE INDEX seenPlayersByFirst ON seenPlayers (server, firstSeen);
   `,
+  // Who in Discord is behind a player whose request was accepted. name is what the player was called then. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE discordNames (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    discordId TEXT NOT NULL,
+    discordName TEXT NOT NULL,
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
