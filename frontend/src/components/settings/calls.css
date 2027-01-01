@@ -1,0 +1,38 @@
+:root .callsWait {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 1.5rem;
+}
+
+.callsAlways {
+  padding-block: var(--padding-xl) var(--padding-sm);
+  font-size: var(--type-body);
+  font-weight: var(--weight-heading);
+}
+
+.callsList {
+  max-inline-size: 44rem;
+  margin: 0;
+}
+
+.callsList > div {
+  display: grid;
+  gap: var(--gap-2xs);
+  padding-block: var(--padding-sm);
+}
+
+.callsList dt {
+  font-weight: var(--weight-heading);
+}
+
+.callsList dd {
+  margin: 0;
+  color: var(--color-fg-secondary);
+  font-size: var(--type-meta);
+  line-height: var(--leading-snug);
+  text-wrap: pretty;
+}
+
+.callsNone {
+  padding-block: var(--padding-md) 0;
+}

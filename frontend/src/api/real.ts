@@ -48,6 +48,9 @@ export const createRealApi = (): Api => ({
     return call("GET", `/api/activity?${new URLSearchParams(asked)}`);
   },
 
+  calls: () => call("GET", "/api/calls"),
+  saveCalls: (changes) => call("PATCH", "/api/calls", changes),
+
   addServer: ({ name, type, version, memory }) => call("POST", "/api/servers", { name, type, version, memory }),
   removeServer: async (id) => call("DELETE", path`/api/servers/${id}`),
 

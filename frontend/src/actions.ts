@@ -38,7 +38,7 @@ export async function attempt(work: () => Promise<unknown>, messages: Messages =
 }
 
 /** One call after the other for the same thing, so the backend gets them in the order of the clicks. */
-function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+export function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
   const { turns } = useStore.getState();
   const before = turns.get(key);
   const from = accountId();
@@ -123,9 +123,9 @@ export async function run(key: string, act: string, work: () => Promise<unknown>
   }
 }
 
-/** For a row that may leave. Call what it returns once it did: lost focus goes to the title of its pane or list, to the pane beside it when that is gone too, or to the page's title. From the nav it goes to the first link there. */
+/** For a row that may leave. Call what it returns once it did: lost focus goes to the title of its pane, list or `data-hold`, to the pane beside it when that is gone too, or to the page's title. From the nav it goes to the first link there. */
 export function holdFocus(from: Element) {
-  const title = from.closest(".pane, .sessions")?.querySelector<HTMLElement>("h2");
+  const title = from.closest(".pane, .sessions, [data-hold]")?.querySelector<HTMLElement>("h2");
   const column = from.closest(".column");
   const nav = from.closest(".beySidebar");
   return () => {

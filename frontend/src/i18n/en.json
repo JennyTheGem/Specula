@@ -734,6 +734,7 @@
   "settings": {
     "title": "Settings",
     "hint": "They only apply to this browser.",
+    "hintAdmin": "Look and reading only apply to this browser, and only they are reset.",
     "reset": "Reset all",
     "resetDone": "Settings are back to normal",
     "source": "Source code",
@@ -824,7 +825,29 @@
     },
     "theme": "Theme",
     "dark": "Dark",
-    "bright": "Light"
+    "bright": "Light",
+    "calls": {
+      "title": "Calls to others",
+      "note": "These two switches count for everyone who uses this Specula.",
+      "loading": "Loading the switches",
+      "failed": "{{name}} could not be changed. Try again.",
+      "skins": "Skins from Mojang",
+      "skinsHint": "Specula sends a player's id to Mojang and gets their skin for the face. When this is off, players have a drawn face.",
+      "versions": "Look for a new version",
+      "versionsHint": "Not built yet: a later version will ask GitHub for the newest Specula. Your choice is kept.",
+      "always": "What you cannot turn off",
+      "names": "Names at Mojang",
+      "namesHint": "Specula sends a player's name and gets their id.",
+      "discord": "Discord",
+      "discordHint": "The bot is connected to Discord while it has a token.",
+      "certificate": "Let's Encrypt",
+      "certificateHint": "Only when Specula's own Caddy gets the certificate for your address.",
+      "docker": "Docker Hub",
+      "dockerHint": "Docker loads the image for a new Minecraft server from there when it is missing.",
+      "servers": "The Minecraft servers",
+      "serversHint": "They ask Mojang about everyone who joins, and download files when they start. Paper, Purpur and many other server files also send usage numbers to their makers.",
+      "none": "Specula collects no statistics about how you use it, and sends none about you or your players. Its list of Minecraft versions comes with it, so it asks nobody for that."
+    }
   },
   "serverAccent": {
     "hint": "Everyone sees it on this server's pages.",

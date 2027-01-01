@@ -734,6 +734,7 @@
   "settings": {
     "title": "Einstellungen",
     "hint": "Sie gelten nur für diesen Browser.",
+    "hintAdmin": "Aussehen und Lesen gelten nur für diesen Browser, und nur sie werden zurückgesetzt.",
     "reset": "Alles zurücksetzen",
     "resetDone": "Die Einstellungen sind zurückgesetzt",
     "source": "Quellcode",
@@ -824,7 +825,29 @@
     },
     "theme": "Farbschema",
     "dark": "Dunkel",
-    "bright": "Hell"
+    "bright": "Hell",
+    "calls": {
+      "title": "Aufrufe nach außen",
+      "note": "Diese beiden Schalter gelten für alle, die dieses Specula benutzen.",
+      "loading": "Schalter werden geladen",
+      "failed": "{{name}} ließ sich nicht umschalten. Versuch es noch einmal.",
+      "skins": "Skins von Mojang",
+      "skinsHint": "Specula schickt die ID eines Spielers an Mojang und bekommt den Skin für das Gesicht. Ist das aus, haben Spieler ein gezeichnetes Gesicht.",
+      "versions": "Nach neuer Version suchen",
+      "versionsHint": "Noch nicht eingebaut: Eine spätere Version fragt GitHub nach dem neuesten Specula. Deine Wahl bleibt gespeichert.",
+      "always": "Was du nicht ausschalten kannst",
+      "names": "Namen bei Mojang",
+      "namesHint": "Specula schickt den Namen eines Spielers und bekommt die ID dazu.",
+      "discord": "Discord",
+      "discordHint": "Der Bot ist mit Discord verbunden, solange er ein Token hat.",
+      "certificate": "Let's Encrypt",
+      "certificateHint": "Nur wenn Speculas eigener Caddy das Zertifikat für deine Adresse holt.",
+      "docker": "Docker Hub",
+      "dockerHint": "Docker lädt dort das Image für einen neuen Minecraft-Server, wenn es fehlt.",
+      "servers": "Die Minecraft-Server",
+      "serversHint": "Sie fragen Mojang nach allen, die beitreten, und laden beim Start Dateien herunter. Paper, Purpur und viele andere Serverdateien schicken außerdem Nutzungszahlen an ihre Hersteller.",
+      "none": "Specula sammelt keine Statistik darüber, wie du es benutzt, und verschickt keine über dich oder deine Spieler. Die Liste der Minecraft-Versionen bringt es mit und fragt dafür niemanden."
+    }
   },
   "serverAccent": {
     "hint": "Alle sehen sie auf den Seiten dieses Servers.",

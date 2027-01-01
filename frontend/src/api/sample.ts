@@ -1,3 +1,4 @@
+import { CALLS, type Calls } from "../../../shared/calls.ts";
 import { ruleTime, UNTIL_RULES } from "../../../shared/gameRules.ts";
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
 import { LEAST_MEMORY, newServerId } from "../../../shared/newServer.ts";
@@ -231,6 +232,7 @@ type Kept = Access & Pick<Account, "id" | "name" | "ownPassword" | "minecraftNam
 const OWNER = "a1";
 /** finja, another owner. */
 const CO_OWNER = "a7";
+const ALL_ON: Calls = { skins: true, versions: true };
 const people = (): Kept[] => [
   { id: "a1", name: "owner", admin: true, servers: {}, ownPassword: true, minecraftName: "Kupferkessel" },
   { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" }, ownPassword: true },
@@ -304,6 +306,7 @@ export function createSample(changed = () => {}) {
   const folders = new Set(servers.map((s) => s.id));
   let accounts = people();
   let owner = OWNER;
+  let allowed: Calls = ALL_ON;
   /** The ids of the other owners. */
   const coOwners = new Set([CO_OWNER]);
   let nextAccount = accounts.length + 1;
@@ -1142,6 +1145,7 @@ export function createSample(changed = () => {}) {
       keeps.clear();
       fewer.clear();
       activity.clear();
+      allowed = ALL_ON;
       discord.clear();
       const first = addServer(values.server);
       schedules.save(first, [{ id: "j1", ...DAILY_BACKUP }]);
@@ -1257,6 +1261,23 @@ export function createSample(changed = () => {}) {
       activity.add(by, { kind: "ownerGivenUp", account: by.name });
       return confirmedFor();
     },
+    async calls() {
+      need("manage");
+      return { ...allowed };
+    },
+    async saveCalls(changes) {
+      await wait(150);
+      const by = need("manage");
+      for (const call of CALLS) {
+        const on = changes[call];
+        if (on === undefined || on === allowed[call]) continue;
+        allowed = { ...allowed, [call]: on };
+        send({ type: "calls" });
+        if (call === "skins") send({ type: "skins", on });
+        activity.add(by, { kind: "callSwitched", call, on });
+      }
+      return { ...allowed };
+    },
     async discord() {
       return botFor(needAny(), discord.read());
     },
@@ -1292,6 +1313,7 @@ export function createSample(changed = () => {}) {
         tell(stream, { type: "log", serverId: server.id, lines: logs.get(server.id) ?? [] });
       }
       tell(stream, { type: "owner", id: owner });
+      tell(stream, { type: "skins", on: allowed.skins });
       tell(stream, { type: "password", own: account.ownPassword });
       tell(stream, { type: "minecraftName", name: account.minecraftName ?? null });
       tell(stream, { type: "ready" });

@@ -21,7 +21,7 @@ const FOR: Record<keyof Api, "overall" | "any" | "manage" | "players" | "answer"
   session: "own", signIn: "own", confirmPassword: "own", signOut: "own", sessions: "own", endSession: "own", endOtherSessions: "own", changePassword: "own",
   setupAccess: "own", sendSetupCode: "own", finishSetup: "own", face: "own", connect: "own",
   status: "own", map: "own", reportPage: "own", report: "own", invite: "own", requestJoin: "own", joinAnswer: "own",
-  setMinecraftName: "overall", accounts: "overall", addAccount: "overall", changeAccount: "overall", removeAccount: "overall", activity: "overall", setDiscordToken: "mainOwner", removeDiscordToken: "mainOwner", addServer: "overall", removeServer: "overall", forgetPlayer: "overall",
+  setMinecraftName: "overall", accounts: "overall", addAccount: "overall", changeAccount: "overall", removeAccount: "overall", activity: "overall", calls: "overall", saveCalls: "overall", setDiscordToken: "mainOwner", removeDiscordToken: "mainOwner", addServer: "overall", removeServer: "overall", forgetPlayer: "overall",
   handOver: "mainOwner", giveOwner: "mainOwner", takeOwner: "mainOwner", giveUpOwner: "mainOwner",
   setupInfo: "any", discord: "any",
   start: "manage", stop: "manage", restart: "manage", plan: "manage", cancelPlan: "manage", announce: "manage", setRestartAfterCrash: "manage", maintenance: "manage", startMaintenance: "manage", endMaintenance: "manage", settings: "manage", saveSettings: "manage",

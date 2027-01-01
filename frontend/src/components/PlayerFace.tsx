@@ -1,4 +1,5 @@
 import { faceOf } from "../faces";
+import { useStore } from "../store";
 import Avatar, { type AvatarSize } from "./beyond/primitives/avatar";
 
 function DrawnFace({ name }: { name: string }) {
@@ -15,5 +16,7 @@ function DrawnFace({ name }: { name: string }) {
 }
 
 export default function PlayerFace({ name, src, size = "sm" }: { name: string; src?: string | null; size?: AvatarSize }) {
-  return <Avatar className="playerFace" src={src ?? undefined} shape="rounded" size={size} decorative placeholder={<DrawnFace name={name} />} />;
+  const on = useStore((s) => s.skins);
+  // A new one once that changes: it would not try an address again that failed.
+  return <Avatar key={String(on)} className="playerFace" src={(on && src) || undefined} shape="rounded" size={size} decorative placeholder={<DrawnFace name={name} />} />;
 }

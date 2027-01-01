@@ -13,7 +13,9 @@ import { toast } from "../components/beyond/primitives/toast";
 import { useBeyondSettings, useSetBeyondSettings } from "../components/beyond/settings/settings";
 import LanguagePicker from "../components/LanguagePicker";
 import AccentPicker from "../components/settings/AccentPicker";
+import CallsSection from "../components/settings/CallsSection";
 import { DEFAULT_LOOK, setLook, useLook } from "../look";
+import { useCan } from "../store";
 import { useTitle } from "../useTitle";
 
 const SUPPORT = "https://ko-fi.com/jennythegem";
@@ -28,6 +30,7 @@ export default function Settings() {
   const { theme, accent, light, glass } = useLook();
   const settings = useBeyondSettings();
   const change = useSetBeyondSettings();
+  const manage = useCan()("manage");
   useTitle(t("settings.title"));
 
   const pick = (hex: string) => setLook({ accent: hex.toLowerCase() === GREEN ? null : hex });
@@ -42,7 +45,7 @@ export default function Settings() {
       <header className="pageHead">
         <div>
           <h1 tabIndex={-1}>{t("settings.title")}</h1>
-          <p>{t("settings.hint")}</p>
+          <p>{t(manage ? "settings.hintAdmin" : "settings.hint")}</p>
         </div>
         <Button tone="secondary" onClick={reset}>
           {t("settings.reset")}
@@ -90,6 +93,11 @@ export default function Settings() {
           <span>{t("language.label")}</span>
           <LanguagePicker />
         </div>
+      </section>
+
+      {manage && <CallsSection />}
+
+      <footer className="settings">
         <p className="settings__version">
           Specula {version}
           {/* The license asks for this link. A changed version links to its own code. */}
@@ -100,7 +108,7 @@ export default function Settings() {
             {t("settings.support")}
           </Button>
         </p>
-      </section>
+      </footer>
     </div>
   );
 }

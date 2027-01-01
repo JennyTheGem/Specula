@@ -64,6 +64,8 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
+  ["calls", () => api.calls(), "GET", "/api/calls"],
+  ["saveCalls", () => api.saveCalls({ skins: false }), "PATCH", "/api/calls", { skins: false }],
   ["activity", () => api.activity({}), "GET", "/api/activity?"],
   ["activity", () => api.activity({ server: "a&b", person: "p1", groups: ["accounts", "server"] }, "7"), "GET", "/api/activity?server=a%26b&person=p1&groups=accounts%2Cserver&before=7"],
 ];
@@ -92,8 +94,8 @@ test("a sign in that needs a code is none", async () => {
   await expect(api.signIn("nora", "pw")).rejects.toBeInstanceOf(NotBuiltError);
 });
 
-test("nothing public is there yet, no player has a face, and an id that leads elsewhere is no id", async () => {
-  expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one"), api.face("Mossfox")]).toEqual([null, null, null, null, null]);
+test("nothing public is there yet, and an id that leads elsewhere is no id", async () => {
+  expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one")]).toEqual([null, null, null, null]);
   expect(await api.invite("one")).toEqual({ status: "expired" });
   await expect(api.removeAccount("..")).rejects.toBeInstanceOf(ApiError);
   expect(send).not.toHaveBeenCalled();

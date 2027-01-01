@@ -1,3 +1,4 @@
+import type { Calls } from "../../../shared/calls.ts";
 import type { Access, AccessChanges, Account, NewServer, OpenSession, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 import type { JoinLink, Server, ServerEvent } from "../../../shared/server.ts";
 import type { Announce, PlannedAction } from "../countdown";
@@ -15,6 +16,7 @@ import type { Media, PageLook } from "./pageLook";
 import type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
+export type { Call, Calls } from "../../../shared/calls.ts";
 export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { Backup, Ban, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
 export type { JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
@@ -132,6 +134,10 @@ export type Api = {
   giveUpOwner(password: string): Promise<number | null>;
   /** Who did what, newest first, 50 at a time: before is the id of the oldest one there is. Overall admins only. Nothing in it can be changed or removed. */
   activity(filter: ActivityFilter, before?: string): Promise<ActivityPage>;
+  /** Which calls to others are allowed, for the whole install. Overall admins only, as the next. */
+  calls(): Promise<Calls>;
+  /** Only what changes. Returns all of them as they are then. */
+  saveCalls(changes: Partial<Calls>): Promise<Calls>;
   /** The one bot of the install, null without a token. For everyone who manages a server, with what botFor in shared/visible.ts leaves of it. The next two are only for the main owner, the route access for them is "owner". */
   discord(): Promise<DiscordBot | null>;
   /** The bot starts with it. Only the main owner. The token never comes back from here, for nobody. Asks when it replaces one. */
