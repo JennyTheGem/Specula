@@ -10,4 +10,8 @@ permissions:
 
 jobs:
   check:
+    # check.yml asks for no more than this.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/check.yml

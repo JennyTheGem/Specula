@@ -20,11 +20,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Only on main: a commit that was green on test is not tested twice.
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/already-tested.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Vitest deals the test files out to the parts. The part that is done first also does the other checks.
   check:
+    needs: before
+    # Also when "before" failed.
+    if: ${{ !cancelled() && needs.before.outputs.tested != 'yes' }}
+    name: ${{ matrix.os }} ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: ubuntu-latest, part: 1/3 }
+          - { os: ubuntu-latest, part: 2/3 }
+          - { os: ubuntu-latest, part: 3/3, checks: true }
+          - { os: windows-latest, part: 1/4 }
+          - { os: windows-latest, part: 2/4 }
+          - { os: windows-latest, part: 3/4, checks: true }
+          - { os: windows-latest, part: 4/4 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -36,13 +68,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npm run lint
-      - run: npm test
-      - run: npm run check:public
+      - if: matrix.checks
+        run: npm run build
+      # gate.test.ts checks more when the pages are built.
+      - if: ${{ !matrix.checks }}
+        run: npx vite build frontend
+      - if: matrix.checks
+        run: npm run lint
+      - run: npx vitest run --shard=${{ matrix.part }}
+      - if: matrix.checks
+        run: npm run check:public
 
   # Specula in Docker as someone starts it from a clone. It needs no packages.
   docker:
+    needs: before
+    if: ${{ !cancelled() && needs.before.outputs.tested != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
