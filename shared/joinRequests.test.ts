@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-
-import type { JoinRequest } from "./api";
-import { answered, withRequest } from "./joinRequests";
+import { answered, withRequest } from "./joinRequests.ts";
+import type { JoinRequest } from "./server.ts";
 
 const ask = (id: string, name: string, discord: string | null): JoinRequest => ({ id, name, discord, at: 0 });
 const ids = (requests?: JoinRequest[]) => requests?.map((r) => r.id);
