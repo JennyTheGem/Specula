@@ -357,8 +357,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01",
-      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. Nobody can ask for a link yet: /whitelist in the bot is built and in its checks. Left after that: accept and decline, the bot's message after it, and the wait after a decline."
+      "updated": "2027-01-02",
+      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. Left: accept and decline with the wait after it (built, in its checks), the bot's message after it (next), and a line on the Discord page why there is no command without PUBLIC_URL."
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -395,8 +395,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01",
-      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. In its checks: the warning for a public bot and ids for Discord servers of the same name. Open: the status channel's name while the server runs, and a second Discord account that cannot add the bot."
+      "updated": "2027-01-02",
+      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. 0.24.3: the page warns while anyone can add the bot, and Discord servers of the same name show their id. On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. Open: the status channel's name while the server runs (being built), and a second Discord account that cannot add the bot."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -3181,6 +3181,42 @@
       "updated": "2027-01-02"
     },
     {
+      "id": "a-name-typed-after-whitelist-is-already-in-the",
+      "section": 1,
+      "title": "A name typed after /whitelist is already in the form",
+      "body": "Asked for by the owner on 2027-01-02. Someone types /whitelist and right away their Minecraft name, and the sign-up page opens with that name already in the field. It replaces the line 'no arguments' in docs/agents/join.md.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend",
+        "bot",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/join.md"
+        ],
+        "depends": [
+          "whitelist-flow"
+        ],
+        "how": [
+          "The name is optional: /whitelist alone works as before. With several servers on one Discord server the choice still comes, and the name stays.",
+          "It only fills the field. Nothing is asked or sent with it: the player can change it, presses Send themselves, and every check and limit runs then as for a typed name. The bot says nothing about whether the name exists, is banned or is on the whitelist.",
+          "The name comes from a stranger: it is checked by its shape before it is kept or put anywhere, and shown as text. One that does not fit still gives the link, with an empty field.",
+          "The line in docs/agents/join.md changes in the same piece of work."
+        ],
+        "check": [
+          "With a name after /whitelist: the field has it, can be changed, and nothing was sent.",
+          "Without one: an empty field, as today.",
+          "A name with spaces, @a, HTML or 200 characters: a link and an empty field.",
+          "A banned or listed name gets the same answer in Discord as any other."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
@@ -4323,6 +4359,42 @@
       ],
       "created": "2026-12-31",
       "updated": "2026-12-31"
+    },
+    {
+      "id": "players-on-the-whitelist-can-invite-their",
+      "section": 2,
+      "title": "Players on the whitelist can invite their friends",
+      "body": "Asked for by the owner on 2027-01-02. Someone who is already on the whitelist makes an invite link for a friend, without asking the team for it. Only where a server wants that.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "bot",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/join.md"
+        ],
+        "depends": [
+          "backend-invite-links,whitelist-flow"
+        ],
+        "how": [
+          "Each server has its own switch for it, off at first, and next to it a setting for how many at most for each player.",
+          "Players have no account in Specula. What shows who they are is their Discord person, which stays with them after an accept, so the way in is the bot, with a private answer.",
+          "The backend checks at each link that they are on the whitelist of that server right now. Off the whitelist or banned: their open links end in the same change.",
+          "The team sees at a request who invited that person, and can end such a link.",
+          "To decide before it is built: does a friend still need an accept (suggestion: yes), does the limit count links or friends who got in, and does it fill up again after some time."
+        ],
+        "check": [
+          "Switch off: nobody can make a link, and links made before answer as expired.",
+          "One more than the limit is refused, also with two at the same moment.",
+          "Someone who is not on the whitelist gets no link. Someone who is banned loses the open ones."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
     },
     {
       "id": "mod-manager-modrinth-curseforge-integration",

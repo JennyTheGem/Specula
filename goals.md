@@ -67,6 +67,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
 - `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
 - `enter-goes-on-in-every-step-of-the-setup` Enter goes on in every step of the setup (next)
+- `a-name-typed-after-whitelist-is-already-in-the` A name typed after /whitelist is already in the form (now)
 
 ## 2. Phase 2: Hosting panel expansion
 
@@ -99,6 +100,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `a-player-hears-when-their-ban-is-over` A player hears when their ban is over (later)
 - `backend-ban-from-discord` Backend and bot: ban in Discord together with the ban in the game (later)
 - `public-api` Public API: keys so own scripts can use Specula (later)
+- `players-on-the-whitelist-can-invite-their` Players on the whitelist can invite their friends (later)
 - Plus 2 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
