@@ -6,6 +6,7 @@ import { createHelper } from "./docker/helper.ts";
 import { buildTemplate } from "./docker/template.ts";
 import { fakeDocker, testSocket } from "./docker/testDocker.ts";
 import { openDockerHelper } from "./dockerHelper.ts";
+import { storeSecret } from "./secretBox.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { filledApp } from "./testAccounts.ts";
 import { pretend } from "./testHelper.ts";
@@ -16,8 +17,12 @@ async function filled(docker: ReturnType<typeof pretend> | null, more: object = 
   let time = 1_800_000_000_000;
   const said: string[] = [];
   const all = await filledApp({ clock: () => time, steady: () => time, config: { dataDir: testFolder() }, docker: { pause: 5, tries: 1, helper: docker?.helper ?? null, say: (line) => void said.push(line), ...more } });
-  const { db, config, live } = all.parts;
-  for (const id of ["survival", "creative"]) await serverFiles(config.dataDir, id).create();
+  const { db, config, live, secrets } = all.parts;
+  onTestFinished(() => all.parts.control.close());
+  for (const id of ["survival", "creative"]) {
+    await serverFiles(config.dataDir, id).create();
+    storeSecret(db, secrets, `rconPassword ${id}`, "from its last start");
+  }
   return {
     ...all,
     said,
@@ -158,14 +163,16 @@ test("when the container cannot be taken away the server is removed all the same
 const GONE = (id: string, name = id) => ["containerRemoved", "server", id, name];
 
 test("a start takes away every container without a server and connects the servers that run", async () => {
-  const docker = pretend({ survival: true, creative: false, old: true, "never-added": false });
+  const docker = pretend({ survival: true, creative: false, old: true, "never-added": false }, "127.0.0.1");
   const { parts, as, folders, servers, log, said, end } = await filled(docker);
   const page = await as("adam");
   const stream = await page.listen();
   await serverFiles(parts.config.dataDir, "old").create();
+  parts.db.exec("UPDATE servers SET shouldRun = 1 WHERE id = 'survival'");
   await parts.control.begin();
   expect([...docker.there]).toEqual([["survival", true], ["creative", false]]);
-  expect(docker.asked.filter((call) => / (old|survival)$/.test(call))).toEqual(["join survival", "stop old", "remove old"]);
+  await expect.poll(() => docker.asked).toContain("join survival");
+  expect(docker.asked.filter((call) => / old$/.test(call) || call === "stop survival")).toEqual(["stop old", "remove old"]);
   expect(docker.asked).not.toContain("stop never-added");
   expect(log().sort()).toEqual([GONE("never-added"), GONE("old")]);
   expect(stream.heard().at(-1)).toEqual({ type: "activity" });
@@ -176,13 +183,15 @@ test("a start takes away every container without a server and connects the serve
 });
 
 test("one that fails keeps no other one from its turn, each gets one line, and the next start tries again", async () => {
-  const docker = pretend({ old: true, "never-added": true, survival: true, creative: true });
+  const docker = pretend({ old: true, "never-added": true, survival: true, creative: true }, "127.0.0.1");
   const { parts, log, said } = await filled(docker);
+  parts.db.exec("UPDATE servers SET shouldRun = 1");
   docker.fail("stop old", "late");
   docker.fail("join survival", "failed");
   await parts.control.begin();
   expect([[...docker.there.keys()], log()]).toEqual([["old", "survival", "creative"], [GONE("never-added")]]);
-  expect(docker.asked).toContain("join creative");
+  await expect.poll(() => docker.asked).toContain("join creative");
+  await expect.poll(() => said.length).toBe(3);
   expect(said.slice(1).sort()).toEqual(["Connect the server survival: DockerError: Docker helper: failed", "Take away the container of no server, old: DockerError: Docker helper: late"]);
   docker.fail("stop old", null);
   await parts.control.begin();

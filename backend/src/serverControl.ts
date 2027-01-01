@@ -19,8 +19,10 @@ import { savedStart } from "./settings.ts";
 
 /** What this file asks of the Docker helper. */
 type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
+/** In ms. When Specula starts, the next server waits until this one is up or failed, but not longer than most, and then a little more: a small machine cannot start all at once. */
+const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
-export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; rconPort?: number; watch?: typeof WATCH };
+export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; rconPort?: number; watch?: typeof WATCH };
 
 type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; port: number | null; shouldRun: number; state: State };
 export type PowerAction = "start" | "stop" | "restart";
@@ -40,8 +42,8 @@ function troubleOf(error: unknown): Trouble {
 }
 /** Without a container, or from other values than are saved now, it has to be made new. */
 const isMadeFrom = ({ outdated, wanted: made }: ServerState, wanted: Wanted) => !outdated && made !== null && (Object.keys(wanted) as (keyof Wanted)[]).every((key) => made[key] === wanted[key]);
-/** Only 0 is a clean end. 143: it was still getting ready, so there was nothing to save. wasUp: it was seen running. */
-const isClean = (now: ServerState | null, wasUp: boolean) => now !== null && (now.exitCode === null || now.exitCode === 0 || (now.exitCode === 143 && !wasUp));
+/** Only 0 is a clean end. wasUp: it was seen running. Else 143, or no container, means that there was nothing to save yet. */
+const isClean = (now: ServerState | null, wasUp: boolean) => (now === null ? !wasUp : now.exitCode === null || now.exitCode === 0 || (now.exitCode === 143 && !wasUp));
 const unclean = (clean: boolean) => (clean ? {} : { unclean: true as const });
 
 export type ServerControl = ReturnType<typeof createServerControl>;
@@ -49,7 +51,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
   { config, db, clock, sessions, secrets, live, log, logs, bot }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot">,
-  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, rconPort = 25575, watch: times }: ControlOptions = {},
+  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
   const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
@@ -263,17 +265,47 @@ export function createServerControl(
     }
   }
 
+  /** One that fails keeps no other one from its turn. */
+  const attempt = (id: string, what: string, work: () => Promise<unknown>) =>
+    work().catch((error: unknown) => {
+      // Someone does something with it right now, or Specula ends.
+      if (!(error instanceof Refusal && error.code === "busy") && !closed.signal.aborted) say(`${what} ${id}: ${String(error)}`);
+    });
+  /** What is saved of every server, the oldest first. */
+  const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state"> & { id: string }>("SELECT id, shouldRun, state FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
+
+  /** After a start of Specula or of the machine: follows what runs, finishes what broke off and starts what should run and does not. */
+  async function comeBack(running: Set<string>) {
+    /** Only when nobody did something with it since. */
+    const pickUp = (id: string, shouldRun: boolean, state: State, work: () => Promise<unknown>) =>
+      attempt(id, "Pick up the server", () =>
+        alone(id, async () => {
+          if (watched.has(id) || Boolean(keptOf(id).shouldRun) !== shouldRun) return;
+          put(id, state);
+          await work();
+        }),
+      );
+    const now = all();
+    await Promise.all(
+      now.map(async ({ id, shouldRun, state }) => {
+        if (running.has(id)) return shouldRun ? pickUp(id, true, "starting", () => run(id, "server", null)) : void pickUp(id, false, "stopping", () => stop(id, "server", true));
+        // It ended while Specula was off.
+        if (!shouldRun && isMoving(state)) return pickUp(id, false, "stopping", () => stop(id, "server", state === "stopping"));
+      }),
+    );
+    for (const { id } of now.filter(({ id, shouldRun }) => shouldRun && !running.has(id))) {
+      await pickUp(id, true, "starting", () => run(id, "server", { kind: "started" }));
+      for (let waited = 0; waited < waits.most && !closed.signal.aborted && row.get(id)?.state === "starting"; waited += waits.look) await nap(waits.look);
+      await nap(waits.gap);
+      if (closed.signal.aborted) return;
+    }
+  }
+
   /** Compares what Docker has with the servers there are. Before the setup is done nothing goes: without a database nobody can tell whose containers they are. */
   async function compare({ servers }: ServerList) {
     if (!isSetUp({ db })) return;
-    /** One that fails keeps no other one from its turn. */
-    const attempt = (id: string, what: string, work: () => Promise<unknown>) =>
-      work().catch((error: unknown) => {
-        // Someone is removing it right now.
-        if (!(error instanceof Refusal && error.code === "busy")) say(`${what} ${id}: ${String(error)}`);
-      });
-    const each = servers.map(({ id, running }) => {
-      if (isThere(id)) return running && attempt(id, "Connect the server", () => helper!.join(id));
+    const each = servers.flatMap(({ id, running }) => {
+      if (isThere(id)) return [];
       return attempt(id, "Take away the container of no server,", () =>
         alone(id, async () => {
           if (running) await helper!.stop(id);
@@ -287,12 +319,14 @@ export function createServerControl(
     const networks = async () => {
       for (const id of rest) if (!closed.signal.aborted) await attempt(id, "Take away the network of the removed server", () => alone(id, () => takeAway(id)));
     };
-    await Promise.all([...each, networks()]);
+    await Promise.all([...each, networks(), comeBack(new Set(servers.flatMap(({ id, running }) => (running ? [id] : []))))]);
   }
 
   return {
-    /** At each start, in the background: one line in the log about the helper, then compare. It can come minutes later: it is asked again and again, with a new line only when the answer is another one. */
+    /** At each start, in the background: one line in the log about the helper, then compare, which also brings the servers back. It can come minutes later: it is asked again and again, with a new line only when the answer is another one. */
     async begin() {
+      // Specula was off, so nobody knows. Without a helper none runs.
+      for (const { id, state } of all()) if (!helper ? isMoving(state) || state === "online" : state === "online") put(id, helper ? "starting" : "offline");
       if (!helper) return;
       let said = "";
       for (let first = true; !closed.signal.aborted; first = false) {

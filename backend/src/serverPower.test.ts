@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_GAME } from "../../shared/game.ts";
@@ -10,9 +10,9 @@ import { serverFiles } from "./serverFiles.ts";
 import { filledApp } from "./testAccounts.ts";
 import { pretend } from "./testHelper.ts";
 import { fakeRcon, rconPacket } from "./testRcon.ts";
-import { testFolder } from "./testParts.ts";
+import { testFolder, testParts } from "./testParts.ts";
 
-const QUICK = { again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, rules: 20, longest: 40 } };
+const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, rules: 20, longest: 40 } };
 const POWER = (action: string, id = "survival") => ["POST", `/api/servers/${id}/${action}`] as const;
 const BUSY = [503, { error: "busy" }];
 type Docker = ReturnType<typeof pretend>;
@@ -28,7 +28,7 @@ async function powered({ containers = {}, silent = false, docker: more = {} }: {
   const game = await fakeRcon({
     instead(socket, { id, type, text }) {
       if (mute.on) return void socket.destroy(), true;
-      if (type === 3) return socket.write(rconPacket(file("server.properties").includes(`rcon.password=${text}\n`) ? id : -1, 2, "")), true;
+      if (type === 3) return socket.write(rconPacket(["survival", "creative"].some((server) => existsSync(join(dataDir, "servers", server, "server.properties")) && file("server.properties", server).includes(`rcon.password=${text}\n`)) ? id : -1, 2, "")), true;
       ran.push(text);
       const [, name = "", value] = /gamerule (\w+)(?: (\S+))?$/.exec(text) ?? [];
       if (value && !stuck.has(name)) rules.set(name, value);
@@ -52,14 +52,22 @@ async function powered({ containers = {}, silent = false, docker: more = {} }: {
     return page;
   };
   const now = (id = "survival") => parts.db.prepare<[string], [string, number, string | null]>("SELECT state, shouldRun, trouble FROM servers WHERE id = ?").raw().get(id)!;
+  /** Specula starts again with the same database and data. */
+  const again = async () => {
+    parts.control.close();
+    const next = testParts({ ...given, db: parts.db });
+    onTestFinished(() => next.control.close());
+    docker.asked.length = 0;
+    return next;
+  };
   return {
-    ...all, docker, game, rules, stuck, ran, mute, said, follow, logs, file, dataDir, as, now,
+    ...all, given, again, docker, game, rules, stuck, ran, mute, said, follow, logs, file, dataDir, as, now,
     log: () => parts.db.prepare("SELECT kind, name, details FROM activity WHERE kind <> 'signIn' ORDER BY id").raw().all().map((one) => (one as string[]).filter((part) => part !== "{}").join(" ")),
     until: (state: string, id?: string) => expect.poll(() => now(id)[0], { timeout: 4000 }).toBe(state),
   };
 }
 const states = (events: object[]) => events.flatMap((event) => ("server" in event && (event.server as Server).id === "survival" ? [[(event.server as Server).state, (event.server as Server).trouble]] : []));
-const changes = ({ asked }: Docker) => asked.filter((call) => !/^(state|join|list)/.test(call));
+const changes = ({ asked }: Docker) => asked.filter((call) => !/^(state|join|list)| old$/.test(call));
 afterEach(() => void vi.useRealTimers());
 
 test("the first start makes the container, writes the files while it stands still, starts it, and is up once its rules are set", async () => {
@@ -394,4 +402,143 @@ test("a broken line is opened again and the rules are set again, and rules that 
   game.cut();
   await expect.poll(() => rules.get("pvp"), { timeout: 3000 }).toBe(String(DEFAULT_GAME.pvp));
   expect([now()[0], game.opened]).toEqual(["online", 2]);
+});
+
+test("when Specula ends between the stop and the start of a restart, the server runs after its next start", async () => {
+  const { as, docker, until, now, again, log } = await powered();
+  const page = await as("adam");
+  await page.call(...POWER("start"));
+  await until("online");
+  const go = docker.hold("stop");
+  await page.call(...POWER("restart"));
+  await expect.poll(() => docker.asked.at(-1)).toBe("stop survival");
+  const next = await again();
+  go();
+  await expect.poll(() => docker.there.get("survival")).toBe(false);
+  // The old one does nothing any more.
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect([now(), changes(docker)]).toEqual([["stopping", 1, null], []]);
+  await next.control.begin();
+  expect([now(), changes(docker)]).toEqual([["online", 1, null], ["start survival"]]);
+  expect(log()).toEqual(["started adam", "started server"]);
+});
+
+test("one that was stopped stays off, and a stop that broke off is finished", async () => {
+  const { as, docker, until, now, again, log } = await powered();
+  const page = await as("adam");
+  await page.call(...POWER("start"));
+  await until("online");
+  const go = docker.hold("stop");
+  await page.call(...POWER("stop"));
+  const next = await again();
+  docker.fail("stop", "late");
+  go();
+  docker.fail("stop", null);
+  await next.control.begin();
+  await until("offline");
+  expect([now(), docker.there.get("survival"), log().at(-1)]).toEqual([["offline", 0, null], false, "stopped server"]);
+  docker.asked.length = 0;
+  await (await again()).control.begin();
+  expect([now()[0], docker.asked.filter((call) => call.includes("survival"))]).toEqual(["offline", []]);
+});
+
+test("a stop that Docker finished while Specula was off still tells how it ended", async () => {
+  const { as, docker, until, now, again } = await powered();
+  const page = await as("adam");
+  await page.call(...POWER("start"));
+  await until("online");
+  docker.hold("stop");
+  await page.call(...POWER("stop"));
+  const next = await again();
+  docker.hold("stop")();
+  docker.end("survival", 137);
+  await next.control.begin();
+  expect(now()).toEqual(["offline", 0, "unclean"]);
+});
+
+test("servers that run are followed again without a start, with their log, their line and their rules", async () => {
+  const { as, docker, until, now, again, log, rules, follow, parts } = await powered();
+  docker.says.set("survival", { since: 777 });
+  await (await as("adam")).call(...POWER("start"));
+  await until("online");
+  follow.mockClear();
+  const next = await again();
+  rules.set("pvp", "false");
+  const begun = next.control.begin();
+  expect(now()[0]).toBe("starting");
+  await begun;
+  await until("online");
+  expect([changes(docker), follow.mock.calls, rules.get("pvp"), log()]).toEqual([[], [[docker.helper, "survival", 777]], "true", ["started adam"]]);
+  expect(docker.asked).toContain("join survival");
+  // Since when it runs, and not since when Specula does.
+  expect(parts.db.prepare("SELECT stateSince FROM servers WHERE id = 'survival'").pluck().get()).toBe(777);
+  docker.end("survival");
+  await until("crashed");
+});
+
+test("after a restart of the machine every server that should run starts, one after the other, also when the first does not", async () => {
+  const { docker, now, again, parts, log, said } = await powered({ containers: { survival: false, creative: false } });
+  parts.db.exec("UPDATE servers SET shouldRun = 1, state = 'online'");
+  docker.fail("start survival", "port");
+  const next = await again();
+  const go = docker.hold("start");
+  const begun = next.control.begin();
+  await expect.poll(() => docker.asked).toContain("start survival");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  // It waits for its turn.
+  expect([now("creative"), docker.asked.includes("state creative")]).toEqual([["starting", 1, null], false]);
+  go();
+  await begun;
+  expect([now(), now("creative")]).toEqual([["offline", 0, "portTaken"], ["online", 1, null]]);
+  expect([log(), said.slice(1)]).toEqual([["startFailed server", "started server"], ["Start the server survival: DockerError: Docker helper: port"]]);
+});
+
+test("one that hangs holds the next one up only for a while, and one that nobody could start for lack of Docker is tried at the next start", async () => {
+  const { docker, now, again, parts, mute, until } = await powered({ silent: true });
+  parts.db.exec("UPDATE servers SET shouldRun = 1");
+  docker.fail("create creative", "docker");
+  const begun = (await again()).control.begin();
+  await expect.poll(() => docker.there.get("survival")).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  // Started, but not up yet.
+  expect(docker.asked).not.toContain("state creative");
+  await begun;
+  expect([now(), now("creative")]).toEqual([["starting", 1, null], ["offline", 1, "noDocker"]]);
+  docker.fail("create creative", null);
+  mute.on = false;
+  await (await again()).control.begin();
+  await until("online");
+  await until("online", "creative");
+});
+
+test("one that runs but whose password is gone is up, so that it can be stopped, and one line says so", async () => {
+  const { as, docker, until, again, parts, said } = await powered();
+  await (await as("adam")).call(...POWER("start"));
+  await until("online");
+  const next = await again();
+  parts.db.exec("DELETE FROM secrets WHERE purpose LIKE 'rcon%'");
+  await next.control.begin();
+  await until("online");
+  await expect.poll(() => docker.asked.filter((call) => call === "state survival").length).toBeGreaterThan(4);
+  expect(said.filter((line) => line.includes("password"))).toEqual(["The RCON password of survival is gone, so Specula cannot talk to it. Stop it and start it again."]);
+});
+
+test("without a helper nothing that ran is shown as running, and who should run is not forgotten", async () => {
+  const { now, parts, given } = await powered();
+  parts.db.exec("UPDATE servers SET shouldRun = 1, state = 'online'");
+  await testParts({ ...given, db: parts.db, docker: { ...given.docker, helper: null } }).control.begin();
+  expect(now()).toEqual(["offline", 1, null]);
+});
+
+test("a server someone stops while it waits for its turn stays off", async () => {
+  const { docker, now, again, parts, ids } = await powered({ containers: { survival: false, creative: false } });
+  parts.db.exec("UPDATE servers SET shouldRun = 1, state = 'online'");
+  const next = await again();
+  const go = docker.hold("start");
+  const begun = next.control.begin();
+  await expect.poll(() => docker.asked).toContain("start survival");
+  expect(next.control.power("creative", "stop", () => ({ id: ids.adam, name: "adam" }) as never)).toBe("stopping");
+  go();
+  await begun;
+  expect([now()[0], now("creative"), docker.asked.includes("start creative")]).toEqual(["online", ["offline", 0, null], false]);
 });
