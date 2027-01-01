@@ -91,8 +91,14 @@ export function comingRuns(jobs: Job[], next: Map<string, number>): Run[] {
     .sort((a, b) => a.at - b.at);
 }
 
-// 1970 started on a Thursday, so the 5th was a Monday.
-const dayName = (day: number, language: string | undefined, weekday: "short" | "long") => new Intl.DateTimeFormat(language, { weekday, timeZone: "UTC" }).format((day + 3) * DAY);
+const weekdays = new Map<string, Intl.DateTimeFormat>();
+function dayName(day: number, language: string | undefined, weekday: "short" | "long") {
+  const key = `${language} ${weekday}`;
+  let format = weekdays.get(key);
+  if (!format) weekdays.set(key, (format = new Intl.DateTimeFormat(language, { weekday, timeZone: "UTC" })));
+  // 1970 started on a Thursday, so the 5th was a Monday.
+  return format.format((day + 3) * DAY);
+}
 export const shortDay = (day: number, language: string | undefined) => dayName(day, language, "short");
 export const longDay = (day: number, language: string | undefined) => dayName(day, language, "long");
 
