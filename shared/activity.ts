@@ -37,9 +37,11 @@ export const accountChanged = (account: string, parts: AccountPart[], now: Now):
 
 /** What happened and what its sentence needs, never a password, token, code or link. containerRemoved: Specula started and found one in Docker for a server that is not there. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "started" | "stopped" | "restarted" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "started" | "startFailed" | "crashed" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
+  /** unclean: it did not end with exit code 0, so its last minutes may be missing. */
+  | { kind: "stopped" | "restarted"; unclean?: true }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountRemoved" | "twoFactorReset"; account: string }
   /** handedOver: the main owner made them the main owner. The next two are about another owner, and with ownerGivenUp it is who did it. */
@@ -108,6 +110,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   serverRemoved: "server",
   containerRemoved: "server",
   started: "server",
+  startFailed: "server",
   stopped: "server",
   restarted: "server",
   crashed: "server",

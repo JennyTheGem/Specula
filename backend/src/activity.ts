@@ -12,6 +12,8 @@ const KEPT = KEEP_DAYS * 86_400_000;
 
 /** What a kind keeps beside itself. Nothing else gets into the log. */
 const FIELDS = new Map<ActivityKind, string[]>([
+  ["stopped", ["unclean"]],
+  ["restarted", ["unclean"]],
   ["sessionEnded", ["browser", "system"]],
   ["accountAdded", ["account", "role"]],
   ["accountChanged", ["account", "parts", "role"]],

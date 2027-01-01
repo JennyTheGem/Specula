@@ -69,6 +69,6 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     bot,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
-    control: given.control ?? createServerControl({ config, db, clock, sessions, live, log, logs, bot }, docker),
+    control: given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot }, docker),
   };
 }

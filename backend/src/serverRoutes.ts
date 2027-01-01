@@ -5,7 +5,7 @@ import { checkNewServer, NEW_SERVER, withFolder, writeServer } from "./newServer
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 
-/** Adding and removing servers, for overall admins. */
+/** Adding and removing servers, for overall admins. Starting and stopping one, for whoever manages it. */
 export function serverRoutes(app: FastifyInstance, parts: Parts) {
   const { db, config, sessions, log, live, control } = parts;
 
@@ -27,4 +27,9 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
     await control.remove(request.params.id, (how) => askAgain(parts, request, how).account);
     return reply.code(204).send();
   });
+
+  for (const action of ["start", "stop", "restart"] as const) {
+    // It takes minutes, so this only says that it has begun.
+    app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => ({ state: control.power(request.params.server, action, () => askAgain(parts, request).account) }));
+  }
 }

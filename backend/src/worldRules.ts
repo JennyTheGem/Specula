@@ -86,8 +86,8 @@ async function settle(rcon: Rcon, name: string, where: string, wanted: () => str
  * Sets the world rules as they are saved and tells for each one what came of it. All of them after a start, as an update, an old world or someone in the game can have changed them, else only `keys`.
  * `saved` is asked again before each command, so of two calls at once the newest save wins. Only for a server with an open line; when that breaks, the rest is "failed": call it again once it is back.
  * commandBlocks failed: one may still run and turn the others back, even those that are "set".
- * Nothing calls it yet: what starts the servers will, each time RCON connects, and the save of a running server with the keys that changed.
- * From 1.21.9 on everyone can fight and command blocks run until this is done. So a starting server needs a try to connect every second, not the growing pause of openRcon.
+ * serverWatch.ts calls it each time RCON connects. The save of a running server will, with the keys that changed.
+ * From 1.21.9 on everyone can fight and command blocks run until this is done.
  */
 export async function setWorldRules(rcon: Rcon, saved: () => Saved, keys: readonly RuleKey[] = RULE_KEYS): Promise<Partial<Record<RuleKey, RuleResult>>> {
   const results: Partial<Record<RuleKey, RuleResult>> = {};

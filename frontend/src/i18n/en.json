@@ -1631,6 +1631,7 @@
       "helper_other": "helper on {{count}} servers",
       "none": "without access"
     },
+    "unclean": "it did not end cleanly",
     "kickedPlayers_one": "{{count}} player kicked",
     "kickedPlayers_other": "{{count}} players kicked",
     "did": {
@@ -1667,6 +1668,7 @@
       "serverRemoved": "Removed the server",
       "containerRemoved": "Removed a container that had no server",
       "started": "Started the server",
+      "startFailed": "Starting the server failed",
       "stopped": "Stopped the server",
       "restarted": "Restarted the server",
       "crashed": "The server crashed",

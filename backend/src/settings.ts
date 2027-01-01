@@ -94,7 +94,7 @@ export function readSettings(db: Db, server: string): Settings {
   return Object.fromEntries(ALL.map(([name, one]) => [name, readSection(one, rows.get(name))])) as Settings;
 }
 
-/** What a start and the world rules go by, as it is saved right now: for prepareStart as it is, for setWorldRules as `() => savedStart(db, id)`. Nothing calls it yet, what starts the servers will. */
+/** What a start and the world rules go by, as it is saved right now: for prepareStart as it is, for setWorldRules as `() => savedStart(db, id)`. */
 export function savedStart(db: Db, server: string): StartsWith & Pick<Settings, "game" | "rules"> {
   const version = db.prepare<[string], string>("SELECT version FROM servers WHERE id = ? AND removedAt IS NULL").pluck().get(server);
   // The defaults would count for it.

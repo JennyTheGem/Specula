@@ -2,57 +2,14 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { CONFIRMED } from "./auth/sessions.ts";
-import { createHelper, type ServerState } from "./docker/helper.ts";
+import { createHelper } from "./docker/helper.ts";
 import { buildTemplate } from "./docker/template.ts";
 import { fakeDocker, testSocket } from "./docker/testDocker.ts";
-import { DockerError, openDockerHelper, type DockerProblem } from "./dockerHelper.ts";
+import { openDockerHelper } from "./dockerHelper.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { filledApp } from "./testAccounts.ts";
+import { pretend } from "./testHelper.ts";
 import { testFolder } from "./testParts.ts";
-
-/** Stands in for the Docker helper. containers: whether each one runs. fail makes a call fail, and hold makes it wait for the function it returns. */
-function pretend(containers: Record<string, boolean> = {}) {
-  const there = new Map(Object.entries(containers));
-  const asked: string[] = [];
-  const failing = new Map<string, DockerProblem>();
-  const held = new Map<string, Promise<void>>();
-  const call = async (name: string, id = "") => {
-    asked.push(`${name} ${id}`.trim());
-    await held.get(name);
-    const problem = failing.get(`${name} ${id}`) ?? failing.get(name);
-    if (problem) throw new DockerError(problem);
-  };
-  return {
-    there,
-    asked,
-    fail: (what: string, problem: DockerProblem | null) => void (problem ? failing.set(what, problem) : failing.delete(what)),
-    hold(name: string) {
-      let go = () => {};
-      held.set(name, new Promise((resolve) => (go = resolve)));
-      return () => (held.delete(name), go());
-    },
-    helper: {
-      async list() {
-        await call("list");
-        return { servers: [...there].map(([id, running]) => ({ id, running })), docker: { version: "29.10.1", old: false } };
-      },
-      async state(id: string) {
-        await call("state", id);
-        return there.has(id) ? ({ running: there.get(id) } as ServerState) : null;
-      },
-      async stop(id: string) {
-        await call("stop", id);
-        there.set(id, false);
-      },
-      join: (id: string) => call("join", id),
-      async remove(id: string) {
-        await call("remove", id);
-        if (there.get(id)) throw new DockerError("runs");
-        if (!there.delete(id)) throw new DockerError("missing");
-      },
-    },
-  };
-}
 
 /** The filled app on a clock of its own, with a pretended helper, or none at all. */
 async function filled(docker: ReturnType<typeof pretend> | null, more: object = {}) {
