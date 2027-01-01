@@ -1,5 +1,5 @@
 import type { AlwaysJoin } from "../../shared/server.ts";
-import { plain, type Announce } from "./countdown";
+import { ownLine, type Announce } from "./countdown";
 import de from "./i18n/de.json";
 import en from "./i18n/en.json";
 import { isPlayerName, MAX_REASON, samePlayer } from "./playerName";
@@ -36,5 +36,5 @@ export const openTo = ({ operators, admins }: AlwaysJoin) => (operators ? (admin
 export function checkPlan({ players, message }: MaintenancePlan): MaintenancePlan {
   if (!Array.isArray(players) || players.length > MAX_PLAYERS || !players.every((name) => typeof name === "string" && isPlayerName(name))) throw new Error("Not a list of player names");
   if (typeof message !== "string") throw new Error("The message is text");
-  return { players: once(players), message: plain(message, MAX_REASON) };
+  return { players: once(players), message: ownLine(message, MAX_REASON) };
 }

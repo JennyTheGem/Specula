@@ -117,6 +117,9 @@ test("the backend refuses what no form sends, and changes nothing then", async (
   expect(server()).toMatchObject({ maintenance: null, online: { length: 5 } });
   await api.startMaintenance("survival", { message: "a".repeat(300) }, false);
   expect((await api.maintenance("survival")).message).toHaveLength(200);
+  // Nobody could read it, so it counts as empty.
+  await api.startMaintenance("survival", { message: "\u200b\u3164" }, false);
+  expect((await api.maintenance("survival")).message).toBe("");
 });
 
 test("the status page says it, a crash stays hidden", async () => {
