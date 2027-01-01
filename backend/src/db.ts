@@ -304,6 +304,18 @@ export const migrations = [
   `,
   // Who plays right now as JSON, see whoPlays.ts. Null while the server stands still and until it said so after a start.
   "ALTER TABLE servers ADD COLUMN online TEXT",
+  // Every player who was seen on a server, with their last name there, see whoPlays.ts. lastSeen is right to the minute. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE seenPlayers (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL CHECK (length(uuid) = 36),
+    name TEXT NOT NULL,
+    firstSeen INTEGER NOT NULL,
+    lastSeen INTEGER NOT NULL,
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  CREATE INDEX seenPlayersByFirst ON seenPlayers (server, firstSeen);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

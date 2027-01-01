@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { Server, ServerEvent } from "../../shared/server.ts";
+import type { Db } from "./db.ts";
 import { storeSecret } from "./secretBox.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { serverNow } from "./servers.ts";
@@ -7,6 +8,7 @@ import { filledApp } from "./testAccounts.ts";
 import { pretend } from "./testHelper.ts";
 import { testFolder, testParts } from "./testParts.ts";
 import { fakeRcon } from "./testRcon.ts";
+import { notePlayers } from "./whoPlays.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const list = (...names: string[]) => `There are ${names.length} of a max of 20 players online: ${names.map((name, i) => `${name} (${id(i)})`).join(", ")}`;
@@ -276,4 +278,44 @@ test("everyone who sees the server hears who plays, without ids, and nobody else
   game.says = list("Alex");
   await expect.poll(() => servers(jonas.heard()).at(-1)!.online).toEqual([{ name: "Alex", joinedAt: 1000 }]);
   expect([jonas.text().includes(id(0)), nina.text().includes("Alex")]).toEqual([false, false]);
+});
+
+const seen = (db: Db) => db.prepare("SELECT uuid, name, firstSeen, lastSeen FROM seenPlayers WHERE server = 'survival' ORDER BY firstSeen, uuid").raw().all();
+
+test("everyone who was seen is kept with their last name and the first and last time, also once they left", async () => {
+  const { game, now, at, parts } = await playing();
+  await expect.poll(now).toEqual(["online", true, "Alex"]);
+  expect(seen(parts.db)).toEqual([[id(0), "Alex", 1000, 1000]]);
+  at(30_000);
+  await nextPolls();
+  // Nothing is written within a minute.
+  expect(seen(parts.db)).toEqual([[id(0), "Alex", 1000, 1000]]);
+  at(61_000);
+  await expect.poll(() => seen(parts.db)).toEqual([[id(0), "Alex", 1000, 61_000]]);
+  at(62_000);
+  game.says = list("Alexandra", "Kim");
+  await expect.poll(() => seen(parts.db)).toEqual([[id(0), "Alexandra", 1000, 62_000], [id(1), "Kim", 62_000, 62_000]]);
+  game.says = list();
+  at(500_000);
+  await expect.poll(now).toEqual(["online", true]);
+  expect(seen(parts.db)).toEqual([[id(0), "Alexandra", 1000, 62_000], [id(1), "Kim", 62_000, 62_000]]);
+});
+
+test("at most 1000 new ones a day are kept for each server, and all of them show", async () => {
+  const { parts } = await playing(list());
+  const { db } = parts;
+  const note = (from: number, count: number, at: number, server = "survival") => notePlayers(db, server, Array.from({ length: count }, (_, i) => ({ uuid: id(from + i), name: `P${from + i}` })), at);
+  const count = (server = "survival") => db.prepare("SELECT count(*) FROM seenPlayers WHERE server = ?").pluck().get(server);
+  parts.control.close();
+  note(0, 700, 1000);
+  note(5000, 700, 2000);
+  expect([count(), JSON.parse(db.prepare<[], string>("SELECT online FROM servers WHERE id = 'survival'").pluck().get()!).length]).toEqual([1000, 700]);
+  note(5000, 700, 3000);
+  note(9000, 10, 1000 + 86_399_999);
+  expect(count()).toBe(1000);
+  note(5000, 10, 1000, "creative");
+  expect(count("creative")).toBe(10);
+  // The first 700 are a day old.
+  note(9000, 10, 1000 + 86_400_000);
+  expect(count()).toBe(1010);
 });
