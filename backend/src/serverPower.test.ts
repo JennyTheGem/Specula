@@ -16,6 +16,8 @@ import { fakeRcon, rconPacket } from "./testRcon.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
 const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, rules: 20, longest: 40 } };
+/** For what is about the wait of begin() for each server: a slow computer must not use it up. */
+const PATIENT = { comeBack: { ...QUICK.comeBack, most: 60_000 } };
 const POWER = (action: string, id = "survival") => ["POST", `/api/servers/${id}/${action}`] as const;
 const BUSY = [503, { error: "busy" }];
 const FULL = "CREATE TRIGGER isFull BEFORE UPDATE ON servers BEGIN SELECT RAISE(ABORT, 'disk full'); END";
@@ -657,6 +659,7 @@ test("when Specula ends between the stop and the start of a restart, the server 
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect([now(), changes(docker)]).toEqual([["stopping", 1, null], []]);
   await next.control.begin();
+  await until("online");
   expect([now(), changes(docker)]).toEqual([["online", 1, null], ["stop survival", "start survival"]]);
   expect(log()).toEqual(["started adam", "restarted server"]);
 });
@@ -701,7 +704,7 @@ test.each([0, 137])("a restart whose container is still saving when Specula star
 });
 
 test("a start that Specula ends in the middle of goes on at its next start", async () => {
-  const { as, docker, now, again, log } = await powered();
+  const { as, docker, until, now, again, log } = await powered();
   const go = docker.hold("create");
   await (await as("adam")).call(...POWER("start"));
   await expect.poll(() => docker.asked.at(-1)).toBe("create survival");
@@ -710,6 +713,7 @@ test("a start that Specula ends in the middle of goes on at its next start", asy
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect([now(), changes(docker), log()]).toEqual([["starting", 1, null], [], []]);
   await next.control.begin();
+  await until("online");
   expect([now(), log()]).toEqual([["online", 1, null], ["started server"]]);
 });
 
@@ -831,6 +835,7 @@ test("a stop that Docker finished while Specula was off still tells how it ended
   docker.hold("stop")();
   docker.end("survival", 137);
   await next.control.begin();
+  await until("offline");
   expect(now()).toEqual(["offline", 0, "unclean"]);
 });
 
@@ -859,7 +864,7 @@ test("servers that run are followed again without a start, with their log, their
 });
 
 test("after a restart of the machine every server that should run starts, one after the other, also when the first does not", async () => {
-  const { docker, now, again, parts, log, said } = await powered({ containers: { survival: false, creative: false } });
+  const { docker, now, again, parts, log, said } = await powered({ containers: { survival: false, creative: false }, docker: PATIENT });
   parts.db.exec("UPDATE servers SET shouldRun = 1, state = 'online'");
   docker.fail("start survival", "port");
   const next = await again();
@@ -876,7 +881,8 @@ test("after a restart of the machine every server that should run starts, one af
 });
 
 test("one that hangs holds the next one up only for a while, and one that nobody could start for lack of Docker is tried at the next start", async () => {
-  const { docker, now, again, parts, mute, until } = await powered({ silent: true });
+  // Long enough that a slow start of the first one does not use it up, and still given up soon.
+  const { docker, now, again, parts, mute, until } = await powered({ silent: true, docker: { comeBack: { ...QUICK.comeBack, most: 400 } } });
   parts.db.exec("UPDATE servers SET shouldRun = 1");
   docker.fail("create creative", "docker");
   const begun = (await again()).control.begin();
@@ -913,7 +919,7 @@ test("without a helper nothing that ran is shown as running, and who should run 
 });
 
 test("a server someone stops while it waits for its turn stays off", async () => {
-  const { docker, now, again, parts, ids } = await powered({ containers: { survival: false, creative: false } });
+  const { docker, now, again, parts, ids } = await powered({ containers: { survival: false, creative: false }, docker: PATIENT });
   parts.db.exec("UPDATE servers SET shouldRun = 1, state = 'online'");
   const next = await again();
   const go = docker.hold("start");
