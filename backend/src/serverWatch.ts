@@ -22,8 +22,8 @@ type Watched = {
   times?: typeof WATCH;
 };
 
-/** Follows a container that was started until it stands still: joins its network, keeps the line to it open and sets the world rules each time that connects. Returns the way to stop, after which nothing is heard any more. */
-export function watchServer({ helper, id, password, port, saved, say, isUp, ended, times = WATCH }: Watched): () => void {
+/** Follows a container that was started until it stands still: joins its network, keeps the line to it open and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. */
+export function watchServer({ helper, id, password, port, saved, say, isUp, ended, times = WATCH }: Watched) {
   const closed = new AbortController();
   const { signal } = closed;
   let rcon: Rcon | null = null;
@@ -31,6 +31,7 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
   let wake = new AbortController();
   let line = 0;
   const told = new Set<string>();
+  const fail = (error: unknown) => say(`World rules of ${id}: ${String(error)}`);
   const once = (text: string) => void (told.has(text) || (told.add(text), say(text)));
 
   async function rules(own: Rcon) {
@@ -63,7 +64,7 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
       password,
       starts: true,
       onState(state) {
-        if (state === "connected") rules(own).catch((error: unknown) => say(`World rules of ${id}: ${String(error)}`));
+        if (state === "connected") rules(own).catch(fail);
         // It can be because the server ended.
         else wake.abort();
       },
@@ -98,5 +99,5 @@ export function watchServer({ helper, id, password, port, saved, say, isUp, ende
     rcon?.close();
   }
   follow().catch((error: unknown) => say(`Watch ${id}: ${String(error)}`));
-  return stop;
+  return { stop, setRules: () => void (rcon?.state === "connected" && rules(rcon).catch(fail)) };
 }

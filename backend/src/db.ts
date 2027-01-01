@@ -236,6 +236,10 @@ export const migrations = [
   ALTER TABLE servers ADD COLUMN stateSince INTEGER;
   ALTER TABLE servers ADD COLUMN trouble TEXT;
   `,
+  // { game, version } of its last start as JSON, so the pages know which saved settings wait for the next one. Null while it stands still.
+  `
+  ALTER TABLE servers ADD COLUMN ranWith TEXT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

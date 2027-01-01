@@ -13,7 +13,7 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
 
 /** Removes a server from the database, inside the change that decided it. Its row stays, so that its id never comes back. World and backups stay too. */
 export function forgetServer(db: Db, id: string, at: number) {
-  db.prepare("UPDATE servers SET removedAt = ? WHERE id = ?").run(at, id);
+  db.prepare("UPDATE servers SET removedAt = ?, ranWith = NULL WHERE id = ?").run(at, id);
   for (const sql of Object.values(ABOUT_SERVERS)) if (sql) db.prepare(sql).run(id);
   forgetRconPassword(db, id);
 }

@@ -389,6 +389,40 @@ test("only who manages that server starts and stops it, and a right taken a mome
   expect(now()[1]).toBe(1);
 });
 
+test("a save on a running server sets its world rules at once, and says so when something waits for a restart", async () => {
+  const { as, until, rules, parts } = await powered();
+  const page = await as("adam");
+  const stream = await page.listen();
+  const last = () => stream.heard().flatMap((event) => (event.type === "server" ? [[event.server.restartNeeded, event.server.maxPlayers]] : [])).at(-1);
+  const save = async (changes: object) => expect((await page.call("PATCH", "/api/servers/survival/settings", changes))[0]).toBe(200);
+  await save({ game: { maxPlayers: 9 } });
+  await page.call(...POWER("start"));
+  await until("online");
+  expect(last()).toEqual([false, 9]);
+  await save({ game: { pvp: false }, rules: { keepInventory: true } });
+  await expect.poll(() => [rules.get("pvp"), rules.get("keep_inventory")]).toEqual(["false", "true"]);
+  expect(last()).toEqual([false, 9]);
+  await save({ game: { maxPlayers: 30 } });
+  // It runs with the old one, a restart takes the new one.
+  await expect.poll(last).toEqual([true, 9]);
+  await save({ game: { maxPlayers: 9 } });
+  await expect.poll(last).toEqual([false, 9]);
+  await save({ game: { maxPlayers: 30 } });
+  await page.call(...POWER("restart"));
+  await expect.poll(() => parts.db.prepare("SELECT state FROM servers WHERE id = 'survival'").pluck().get()).toBe("starting");
+  await expect.poll(last).toEqual([false, 30]);
+  await until("online");
+  expect(last()).toEqual([false, 30]);
+  // Before 1.21.9 they are lines of the file.
+  await page.call(...POWER("stop"));
+  await until("offline");
+  parts.db.exec("UPDATE servers SET version = '1.21.8' WHERE id = 'survival'");
+  await page.call(...POWER("start"));
+  await until("online");
+  await save({ game: { pvp: true } });
+  await expect.poll(last).toEqual([true, 30]);
+});
+
 test("a broken line is opened again and the rules are set again, and rules that do not hold are tried again with one line in the log", async () => {
   const { as, until, rules, stuck, said, game, ran, now } = await powered();
   stuck.add("command_blocks_work");

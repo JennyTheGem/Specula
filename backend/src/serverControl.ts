@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { By, Deed } from "../../shared/activity.ts";
 import type { Account, ServerType } from "../../shared/contract.ts";
+import { readGame } from "../../shared/game.ts";
 import type { ServerState as State, Trouble } from "../../shared/server.ts";
 import { isSetUp } from "./auth/gate.ts";
 import type { ServerList, ServerState } from "./docker/helper.ts";
@@ -96,17 +97,17 @@ export function createServerControl(
     if (!kept) throw new Error("This server is not there any more.");
     return kept;
   }
-  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun) WHERE id = @id AND removedAt IS NULL");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is. */
-  function put(id: string, state: State, { trouble = null, shouldRun, since = clock() }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number } = {}) {
-    if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun) }).changes) return;
+  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), ranWith = iif(@fresh, NULL, ranWith) WHERE id = @id AND removedAt IS NULL");
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is. fresh: what it ran with does not count any more. */
+  function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed" }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean } = {}) {
+    if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh) }).changes) return;
     live.send({ type: "server", server: serverNow(db, config, id) });
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
 
-  const watched = new Map<string, () => void>();
+  const watched = new Map<string, ReturnType<typeof watchServer>>();
   function unwatch(id: string) {
-    watched.get(id)?.();
+    watched.get(id)?.stop();
     watched.delete(id);
   }
   /** From now on the pages hear when it is up and when it ends. deed goes into the log once it is up, null when nobody started it just now. */
@@ -118,7 +119,7 @@ export function createServerControl(
     } catch {
       // It was locked with another key.
     }
-    const end = watchServer({
+    const watching = watchServer({
       helper: helper!,
       id,
       password,
@@ -141,7 +142,7 @@ export function createServerControl(
       },
       times,
     });
-    watched.set(id, end);
+    watched.set(id, watching);
   }
 
   function hasStopped(id: string, by: By, clean: boolean) {
@@ -171,7 +172,9 @@ export function createServerControl(
     }
     if (!fits) await make(wanted);
     keptOf(id);
-    await prepareStart({ config, db, secrets }, id, savedStart(db, id));
+    const saved = savedStart(db, id);
+    await prepareStart({ config, db, secrets }, id, saved);
+    db.prepare("UPDATE servers SET ranWith = ? WHERE id = ? AND removedAt IS NULL").run(JSON.stringify({ game: readGame(saved.game), version }), id);
     await writeLogSettings(serverFiles(config.dataDir, id), { type, version });
     keptOf(id);
   }
@@ -250,7 +253,7 @@ export function createServerControl(
     }
     if (!restart) return hasStopped(id, by, clean);
     const trouble = clean ? null : "unclean";
-    put(id, "starting", { trouble });
+    put(id, "starting", { trouble, fresh: true });
     await run(id, by, { kind: "restarted", ...unclean(clean) }, trouble);
   }
 
@@ -281,7 +284,8 @@ export function createServerControl(
       attempt(id, "Pick up the server", () =>
         alone(id, async () => {
           if (watched.has(id) || Boolean(keptOf(id).shouldRun) !== shouldRun) return;
-          put(id, state);
+          // What one ran with counts as long as it does.
+          put(id, state, { fresh: state === "starting" && !running.has(id) });
           await work();
         }),
       );
@@ -368,6 +372,9 @@ export function createServerControl(
       if (begun.work) alone(id, begun.work).catch((error: unknown) => say(`${action} ${id}: ${String(error)}`));
       return begun.state;
     },
+
+    /** Some were saved: a server that runs gets them at once, any other one when it is up. */
+    setRules: (id: string) => watched.get(id)?.setRules(),
 
     /** Removes a server that stands still. ask says who wants it and throws when they may not, it is called again in the change. Comes back once nobody sees the server any more, its container goes right after. When that fails the next start does it. */
     remove(id: string, ask: (how?: { confirmed: true }) => Account): Promise<void> {

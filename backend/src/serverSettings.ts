@@ -30,7 +30,7 @@ type Asked = { Params: { server: string }; Body: SettingsChanges };
 
 /** The settings of one server. */
 export function serverSettings(app: FastifyInstance, parts: Parts) {
-  const { db, config, sessions, log, live, bot } = parts;
+  const { db, config, sessions, log, live, bot, control } = parts;
 
   app.get<Asked>(ADDRESS, { config: { access: { right: "manage" } } }, async ({ params }): Promise<Settings> => readSettings(db, params.server));
 
@@ -43,13 +43,14 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       const before = readSettings(db, server).discord;
       const may = maySave(account, server, request.body) && (guild === undefined || mayTie(account, server, guild, before.guild)) && (ban === undefined || mayBanThere(account, server, ban, before.ban));
       if (!may) throw new Refusal("forbidden");
-      const { joinNote, links, maxPlayers } = serverNow(db, config, server);
+      const { joinNote, links, maxPlayers, restartNeeded } = serverNow(db, config, server);
       const saved = saveSettings(db, server, request.body, bot.seen());
       if (saved.length === 0) return readSettings(db, server);
       if (saved.includes("discord")) bot.changed();
+      if (saved.includes("game") || saved.includes("rules")) sessions.after(() => control.setRules(server));
       live.send({ type: "settings", serverId: server });
       const now = serverNow(db, config, server);
-      if (now.joinNote !== joinNote || now.maxPlayers !== maxPlayers || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
+      if (now.joinNote !== joinNote || now.maxPlayers !== maxPlayers || now.restartNeeded !== restartNeeded || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
       log.add(account, { kind: "settingsSaved", tabs: [...new Set(saved.map((name) => SECTIONS[name].tab))] }, server);
       return readSettings(db, server);
     });

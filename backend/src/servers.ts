@@ -1,13 +1,23 @@
 import type { ServerType } from "../../shared/contract.ts";
+import type { GameSettings } from "../../shared/game.ts";
+import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
 import type { Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { readSettings, type Settings } from "./settings.ts";
 
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null };
+type Ran = { game: GameSettings; version: string };
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; ranWith: string | null };
+
+/** Whether something that is saved only counts from the next start on. */
+function waits(ran: Ran, game: GameSettings, version: string) {
+  const isNow = (key: string) => (UNTIL_RULES as readonly string[]).includes(key) && ruleTime(key as RuleKey, ran.version, version) === "now";
+  const keys = Object.keys(game) as (keyof GameSettings)[];
+  return ran.version !== version || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
+}
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state, nothing is known yet about who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble }: Row, { join, game }: Settings, { publicUrl }: Config): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -21,9 +31,8 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   trouble,
   // Nothing does that yet.
   restartAfterCrash: false,
-  restartNeeded: false,
-  // The saved one as long as nothing runs, else the one it was started with.
-  maxPlayers: game.maxPlayers,
+  restartNeeded: ran !== null && waits(ran, game, version),
+  maxPlayers: (ran?.game ?? game).maxPlayers,
   memory: { used: 0, limit: memory },
   cpu: 0,
   online: [],
@@ -48,7 +57,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble FROM servers WHERE removedAt IS NULL";
+const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
 export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), config));
 
