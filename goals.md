@@ -16,7 +16,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, owner account) (next)
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (now, partial, working on)
-- `online-offline-player-count-via-rcon-polling` Online/offline + player count via RCON polling (`list uuids`) (now, working on)
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (later)
 - `crash-handling-auto-restart-by-default` Crash handling: auto-restart by default (next)
 - `whitelist-flow` Whitelist flow, with limits and without banned people (now, partial, working on)
@@ -65,6 +64,9 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-operators` Backend: operators from Minecraft's own list (later)
 - `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 - `saving-the-minecraft-name-and-ending-sessions` Saving the Minecraft name and ending sessions also say which account they are for (later)
+- `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
+- `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
+- `enter-goes-on-in-every-step-of-the-setup` Enter goes on in every step of the setup (next)
 
 ## 2. Phase 2: Hosting panel expansion
 

@@ -116,7 +116,10 @@
           "Docs: tested examples for an own Caddy and nginx (keep Host, replace X-Forwarded-For, no buffering, no log for /join/), the line for the SSH tunnel, that ufw does not stop Docker's ports but the provider's firewall does, and that on Windows the folder belongs into the own user folder.",
           "Every service is locked down from the first line: no root, cap_drop ALL (Caddy gets back only NET_BIND_SERVICE), no-new-privileges, read_only, and gw_priority 1 on the front network. The Docker helper comes with locked-down-containers and is the only one that runs as root. Until then nothing here talks to Docker.",
           "One volume for all data, laid into data/ by one line in .env, as in where-worlds-lie-and-who-owns-them.",
-          "First part is in 0.19.61: npm run docker starts it from a clone, one image, compose.yaml, docs/docker.md, scripts/check-docker.mjs and a GitHub job. The published port belongs to a small service of its own, entrance, because Docker Desktop sends it into any network of a container: the backend takes calls only from there. With Docker Desktop npm run docker refuses PUBLIC_URL, the install line has to as well. Open: the install line with ready images, Caddy and DOMAIN, IPv6, tested nginx and Caddy examples, a real VPS."
+          "First part is in 0.19.61: npm run docker starts it from a clone, one image, compose.yaml, docs/docker.md, scripts/check-docker.mjs and a GitHub job. The published port belongs to a small service of its own, entrance, because Docker Desktop sends it into any network of a container: the backend takes calls only from there. With Docker Desktop npm run docker refuses PUBLIC_URL, the install line has to as well. Open: the install line with ready images, Caddy and DOMAIN, IPv6, tested nginx and Caddy examples, a real VPS.",
+          "Decided 2027-01-02: on Linux a new install keeps its data in the folder by default, so the worlds are in data/servers/. The line writes DATA_FOLDER=./data into .env, but only when it makes that .env itself: an install that is already there keeps what it has, or it would start with an empty folder and its worlds would seem gone.",
+          "With Docker Desktop, which there is for Linux too, DATA_FOLDER stays empty. Docker itself says which one it is, as in scripts/docker.mjs.",
+          "At its end the line says where the worlds are, and that the folder needs sudo because the accounts lie in it too."
         ],
         "check": [
           "In CI on Linux: an empty folder, the line, docker compose up. /api/health answers, .env has mode 600 and the folder's owner, data/ has mode 700, no process is root (later only the Docker helper). Running the line again changes no key.",
@@ -125,11 +128,14 @@
           "env inside the bot, Caddy and the Docker helper shows no SECRET_KEY.",
           "On a real VPS with IPv6: sign in once over IPv4 and once over IPv6, the list of sessions shows both real addresses.",
           "Docker Desktop on Windows: the line, sign in on localhost.",
-          "'docker compose config' in a test: only the helper has Docker's socket, and no service has privileged, host network or 0.0.0.0 as HOST."
+          "'docker compose config' in a test: only the helper has Docker's socket, and no service has privileged, host network or 0.0.0.0 as HOST.",
+          "Fresh Linux: after the line and docker compose up a server's folder is in data/servers/, and docker compose down -v leaves it there.",
+          "An install with an empty DATA_FOLDER: running the line again leaves it empty, and its worlds are still there.",
+          "Docker Desktop: DATA_FOLDER is empty and Specula starts."
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-31"
+      "updated": "2027-01-02"
     },
     {
       "id": "auth-jwt-cookie-bcrypt-per-server-roles-admin",
@@ -221,8 +227,7 @@
       "title": "Online/offline + player count via RCON polling (`list uuids`)",
       "body": "Online or offline, how many play and who, asked over RCON, without the separate query protocol. Players can write whole lines into the log that look real, so nothing Specula knows may come from there. Plain `list` puts the team's prefix into the names, only `list uuids` gives the clean name and the id.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T20:23:31.708Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "depends": [
@@ -246,7 +251,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02",
+      "note": "0.23.3: a running server is asked every 10 seconds, the pages show who plays and how many, and say nothing while nobody knows. Who was seen is kept for each server with first and last time. Tried with two real players on Vanilla 1.20.1, and the commands on Paper 1.20.1 and 26.3. Not tried: a real player on a 26 version. Single visits and playtime are not part of it."
     },
     {
       "id": "per-server-resource-limits-memory-cpu-caps-so",
@@ -3106,6 +3112,73 @@
       },
       "created": "2027-01-01",
       "updated": "2027-01-01"
+    },
+    {
+      "id": "a-player-whose-name-specula-cannot-use-stays",
+      "section": 1,
+      "title": "A player whose name Specula cannot use stays shown after they left",
+      "body": "Only on servers without Mojang's check: someone called Bad-Name is the only one online, so the answer names nobody Specula can use and counts as no answer. Whoever played before stays shown until the next good answer.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "files": [
+          "backend/src/playerList.ts",
+          "backend/src/serverWatch.ts"
+        ],
+        "how": [
+          "When the answer is a list but names nobody for sure, say that nobody knows who plays (onlineKnown false)."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "npm-run-files-opens-the-folder-with-the",
+      "section": 1,
+      "title": "npm run openFiles opens the folder with the Minecraft servers",
+      "body": "With Docker Desktop the worlds lie in a volume inside Docker, and nobody finds the path to it by themselves. Asked for by the owner on 2027-01-02.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "scripts/docker.mjs",
+          "docs/docker.md"
+        ],
+        "how": [
+          "Windows: Explorer opens the folder of the volume inside Docker Desktop's own Linux. It is the WSL share of the distribution docker-desktop, and in it mnt/docker-desktop-disk/data/docker/volumes/<volume>/_data/servers, seen working on 2027-01-02. The start of the path belongs to Docker Desktop and can change: look whether it is there, else say how to find it in Docker Desktop under Volumes. The name of the volume comes from docker compose config, never typed in twice.",
+          "With DATA_FOLDER it opens servers/ in that folder. Only root and Specula can open it on Linux, so there it prints the path and says that.",
+          "It only opens a folder, it changes nothing. Docker not running, no volume yet: one sentence that says what to do.",
+          "It says that the server should be stopped before a file is changed, and that server.properties is set in Specula. docs/docker.md names the command under 'Where your worlds are'."
+        ],
+        "check": [
+          "Windows with Docker Desktop: the folder with the servers opens.",
+          "Docker off, and no volume yet: a sentence and no stack trace.",
+          "Linux with DATA_FOLDER: the right path is printed."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "enter-goes-on-in-every-step-of-the-setup",
+      "section": 1,
+      "title": "Enter goes on in every step of the setup",
+      "body": "In the account step of the setup Enter in the password field does nothing, only the Next button goes on: Setup.tsx has no form there. Password managers and phone keyboards expect one.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/screens/Setup.tsx"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
     },
     {
       "id": "server-properties-editor",
