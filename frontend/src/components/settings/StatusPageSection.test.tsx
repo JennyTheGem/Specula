@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, type MapPage, type Media, type Server, type StatusPage } from "../../api";
 import { DEFAULT_MAP_PAGE } from "../../api/mapPage";
+import { SAMPLE_ICON } from "../../api/sampleIcon";
 import { DEFAULT_STATUS_PAGE } from "../../api/statusPage";
 import i18n from "../../i18n";
 import StatusPageSection from "./StatusPageSection";
@@ -58,6 +59,17 @@ test("the preview follows the switches, as wide as the page is, and there is no 
   expect(preview().querySelector(".uptime")).toBeNull();
   fireEvent.click(screen.getByRole("switch", { name: "Who is playing" }));
   expect(preview().textContent).toContain("Waldkauz");
+});
+
+test("the preview shows the server's own icon, and the state's icon without one", () => {
+  const lead = () => document.querySelector(".joinPreview__page .statusLead")!;
+  const shown = () => [lead().querySelector("img")?.getAttribute("src") ?? null, lead().querySelector(".outcome__icon") !== null];
+  render(<Page />);
+  expect(shown()).toEqual([SAMPLE_ICON, false]);
+  cleanup();
+  server = { ...server, icon: null };
+  render(<Page />);
+  expect(shown()).toEqual([null, true]);
 });
 
 test("the preview shows players on the map only when the map page does", () => {

@@ -24,6 +24,7 @@ export type StatusPage = {
 export type PublicStatus = {
   name: string;
   accent: string | null;
+  icon: string | null;
   online: boolean;
   /** Hardly anyone can join right now. */
   maintenance?: true;
@@ -80,6 +81,7 @@ export function publicStatus(server: Server, { parts, texts, look, discord }: St
   return {
     name: server.name,
     accent: server.accent,
+    icon: server.icon,
     online,
     ...(server.maintenance && { maintenance: true }),
     texts,

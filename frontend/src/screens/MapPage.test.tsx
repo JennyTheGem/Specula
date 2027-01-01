@@ -1,9 +1,10 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api } from "../api";
+import { SAMPLE_ICON } from "../api/sampleIcon";
 import i18n from "../i18n";
 import { useStore } from "../store";
 
@@ -40,11 +41,11 @@ test("a private map and an unknown one look the same to a stranger", async () =>
 
 test("the focus stays on the page when the server stops under a map in use", async () => {
   vi.useFakeTimers();
-  const ask = vi.spyOn(api, "map").mockResolvedValue({ name: "Survival", accent: null, map: "/a.html" });
+  const ask = vi.spyOn(api, "map").mockResolvedValue({ name: "Survival", accent: null, icon: null, map: "/a.html" });
   open("/map/survival");
   await act(() => vi.advanceTimersByTimeAsync(0));
   screen.getByTitle("Map of Survival").focus();
-  ask.mockResolvedValue({ name: "Survival", accent: null, map: null });
+  ask.mockResolvedValue({ name: "Survival", accent: null, icon: null, map: null });
   await act(() => vi.advanceTimersByTimeAsync(15_000));
   screen.getByText("The map shows once the server runs.");
   expect(document.activeElement).toBe(screen.getByRole("main"));
@@ -56,6 +57,22 @@ test("signed in it is the same page without the nav, also while the map is priva
   await vi.waitFor(() => expect(document.title).toBe("Survival - World map - Specula"));
   expect(screen.queryByRole("navigation")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("the bar shows the server's icon in the place of the logo, and the logo without one", async () => {
+  const bar = () => [...document.querySelectorAll(".mapPage header img")].map((img) => img.getAttribute("src"));
+  open("/map/survival");
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(bar()).toEqual([SAMPLE_ICON]);
+  // One that does not load leaves the letters.
+  fireEvent.error(document.querySelector(".mapPage header img")!);
+  expect(bar()).toEqual([]);
+  expect(document.querySelector(".mapPage header .beyAvatar")!.textContent).toBe("S");
+  cleanup();
+  open("/map/creative");
+  await screen.findByRole("heading", { name: "Creative" });
+  expect(bar()).toEqual(["/specula.svg"]);
+  expect(document.querySelector(".mapPage header .beyAvatar")).toBeNull();
 });
 
 test("the map takes the server's accent, also while it loads for someone who came from the app", async () => {
@@ -72,7 +89,7 @@ test("the map takes the server's accent, also while it loads for someone who cam
   expect(accent()).toBe(own);
   cleanup();
   as("");
-  vi.mocked(api.map).mockResolvedValue({ name: "Creative", accent: "#8b5ef4", map: null });
+  vi.mocked(api.map).mockResolvedValue({ name: "Creative", accent: "#8b5ef4", icon: null, map: null });
   useStore.setState({ servers: [] });
   open("/map/creative");
   await screen.findByRole("heading", { name: "Creative" });

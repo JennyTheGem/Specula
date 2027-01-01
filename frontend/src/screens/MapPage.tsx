@@ -8,6 +8,7 @@ import Skeleton from "../components/beyond/primitives/skeleton";
 import FullMap from "../components/FullMap";
 import LanguagePicker from "../components/LanguagePicker";
 import NoPage from "../components/NoPage";
+import ServerTile from "../components/ServerTile";
 import { DevButton } from "../dev/DevParts";
 import { useGiveAccent } from "../publicAccent";
 import { useLive } from "../useLive";
@@ -29,7 +30,7 @@ function Live({ id }: { id: string }) {
   return (
     <div className="mapPage">
       <header>
-        <img src="/specula.svg" alt="" width={24} height={24} />
+        {page?.icon ? <ServerTile server={page} size="sm" /> : <img src="/specula.svg" alt="" width={24} height={24} />}
         <h1>{page?.name ?? t("map.title")}</h1>
         <span className="headerEnd">
           {import.meta.env.DEV && <DevButton />}

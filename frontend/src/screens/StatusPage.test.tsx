@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import { api } from "../api";
+import { SAMPLE_ICON } from "../api/sampleIcon";
 import i18n from "../i18n";
 import { setLook } from "../look";
 import { usePublicAccent } from "../publicAccent";
@@ -181,6 +182,29 @@ test("own texts replace the heading, whatever the server is called", async () =>
   await screen.findByRole("heading", { name: "Hello $& {{x}}" });
   screen.getByText("{{y}}");
   screen.getAllByText("$& {{x}} is online");
+});
+
+test("a server's own icon stands in the place of the state's icon, with a dot only while it is online without maintenance", async () => {
+  as("");
+  const status = (await api.status("survival"))!;
+  const ask = vi.spyOn(api, "status");
+  const shown = async (answer: typeof status) => {
+    cleanup();
+    ask.mockResolvedValue(answer);
+    open("/status/survival");
+    await screen.findByRole("heading", { name: "Survival" });
+    const lead = document.querySelector(".statusLead")!;
+    return [lead.querySelector(".beyAvatar img")?.getAttribute("src") ?? null, lead.querySelector(".outcome__icon") !== null, lead.querySelector(".beyAvatar__status--online") !== null];
+  };
+  for (const [state, dot] of [[{}, true], [{ online: false }, false], [{ maintenance: true as const }, false], [{ online: false, maintenance: true as const }, false]] as const) {
+    expect(await shown({ ...status, ...state })).toEqual([SAMPLE_ICON, false, dot]);
+    expect(await shown({ ...status, ...state, icon: null })).toEqual([null, true, false]);
+    expect(document.querySelector(".statusLead .beyAvatar")).toBeNull();
+  }
+  // One that does not load leaves the letters, not the state's icon.
+  await shown(status);
+  fireEvent.error(document.querySelector(".statusLead img")!);
+  expect(document.querySelector(".statusLead .beyAvatar")!.textContent).toBe("S");
 });
 
 test("the page takes the server's accent and gives it back", async () => {

@@ -151,7 +151,7 @@ test("a picture picked or removed in the settings changes the tiles once it is s
   expect(preview()).toBe(testIcon());
 });
 
-test("the sign-up, answer and report page show it, and one that is off or over has no icon", async () => {
+test("the public pages show it, and one that is off or over gives no icon", async () => {
   const head = () => shownIn(document.querySelector(".joinHead .beyAvatar"));
   dev!.publicPage("reportPage", "survival");
   as("");
@@ -176,6 +176,9 @@ test("the sign-up, answer and report page show it, and one that is off or over h
   as("");
   const closed = [await api.reportPage("survival"), await api.invite("used"), await api.invite("no-such-link"), await api.joinAnswer("no-such-answer")];
   expect(closed).toEqual([null, { status: "used" }, { status: "expired" }, null]);
-  // They draw no tile.
-  expect(JSON.stringify([await api.status("survival"), await api.map("survival")])).not.toMatch(/icon|base64/);
+  expect([(await api.status("survival"))!.icon, await api.map("survival")]).toEqual([testIcon(), null]);
+  as("admin");
+  await api.saveSettings("survival", { status: { public: false }, map: { public: true } });
+  as("");
+  expect([await api.status("survival"), (await api.map("survival"))!.icon]).toEqual([null, testIcon()]);
 });

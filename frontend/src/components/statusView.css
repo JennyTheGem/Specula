@@ -86,6 +86,11 @@
   margin: 0;
 }
 
+/* The server's own icon, as big as the one it stands for with its line. */
+.statusView .statusLead > .beyAvatar {
+  --bey-avatar-size: calc(3.5rem + 2px);
+}
+
 .statusLead[data-online="true"] .outcome__icon {
   border-color: transparent;
   background: var(--color-accent-strong);
@@ -233,6 +238,7 @@
 /* While it loads, as tall as what comes. */
 .statusView .outcome__icon.beySkeleton {
   inline-size: 3.5rem;
+  block-size: 3.5rem;
   border-color: transparent;
 }
 
@@ -280,6 +286,10 @@
   .statusView .statusLead .outcome__icon.outcome__icon {
     inline-size: 4.5rem;
     block-size: 4.5rem;
+  }
+
+  .statusView .statusLead > .beyAvatar {
+    --bey-avatar-size: calc(4.5rem + 2px);
   }
 }
 

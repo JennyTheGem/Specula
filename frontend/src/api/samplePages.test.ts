@@ -4,6 +4,7 @@ import { DEFAULT_JOIN_PAGE } from "./joinPage";
 import { DEFAULT_MAP_PAGE } from "./mapPage";
 import type { Media } from "./pageLook";
 import { createSample } from "./sample";
+import { SAMPLE_ICON } from "./sampleIcon";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
 import { createSampleDev } from "./sampleDev";
 import { DEFAULT_STATUS_PAGE, type StatusPage } from "./statusPage";
@@ -49,9 +50,9 @@ test("strangers only get what is switched on, and names, map and Discord start o
     as("admin");
     return answer;
   };
-  expect(await keys()).toEqual(["accent", "address", "look", "name", "online", "players", "since", "texts", "uptime", "version"]);
+  expect(await keys()).toEqual(["accent", "address", "icon", "look", "name", "online", "players", "since", "texts", "uptime", "version"]);
   await save("survival", { status: { parts: all(false), discord: "https://discord.gg/abc" } });
-  expect(await keys()).toEqual(["accent", "look", "name", "online", "texts"]);
+  expect(await keys()).toEqual(["accent", "icon", "look", "name", "online", "texts"]);
   await save("survival", { general: { accent: "#ff8800" }, status: { parts: all(true) } });
   expect(await api.status("survival")).toMatchObject({ accent: "#ff8800", join: { discord: "https://discord.gg/abc" } });
   expect((await api.status("survival"))!.names).toContain("Mossfox");
@@ -164,7 +165,7 @@ test("a server that is removed and a new setup leave no page and no file", async
 test("the map is for people who can see the server, until it is public", async () => {
   const { api, save } = setup();
   as("jonas");
-  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival&players" });
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, icon: SAMPLE_ICON, map: "/sample-map.html?survival&players" });
   // jonas has no role there, so for him it is like a server that does not exist.
   for (const id of ["creative", "no-such-server"]) expect(await api.map(id)).toBeNull();
   as("");
@@ -173,7 +174,7 @@ test("the map is for people who can see the server, until it is public", async (
   expect(await api.map("no-such-server")).toBeNull();
   await save("survival", { map: { public: true } });
   as("");
-  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, map: "/sample-map.html?survival" });
+  expect(await api.map("survival")).toEqual({ name: "Survival", accent: null, icon: SAMPLE_ICON, map: "/sample-map.html?survival" });
 });
 
 test("strangers see players on a map only when that is switched on, on both pages", async () => {

@@ -1678,7 +1678,7 @@ export function createSample(changed = () => {}) {
       const account = signedIn();
       const member = account?.ownPassword === true && can(account, id, "answer");
       if (!server || !(member || page.public)) return null;
-      return { name: server.name, accent: server.accent, map: member ? server.map : strangersMap(server, page) };
+      return { name: server.name, accent: server.accent, icon: server.icon, map: member ? server.map : strangersMap(server, page) };
     },
     async reportPage(id) {
       const server = servers.find((s) => s.id === id);

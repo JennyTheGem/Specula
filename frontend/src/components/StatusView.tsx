@@ -13,6 +13,7 @@ import CopyText from "./beyond/text/copyText";
 import MapFrame from "./MapFrame";
 import Pane from "./Pane";
 import PlayerFace from "./PlayerFace";
+import ServerTile from "./ServerTile";
 import UptimeChart from "./UptimeChart";
 import "./loading.css";
 import "./statusView.css";
@@ -20,7 +21,7 @@ import "./statusView.css";
 /** Its parts go by what is in the status. In the order a player needs them on a phone. */
 export default function StatusView({ id, status, preview }: { id: string; status: PublicStatus; preview?: boolean }) {
   const { t, i18n } = useTranslation();
-  const { name, accent, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join, report } = status;
+  const { name, accent, icon, online, maintenance, texts, players, since, address, version, names, uptime, map, mapPage, join, report } = status;
   const own = texts[i18n.resolvedLanguage === "de" ? "de" : "en"];
   const fill = (text: string) => text.replaceAll("{server}", () => name);
   const named = t(maintenance ? "maintenance.isOn" : online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
@@ -35,9 +36,13 @@ export default function StatusView({ id, status, preview }: { id: string; status
   return (
     <div className="statusView" data-enter={enter || undefined} data-names={names ? "" : undefined} data-map={map === undefined ? undefined : ""} data-bare={bare ? "" : undefined}>
       <section className="statusLead" data-online={online && !maintenance}>
-        <span className="outcome__icon">
-          {maintenance ? <DrawnIcon icon={wrench} play="off" /> : <DrawnIcon icon={serverIcon} filled={online} dashed={!online} play="off" />}
-        </span>
+        {icon ? (
+          <ServerTile server={{ name, accent, icon }} size="lg" status={online && !maintenance ? "online" : undefined} />
+        ) : (
+          <span className="outcome__icon">
+            {maintenance ? <DrawnIcon icon={wrench} play="off" /> : <DrawnIcon icon={serverIcon} filled={online} dashed={!online} play="off" />}
+          </span>
+        )}
         <div>
           <h1 ref={heading} tabIndex={-1}>
             {fill(own.heading) || name}
