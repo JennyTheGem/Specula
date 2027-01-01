@@ -22,7 +22,7 @@ async function other(answer: (request: IncomingMessage, response: ServerResponse
   });
   const here = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const outside = createOutside((url, options) => fetch(String(url).replace(HOST, here), options));
-  return { asked, here, get: (path = "/") => outside(HOST + path, "application/json").then((body) => body && String(body), (error: OutsideError) => error.problem) };
+  return { asked, here, atMost: (most: number) => outside(HOST, "application/json", most).then(String, (error: OutsideError) => error.problem), get: (path = "/") => outside(HOST + path, "application/json").then((body) => body && String(body), (error: OutsideError) => error.problem) };
 }
 afterEach(() => void vi.useRealTimers());
 
@@ -53,9 +53,9 @@ test("a redirect is not followed, also to the same host", async () => {
   }
 });
 
-test("only 404 means that nothing is there", async () => {
+test("only 404 and 204 mean that nothing is there, and 429 is told apart", async () => {
   const { get } = await other(({ url }, response) => void response.writeHead(Number(url!.slice(1))).end("text of the other side"));
-  expect(await Promise.all(["/404", "/400", "/403", "/429", "/500", "/503"].map(get))).toEqual([null, "refused", "refused", "refused", "refused", "refused"]);
+  expect(await Promise.all(["/404", "/204", "/400", "/403", "/429", "/500", "/503"].map(get))).toEqual([null, null, "refused", "refused", "tooMany", "refused", "refused"]);
 });
 
 test("an answer of another type than asked for does not count", async () => {
@@ -93,6 +93,11 @@ test("it ends at 2 MB, counted after unpacking", async () => {
   expect((await get("/fits"))?.length).toBe(MOST);
   expect(await Promise.all(["/one-more", "/packed", "/endless"].map(get))).toEqual(["tooBig", "tooBig", "tooBig"]);
   expect(sent).toBeLessThan(20 * MOST);
+});
+
+test("a call can ask for less than 2 MB", async () => {
+  const { atMost } = await other((_, response) => void response.end("12345"));
+  expect([await atMost(5), await atMost(4)]).toEqual(["12345", "tooBig"]);
 });
 
 test("it ends after 10 seconds in all, also when bytes keep coming", async () => {
