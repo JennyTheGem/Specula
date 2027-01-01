@@ -16,7 +16,7 @@ For any change below `backend/src`. A `.ts` name is somewhere below it, `http/` 
 ## Sessions and live data
 
 - A session ends only through `end` in `sessions.change`, so that `onEnd` closes what it has open. The log entry goes into the same change (`parts.log.add`). It keeps only what `FIELDS` in `backend/src/activity.ts` names for its kind.
-- The live data is one stream for each tab, GET `/api/events` (`live.ts`). Who may hear an event is read when it is sent, never kept. A change tells the pages with `live.send` (everyone who may hear it) or `live.tell` (one account) inside `sessions.change`: it goes out once that is written. The log and ended sessions tell by themselves. What a server is comes only from `serverOf` in `servers.ts`.
+- The live data is one stream for each tab, GET `/api/events` (`live.ts`). Who may hear an event is read when it is sent, never kept. A change tells the pages with `live.send` (everyone who may hear it) or `live.tell` (one account) inside `sessions.change`: it goes out once that is written. The log, ended sessions and the Discord bot tell by themselves. What a server is comes only from `serverOf` in `servers.ts`.
 - The backend sends the event of a change right before or after its answer, handles two calls about the same thing in their order, and every call of the page ends after a time without an answer. What takes minutes (start, stop, restart, backup, restore) answers at once, and its end comes with the live data, also when it failed.
 
 ## Settings of a server
