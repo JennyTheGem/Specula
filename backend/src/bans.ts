@@ -64,8 +64,8 @@ export function createBans(
   const filesOf = (id: string) => serverFiles(config.dataDir, id);
   const rowOf = db.prepare<[string, string], BanRow>(`${BAN_ROWS} AND uuid = ?`);
   const over = db.prepare<[string, number], BanRow>(`${BAN_ROWS} AND until <= ?`);
-  /** Inside a change: neither who is banned nor the person behind them asks any more. */
-  const closeBanned = (id: string) => closeRequests(db, id, askedFor.all(id), peopleOf.all(id));
+  /** Inside a change: neither who is banned nor the person behind them asks or hears any more. */
+  const closeBanned = (id: string) => closeRequests(db, id, askedFor.all(id), clock(), peopleOf.all(id));
   const tell = (id: string) => live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
 
   /** The files that said nothing at the last look. */

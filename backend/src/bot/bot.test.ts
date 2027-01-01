@@ -16,7 +16,7 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"
 afterEach(() => void vi.useRealTimers());
 const TOKEN = "a-mark.of-the.bot-token";
 /** What the bot has to do when no server is tied. */
-const line = (token: string | null, tokenSetAt: number | null) => ({ token, tokenSetAt, channels: [], remove: [], own: [], whitelist: [], states: [] });
+const line = (token: string | null, tokenSetAt: number | null) => ({ token, tokenSetAt, channels: [], remove: [], own: [], whitelist: [], states: [], messages: [] });
 const NONE = line(null, null);
 const headers = { authorization: `Bearer ${BOT_SECRET}` };
 

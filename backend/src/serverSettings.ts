@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { maySave } from "../../shared/access.ts";
 import { mayBanThere, mayTie } from "../../shared/visible.ts";
 import { askAgain } from "./auth/gate.ts";
+import { forgetMessages } from "./bot/messages.ts";
 import { Refusal } from "./http/errors.ts";
 import { endDiscordLinks } from "./joinLinks.ts";
 import type { Parts } from "./parts.ts";
@@ -50,7 +51,10 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       if (saved.includes("discord")) {
         bot.changed();
         const after = readSettings(db, server).discord;
-        if (after.guild !== before.guild || !after.whitelist) endDiscordLinks(db, server);
+        if (after.guild !== before.guild || !after.whitelist) {
+          endDiscordLinks(db, server);
+          forgetMessages(db, server);
+        }
       }
       if (saved.includes("game") || saved.includes("rules")) sessions.after(() => control.setRules(server));
       live.send({ type: "settings", serverId: server });

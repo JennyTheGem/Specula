@@ -10,6 +10,7 @@ import { BEATS, finish, isLost, LOOK } from "../live.ts";
 import type { Clock } from "../parts.ts";
 import type { SecretBox } from "../secretBox.ts";
 import { createChannels } from "./channels.ts";
+import { messagesNow } from "./messages.ts";
 import { readGuilds } from "./state.ts";
 import { whitelistNow } from "./whitelist.ts";
 
@@ -31,6 +32,8 @@ export type Bot = {
   report(report: BotReport): void;
   /** What the bot says about one channel it made or deleted. Refuses what it was not asked for. Only inside sessions.change. */
   keepChannel(report: OwnReport): void;
+  /** One of the messages went out or never can. Only inside sessions.change. */
+  toldPlayer(id: number): void;
   /** Null without a token. Everything but the state is as last seen. The bot's own channels are not in it. */
   seen(): SeenBot | null;
   /** Hears whenever seen() or the Discord server of a Minecraft server may be different now. atOnce: a person did it, not the bot. */
@@ -57,7 +60,7 @@ export function createBot({ db, config, sessions, secrets, clock }: { db: Db; co
 
   const lineNow = () => {
     const row = token.get();
-    const wanted: Wanted = { ...(row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null }), ...channels.wanted(saved.get()), whitelist: whitelistNow(db, config) };
+    const wanted: Wanted = { ...(row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null }), ...channels.wanted(saved.get()), whitelist: whitelistNow(db, config), messages: messagesNow(db, clock()) };
     return `${JSON.stringify(wanted)}\n`;
   };
 
@@ -145,6 +148,11 @@ export function createBot({ db, config, sessions, secrets, clock }: { db: Db; co
       const row = saved.get();
       if (row?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
       channels.keep(row, report);
+      sessions.after(send);
+    },
+    toldPlayer(id) {
+      db.prepare("DELETE FROM playerMessages WHERE id = ?").run(id);
+      // The next ones, without waiting for a look.
       sessions.after(send);
     },
     seen() {

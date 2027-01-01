@@ -43,7 +43,7 @@ async function started(whitelist: Wanted["whitelist"] = [at(ONE, "Survival")]) {
     discord.close();
     await closed;
   });
-  const want = (whitelist: Wanted["whitelist"], more: Partial<Wanted> = {}) => bot.want({ token: TOKEN, tokenSetAt, channels: [], remove: [], own: [], whitelist, states: [], ...more }, true);
+  const want = (whitelist: Wanted["whitelist"], more: Partial<Wanted> = {}) => bot.want({ token: TOKEN, tokenSetAt, channels: [], remove: [], own: [], whitelist, states: [], messages: [], ...more }, true);
   const settled = async () => {
     for (let before = -1; open || before !== discord.commandCalls.length; ) {
       before = discord.commandCalls.length;

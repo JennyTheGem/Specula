@@ -2,6 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symli
 import { join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_SERVER_DISCORD } from "../../shared/serverDiscord.ts";
+import { messagesNow } from "./bot/messages.ts";
 import { Refusal } from "./http/errors.ts";
 import { hashOf, nameProblem } from "./joinLinks.ts";
 import { readBans } from "./playerLists.ts";
@@ -1092,6 +1093,68 @@ test("a ban also closes what the person in Discord behind the player asks for, a
   game.run("ban TinkerTom", "Server");
   await parts.bans.look("survival");
   expect([open(), mira.seen().requests.length]).toEqual([["survival 3", "survival link", "creative 1"], 2]);
+});
+
+/** Requests from Discord and what the bot has to say about them. */
+function told({ db, time }: Pick<Awaited<ReturnType<typeof filled>>, "db" | "time">, page: { call(method: "POST", url: string, body: object): Promise<unknown> }) {
+  for (const server of ["survival", "creative"]) db.prepare("INSERT INTO settings VALUES (?, 'discord', ?)").run(server, JSON.stringify({ ...DEFAULT_SERVER_DISCORD, guild: "1".repeat(18) }));
+  const ask = (who: string, { uuid, name }: typeof fox, server = "survival") =>
+    String(db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES (?, ?, ?, ?, 'mo.ss', 0)").run(server, uuid, name, who).lastInsertRowid);
+  return {
+    ask,
+    answer: (accept: boolean, ...asked: Parameters<typeof ask>) => page.call("POST", `/api/servers/${asked[2] ?? "survival"}/requests/${ask(...asked)}`, { accept }),
+    /** What goes out now, and how many are kept. */
+    says: () => [messagesNow(db, Date.now() + time.ahead).map((one) => `${one.discordId} ${one.accepted ? "in" : "declined"} ${one.player} ${one.server}`), db.prepare("SELECT count(*) FROM playerMessages").pluck().get()],
+  };
+}
+
+test("a ban makes no message, and those that wait for the player or for who in Discord is behind them are gone for good", async () => {
+  const all = await filled();
+  const { as, start, game, parts, time } = all;
+  await start();
+  const mira = await as("mira");
+  const { ask, answer, says } = told(all, await as("adam"));
+  ask("2", { ...fox, name: "OldFox" });
+  expect([await answer(true, "1", fox), await answer(false, "3", tom), await answer(false, "1", lena, "creative")]).toEqual([DONE, DONE, DONE]);
+  const others = ["3 declined TinkerTom survival", "1 declined lena_baut creative"];
+  expect(says()).toEqual([["1 in Mossfox survival", "2 in Mossfox survival", ...others], 4]);
+  // They stay on the whitelist during this one.
+  expect([await mira.ban("Mossfox", { lasts: HOUR }), says()]).toEqual([DONE, [others, 2]]);
+  expect([await mira.unban("Mossfox"), says()]).toEqual([DONE, [others, 2]]);
+
+  // Banned in the game, as the player they came in as, while they hear of another one.
+  expect([await answer(false, "1", tom), says()]).toEqual([DONE, [[...others, "1 declined TinkerTom survival"], 3]]);
+  game.run("ban Mossfox", "Server");
+  await parts.bans.look("survival");
+  expect(says()).toEqual([others, 2]);
+  game.run("pardon Mossfox");
+  await parts.bans.look("survival");
+
+  // Nobody answered these yet, and the ban ends by itself.
+  ask("4", tom);
+  ask("1", lena);
+  expect([await mira.ban("TinkerTom", { lasts: HOUR }), await mira.ban("Mossfox", { lasts: HOUR }), says()]).toEqual([DONE, DONE, [others.slice(1), 1]]);
+  time.ahead = 2 * HOUR;
+  await parts.bans.look("survival");
+  expect([mira.banned(), says()]).toEqual([[], [others.slice(1), 1]]);
+});
+
+test("nothing goes out to someone who is banned, also when it came into the list in that moment", async () => {
+  const all = await filled();
+  const { as, start, put, parts, db } = all;
+  put([fox, lena], "whitelist.json");
+  await start();
+  const mira = await as("mira");
+  const { says } = told(all, mira);
+  db.prepare("INSERT INTO discordNames VALUES ('survival', ?, 'Mossfox', '1', 'mo.ss')").run(FOX);
+  await mira.ban("Mossfox", { lasts: HOUR });
+  const keep = db.prepare("INSERT INTO playerMessages (server, discordId, uuid, name, accepted, language, at) VALUES ('survival', ?, ?, ?, ?, 'en', ?)");
+  for (const [who, { uuid, name }, accepted] of [["1", lena, 1], ["2", fox, 1], ["3", { ...fox, name: "Birke" }, 1], ["4", { uuid: NEW, name: "Mossfox" }, 0], ["5", lena, 1]] as const) keep.run(who, uuid, name, accepted, Date.now());
+  // Who has that name today is someone else.
+  const free = ["4 declined Mossfox survival", "5 in lena_baut survival"];
+  expect(says()).toEqual([free, 5]);
+  await parts.bans.look("survival");
+  expect([await mira.unban("Mossfox"), says()]).toEqual([DONE, [free, 2]]);
 });
 
 test("who came by a link of the team reads that they are declined when a ban closes what they asked for, and in when the whitelist does", async () => {

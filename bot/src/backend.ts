@@ -43,10 +43,10 @@ async function* linesOf(body: AsyncIterable<Uint8Array>, onBytes: () => void) {
 }
 
 function readWanted(line: string): Wanted {
-  const { token, tokenSetAt, channels, remove, own, whitelist, states } = JSON.parse(line);
-  if (![channels, remove, own, whitelist, states].every(Array.isArray)) throw new Error("Not what the backend sends");
+  const { token, tokenSetAt, channels, remove, own, whitelist, states, messages } = JSON.parse(line);
+  if (![channels, remove, own, whitelist, states, messages].every(Array.isArray)) throw new Error("Not what the backend sends");
   if (token === null ? tokenSetAt !== null : typeof token !== "string" || !Number.isSafeInteger(tokenSetAt)) throw new Error("Not what the backend sends");
-  return { token, tokenSetAt, channels, remove, own, whitelist, states };
+  return { token, tokenSetAt, channels, remove, own, whitelist, states, messages };
 }
 
 /** What the backend said to a LinkWish. Nothing of it gets into an error. */

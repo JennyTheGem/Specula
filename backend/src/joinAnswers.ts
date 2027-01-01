@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { isServerName } from "../../shared/playerName.ts";
 import { askAgain } from "./auth/gate.ts";
+import { keepDeclined } from "./bot/messages.ts";
 import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
@@ -43,10 +44,9 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
         // The game can have taken seconds.
         const { account } = askAgain(parts, request);
         check();
-        closeRequests(db, server, [asked.uuid]);
+        closeRequests(db, server, [asked.uuid], clock());
         keepPerson(db, server, { ...asked, name }, on !== undefined);
         log.add(account, { kind: "accepted", player: name }, server);
-        // Here the bot hears it. The answer page of a link has, by closeRequests.
       };
       if (!on) return putOn(parts, server, asked, done);
       done();
@@ -56,18 +56,22 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
     let isIn = false;
     const decline = () => {
       const { account } = askAgain(parts, request);
-      const asked = takeRequest(db, server, id);
+      const asked = openRequest(db, server, id);
       if (!asked) throw new Refusal("gone");
       // Specula can have ended before an accept was through. Nobody gets off the list by this.
       isIn = listed(asked.uuid) !== undefined;
       setAnswer(db, id, isIn);
       if (isIn) {
-        closeRequests(db, server, [asked.uuid]);
+        closeRequests(db, server, [asked.uuid], clock());
         return tell();
       }
-      if (asked.discordId !== null) db.prepare("INSERT OR REPLACE INTO declines (server, discordId, at) VALUES (?, ?, ?)").run(server, asked.discordId, clock());
+      takeRequest(db, server, id);
+      const { discordId } = asked;
+      if (discordId !== null) {
+        db.prepare("INSERT OR REPLACE INTO declines (server, discordId, at) VALUES (?, ?, ?)").run(server, discordId, clock());
+        keepDeclined(db, server, { ...asked, discordId }, clock());
+      }
       log.add(account, { kind: "declined", player: asked.name }, server);
-      // Here the bot hears it. The answer page of a link has, by setAnswer.
       tell();
     };
 

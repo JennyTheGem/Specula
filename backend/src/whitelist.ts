@@ -100,7 +100,7 @@ export function createWhitelist(
     sessions.change(() => {
       const before = new Set(whitelistOf(db, id).map(({ uuid }) => uuid));
       if (!adopt(id, file.entries)) return;
-      closeRequests(db, id, file.entries.flatMap(({ uuid }) => (before.has(uuid) ? [] : uuid)));
+      closeRequests(db, id, file.entries.flatMap(({ uuid }) => (before.has(uuid) ? [] : uuid)), clock());
       tell(id);
     });
     return { counts: true, mark };
@@ -242,7 +242,7 @@ const BACK = 10 * 60_000;
 
 /** For whoever has the right for players on that server. */
 export function whitelist(app: FastifyInstance, parts: Parts) {
-  const { db, sessions, live, log, mojang, steady, whitelist } = parts;
+  const { db, clock, sessions, live, log, mojang, steady, whitelist } = parts;
   type Route = { Params: { server: string; player: string }; Querystring: { back?: string } };
   /** Who was taken off a moment ago. Mojang can know someone else by that name today. */
   const off = new Map<string, Player & { at: number }>();
@@ -264,7 +264,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
         askAgain(parts, request);
         const one = shown(server, typed);
         // Specula can have ended before an accept was through.
-        if (one && sure && closeRequests(db, server, [one.uuid])) live.send({ type: "server", server: serverNow(parts, server) });
+        if (one && sure && closeRequests(db, server, [one.uuid], clock())) live.send({ type: "server", server: serverNow(parts, server) });
         return one !== undefined;
       });
     // Someone can have taken them off in the game just now.
@@ -276,7 +276,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
     const begin = () => {
       const { account } = askAgain(parts, request);
       return putOn(parts, server, player, () => {
-        closeRequests(db, server, [player.uuid]);
+        closeRequests(db, server, [player.uuid], clock());
         logged(account, "listed", player.name, server)();
       });
     };

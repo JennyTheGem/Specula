@@ -387,6 +387,21 @@ export const migrations = [
   ALTER TABLE joinLinks ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'de'));
   ALTER TABLE joinRequests ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'de'));
   `,
+  // What the bot still has to write to whoever asked, one a person for each server, see bot/messages.ts. AUTOINCREMENT: what the bot says of one that is gone must never reach another. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE playerMessages (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    discordId TEXT NOT NULL,
+    uuid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    accepted INTEGER NOT NULL CHECK (accepted IN (0, 1)),
+    language TEXT NOT NULL CHECK (language IN ('en', 'de')),
+    askAgain INTEGER CHECK (askAgain IS NULL OR accepted = 0),
+    at INTEGER NOT NULL,
+    UNIQUE (server, discordId)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

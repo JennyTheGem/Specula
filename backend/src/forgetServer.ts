@@ -15,6 +15,7 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
   joinAnswers: "DELETE FROM joinAnswers WHERE server = ?",
   bans: "DELETE FROM bans WHERE server = ?",
   banTries: "DELETE FROM banTries WHERE server = ?",
+  playerMessages: "DELETE FROM playerMessages WHERE server = ?",
   // Who did what stays for its 90 days.
   activity: null,
   // The bot needs these rows to delete the channel in Discord.

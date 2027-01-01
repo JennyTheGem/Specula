@@ -55,7 +55,7 @@ async function filled() {
 test("the bot is told at once what a server needs, and nothing more about it", async () => {
   const { tie, line } = await filled();
   const { token, tokenSetAt, ...nothing } = line();
-  expect([token, typeof tokenSetAt, nothing]).toEqual(["a.bot.token", "number", { channels: [], remove: [], own: [], whitelist: [], states: [] }]);
+  expect([token, typeof tokenSetAt, nothing]).toEqual(["a.bot.token", "number", { channels: [], remove: [], own: [], whitelist: [], states: [], messages: [] }]);
   tie("survival", { guild: ONE });
   expect(line()).toEqual({
     token,
@@ -69,6 +69,7 @@ test("the bot is told at once what a server needs, and nothing more about it", a
     own: [],
     whitelist: [],
     states: [{ server: "survival", state: "offline", players: 0, maxPlayers: 20 }],
+    messages: [],
   });
 });
 
@@ -224,7 +225,7 @@ test("another application has nothing of the old one and cannot touch it, and th
   for (const [n, place] of [category(ONE), log(ONE), status(ONE)].entries()) await tell(id(11 + n), place);
   const before = rows();
   parts.sessions.change(() => bot.removeToken());
-  expect([line(), rows()]).toEqual([{ token: null, tokenSetAt: null, channels: [], remove: [], own: [], whitelist: [], states: [] }, before]);
+  expect([line(), rows()]).toEqual([{ token: null, tokenSetAt: null, channels: [], remove: [], own: [], whitelist: [], states: [], messages: [] }, before]);
   parts.sessions.change(() => bot.setToken("another.bot.token"));
   // Nobody knows yet which application it is.
   expect([line().channels, await tell(id(21), log(ONE))]).toEqual([[], INVALID]);

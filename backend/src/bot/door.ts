@@ -11,6 +11,7 @@ import { LINK_WISH, makeLink } from "../joinLinks.ts";
 import type { Parts } from "../parts.ts";
 import { keyFrom } from "../secretBox.ts";
 import { OWN_REPORT } from "./channels.ts";
+import { TOLD } from "./messages.ts";
 import { REPORT } from "./state.ts";
 
 /** Reading a large report holds up the pages, so after each one the next is not looked at for a while: so long after a refused one, which an honest bot never sends, and after the largest, else by its size. */
@@ -92,6 +93,11 @@ export function buildDoor(parts: Parts, options: FastifyServerOptions = {}) {
 
   door.put<{ Body: OwnReport }>("/channels", OWN_REPORT, async (request, reply) => {
     sessions.change(() => bot.keepChannel(request.body));
+    return reply.code(204).send();
+  });
+
+  door.put<{ Body: { id: number } }>("/told", TOLD, async (request, reply) => {
+    sessions.change(() => bot.toldPlayer(request.body.id));
     return reply.code(204).send();
   });
 

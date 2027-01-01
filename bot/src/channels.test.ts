@@ -65,7 +65,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
         const { state = "offline", players = null, maxPlayers = 20 } = it.servers[server];
         return { server, state, players, maxPlayers };
       });
-      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states };
+      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states, messages: [] };
     },
     /** opened: as after a new connection to the backend. */
     send(opened = true) {

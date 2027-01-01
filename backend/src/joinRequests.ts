@@ -2,8 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { tidyNote, type JoinAnswer } from "../../shared/joinPage.ts";
 import { REQUEST_LASTS, type FormAnswer } from "../../shared/joinRequests.ts";
 import { publicLook } from "../../shared/pageLook.ts";
+import type { Language } from "../../shared/pageTexts.ts";
 import { isPlayerName } from "../../shared/playerName.ts";
 import { placesOf } from "./auth/limits.ts";
+import { forgetBanned, forgetDeclined, keepAccepted } from "./bot/messages.ts";
 import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { newToken } from "./http/cookies.ts";
@@ -42,6 +44,7 @@ const keep = (parts: Parts, token: string, { name, uuid }: Player, note: string)
     if (problem) return problem;
     db.prepare("DELETE FROM joinRequests WHERE server = ? AND discordId = ?").run(server, discordId);
     const request = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, language, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, language, link.written, clock()).lastInsertRowid;
+    if (discordId !== null) forgetDeclined(db, server, discordId);
     useUp(db, token);
     live.send({ type: "server", server: serverNow(parts, server) });
     if (link.id === null) return "sent";
@@ -89,13 +92,15 @@ export const takeRequest = (db: Db, server: string, id: string) =>
 
 /** An open request with who is behind it, null when it was answered or never was there. */
 export const openRequest = (db: Db, server: string, id: string) =>
-  db.prepare<[string, string], { uuid: string; name: string; discordId: string | null; discordName: string | null }>("SELECT uuid, name, discordId, discordName FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ?").get(server, id) ?? null;
+  db.prepare<[string, string], { uuid: string; name: string; discordId: string | null; discordName: string | null; language: Language }>("SELECT uuid, name, discordId, discordName, language FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ?").get(server, id) ?? null;
 
 /** Inside the change that takes a request off the list: what its answer page says from now on. The first answer stays. One from Discord has no page, then it does nothing. */
 export const setAnswer = (db: Db, id: string, accepted: boolean) => void db.prepare("UPDATE joinAnswers SET accepted = ? WHERE CAST(request AS TEXT) = ? AND accepted IS NULL").run(Number(accepted), id);
 
-/** These players are on the whitelist or banned now, so nobody asks for them any more, and the answer page of each says so. people is only there for a ban: who in Discord may not ask at all. Inside the change that did it, and the caller sends the live event. True when one was open. */
-export function closeRequests(db: Db, server: string, uuids: string[], people: string[] | null = null) {
+/** These players are on the whitelist or banned now, so nobody asks for them any more, and the answer page of each says so. For the whitelist the bot tells those in Discord, for a ban it tells nobody, also not what still waits. people is only there for a ban: who in Discord may not ask at all. Inside the change that did it, and the caller sends the live event. True when one was open. */
+export function closeRequests(db: Db, server: string, uuids: string[], at: number, people: string[] | null = null) {
+  if (people === null) keepAccepted(db, server, uuids, at);
+  else forgetBanned(db, server);
   const closed = db
     .prepare<[string, string, string], number>("DELETE FROM joinRequests WHERE server = ? AND (uuid IN (SELECT value FROM json_each(?)) OR discordId IN (SELECT value FROM json_each(?))) RETURNING id")
     .pluck()

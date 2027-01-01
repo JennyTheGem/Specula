@@ -26,7 +26,11 @@ export type Wanted = {
   whitelist: { guild: string; servers: { id: string; name: string }[] }[];
   /** One for each status channel in channels. */
   states: ShownState[];
+  /** A few of those that wait, the oldest first. */
+  messages: PlayerMessage[];
 };
+/** What became of a request, for the person in Discord who asked. Each goes out once. server and player are names. askAgain: when someone who was declined may ask again, null for at once. */
+export type PlayerMessage = { id: number; discordId: string; server: string; player: string; accepted: boolean; language: Language; askAgain: number | null };
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };
 

@@ -8,6 +8,7 @@ import type { Language } from "../../shared/pageTexts.ts";
 import { isPlayerName } from "../../shared/playerName.ts";
 import type { JoinNote } from "../../shared/server.ts";
 import { canBeSeen, plain } from "../../shared/text.ts";
+import { clearMessages } from "./bot/messages.ts";
 import { ID, object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { newToken } from "./http/cookies.ts";
@@ -44,7 +45,7 @@ export const isFull = (db: Db, { server, discordId }: Pick<Person, "server" | "d
   db.prepare<[string, string | null], number>("SELECT count(*) FROM joinRequests WHERE server = ? AND discordId IS NOT coalesce(?, '')").pluck().get(server, discordId)! >= MAX_REQUESTS;
 
 /** nameProblem for the person too: a ban of any player they came in with counts. They are known by their id, as their user name can change and be someone else's tomorrow. */
-export function askProblem(parts: Parts, { server, discordId }: Pick<Person, "server"> & { discordId: string | null }, player: Parameters<typeof nameProblem>[2]) {
+export function askProblem(parts: Pick<Parts, "db">, { server, discordId }: Pick<Person, "server"> & { discordId: string | null }, player: Parameters<typeof nameProblem>[2]) {
   const isBanned = parts.db.prepare("SELECT 1 FROM discordNames JOIN bans USING (server, uuid) WHERE server = ? AND discordId = ?").get(server, discordId);
   return isBanned ? "refused" : nameProblem(parts, { server }, player);
 }
@@ -101,6 +102,7 @@ const OLD = "(at <= @since OR at > @ahead)";
 export const CLEAR = MINUTE;
 function clearOld(parts: Parts) {
   const { db, clock, sessions, live } = parts;
+  clearMessages(parts);
   const now = clock();
   const times = { now, since: now - REQUEST_LASTS, ahead: now + MINUTE };
   const longest = { ...times, since: now - MAX_WAIT_HOURS * HOUR };
