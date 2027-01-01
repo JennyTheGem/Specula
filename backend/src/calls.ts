@@ -14,7 +14,7 @@ export function readCalls(db: Db): Calls {
 
 /** The switches for calls to others. */
 export function calls(app: FastifyInstance, parts: Parts) {
-  const { db, sessions, log, live } = parts;
+  const { db, sessions, log, live, skins } = parts;
 
   app.get("/api/calls", { config: { access: "admin" } }, async () => readCalls(db));
 
@@ -30,6 +30,8 @@ export function calls(app: FastifyInstance, parts: Parts) {
         live.send({ type: "calls" });
         if (call === "skins") live.send({ type: "skins", on });
       }
+      // They may be allowed again.
+      sessions.after(skins.wake);
       return readCalls(db);
     }),
   );

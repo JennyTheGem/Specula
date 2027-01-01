@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { isInDocker, StartError } from "./config.ts";
 
 /** Beside the database, never in each other: a server's container gets only its own part of servers/. */
-const FOLDERS = ["servers", "backups"];
+const FOLDERS = ["servers", "backups", "faces"];
 const DATABASE = "specula.db";
 /** A new disk has it. */
 const OF_THE_DISK = "lost+found";

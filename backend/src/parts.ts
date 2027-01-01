@@ -12,6 +12,7 @@ import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
+import { createSkins, type Skins } from "./skins.ts";
 import { createServerLogs, type ServerLogs } from "./serverLog.ts";
 
 /** Now, in ms. */
@@ -40,6 +41,8 @@ export type Parts = {
   /** Every call to another host goes through it. */
   outside: Outside;
   mojang: Mojang;
+  /** The faces of players. */
+  skins: Skins;
   /** The containers of the Minecraft servers. */
   control: ServerControl;
 };
@@ -69,6 +72,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     bot,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
+    skins: given.skins ?? createSkins({ db, config, clock, sessions, outside }),
     control: given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot }, docker),
   };
 }

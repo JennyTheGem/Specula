@@ -242,6 +242,15 @@ export const migrations = [
   `,
   // The calls to others that an admin switched off, see shared/calls.ts. Without a row one is on.
   "CREATE TABLE callsOff (call TEXT NOT NULL PRIMARY KEY) STRICT",
+  // Whose skin Specula wants, see skins.ts. neededAt: when it was needed last. nextAt: when Mojang is asked next, 0 at once. The faces lie in files named after the UUID.
+  `
+  CREATE TABLE skins (
+    uuid TEXT NOT NULL PRIMARY KEY CHECK (length(uuid) = 36),
+    neededAt INTEGER NOT NULL,
+    nextAt INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  INSERT INTO skins (uuid, neededAt) SELECT minecraftUuid, unixepoch() * 1000 FROM accounts WHERE minecraftUuid IS NOT NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

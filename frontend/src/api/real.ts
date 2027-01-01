@@ -1,4 +1,5 @@
 import type { CodeNeeded, SignedIn } from "../../../shared/contract.ts";
+import { isPlayerName } from "../playerName";
 import { call, path } from "./call";
 import { NotBuiltError } from "./confirm";
 import { createPower } from "./power";
@@ -66,7 +67,7 @@ export const createRealApi = (): Api => ({
   setDiscordToken: (token) => call("PUT", "/api/discord/token", { token }),
   removeDiscordToken: () => call("DELETE", "/api/discord/token"),
 
-  face: () => null,
+  face: (name) => (isPlayerName(name) ? path`/api/faces/${name}` : null),
   status: none,
   map: none,
   joinAnswer: none,

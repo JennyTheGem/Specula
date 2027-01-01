@@ -89,6 +89,11 @@ test("the answers are those of the contract: null for a wrong password, a boolea
   expect(await api.endOtherSessions()).toBeUndefined();
 });
 
+test("a face has an address only for a name that Mojang could know", () => {
+  expect(["Mossfox", "..", "@a", "a/b", "moss fox"].map(api.face)).toEqual(["/api/faces/Mossfox", null, null, null, null]);
+  expect(send).not.toHaveBeenCalled();
+});
+
 test("a sign in that needs a code is none", async () => {
   answer = { status: "code", expiresIn: 300_000 };
   await expect(api.signIn("nora", "pw")).rejects.toBeInstanceOf(NotBuiltError);
