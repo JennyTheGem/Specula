@@ -244,7 +244,7 @@ test("with a password from someone else every call is refused, except session, t
   expect(await api.status("survival")).not.toBeNull();
 
   expect(await settle(api.changePassword(NEW, "another long one"))).toBe(10 * MINUTE);
-  expect(await api.accounts()).toHaveLength(6);
+  expect(await api.accounts()).toHaveLength(7);
   expect(await api.map("survival")).not.toBeNull();
   api.connect((event) => events.push(event));
   expect(events.at(-1)).toEqual({ type: "ready" });
@@ -274,5 +274,5 @@ test("another tab with its own sample follows a change of the password", async (
   await expect(other.accounts()).rejects.toBeInstanceOf(MustChangePasswordError);
   await settle(api.changePassword(NEW, "another long one"));
   expect(await other.session()).toMatchObject({ account: { ownPassword: true } });
-  expect(await other.accounts()).toHaveLength(6);
+  expect(await other.accounts()).toHaveLength(7);
 });

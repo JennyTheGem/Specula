@@ -188,7 +188,7 @@ test("people are picked by their id, and a removed one says so, so two with the 
   expect(field("Person").textContent).toBe("mira Removed");
   await vi.waitFor(() => expect(texts().length).toBeGreaterThan(5));
   expect(texts().every((text) => text.includes("mira"))).toBe(true);
-  await act(() => router.navigate("/activity?person=a7"));
+  await act(() => router.navigate("/activity?person=a8"));
   await vi.waitFor(() => expect(texts()).toHaveLength(1));
   expect([field("Person").textContent, texts()[0]]).toEqual(["mira", expect.stringContaining("miraTyped a wrong password")]);
 });

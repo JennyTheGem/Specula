@@ -392,8 +392,8 @@ test("a removed account is marked, and who has its name now is someone else", as
   await settle(api.addAccount({ name: "mira", password: "long enough", admin: false, servers: {} }));
   hands.act("mira", { kind: "signIn" });
   const people = (await api.activity({})).people.filter(({ name }) => name === "mira");
-  expect(people.map(({ id, removed }) => [id, removed])).toEqual([["a7", false], ["a2", true]]);
-  expect(await all({ person: "a7" })).toMatchObject([{ kind: "signIn", by: { id: "a7", name: "mira" } }]);
+  expect(people.map(({ id, removed }) => [id, removed])).toEqual([["a8", false], ["a2", true]]);
+  expect(await all({ person: "a8" })).toMatchObject([{ kind: "signIn", by: { id: "a8", name: "mira" } }]);
   expect((await all({ person: "a2" })).length).toBeGreaterThan(1);
 });
 

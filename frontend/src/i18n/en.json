@@ -819,7 +819,8 @@
     "close": "Close dev tools",
     "lookAs": "Look as",
     "look": {
-      "owner": "Owner",
+      "owner": "Main owner",
+      "coOwner": "Owner",
       "admin": "Admin",
       "serverAdmin": "Server admin",
       "moderator": "Moderator",
@@ -937,7 +938,7 @@
     "expirePassword": "Ask password again",
     "addSession": "Sign in elsewhere",
     "endSession": "End this session",
-    "moveOwner": "Swap the owner",
+    "moveOwner": "Swap main owner",
     "swapPassword": "lotte's password",
     "lose": "Connection lost",
     "addActivity": "Someone is active",

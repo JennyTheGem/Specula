@@ -819,7 +819,8 @@
     "close": "Dev-Tools schließen",
     "lookAs": "Ansehen als",
     "look": {
-      "owner": "Owner",
+      "owner": "Haupt-Owner",
+      "coOwner": "Owner",
       "admin": "Admin",
       "serverAdmin": "Server-Admin",
       "moderator": "Moderator",
@@ -937,7 +938,7 @@
     "expirePassword": "Passwort abfragen",
     "addSession": "Woanders anmelden",
     "endSession": "Sitzung beenden",
-    "moveOwner": "Owner wechseln",
+    "moveOwner": "Haupt-Owner ändern",
     "swapPassword": "Passwort von lotte",
     "lose": "Verbindung weg",
     "addActivity": "Jemand ist aktiv",

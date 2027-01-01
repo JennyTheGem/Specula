@@ -279,7 +279,7 @@ test("an admin can do nothing to another owner in the list, and the main owner c
   await addAdmin("nils");
   as("nils");
   await open();
-  expect(roles().filter((line) => line.includes("wner"))).toEqual(["owner: Main owner", "admin: Owner"]);
+  expect(roles().filter((line) => line.includes("wner"))).toEqual(["owner: Main owner", "admin: Owner", "finja: Owner"]);
   expect([buttons("owner"), buttons("admin"), buttons("lotte")]).toEqual([[], [], ["Edit lotte", "Remove lotte"]]);
   cleanup();
   as("owner");

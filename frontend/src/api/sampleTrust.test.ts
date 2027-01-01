@@ -176,7 +176,7 @@ test("no account name looks like another one", async () => {
   const add = (name: string) => api.addAccount({ name, password: "long enough", admin: false, servers: {} });
   expect(await taken(NOT_NAMES, add)).toEqual([]);
   await add("Nils.b-2_x");
-  expect((await api.accounts()).map(({ name }) => name)).toEqual(["owner", "mira", "jonas", "admin", "lotte", "nora", "Nils.b-2_x"]);
+  expect((await api.accounts()).map(({ name }) => name)).toEqual(["owner", "mira", "jonas", "admin", "lotte", "nora", "finja", "Nils.b-2_x"]);
   // In the log these stand where a name does.
   expect([en, de].flatMap(({ activity: { schedule, server, unknown } }) => [schedule, server, unknown]).filter(isUserName)).toEqual([]);
 });
@@ -190,7 +190,7 @@ test("a removed server takes its roles along, and those who had one still hear o
   await api.removeServer("creative");
   stop();
   expect(hear).toHaveBeenCalledWith({ type: "removed", serverId: "creative" });
-  expect((await api.accounts()).map(({ servers }) => servers)).toEqual([{}, { survival: "moderator" }, { survival: "helper" }, {}, {}, { survival: "admin" }]);
+  expect((await api.accounts()).map(({ servers }) => servers)).toEqual([{}, { survival: "moderator" }, { survival: "helper" }, {}, {}, { survival: "admin" }, {}]);
 });
 
 test("kick, unban and taking off the whitelist use the stored name, and do nothing without one", async () => {

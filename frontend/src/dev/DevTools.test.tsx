@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { api } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
@@ -43,6 +44,18 @@ test("the server admin of the role switch is nora, who runs Survival and helps o
   fireEvent.click(button);
   await vi.waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
   expect(useStore.getState().session).toMatchObject({ status: "signedIn", account: { name: "nora", admin: false, servers: { survival: "admin", creative: "helper" } } });
+});
+
+test("the owner of the role switch is finja, and the main owner stays its own button", async () => {
+  showDev(true);
+  render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
+  const button = await screen.findByRole("button", { name: "Owner" });
+  fireEvent.click(button);
+  await vi.waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+  expect(screen.getByRole("button", { name: "Main owner" }).getAttribute("aria-pressed")).toBe("false");
+  expect(useStore.getState().session).toMatchObject({ status: "signedIn", account: { name: "finja", admin: true, coOwner: true } });
+  // The sign in page takes any password for her.
+  await expect(api.signIn("finja", "anything at all")).resolves.toMatchObject({ account: { name: "finja", coOwner: true } });
 });
 
 test("the panel opens again on the tab it was closed on", async () => {

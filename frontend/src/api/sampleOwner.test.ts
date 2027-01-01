@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createSample } from "./sample";
 import { createSampleDev, lookOf } from "./sampleDev";
 import { SAMPLE_SETUP_CODE } from "./sampleSetup";
-import type { Account, ServerEvent } from "./types";
+import type { Account, Api, ServerEvent } from "./types";
 
 const MINUTE = 60_000;
 const KEY = "specula-sample-session";
@@ -76,7 +76,7 @@ test("admins still manage each other, and the owner them", async () => {
   const { api, settle } = setup();
   await settle(api.addAccount({ ...access, admin: true, name: "nils", password: "long enough" }));
   as("admin");
-  expect(await settle(api.changeAccount("a7", access))).toBeUndefined();
+  expect(await settle(api.changeAccount("a8", access))).toBeUndefined();
   as("owner");
   expect(await settle(api.changeAccount("a4", { ...access, password: "long enough" }))).toBeUndefined();
   expect(await settle(api.removeAccount("a4"))).toBeUndefined();
@@ -250,9 +250,10 @@ test("the dev tools show every role again after the owner changed", async () => 
   expect(lookOf(dev.lookAs("admin"))).toBe("admin");
   await check();
   dev.moveOwner();
-  expect(lookOf(dev.session())).toBe("admin");
-  expect((await api.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["admin"]);
+  expect(lookOf(dev.session())).toBe("coOwner");
+  expect((await api.accounts()).filter((a) => a.owner).map((a) => a.name)).toEqual(["finja"]);
   await check();
+  expect((await api.accounts()).filter((a) => a.coOwner).map((a) => a.name)).toEqual(["finja"]);
 });
 
 test("the main owner gives and takes the role of another owner, whom no admin can change, and they can give it up", async () => {
@@ -276,4 +277,76 @@ test("the main owner gives and takes the role of another owner, whom no admin ca
   expect(await settle(api.giveUpOwner("wrong"))).toBeNull();
   expect([await settle(api.giveUpOwner("long enough")), await role("a4"), hands.session()]).toMatchObject([10 * MINUTE, [true, undefined], { status: "signedIn" }]);
   expect((await api.activity({ groups: ["accounts"] })).entries.map((e) => e.kind).filter((kind) => kind.startsWith("owner"))).toEqual(["ownerGivenUp", "ownerGiven", "ownerTaken", "ownerGiven"]);
+});
+
+test("finja is another owner, in the role switch too, and giving it up reaches the other tab and outlasts a reload", async () => {
+  const { dev } = createSampleDev();
+  expect(lookOf(dev.lookAs("coOwner"))).toBe("coOwner");
+  const { api, settle } = setup();
+  const other = createSample().api;
+  for (const tab of [api, other]) expect(await tab.session()).toMatchObject({ account: { name: "finja", admin: true, coOwner: true } });
+  expect(await settle(api.giveUpOwner("long enough"))).toBe(10 * MINUTE);
+  for (const tab of [api, other, createSample().api]) {
+    const session = await tab.session();
+    expect(session).toMatchObject({ account: { name: "finja", admin: true } });
+    expect(session).not.toHaveProperty("account.coOwner");
+  }
+  expect(lookOf(dev.lookAs("coOwner"))).toBe("coOwner");
+});
+
+test("finja is another owner again when a reload brings the first main owner back", async () => {
+  const { api, hands, settle } = setup();
+  expect(await settle(api.handOver("a7", "long enough"))).toBe(10 * MINUTE);
+  hands.saveSession("finja");
+  expect(await api.session()).toMatchObject({ account: { name: "finja", owner: true } });
+  expect(await createSample().api.session()).toMatchObject({ account: { name: "finja", admin: true, coOwner: true } });
+});
+
+test.each([["giveOwner", "admin", "a4"], ["takeOwner", "finja", "a7"]] as const)("%s ends the sessions and the live data of that account", async (act, name, id) => {
+  as(name);
+  const { api, hands, settle } = setup();
+  const events: string[] = [];
+  api.connect((event) => events.push(event.type));
+  hands.addSession();
+  const before = (await api.sessions()).length;
+  events.length = 0;
+  as("owner");
+  await settle(api[act](id, "long enough"));
+  as(name);
+  expect(events).toContain("ended");
+  expect((await api.sessions()).length).toBeLessThan(before);
+});
+
+test("who may do what to whom with the owner roles, editing and removing", async () => {
+  const IDS = { main: "a1", owner: "a7", admin: "a4", serverAdmin: "a6" };
+  const NAMES = { main: "owner", owner: "finja", admin: "admin", serverAdmin: "nora" };
+  type Who = keyof typeof IDS;
+  const DO = {
+    give: (api: Api, id: string): Promise<unknown> => api.giveOwner(id, "long enough"),
+    take: (api: Api, id: string) => api.takeOwner(id, "long enough"),
+    handOver: (api: Api, id: string) => api.handOver(id, "long enough"),
+    edit: (api: Api, id: string) => api.changeAccount(id, { password: "another long one" }),
+    remove: (api: Api, id: string) => api.removeAccount(id),
+  };
+  const all = (...acts: (keyof typeof DO)[]) => acts;
+  const MAY: Record<Who, Record<Who, (keyof typeof DO)[]>> = {
+    // Giving to an owner and taking from an admin change nothing, so they do not fail.
+    main: { main: [], owner: all("give", "take", "handOver", "edit", "remove"), admin: all("give", "take", "handOver", "edit", "remove"), serverAdmin: all("take", "edit", "remove") },
+    owner: { main: [], owner: [], admin: all("edit", "remove"), serverAdmin: all("edit", "remove") },
+    admin: { main: [], owner: [], admin: [], serverAdmin: all("edit", "remove") },
+    serverAdmin: { main: [], owner: [], admin: [], serverAdmin: [] },
+  };
+  for (const who of Object.keys(IDS) as Who[]) {
+    for (const whom of Object.keys(IDS) as Who[]) {
+      for (const act of Object.keys(DO) as (keyof typeof DO)[]) {
+        const { api, hands, settle } = setup();
+        hands.saveSession(NAMES[who]);
+        const result = await settle(DO[act](api, IDS[whom]));
+        expect(!(result instanceof Error), `${who} ${act} ${whom}`).toBe(MAY[who][whom].includes(act));
+      }
+    }
+    const { api, hands, settle } = setup();
+    hands.saveSession(NAMES[who]);
+    expect(!((await settle(api.giveUpOwner("long enough"))) instanceof Error), `${who} gives up`).toBe(who === "owner");
+  }
 });

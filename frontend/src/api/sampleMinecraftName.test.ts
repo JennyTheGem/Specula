@@ -40,7 +40,7 @@ test("moderators, helpers and strangers set no name, and made up ones are refuse
   as("");
   expect(await settle(late)).toBeInstanceOf(Error);
   as("admin");
-  expect((await api.accounts()).map(({ minecraftName }) => minecraftName)).toEqual(["Kupferkessel", undefined, undefined, "Nachtfalter", undefined, undefined]);
+  expect((await api.accounts()).map(({ minecraftName }) => minecraftName)).toEqual(["Kupferkessel", undefined, undefined, "Nachtfalter", undefined, undefined, undefined]);
 });
 
 test("only the own pages hear the name, and a reload keeps it", async () => {
@@ -67,7 +67,7 @@ test("a reload gives no name to two accounts", async () => {
   // The first accounts are back as they were, the own name stays.
   const again = createSample().api;
   await again.session();
-  expect((await again.accounts()).map(({ name, minecraftName }) => [name, minecraftName])).toEqual([["owner", "Kupferkessel"], ["mira", undefined], ["jonas", undefined], ["admin", undefined], ["lotte", undefined], ["nora", undefined], ["nils", "Nachtfalter"]]);
+  expect((await again.accounts()).map(({ name, minecraftName }) => [name, minecraftName])).toEqual([["owner", "Kupferkessel"], ["mira", undefined], ["jonas", undefined], ["admin", undefined], ["lotte", undefined], ["nora", undefined], ["finja", undefined], ["nils", "Nachtfalter"]]);
 });
 
 test("someone who loses the admin role while the answer waits sets no name", async () => {

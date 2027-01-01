@@ -234,11 +234,11 @@ test("with an old sign in giving asks and a cancel changes nothing, taking works
   nils.role("Creative", "Helper");
   nils.save();
   const add = await question();
-  expect([add.says[0], (await api.accounts()).length]).toEqual(["Add an account for nils?", 6]);
+  expect([add.says[0], (await api.accounts()).length]).toEqual(["Add an account for nils?", 7]);
   fireEvent.change(add.dialog.getByLabelText("Your password"), { target: { value: "long enough" } });
   fireEvent.click(add.dialog.getByRole("button", { name: "Add account" }));
   await closed();
-  expect((await api.accounts())[6]).toMatchObject({ name: "nils", admin: false, servers: { creative: "helper" } });
+  expect((await api.accounts())[7]).toMatchObject({ name: "nils", admin: false, servers: { creative: "helper" } });
 });
 
 test("each server offers its own admin role, apart from the switch for all servers", async () => {

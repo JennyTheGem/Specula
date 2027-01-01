@@ -27,7 +27,7 @@ const dev = tools!;
 /** Too narrow to see the page beside it. */
 const NARROW = "(max-width: 47.99rem)";
 
-const LOOKS: Look[] = ["owner", "admin", "serverAdmin", "moderator", "helper", "signedOut", "setup"];
+const LOOKS: Look[] = ["owner", "coOwner", "admin", "serverAdmin", "moderator", "helper", "signedOut", "setup"];
 const INVITES: InviteKind[] = ["fresh", "note", "soon", "expired", "used"];
 const LINKS: LinkKind[] = ["asks", "note", "direct", "usedUp"];
 const ANSWERS: AnswerKind[] = ["waiting", "accepted", "declined", "over"];

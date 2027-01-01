@@ -229,6 +229,8 @@ function firstLogs(servers: Server[], now: number): Map<string, LogLine[]> {
 /** Who the main owner is stands beside the accounts, so there can never be two. */
 type Kept = Access & Pick<Account, "id" | "name" | "ownPassword" | "minecraftName">;
 const OWNER = "a1";
+/** finja, another owner. */
+const CO_OWNER = "a7";
 const people = (): Kept[] => [
   { id: "a1", name: "owner", admin: true, servers: {}, ownPassword: true, minecraftName: "Kupferkessel" },
   { id: "a2", name: "mira", admin: false, servers: { survival: "moderator", creative: "moderator" }, ownPassword: true },
@@ -236,6 +238,7 @@ const people = (): Kept[] => [
   { id: "a4", name: "admin", admin: true, servers: {}, ownPassword: true, minecraftName: "Nachtfalter" },
   { id: "a5", name: "lotte", admin: true, servers: {}, ownPassword: false },
   { id: "a6", name: "nora", admin: false, servers: { survival: "admin", creative: "helper" }, ownPassword: true },
+  { id: CO_OWNER, name: "finja", admin: true, servers: {}, ownPassword: true },
 ];
 
 const isWhole = (value: unknown, max: number, min = 1) => Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
@@ -302,7 +305,7 @@ export function createSample(changed = () => {}) {
   let accounts = people();
   let owner = OWNER;
   /** The ids of the other owners. */
-  const coOwners = new Set<string>();
+  const coOwners = new Set([CO_OWNER]);
   let nextAccount = accounts.length + 1;
   const removedNames = new Set<string>();
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
@@ -408,11 +411,11 @@ export function createSample(changed = () => {}) {
   const store = stored(SESSION_KEY);
   const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; ownPassword: boolean; saysOwn?: boolean; typedAt: number; signedInAt?: number } => {
+  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; coOwns?: boolean; ownPassword: boolean; saysOwn?: boolean; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, ownPassword: value.ownPassword !== false, saysOwn: typeof value.ownPassword === "boolean", typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, coOwns: typeof value.coOwner === "boolean" && value.owner !== true ? value.admin === true && value.coOwner : undefined, ownPassword: value.ownPassword !== false, saysOwn: typeof value.ownPassword === "boolean", typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
@@ -421,7 +424,7 @@ export function createSample(changed = () => {}) {
   const savedName = () => saved().name;
   const saveSession = (name: string | null, typedAt = Date.now(), signedInAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, ownPassword: account.ownPassword, minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, coOwner: coOwners.has(account.id), ownPassword: account.ownPassword, minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
   };
   const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
   /** In a row in this session. */
@@ -449,8 +452,10 @@ export function createSample(changed = () => {}) {
     accounts = accounts.map((a) => (names.includes(a.name) || !taken.some((player) => same(player)(a.minecraftName ?? "")) ? a : { ...a, minecraftName: undefined }));
   };
   const signedIn = () => {
-    const { name, access, owns, ownPassword, saysOwn } = saved();
+    const { name, access, owns, coOwns, ownPassword, saysOwn } = saved();
     const account = name ? accountFor(name, access, owns, ownPassword) : null;
+    // Given up in another tab, or given before a reload.
+    if (account?.admin && coOwns !== undefined && account.id !== owner) coOwners[coOwns ? "add" : "delete"](account.id);
     if (!account || !saysOwn || account.ownPassword === ownPassword) return account;
     // Changed in another tab, which has a sample of its own.
     const now = { ...account, ownPassword };
@@ -1236,9 +1241,10 @@ export function createSample(changed = () => {}) {
       const by = me();
       if (by.id !== before || !coOwners.has(by.id)) throw new Error("Not allowed");
       if (!isRightPassword(password)) return wrongPassword(by);
-      typedAgain();
       sessions.endOthers(by.id);
       coOwners.delete(by.id);
+      // Saves the role too.
+      typedAgain();
       tellAccount(by.id, { type: "sessions" });
       send({ type: "accounts" });
       activity.add(by, { kind: "ownerGivenUp", account: by.name });
@@ -1766,8 +1772,11 @@ export function createSample(changed = () => {}) {
       const names = name === first || named(name)?.id === owner ? [first, name] : [name];
       names.forEach((one) => removedNames.delete(one));
       accounts = [...accounts.filter((a) => !names.some((one) => same(one)(a.name))), ...people().filter((a) => names.includes(a.name))];
-      if (names.includes(first)) owner = OWNER;
-      for (const { id, name } of accounts) if (names.includes(name)) coOwners.delete(id);
+      if (names.includes(first)) {
+        if (owner === CO_OWNER) coOwners.add(owner);
+        owner = OWNER;
+      }
+      for (const { id, name } of accounts) if (names.includes(name)) coOwners[id === CO_OWNER ? "add" : "delete"](id);
       oneNameEach(names);
       endLostLinks();
       saveSession(name);

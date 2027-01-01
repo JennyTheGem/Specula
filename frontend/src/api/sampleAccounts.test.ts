@@ -76,7 +76,7 @@ test("a change of nothing does not ask, and a wrong field is told before the que
   expect(await add("nils", "short")).toMatchObject({ message: "invalid" });
   expect(await add("nils", NEXT)).toBeInstanceOf(ConfirmError);
   expect(await change("a2", { password: "short" })).toMatchObject({ message: "invalid" });
-  expect(await api.accounts()).toHaveLength(6);
+  expect(await api.accounts()).toHaveLength(7);
 });
 
 test("an admin keeps the Minecraft name when only the password or a role changes", async () => {
