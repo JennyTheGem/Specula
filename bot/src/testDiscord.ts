@@ -14,6 +14,7 @@ export const testGuild = (n: number, more: object = {}): RawGuild => {
   const id = testId(1000 * n);
   return {
     id,
+    unavailable: false,
     name: `Discord server ${n}`,
     joined_at: new Date(1000 * n).toISOString(),
     owner_id: testId(9),
@@ -53,6 +54,12 @@ function readFrames(bytes: Buffer, onFrame: (kind: number, body: Buffer) => void
   }
 }
 
+/** A channel as Discord has it. type: 0 is text, 2 voice, 4 a category. */
+export type RawChannel = { id: string; name: string; type: number; position: number; parent_id: string | null; permission_overwrites: { id: string; type: number; allow: string; deny: string }[] };
+type Call = { method: string; path: string; body: Partial<RawChannel> | null };
+/** retryAfter: in seconds, for a 429, null for one that does not say. global: it counts for every address. */
+type Refusal = { status: number; code: number; retryAfter?: number | null; global?: boolean };
+
 type Session = { token: string | null; send(event: string, data: object): void; end(code: number): void };
 
 /** A made up Discord on this computer, http and gateway: just enough for discord.js to log in, hear of changes and lose its connection. */
@@ -79,6 +86,34 @@ export async function testDiscord(port = 0) {
     closesWith: 0,
     /** It never answers a goodbye. */
     deaf: false,
+    /** The application id of a token, when it is not the usual one. */
+    applications: new Map<string, string>(),
+    /** Every call that makes, changes or deletes something. */
+    calls: [] as Call[],
+    /** So long the answer to such a call takes, in ms. What it asks for happens before. */
+    slowAnswer: 0,
+    /** Gives the error that such a call gets, or cut for no answer at all. */
+    refuse: (_call: Call): Refusal | "cut" | undefined => undefined,
+    channelsOf: (guild: string) => guildOf(guild)!.channels as RawChannel[],
+    /** Somebody else makes or deletes a channel. */
+    add(guild: string, name: string, type: number, more: Partial<RawChannel> = {}) {
+      const channel: RawChannel = { id: testId(1_000_000 + ++made), name, type, position: 0, parent_id: null, permission_overwrites: [], ...more };
+      it.channelsOf(guild).push(channel);
+      it.send("CHANNEL_CREATE", { ...channel, guild_id: guild });
+      return channel;
+    },
+    remove(id: string) {
+      for (const guild of [...it.bots.values()].flat()) {
+        const channels = guild.channels as RawChannel[];
+        const at = channels.findIndex((channel) => channel.id === id);
+        if (at < 0) continue;
+        const [gone] = channels.splice(at, 1);
+        for (const child of channels.filter(({ parent_id }) => parent_id === id)) it.send("CHANNEL_UPDATE", { ...Object.assign(child, { parent_id: null }), guild_id: guild.id });
+        it.send("CHANNEL_DELETE", { ...gone, guild_id: guild.id });
+        return true;
+      }
+      return false;
+    },
     /** The tokens that are logged in now. */
     online: () => [...sessions].flatMap(({ token }) => token ?? []),
     send: (event: string, data: object) => sessions.forEach((session) => session.token !== null && session.send(event, data)),
@@ -90,14 +125,57 @@ export async function testDiscord(port = 0) {
     },
   };
   const sockets = new Set<Duplex>();
+  let made = 0;
+  const guildOf = (id: string) => [...it.bots.values()].flat().find((guild) => guild.id === id);
+  /** What Discord's docs say about Create Guild Channel and Delete Channel, as far as the bot can run into it. */
+  function change(token: string, { method, path, body }: Call): Refusal | (RawChannel & { guild_id: string }) | null {
+    const guilds = it.bots.get(token)!;
+    const [, id, channel] = /^\/guilds\/(\d+)\/channels$|^\/channels\/(\d+)$/.exec(path) ?? [];
+    if (method === "DELETE" && channel) {
+      if (!guilds.some((guild) => (guild.channels as RawChannel[]).some((one) => one.id === channel))) return { status: 404, code: 10003 };
+      it.remove(channel);
+      return null;
+    }
+    const guild = guilds.find((one) => one.id === id);
+    if (method !== "POST" || !guild) return { status: 404, code: 0 };
+    const { name = "", type = 0, parent_id = null, permission_overwrites = [] } = body!;
+    const channels = it.channelsOf(guild.id);
+    const mine = (guild.members as { roles: string[] }[])[0].roles;
+    const rights = (guild.roles as { id: string; permissions: string }[]).filter((role) => role.id === guild.id || mine.includes(role.id)).reduce((all, role) => all | BigInt(role.permissions), 0n);
+    const may = (right: bigint) => (rights & 8n) !== 0n || (right & ~rights) === 0n;
+    if (!may(16n) || !permission_overwrites.every(({ allow, deny }) => may(BigInt(allow) | BigInt(deny)))) return { status: 403, code: 50013 };
+    if (channels.length >= 500) return { status: 400, code: 30013 };
+    const isFull = parent_id !== null && (!channels.some((one) => one.id === parent_id && one.type === 4) || channels.filter((one) => one.parent_id === parent_id).length >= 50);
+    if (isFull || name.length < 1 || [...name].length > 100) return { status: 400, code: 50035 };
+    return { ...it.add(guild.id, type === 0 ? name.toLowerCase().replace(/\s+/g, "-") : name, type, { parent_id, permission_overwrites }), guild_id: guild.id };
+  }
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const server = createServer(async (request, response) => {
     const token = (request.headers.authorization ?? "").replace("Bot ", "");
+    const answer = (status: number, body: object) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    const path = (request.url ?? "").replace(/^\/api\/v\d+/, "");
+    if (path !== "/gateway/bot") {
+      let text = "";
+      for await (const part of request) text += part;
+      const call: Call = { method: request.method ?? "", path, body: text ? JSON.parse(text) : null };
+      it.calls.push(call);
+      if (!it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
+      const refused = it.refuse(call);
+      const done = refused && refused !== "cut" ? refused : change(token, call);
+      await wait(it.slowAnswer);
+      if (refused === "cut") return void request.socket.destroy();
+      if (done && "status" in done && done.status === 429) {
+        const { retryAfter = 0.2, global } = done;
+        if (retryAfter !== null) response.setHeader("retry-after", String(retryAfter));
+        if (global) response.setHeader("x-ratelimit-global", "true");
+      }
+      if (done && "status" in done) return answer(done.status, { message: `Not for ${token}`, code: done.code });
+      return answer(200, done ?? {});
+    }
     it.asked.push(token);
     it.askedAt.push(performance.now());
     await wait(it.slow);
-    const answer = (status: number, body: object) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (it.broken) return answer(it.broken, { message: `Broken for ${token}`, code: 0 });
     if (!it.late && !it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
     answer(200, { url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`, shards: 1, session_start_limit: { total: 1000, remaining: 1000, reset_after: 1000, max_concurrency: 1 } });
@@ -142,7 +220,7 @@ export async function testDiscord(port = 0) {
         mine.token = d.token;
         if (op === 6) return mine.send("RESUMED", {});
         const user = { id: BOT, username: "Specula", discriminator: "0", avatar: null, bot: true };
-        mine.send("READY", { v: 10, user, guilds: guilds.map(({ id }) => ({ id, unavailable: true })), session_id: "a", resume_gateway_url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`, application: { id: testId(8), flags: 0 } });
+        mine.send("READY", { v: 10, user, guilds: guilds.map(({ id }) => ({ id, unavailable: true })), session_id: "a", resume_gateway_url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`, application: { id: it.applications.get(d.token) ?? testId(8), flags: 0 } });
         for (const guild of guilds) mine.send("GUILD_CREATE", guild);
       }));
     });
