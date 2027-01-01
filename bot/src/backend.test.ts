@@ -255,3 +255,50 @@ test("a channel is told until the backend answers, and nobody knows when the str
   expect(await last).toBe("lost");
   expect(it.logged().filter((line) => line.startsWith("The backend did not take"))).toHaveLength(2);
 });
+
+const WISH = { guild: "1".repeat(18), server: "survival", discordId: "2".repeat(18), discordName: "a-mark-of-a-person" };
+const LINK = { address: "https://specula.example.org/join/a-mark", server: "Survival", until: 1_800_000_000_000 };
+const says = (status: number, said: unknown): Answer => (response) => void response.writeHead(status, { "content-type": "application/json" }).end(typeof said === "string" ? said : JSON.stringify(said));
+
+test("a wish for a link goes to the backend once, with its answer or why there is none", async () => {
+  const it = await backend({ state: says(200, LINK) });
+  expect(await it.bot.link(WISH)).toEqual(LINK);
+  expect([it.urls, it.told(), it.wrong]).toEqual([["/link"], [WISH], 0]);
+  for (const error of ["notTied", "whitelistOff", "noPublicUrl", "shutOut", "requestsFull"]) {
+    it.state = says(409, { error });
+    expect(await it.bot.link(WISH)).toEqual({ error });
+  }
+  it.state = says(429, { error: "noNamesLeft", waitFor: 5000 });
+  expect(await it.bot.link(WISH)).toEqual({ error: "noNamesLeft", waitFor: 5000 });
+  expect(it.logged()).toEqual(["Connected to the backend."]);
+});
+
+test.each<[string, number, unknown]>([
+  ["a code it does not know", 400, { error: "a-mark" }],
+  ["a broken answer", 200, '{"address":"a-mark'],
+  ["nothing in it", 200, null],
+  ["an address that is none", 200, { ...LINK, address: "javascript:a-mark" }],
+  ["an address with more behind it", 200, { ...LINK, address: `${LINK.address}> @everyone` }],
+  ["no end", 200, { ...LINK, until: "soon" }],
+  ["a limit without an end", 429, { error: "noNamesLeft" }],
+  ["another secret", 401, { error: "signedOut" }],
+])("no link when the backend says %s, and the log says it once without a word of it", async (_, status, said) => {
+  const it = await backend({ state: says(status, said) });
+  expect([await it.bot.link(WISH), await it.bot.link(WISH)]).toEqual([null, null]);
+  expect(it.logged().filter((line) => line.startsWith("The backend gave no link for /whitelist ("))).toHaveLength(1);
+  expect(it.logged().join()).not.toMatch(/a-mark|2222/);
+});
+
+test.each<[string, Answer]>([
+  ["does not answer", () => {}],
+  ["stops in the middle of it", (response) => void response.writeHead(200, { "content-type": "application/json" }).write("{")],
+])("a person waits 10 seconds for a link when the backend %s", async (_, state) => {
+  const it = await backend({ state });
+  let got: unknown = "nothing";
+  void it.bot.link(WISH).then((link) => (got = link));
+  await until(() => it.bodies.length);
+  await it.pass(9_900);
+  expect(got).toBe("nothing");
+  await it.pass(200);
+  await until(() => got === null);
+});

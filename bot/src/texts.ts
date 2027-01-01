@@ -1,0 +1,56 @@
+import { Locale } from "discord.js";
+
+/** Everything the bot says to a person in Discord. {clock} and {when} are times that Discord writes itself, in the language of whoever reads them. */
+export const TEXTS = {
+  command: {
+    en: "Ask to join the Minecraft server",
+    de: "Frag an, ob du auf dem Minecraft-Server mitspielen darfst",
+  },
+  choose: {
+    en: "Which Minecraft server do you want to join?",
+    de: "Auf welchem Minecraft-Server willst du mitspielen?",
+  },
+  pick: {
+    en: "Pick a server",
+    de: "Server auswählen",
+  },
+  link: {
+    en: "Here you can ask to join **{server}**:\n{address}\n\nThe link works once, until {clock} ({when}). It is only for you, so do not pass it on.",
+    de: "Hier kannst du bei **{server}** anfragen:\n{address}\n\nDer Link geht einmal, bis {clock} ({when}). Er ist nur für dich, gib ihn nicht weiter.",
+  },
+  notTied: {
+    en: "You cannot ask to join this Minecraft server from here any more. Type /whitelist again.",
+    de: "Bei diesem Minecraft-Server kannst du von hier aus nicht mehr anfragen. Schreib noch einmal /whitelist.",
+  },
+  whitelistOff: {
+    en: "/whitelist is switched off right now. Ask the team if you want to join.",
+    de: "/whitelist ist gerade ausgeschaltet. Frag das Team, wenn du mitspielen willst.",
+  },
+  noPublicUrl: {
+    en: "There is no page yet where you could ask to join. Ask the team instead.",
+    de: "Es gibt noch keine Seite, auf der du anfragen kannst. Frag stattdessen das Team.",
+  },
+  shutOut: {
+    en: "You are banned from **{server}**, so you cannot ask to join it.",
+    de: "Du bist auf **{server}** gebannt und kannst dort nicht anfragen.",
+  },
+  requestsFull: {
+    en: "**{server}** has too many open requests right now. Try again later.",
+    de: "Bei **{server}** sind gerade zu viele Anfragen offen. Versuch es später noch einmal.",
+  },
+  noNamesLeft: {
+    en: "You tried too many names for **{server}**. You can ask again {when}.",
+    de: "Du hast für **{server}** zu viele Namen ausprobiert. Anfragen kannst du wieder {when}.",
+  },
+  failed: {
+    en: "That did not work. Try again in a few minutes.",
+    de: "Das hat nicht geklappt. Versuch es in ein paar Minuten noch einmal.",
+  },
+};
+
+/** A text in the language of someone's Discord: German or else English. */
+export const textOf = (name: keyof typeof TEXTS, locale: string, values: Record<string, string> = {}) =>
+  TEXTS[name][locale === Locale.German ? "de" : "en"].replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+
+/** A name somebody else typed, so that Discord formats nothing in it: after a backslash it takes each of these as it is. */
+export const asTyped = (name: string) => name.replace(/[!-/:-@[-`{-~]/g, "\\$&");

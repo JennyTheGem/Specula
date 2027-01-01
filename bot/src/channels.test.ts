@@ -116,7 +116,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
     });
     return "kept";
   };
-  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep }, { rest: { ...discord.options.rest, makeRequest } });
+  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep, link: async () => null }, { rest: { ...discord.options.rest, makeRequest } });
   let bot = make();
   onTestFinished(async () => {
     const closed = bot.close();

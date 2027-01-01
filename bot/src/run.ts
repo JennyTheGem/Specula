@@ -23,7 +23,7 @@ export function run(env: Record<string, string | undefined>, options?: Partial<C
   catchAll();
   const config = configOf(env);
   if (!config) return;
-  const discord = createDiscord({ tell: (report) => backend.tell(report), keep: (report) => backend.keep(report) }, options);
+  const discord = createDiscord({ tell: (report) => backend.tell(report), keep: (report) => backend.keep(report), link: (wish) => backend.link(wish) }, options);
   const backend = connectBackend(config, discord.want);
 
   let leaving = false;

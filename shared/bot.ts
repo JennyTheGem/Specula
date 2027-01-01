@@ -24,8 +24,11 @@ export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null
 
 /** Someone typed /whitelist. server is the id of the Minecraft server they ask for, guild where they are. discordName is the user name, not what they call themselves there. */
 export type LinkWish = { guild: string; server: string; discordId: string; discordName: string };
-/** Only for this person, and the address is in no other answer. server is the name, until is when it ends. Without a link the answer is one of these: notTied (the server does not belong to this Discord server), whitelistOff, noPublicUrl, shutOut (a ban lasts), requestsFull or noNamesLeft (too many names this hour, waitFor says in how many ms it goes again). */
+/** Only for this person, and the address is in no other answer. server is the name, until is when it ends. */
 export type MadeLink = { address: string; server: string; until: number };
+/** Why there is no link. notTied: the server does not belong to this Discord server. shutOut: a ban lasts. noNamesLeft: too many names this hour, waitFor says in how many ms it goes again. */
+export const LINK_REFUSALS = ["notTied", "whitelistOff", "noPublicUrl", "shutOut", "requestsFull", "noNamesLeft"] as const;
+export type LinkRefusal = { error: (typeof LINK_REFUSALS)[number]; waitFor?: number };
 
 /** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. mayBan and mayGiveRoles: whether it has Discord's right to ban and to manage roles there. */
 export type Guild = { id: string; name: string; servers: string[]; mayBan: boolean; mayGiveRoles: boolean; channels: Channel[]; roles: DiscordRole[] };

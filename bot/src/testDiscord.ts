@@ -60,6 +60,13 @@ type Call = { method: string; path: string; body: Partial<RawChannel> | null };
 /** retryAfter: in seconds, for a 429, null for one that does not say. global: it counts for every address. */
 type Refusal = { status: number; code: number; retryAfter?: number | null; global?: boolean };
 
+/** A command of an application in one Discord server. */
+type RawCommand = { id: string; name: string; type: number; description: string; description_localizations?: Record<string, string> | null; default_member_permissions: string | null; options?: object[]; nsfw?: boolean };
+type Message = { content: string; flags?: number; components?: { components: { custom_id: string; placeholder?: string; options: { label: string; value: string }[] }[] }[]; allowed_mentions?: object };
+/** One use of a command or a choice. message is what the person sees, thinking until there is one. */
+export type Use = { id: string; token: string; at: number; private: boolean; message: Message | "thinking" | null };
+type Person = { id: string; username: string; locale?: string };
+
 type Session = { token: string | null; send(event: string, data: object): void; end(code: number): void };
 
 /** A made up Discord on this computer, http and gateway: just enough for discord.js to log in, hear of changes and lose its connection. */
@@ -94,6 +101,30 @@ export async function testDiscord(port = 0) {
     /** Gives the error that such a call gets, or cut for no answer at all. */
     refuse: (_call: Call): Refusal | "cut" | undefined => undefined,
     channelsOf: (guild: string) => guildOf(guild)!.channels as RawChannel[],
+    /** What an application has in a Discord server, by both ids. */
+    commands: new Map<string, RawCommand[]>(),
+    commandsOf: (guild: string, application = testId(8)) => it.commands.get(`${application} ${guild}`) ?? [],
+    /** Every call about commands, as method and Discord server. */
+    commandCalls: [] as string[],
+    /** The same as refuse, for those calls. */
+    refuseCommand: (_call: Call): Refusal | "cut" | undefined => undefined,
+    /** Discord servers that gave the application no scope for commands. */
+    closed: new Set<string>(),
+    uses: [] as Use[],
+    /** Someone types a command that is there, or with a value picks that in a choice. */
+    use(guild: string, { locale = "en-US", ...user }: Person, value?: string, name = "whitelist") {
+      const application = it.applications.get(it.online()[0]) ?? testId(8);
+      const command = it.commandsOf(guild, application).find((one) => one.name === name);
+      if (value === undefined && !command) throw new Error("Nobody can type it here");
+      const use: Use = { id: testId(5_000_000 + it.uses.length), token: `a-key-to-answer-${it.uses.length}`, at: Date.now(), private: false, message: null };
+      it.uses.push(use);
+      const channel = { id: it.channelsOf(guild)[0].id, type: 0 };
+      const data = value === undefined ? { id: command!.id, name, type: 1, guild_id: guild } : { custom_id: name, component_type: 3, values: [value] };
+      const member = { user: { ...user, discriminator: "0", avatar: null }, roles: [], joined_at: new Date(0).toISOString(), permissions: "0", flags: 0 };
+      const message = value === undefined ? {} : { message: { id: testId(6_000_000), channel_id: channel.id, author: { id: BOT, username: "Specula" }, content: "", attachments: [], embeds: [], mentions: [], mention_roles: [], timestamp: new Date(0).toISOString(), type: 0 } };
+      it.send("INTERACTION_CREATE", { id: use.id, application_id: application, type: value === undefined ? 2 : 3, data, guild_id: guild, channel, channel_id: channel.id, member, token: use.token, version: 1, locale, app_permissions: "0", entitlements: [], authorizing_integration_owners: {}, context: 0, ...message });
+      return use;
+    },
     /** Somebody else makes or deletes a channel. */
     add(guild: string, name: string, type: number, more: Partial<RawChannel> = {}) {
       const channel: RawChannel = { id: testId(1_000_000 + ++made), name, type, position: 0, parent_id: null, permission_overwrites: [], ...more };
@@ -148,28 +179,80 @@ export async function testDiscord(port = 0) {
     if (isFull || name.length < 1 || [...name].length > 100) return { status: 400, code: 50035 };
     return { ...it.add(guild.id, type === 0 ? name.toLowerCase().replace(/\s+/g, "-") : name, type, { parent_id, permission_overwrites }), guild_id: guild.id };
   }
+  const INVALID: Refusal = { status: 400, code: 50035 };
+  /** What Discord's docs say about the guild commands of an application, as far as the bot can run into it. */
+  function command(token: string, { method, path, body }: Call, full: boolean): Refusal | object | null {
+    const [, application, guild, id] = /^\/applications\/(\d+)\/guilds\/(\d+)\/commands(?:\/(\d+))?$/.exec(path) ?? [];
+    if (application !== (it.applications.get(token) ?? testId(8))) return { status: 403, code: 20012 };
+    if (it.closed.has(guild) || !it.bots.get(token)!.some((one) => one.id === guild)) return { status: 403, code: 50001 };
+    const list = it.commandsOf(guild, application);
+    const keep = (next: RawCommand[]) => void it.commands.set(`${application} ${guild}`, next);
+    if (method === "GET") return list.map(({ description_localizations, ...one }) => (full ? { ...one, description_localizations } : one));
+    if (method === "DELETE") {
+      if (!list.some((one) => one.id === id)) return { status: 404, code: 10063 };
+      keep(list.filter((one) => one.id !== id));
+      return null;
+    }
+    const { name = "", type = 1, description = "", description_localizations = null, default_member_permissions = null } = body as unknown as RawCommand;
+    const texts = [description, ...Object.values(description_localizations ?? {})];
+    if (!/^[-_\p{Ll}\p{N}]{1,32}$/u.test(name) || texts.some((text) => text.length < 1 || text.length > 100)) return INVALID;
+    const old = list.find((one) => one.name === name && one.type === type);
+    const next: RawCommand = { id: old?.id ?? testId(7_000_000 + ++made), name, type, description, description_localizations, default_member_permissions, nsfw: false };
+    keep([...list.filter((one) => one !== old), next]);
+    return next;
+  }
+  /** What they say about the answers to an interaction: the first one within 3 seconds and only once, the rest within 15 minutes. */
+  function respond({ method, path, body }: Call): Refusal | object | null {
+    const [, id, first, later] = /^\/interactions\/(\d+)\/([^/]+)\/callback$|^\/webhooks\/\d+\/([^/]+)\/messages\/@original$/.exec(path) ?? [];
+    const use = it.uses.find((one) => (first ? one.id === id && one.token === first : one.token === later));
+    const isWrong = ({ content = "", components = [] }: Message) => {
+      const choices = components.flatMap((row) => row.components);
+      return content.length < 1 || content.length > 2000 || choices.some(({ options, placeholder = "" }) => options.length < 1 || options.length > 25 || placeholder.length > 150 || new Set(options.map(({ value }) => value)).size < options.length || options.some(({ label, value }) => [label, value].some((text) => text.length < 1 || text.length > 100)));
+    };
+    if (method === "POST" && first) {
+      if (!use || Date.now() - use.at > 3000) return { status: 404, code: 10062 };
+      if (use.message) return { status: 400, code: 40060 };
+      const { type, data } = body as unknown as { type: number; data: Message };
+      if (type === 4 && isWrong(data)) return INVALID;
+      use.private = ((data.flags ?? 0) & 64) !== 0;
+      use.message = type === 5 ? "thinking" : data;
+      return null;
+    }
+    if (method !== "PATCH" || !use?.message) return { status: 404, code: 10015 };
+    if (Date.now() - use.at > 900_000) return { status: 401, code: 50027 };
+    const message = body as unknown as Message;
+    if (isWrong(message)) return INVALID;
+    use.message = message;
+    return { id: testId(6_000_001), channel_id: testId(6), author: { id: BOT, username: "Specula" }, content: message.content, attachments: [], embeds: [], mentions: [], mention_roles: [], timestamp: new Date(0).toISOString(), type: 0 };
+  }
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const server = createServer(async (request, response) => {
     const token = (request.headers.authorization ?? "").replace("Bot ", "");
     const answer = (status: number, body: object) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
-    const path = (request.url ?? "").replace(/^\/api\/v\d+/, "");
+    const [path, query = ""] = decodeURIComponent(request.url ?? "").replace(/^\/api\/v\d+/, "").split("?");
     if (path !== "/gateway/bot") {
       let text = "";
       for await (const part of request) text += part;
       const call: Call = { method: request.method ?? "", path, body: text ? JSON.parse(text) : null };
-      it.calls.push(call);
-      if (!it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
-      const refused = it.refuse(call);
-      const done = refused && refused !== "cut" ? refused : change(token, call);
+      const isAnswer = /^\/(interactions|webhooks)\//.test(path);
+      const isCommand = path.startsWith("/applications/");
+      if (isCommand) it.commandCalls.push(`${call.method} ${path.split("/")[4]}`);
+      else if (!isAnswer) it.calls.push(call);
+      if (!isAnswer && !it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
+      const refused = isAnswer ? undefined : isCommand ? it.refuseCommand(call) : it.refuse(call);
+      const done = refused && refused !== "cut" ? refused : isAnswer ? respond(call) : isCommand ? command(token, call, query.includes("with_localizations=true")) : change(token, call);
       if (it.slowAnswer) await wait(it.slowAnswer);
       if (refused === "cut") return void request.socket.destroy();
       if (done && "status" in done && done.status === 429) {
-        const { retryAfter = 0.2, global } = done;
+        const { retryAfter = 0.2, global } = done as Refusal;
         if (retryAfter !== null) response.setHeader("retry-after", String(retryAfter));
         if (global) response.setHeader("x-ratelimit-global", "true");
       }
-      if (done && "status" in done) return answer(done.status, { message: `Not for ${token}`, code: done.code });
+      if (done && "status" in done) {
+        const { status, code } = done as Refusal;
+        return answer(status, { message: `Not for ${token}`, code });
+      }
       return answer(200, done ?? {});
     }
     it.asked.push(token);

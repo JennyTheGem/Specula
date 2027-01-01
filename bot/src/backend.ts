@@ -1,4 +1,4 @@
-import type { BotReport, OwnReport, Wanted } from "../../shared/bot.ts";
+import { LINK_REFUSALS, type BotReport, type LinkRefusal, type LinkWish, type MadeLink, type OwnReport, type Wanted } from "../../shared/bot.ts";
 import type { Kept } from "./channels.ts";
 import type { Config } from "./config.ts";
 import { complain, say, writeError } from "./log.ts";
@@ -8,6 +8,8 @@ const SILENCE = 45;
 const LONGEST_WAIT = 30;
 /** A stream that ended sooner counts as a failure: two bots with one secret keep ending each other's. */
 const STEADY = 30;
+/** So long someone in Discord waits for a link. */
+const LINK_WAIT = 10;
 /** Letters in one line. */
 const LONGEST_LINE = 1024 * 1024;
 
@@ -16,6 +18,8 @@ export type Backend = {
   tell(report: BotReport | null): void;
   /** Says that the bot made or deleted a channel, until the backend answers or is away. */
   keep(report: OwnReport): Promise<Kept>;
+  /** Asks once for a join link. Null when the backend is away, slow or says something else. */
+  link(wish: LinkWish): Promise<MadeLink | LinkRefusal | null>;
   close(): void;
 };
 
@@ -43,6 +47,15 @@ function readWanted(line: string): Wanted {
   return { token, tokenSetAt, channels, remove, own, whitelist };
 }
 
+/** What the backend said to a LinkWish. Nothing of it gets into an error. */
+function readLink(status: number, said: unknown): MadeLink | LinkRefusal {
+  const { address, server, until, error, waitFor } = (said ?? {}) as Record<string, unknown>;
+  if (status === 200 && typeof address === "string" && /^https?:\/\/[^\s<>]+$/.test(address) && typeof server === "string" && Number.isSafeInteger(until)) return { address, server, until: until as number };
+  const refusal = LINK_REFUSALS.find((one) => one === error);
+  if (!refusal || (refusal === "noNamesLeft" && !Number.isSafeInteger(waitFor))) throw failed(status);
+  return refusal === "noNamesLeft" ? { error: refusal, waitFor: waitFor as number } : { error: refusal };
+}
+
 /** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. */
 export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wanted) => void): Backend {
   const headers = { authorization: `Bearer ${secret}` };
@@ -55,12 +68,19 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
   /** The one the backend has, or does not want. */
   let told: string | null = null;
   let telling = false;
+  /** The log says it once, however many people ask meanwhile. */
+  let linksFail = false;
+
+  async function send(method: "PUT" | "POST", path: string, body: string, seconds = LONGEST_WAIT) {
+    const signal = AbortSignal.timeout(seconds * 1000);
+    const answer = await fetch(`${url}/${path}`, { method, headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal });
+    return { answer, read: (): Promise<unknown> => new Response(answer.body && endedBy(signal, answer.body)).json() };
+  }
 
   async function put(path: string, body: string) {
-    const signal = AbortSignal.timeout(LONGEST_WAIT * 1000);
-    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal });
+    const { answer, read } = await send("PUT", path, body);
     const { status } = answer;
-    if (status === 429) return { status, waitFor: Number(((await new Response(answer.body && endedBy(signal, answer.body)).json()) as { waitFor?: number }).waitFor) };
+    if (status === 429) return { status, waitFor: Number(((await read()) as { waitFor?: number }).waitFor) };
     await answer.body?.cancel();
     return { status };
   }
@@ -164,6 +184,18 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
         }
       }
       return "lost";
+    },
+    async link(wish) {
+      try {
+        const { answer, read } = await send("POST", "link", JSON.stringify(wish), LINK_WAIT);
+        const link = readLink(answer.status, await read());
+        linksFail = false;
+        return link;
+      } catch (error) {
+        if (!linksFail) writeError("The backend gave no link for /whitelist", error);
+        linksFail = true;
+        return null;
+      }
     },
     close() {
       closed = true;

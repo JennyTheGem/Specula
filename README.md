@@ -89,7 +89,7 @@ The app speaks English and German.
 | --- | --- |
 | Web app | With `npm run dev` everything works on sample data: setup, sign in, servers, dashboard, console, players with a page for each, accounts with roles, server settings, the Discord bot, an activity log, whitelist link, public status, map and report pages, your account with its open sessions, settings. A build runs on the backend and says so where that cannot do something yet |
 | Backend | Has its database, sign in, accounts with roles, the open sessions and the activity log. It adds and removes servers, but cannot start them yet |
-| Discord bot | Signs in. It has no commands yet |
+| Discord bot | Signs in, makes its channels and answers /whitelist with a private link to the sign-up page |
 | Docker setup | `npm run docker` starts the page and the backend in locked-down containers, [docs/docker.md](docs/docker.md) says how. It has no HTTPS of its own yet |
 
 [goals.md](goals.md) is the full list of what I plan to build.
