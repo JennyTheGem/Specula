@@ -44,6 +44,8 @@ export const STATUS = {
   /** Both: the command went out, and nobody knows whether it ran. */
   noAnswer: 503,
   mayHaveRun: 503,
+  /** The server did not do it, and all is as before. */
+  notTaken: 503,
 } as const;
 export type RefusalCode = keyof typeof STATUS;
 

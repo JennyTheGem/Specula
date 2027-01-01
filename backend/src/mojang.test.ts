@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Refusal } from "./http/errors.ts";
-import { createMojang, LOOKUPS } from "./mojang.ts";
+import { createMojang, LOOKUPS, LOOKUPS_EACH } from "./mojang.ts";
 import { OutsideError, type OutsideProblem } from "./outside.ts";
 
 const UUID = "00000000-0000-4000-8000-0000000000af";
@@ -18,7 +18,7 @@ function lookup() {
     },
     () => all.now,
   );
-  return Object.assign(all, { ask: (name = "mossfox") => mojang.playerCalled(name).catch(({ code, waitFor }: Refusal) => (waitFor === undefined ? code : [code, waitFor])) });
+  return Object.assign(all, { ask: (name = "mossfox", by?: string) => mojang.playerCalled(name, by).catch(({ code, waitFor }: Refusal) => (waitFor === undefined ? code : [code, waitFor])) });
 }
 
 test("a name gives Mojang's spelling and the UUID with dashes", async () => {
@@ -71,4 +71,13 @@ test("at most 30 lookups in any minute, whatever comes back, and the answer says
   all.now = start + 60_000;
   for (let i = 0; i < LOOKUPS / 2; i++) expect(await all.ask()).toBe("noSuchPlayer");
   expect([await all.ask(), all.called.length]).toEqual([["wait", 40_000], 45]);
+});
+
+test("one account has at most 10 of them, the others go on", async () => {
+  const all = lookup();
+  all.answer = () => null;
+  expect(await Promise.all(Array.from({ length: LOOKUPS_EACH + 1 }, () => all.ask("nobody", "mira")))).toEqual([...Array(10).fill("noSuchPlayer"), ["wait", 60_000]]);
+  expect([await all.ask("nobody", "adam"), await all.ask("nobody"), all.called.length]).toEqual(["noSuchPlayer", "noSuchPlayer", 12]);
+  all.now += 60_000;
+  expect(await all.ask("nobody", "mira")).toBe("noSuchPlayer");
 });

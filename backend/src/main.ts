@@ -54,6 +54,7 @@ try {
   } else console.log('BOT_SECRET is empty, so the Discord bot cannot connect. "npm run make-key" adds one.');
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
+  void parts.whitelist.begin();
   parts.control.begin().catch((error: unknown) => console.error("Bring the servers back:", error));
   parts.skins.begin();
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);

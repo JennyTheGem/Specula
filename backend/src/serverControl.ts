@@ -19,13 +19,14 @@ import { prepareStart, rconPasswordOf } from "./serverProperties.ts";
 import { serverNow } from "./servers.ts";
 import { watchServer, type WATCH } from "./serverWatch.ts";
 import { savedStart } from "./settings.ts";
+import type { LISTS } from "./whitelist.ts";
 
 /** What this file asks of the Docker helper. */
 type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
 /** In ms. When Specula starts, the next server waits until this one is up or failed, but not longer than most, and then a little more: a small machine cannot start all at once. */
 const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
-export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; rconPort?: number; watch?: typeof WATCH };
+export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
 
 /** How often a start goes out while nobody knows what became of it. */
 const STARTS = 3;
@@ -87,7 +88,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, secrets, live, log, logs, bot }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot">,
+  { config, db, clock, sessions, secrets, live, log, logs, bot, whitelist }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "whitelist">,
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
   const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -178,6 +179,8 @@ export function createServerControl(
         if (row.get(id)?.state !== "starting") return;
         put(id, "online", { trouble, since });
         if (deed) log.add(by, deed, id);
+        // Changes that came while it started.
+        void whitelist.look(id);
       },
       ended(now) {
         // All of it or nothing: when it cannot be written, this comes again.
@@ -222,6 +225,7 @@ export function createServerControl(
       keptOf(id);
     }
     if (!fits) await make(wanted);
+    await whitelist.beforeStart(id);
     keptOf(id);
     const saved = savedStart(db, id);
     await prepareStart({ config, db, secrets }, id, saved);
@@ -509,6 +513,9 @@ export function createServerControl(
         throw refusal;
       }
     },
+
+    /** The way to its console, null before it was opened. */
+    line: (id: string) => watched.get(id)?.line() ?? null,
 
     /** Some were saved: a server that runs gets them at once, any other one when it is up. */
     setRules: (id: string) => watched.get(id)?.setRules(),

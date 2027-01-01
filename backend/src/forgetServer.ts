@@ -8,6 +8,7 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
   commands: "DELETE FROM commands WHERE server = ?",
   joinLinks: "DELETE FROM joinLinks WHERE server = ?",
   joinRequests: "DELETE FROM joinRequests WHERE server = ?",
+  whitelist: "DELETE FROM whitelist WHERE server = ?",
   // Who did what stays for its 90 days.
   activity: null,
   // The bot needs these rows to delete the channel in Discord.

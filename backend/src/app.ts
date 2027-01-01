@@ -22,6 +22,7 @@ import { serverRoutes } from "./serverRoutes.ts";
 import { serverSettings } from "./serverSettings.ts";
 import { setup } from "./setup.ts";
 import { faces } from "./skins.ts";
+import { whitelist } from "./whitelist.ts";
 
 /** Without them Fastify turns "true" into true and drops unknown fields without a word. */
 export const STRICT = { bodyLimit: 64 * 1024, ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } } satisfies FastifyServerOptions;
@@ -56,6 +57,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   savedCommands(app, parts);
   joinLinks(app, parts);
   joinRequests(app, parts);
+  whitelist(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

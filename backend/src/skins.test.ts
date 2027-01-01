@@ -9,7 +9,7 @@ import { part } from "../../shared/testIcon.ts";
 import { migrate, migrations } from "./db.ts";
 import { createOutside, OutsideError, type Outside } from "./outside.ts";
 import { faceIn } from "./skinFace.ts";
-import { UNNEEDED, WEEK } from "./skins.ts";
+import { GO, UNNEEDED, WEEK } from "./skins.ts";
 import { filledApp } from "./testAccounts.ts";
 import { testFolder } from "./testParts.ts";
 import { skinFile, testSkin } from "./testSkin.ts";
@@ -274,6 +274,22 @@ test("whoever may not see a player gets the same answer as for a name nobody has
   }
 });
 
+test("a player on a whitelist has a face for those with the right for players there, and only for them", async () => {
+  const { as, skins, db, fill, done } = await filled();
+  db.prepare("INSERT INTO whitelist VALUES ('survival', ?, 'Mossfox'), ('creative', ?, 'TinkerTom')").run(ONE, TWO);
+  for (const uuid of [ONE, TWO, THREE]) skins.seen(uuid);
+  skins.begin();
+  for (const uuid of [ONE, TWO, THREE]) await done(uuid);
+  await fill.account("nora", { roles: { survival: "helper", creative: "admin" } });
+  const seen = async (name: string) => {
+    const page = await as(name);
+    return Promise.all(["MOSSFOX", "TinkerTom"].map(async (player) => (await page.send("GET", `/api/faces/${player}`)).statusCode));
+  };
+  expect([await seen("adam"), await seen("mira"), await seen("jonas"), await seen("nora")]).toEqual([[200, 200], [200, 404], [404, 404], [404, 200]]);
+  db.exec("UPDATE accounts SET ownPassword = 0 WHERE name = 'mira'");
+  expect(await seen("mira")).toEqual([404, 404]);
+});
+
 test("for a stranger neither the database nor the disk is asked about the name", async () => {
   const { open, parts } = await filled();
   const face = vi.spyOn(parts.skins, "face");
@@ -341,6 +357,19 @@ test("one fetch at a time, however many wait", async () => {
   expect([mojang.most, mojang.asked.length, files().length]).toEqual([1, 6, 3]);
 });
 
+test("a long list goes to Mojang in parts", async () => {
+  const { skins, mojang, pass } = await timed();
+  skins.begin();
+  for (let i = 0; i < GO.skins + 5; i++) skins.seen(`${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`);
+  for (let i = 0; i < 20; i++) await turns();
+  const first = mojang.asked.length;
+  await pass(GO.rest - 1);
+  expect([first, mojang.asked.length]).toEqual([GO.skins, GO.skins]);
+  await pass(1);
+  await turns();
+  expect(mojang.asked.length).toBe(GO.skins + 5);
+});
+
 test("after a 429 a minute without any call, also when someone joins meanwhile", async () => {
   const { skins, mojang, pass, files } = await timed();
   mojang.problem = "tooMany";
@@ -400,6 +429,17 @@ test("a skin nobody needed for 90 days goes, one that is shown or belongs to an 
   await pass(DAY);
   expect(files()).toEqual([`${ONE}.png`, `${THREE}.png`, "notes.txt"]);
   expect(db.prepare("SELECT uuid FROM skins ORDER BY uuid").pluck().all()).toEqual([ONE, THREE]);
+});
+
+test("who is on a whitelist keeps the skin, however long nobody looks", async () => {
+  const { skins, pass, files, db } = await timed();
+  db.prepare("INSERT INTO whitelist VALUES ('survival', ?, 'TinkerTom')").run(TWO);
+  skins.begin();
+  for (const uuid of [ONE, TWO]) skins.seen(uuid);
+  await turns();
+  await turns();
+  await pass(UNNEEDED + DAY);
+  expect(files()).toEqual([`${TWO}.png`]);
 });
 
 test("a disk that takes nothing ends nothing: the old face stays, Mojang is left alone for an hour, then it works again", async () => {

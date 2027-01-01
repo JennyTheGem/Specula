@@ -7,26 +7,30 @@ import type { Clock } from "./parts.ts";
 export type Player = { name: string; uuid: string };
 
 export type Mojang = {
-  /** Who has this name now. Refuses with invalid, noSuchPlayer, wait or mojangDown. */
-  playerCalled(name: string): Promise<Player>;
+  /** Who has this name now. Refuses with invalid, noSuchPlayer, wait or mojangDown. by: the account that asks, which then has a limit of its own. */
+  playerCalled(name: string, by?: string): Promise<Player>;
 };
 
 /** Lookups in a minute, for the whole install: Mojang shuts out an address that asks too much. */
 export const LOOKUPS = 30;
+/** Of these for one account, so that it does not use up those of everyone. */
+export const LOOKUPS_EACH = 10;
 const MINUTE = 60_000;
 
 /** The one place that asks Mojang for players, so that everyone shares its limit. steady is the monotonic clock. */
 export function createMojang(outside: Outside, steady: Clock): Mojang {
   /** When the last ones were, oldest first. */
-  let asked: number[] = [];
+  let asked: { at: number; by?: string }[] = [];
 
   return {
-    async playerCalled(name) {
+    async playerCalled(name, by) {
       if (!isPlayerName(name)) throw new Refusal("invalid");
       const now = steady();
-      asked = asked.filter((time) => now - time < MINUTE);
-      if (asked.length >= LOOKUPS) throw new Refusal("wait", Math.ceil(asked[0] + MINUTE - now));
-      asked.push(now);
+      asked = asked.filter(({ at }) => now - at < MINUTE);
+      const own = by === undefined ? [] : asked.filter((one) => one.by === by);
+      const first = asked.length >= LOOKUPS ? asked[0] : own.length >= LOOKUPS_EACH ? own[0] : null;
+      if (first) throw new Refusal("wait", Math.ceil(first.at + MINUTE - now));
+      asked.push({ at: now, by });
       const body = await outside(`https://api.minecraftservices.com/minecraft/profile/lookup/name/${name}`, "application/json").catch((error: unknown) => {
         throw error instanceof OutsideError ? new Refusal("mojangDown") : error;
       });

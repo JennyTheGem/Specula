@@ -21,6 +21,8 @@ export const WEEK = 7 * DAY;
 export const UNNEEDED = 90 * DAY;
 /** How much an answer may have, in bytes. */
 const MOST = 64 * 1024;
+/** So many skins in one go, then a break of so many ms: a long list must not use up what Mojang allows. */
+export const GO = { skins: 20, rest: 20_000 };
 
 /** One that Mojang gave out. The ids of an offline server are version 3, and nobody there knows them. */
 const UUID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/;
@@ -30,6 +32,8 @@ const TEXTURE = /^https?:\/\/textures\.minecraft\.net\/texture\/([\da-f]{1,64})$
 export type Skins = {
   /** A player joined, was accepted or is needed otherwise: their skin is fetched in the background, and again every week. Works inside sessions.change too. */
   seen(uuid: string): void;
+  /** They are off a list: without another one and without an account nobody needs them. The file goes with the next tidying. Works inside sessions.change too. */
+  left(uuid: string): void;
   /** The face as a PNG, null without one and while skins are off. It never asks Mojang. */
   face(uuid: string): Buffer | null;
   /** Looks whether there is something to fetch. */
@@ -50,10 +54,13 @@ export function createSkins({ db, config, clock, sessions, outside }: { db: Db; 
   const isThere = db.prepare("SELECT 1 FROM skins WHERE uuid = ?");
   const later = db.prepare("UPDATE skins SET nextAt = ? WHERE uuid = ?");
   const drop = db.prepare("DELETE FROM skins WHERE rowid = ?");
-  const forget = db.prepare("DELETE FROM skins WHERE neededAt < ? AND uuid NOT IN (SELECT minecraftUuid FROM accounts WHERE minecraftUuid IS NOT NULL)");
+  const NOBODYS = "NOT EXISTS (SELECT 1 FROM accounts WHERE minecraftUuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM whitelist WHERE uuid = skins.uuid)";
+  const forget = db.prepare(`DELETE FROM skins WHERE neededAt < ? AND ${NOBODYS}`);
+  const leave = db.prepare(`DELETE FROM skins WHERE uuid = ? AND ${NOBODYS}`);
 
   let state: "new" | "open" | "closed" = "new";
   let running = false;
+  let inGo = 0;
   let looking: NodeJS.Timeout | undefined;
   let tidying: NodeJS.Timeout | undefined;
   let rest: NodeJS.Timeout | undefined;
@@ -118,6 +125,11 @@ export function createSkins({ db, config, clock, sessions, outside }: { db: Db; 
       while (mayFetch()) {
         const next = due.get({ now: clock(), week: WEEK });
         if (!next) return;
+        if (inGo >= GO.skins) {
+          inGo = 0;
+          return restFor(GO.rest);
+        }
+        inGo++;
         // It becomes an address and the name of a file.
         if (UUID.test(next.uuid)) await fetchOne(next.uuid);
         // Not by its uuid: a broken text is not found again.
@@ -160,6 +172,7 @@ export function createSkins({ db, config, clock, sessions, outside }: { db: Db; 
       }
       sessions.after(wake);
     },
+    left: (uuid) => void leave.run(uuid),
     face(uuid) {
       if (!UUID.test(uuid) || !readCalls(db).skins) return null;
       let face: Buffer;
@@ -210,11 +223,15 @@ function textureIn(profile: Buffer, uuid: string): string | null {
   }
 }
 
-/** The player with this name, when whoever asks sees them somewhere. Today that is only an admin's own player, which the other overall admins see. Players on a server come in here once the backend knows them, and for strangers those that a public status page or map shows right now. */
+/** The player with this name, when whoever asks sees them somewhere. That is an admin's own player for the other overall admins, and who is on a whitelist for those with the right for players there. Who plays comes in here once the backend knows it, and for strangers those that a public status page or map shows right now. */
 function visiblePlayer(db: Db, me: Me | null, name: string) {
   // While someone else knows the password they are a stranger.
-  if (!me?.account.ownPassword || !can(me.account, undefined, "manage")) return null;
-  return db.prepare<[string], string>("SELECT minecraftUuid FROM accounts WHERE minecraftName = ?").pluck().get(name) ?? null;
+  if (!me?.account.ownPassword) return null;
+  const own = can(me.account, undefined, "manage") && db.prepare<[string], string>("SELECT minecraftUuid FROM accounts WHERE minecraftName = ?").pluck().get(name);
+  if (own) return own;
+  // The newest, as the page shows it.
+  const listed = db.prepare<[string], { server: string; uuid: string }>("SELECT server, uuid FROM whitelist WHERE name = ? ORDER BY rowid DESC").all(name);
+  return listed.find(({ server }) => can(me.account, server, "players"))?.uuid ?? null;
 }
 
 /** So long a browser may keep a face, in seconds. Switched off or signed out, it is gone after that. */

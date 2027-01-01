@@ -291,6 +291,17 @@ export const migrations = [
   ) STRICT;
   CREATE UNIQUE INDEX joinRequestsByPerson ON joinRequests (server, discordId);
   `,
+  // Who is on the whitelist of a server, as in its own file. name can be any text a mod wrote there. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE whitelist (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL CHECK (length(uuid) = 36),
+    name TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  CREATE INDEX whitelistByName ON whitelist (name);
+  CREATE INDEX whitelistByPlayer ON whitelist (uuid);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

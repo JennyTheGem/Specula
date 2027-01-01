@@ -14,6 +14,7 @@ import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
 import { createSkins, type Skins } from "./skins.ts";
 import { createServerLogs, type ServerLogs } from "./serverLog.ts";
+import { createWhitelist, type Whitelist } from "./whitelist.ts";
 
 /** Now, in ms. */
 export type Clock = () => number;
@@ -45,6 +46,8 @@ export type Parts = {
   mojang: Mojang;
   /** The faces of players. */
   skins: Skins;
+  /** Who may join each server. */
+  whitelist: Whitelist;
   /** The containers of the Minecraft servers. */
   control: ServerControl;
 };
@@ -58,6 +61,9 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const live: Live = given.live ?? createLive({ db, config, sessions, logs });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const bot = given.bot ?? createBot({ db, sessions, secrets, clock });
+  const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
+  const whitelist = given.whitelist ?? createWhitelist({ config, db, steady, sessions, live, skins }, (id) => control.line(id), docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, whitelist }, docker);
   return {
     clock,
     steady,
@@ -75,7 +81,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     bot,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
-    skins: given.skins ?? createSkins({ db, config, clock, sessions, outside }),
-    control: given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot }, docker),
+    skins,
+    whitelist,
+    control,
   };
 }

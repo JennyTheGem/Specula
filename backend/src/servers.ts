@@ -1,9 +1,11 @@
 import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
+import { isServerName } from "../../shared/playerName.ts";
 import type { JoinRequest, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import type { Player } from "./mojang.ts";
 import { readSettings, type Settings } from "./settings.ts";
 
 type Ran = { game: GameSettings; version: string };
@@ -24,8 +26,22 @@ const requestsOf = (db: Db, server: string) =>
   db.prepare<[string], { id: number; name: string; discord: string | null; at: number; note: string | null }>("SELECT id, name, discordName AS discord, at, note FROM joinRequests WHERE server = ? ORDER BY id DESC").all(server)
     .map(({ id, note, ...request }): JoinRequest => ({ id: String(id), ...request, ...(note !== null && { note }) }));
 
+/** As in its file, the newest first. */
+export const whitelistOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM whitelist WHERE server = ? ORDER BY rowid DESC").all(id);
+
+/** What a page calls each of them: the id for a name that is none, and for the older one of two with the same. */
+export function shownPlayers(list: Player[]) {
+  const names = new Set<string>();
+  return list.map(({ uuid, name }) => {
+    const key = name.toLowerCase();
+    const shown = isServerName(name) && !names.has(key) ? name : uuid;
+    names.add(key);
+    return { uuid, shown };
+  });
+}
+
 /** What a server is right now, with everything on it. serverControl.ts writes its state, nothing is known yet about who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, commands: SavedCommand[], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -44,7 +60,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   memory: { used: 0, limit: memory },
   cpu: 0,
   online: [],
-  whitelist: [],
+  whitelist: shownPlayers(whitelist).map(({ shown }) => shown),
   banned: [],
   operators: [],
   requests,
@@ -67,7 +83,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
 
 const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith FROM servers WHERE removedAt IS NULL";
 /** Every server that was not removed, the oldest first. */
-export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), requestsOf(db, row.id), config));
+export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelistOf(db, row.id), requestsOf(db, row.id), config));
 
 /** One of them, for an event about it. It has to be there. */
-export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), commandsOf(db, id), requestsOf(db, id), config);
+export const serverNow = (db: Db, config: Config, id: string): Server => serverOf(db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!, readSettings(db, id), commandsOf(db, id), whitelistOf(db, id), requestsOf(db, id), config);
