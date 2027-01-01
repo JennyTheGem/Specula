@@ -2,6 +2,7 @@ import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot, ServerSettings } from "../../api";
+import { sameNamed } from "../../api/discord";
 import { useHandOn } from "../../useHandOn";
 import Button from "../beyond/primitives/button";
 
@@ -27,6 +28,7 @@ export default function TiedGuild({ bot, saved, values, busy, onChange }: Props)
   const picked = useRef<Partial<Pick<Props["saved"], "channel" | "role" | "ban">>>({});
   useHandOn(button, toTitle);
   const name = bot.guilds.find(({ id }) => id === guild)?.name;
+  const isDouble = guild !== null && sameNamed(bot.guilds).has(guild);
   const tied = values.guild !== null;
   const press = () => {
     if (!tied) return onChange({ guild, channel, role, ...picked.current });
@@ -39,6 +41,7 @@ export default function TiedGuild({ bot, saved, values, busy, onChange }: Props)
         <div className="settings__name">{t("discord.server.guild")}</div>
         <div id={textId} role="status">
           {tied ? <p className={name && "selectable"}>{name ?? t("discord.server.left")}</p> : <p>{name ? t("discord.server.untied", { name }) : t("discord.server.untiedLeft")}</p>}
+          {isDouble && <p className="meta selectable">{t("discord.guildId", { id: guild })}</p>}
         </div>
         {tied && <p>{t("discord.server.guildFixedHint")}</p>}
       </div>

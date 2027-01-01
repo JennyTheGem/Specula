@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem } from "./discord";
+import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem, sameNamed } from "./discord";
 import { createSample } from "./sample";
 import type { ServerEvent } from "./types";
 
@@ -244,4 +244,12 @@ test("the dev button makes the bot public and back, also when there is none yet"
     hands.toggleBotPublic();
     expect((await api.discord())!.isPublic).toBe(false);
   }
+});
+
+test("Discord servers count as the same name when people see the same", () => {
+  const doubles = (...names: string[]) => [...sameNamed(names.map((name, i) => ({ id: String(i), name })))];
+  expect(doubles("Moss", " moss ", "Mossy", "MOSS", "Kessel  Turm", "kessel turm", "Caf\u00e9", "Cafe\u0301")).toEqual(["0", "1", "3", "4", "5", "6", "7"]);
+  // Invisible or blank: a zero width space, a word joiner, a soft hyphen, a filler, a braille blank, a place for an object.
+  for (const name of ["Mo\u200bss", "Moss\u2060", "Mo\u00adss", "Moss\u3164", "Moss\u2800", "Mo\ufffcss"]) expect([name, doubles("Moss", name, "Kessel")]).toEqual([name, ["0", "1"]]);
+  expect([doubles("Moss", "Kessel"), doubles()]).toEqual([[], []]);
 });

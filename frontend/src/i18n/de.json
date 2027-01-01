@@ -1603,6 +1603,7 @@
     "invite": "Bot zu einem Discord-Server hinzufügen",
     "openInvite": "Zu Discord hinzufügen",
     "guilds": "Discord-Server",
+    "guildId": "ID {{id}}",
     "noGuilds": "Der Bot ist noch auf keinem Discord-Server. Füg ihn zuerst zu einem hinzu.",
     "noServers": "Noch gehört kein Minecraft-Server dazu",
     "choose": "Server zuordnen",

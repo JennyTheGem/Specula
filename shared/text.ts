@@ -13,12 +13,12 @@ export const plain = (text: string, max: number) => cut(unturned(text).replace(/
 export const plainLines = (text: string, max: number) => cut(unturned(text).replace(/\r\n?|[\u2028\u2029]/g, "\n").replace(/(?:(?!\n)\p{Cc})+/gu, " "), max);
 
 /** False for text that only has spaces, control and invisible characters. */
-export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\ufffc]/u.test(text);
 
 /** What people see of a name: two that only differ in invisible characters or in the kind of spaces look the same. */
-const lookOf = (name: string) =>
+export const lookOf = (name: string) =>
   name
-    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}\ufffc]/gu, "")
     .normalize("NFC")
     .replace(/[\s\u2800]+/g, " ")
     .trim()

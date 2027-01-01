@@ -740,3 +740,24 @@ test("the way to a token makes the bot private before the token is copied", asyn
   const steps = within(await screen.findByRole("region", { name: "Set up the bot" })).getAllByRole("listitem");
   expect(steps.map((step) => step.textContent!.trim().split(" ").slice(0, 3).join(" "))).toEqual(["Create an application", "Under Installation, set", "Under Bot, switch", "On the same", "Copy the token"]);
 });
+
+test("Discord servers of the same name show their id, in the list and in the choice, others do not", async () => {
+  const bot = (await api.discord())!;
+  const [first, other] = bot.guilds;
+  const twin = { ...first, id: "000000000000000009", name: ` ${first.name.toUpperCase()} `, servers: [] };
+  const discord = vi.spyOn(api, "discord").mockResolvedValue({ ...bot, guilds: [first, other, twin] });
+  open();
+  const rows = within(await screen.findByRole("list", { name: "Discord servers" })).getAllByRole("listitem");
+  expect(rows.map((row) => /ID \d+/.exec(row.textContent!)?.[0])).toEqual([`ID ${first.id}`, undefined, `ID ${twin.id}`]);
+  within(rows[2]).getByRole("button", { name: /^Assign a Minecraft server to .*ID 000000000000000009$/ });
+  const box = screen.getByRole("combobox", { name: "Discord server" });
+  const described = (one: Element) => one.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");
+  expect(described(box)).toBe(`ID ${first.id}. Several Minecraft servers can share one.`);
+  fireEvent.click(box);
+  const options = await screen.findAllByRole("option");
+  expect(options.map((one) => described(one))).toEqual([undefined, `ID ${first.id}`, undefined, `ID ${twin.id}`]);
+  // The other one is renamed in Discord.
+  discord.mockResolvedValue(bot);
+  act(() => dev!.botPublic());
+  await vi.waitFor(() => expect(screen.queryAllByText(/ID 0/)).toEqual([]));
+});

@@ -1,5 +1,6 @@
 import type { DiscordBot, Guild } from "../../../shared/bot.ts";
 import { DEFAULT_SERVER_DISCORD, isIn, type ServerDiscord } from "../../../shared/serverDiscord.ts";
+import { lookOf } from "../../../shared/text.ts";
 
 export { BOT_STATES } from "../../../shared/bot.ts";
 export type { BotState, Channel, DiscordBot, DiscordRole, Guild } from "../../../shared/bot.ts";
@@ -14,6 +15,12 @@ export const readServerDiscord = (saved: Partial<ServerDiscord> = {}): ServerDis
 export const takesRequests = (bot: DiscordBot | null | undefined, { guild, whitelist }: ServerDiscord) => whitelist && bot?.state !== "refused" && isIn(bot, guild);
 /** The same for /report. */
 export const takesReports = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => takesRequests(bot, { ...wanted, whitelist: wanted.report });
+
+/** The ids of those whose name is there more than once, compared as people see it. */
+export function sameNamed(guilds: Pick<Guild, "id" | "name">[]) {
+  const names = guilds.map(({ name }) => lookOf(name));
+  return new Set(guilds.filter((_, i) => names.indexOf(names[i]) !== names.lastIndexOf(names[i])).map(({ id }) => id));
+}
 
 /** The Discord server where a ban can count too. */
 export const bansIn = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => (takesRequests(bot, { ...wanted, whitelist: wanted.ban }) && bot?.guilds.find(({ id, mayBan }) => id === wanted.guild && mayBan)?.name) || null;

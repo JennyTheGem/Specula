@@ -103,6 +103,11 @@
   padding-block-start: var(--padding-md);
 }
 
+.guildId {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
 .guildServers {
   display: inline-flex;
   flex-wrap: wrap;
@@ -153,6 +158,10 @@
 
 .tiedGuild .selectable {
   color: var(--color-foreground);
+}
+
+.tiedGuild .meta {
+  color: var(--color-fg-secondary);
 }
 
 /* The bot's state alone, without a heading. */

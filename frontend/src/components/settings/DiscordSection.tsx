@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
-import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, keptIn, mayBanThere, roleIn, roleProblem } from "../../api/discord";
+import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, keptIn, mayBanThere, roleIn, roleProblem, sameNamed } from "../../api/discord";
 import { useAccount, useCan } from "../../store";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
@@ -115,10 +115,12 @@ export default function DiscordSection({ serverId, saved, values, onChange, bot,
     // The saved one stays to pick, also while another is.
     const gone = [guild, saved.guild].find((id) => id !== null && !isIn(bot, id));
     if (!bot.guilds.length && !gone) return toBot(t("discord.server.noGuilds"), t("discord.server.addBot"));
-    const options = [{ value: NONE, label: t("discord.server.none") }, ...bot.guilds.map(({ id, name }) => ({ value: id, label: name })), ...(gone ? [{ value: gone, label: t("discord.server.left") }] : [])];
+    const doubles = sameNamed(bot.guilds);
+    const idLine = (id: string | null) => (id !== null && doubles.has(id) ? t("discord.guildId", { id }) : undefined);
+    const options = [{ value: NONE, label: t("discord.server.none") }, ...bot.guilds.map(({ id, name }) => ({ value: id, label: name, hint: idLine(id) })), ...(gone ? [{ value: gone, label: t("discord.server.left") }] : [])];
     return (
       <>
-        <Field label={t("discord.server.guild")} hint={t("discord.server.guildHint")} layout="inline">
+        <Field label={t("discord.server.guild")} hint={[idLine(guild), t("discord.server.guildHint")].filter(Boolean).join(". ")} layout="inline">
           <Select
             value={guild ?? NONE}
             options={options}

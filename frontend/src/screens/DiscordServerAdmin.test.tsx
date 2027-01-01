@@ -284,3 +284,16 @@ test("who manages only some servers never hears that anyone can add the bot", as
   expect((await api.discord())!.isPublic).toBeNull();
   expect(page().queryByText(/Anyone can add/)).toBeNull();
 });
+
+test("their Discord server shows its id only beside another one of the same name that they see", async () => {
+  const bot = (await api.discord())!;
+  const [own] = bot.guilds;
+  const discord = vi.spyOn(api, "discord").mockResolvedValue({ ...bot, guilds: [own, { ...own, id: "000000000000000009", name: own.name.toLowerCase() }] });
+  open();
+  const id = await screen.findByText(`ID ${own.id}`);
+  // Read with the name by the button too.
+  expect(document.getElementById(button("Disconnect").getAttribute("aria-describedby")!)!.contains(id)).toBe(true);
+  discord.mockResolvedValue(bot);
+  act(() => dev!.botPublic());
+  await vi.waitFor(() => expect(screen.queryByText(/^ID /)).toBeNull());
+});
