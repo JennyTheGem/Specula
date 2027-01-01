@@ -268,8 +268,10 @@ test("a wish for a link goes to the backend once, with its answer or why there i
     it.state = says(409, { error });
     expect(await it.bot.link(WISH)).toEqual({ error });
   }
-  it.state = says(429, { error: "noNamesLeft", waitFor: 5000 });
-  expect(await it.bot.link(WISH)).toEqual({ error: "noNamesLeft", waitFor: 5000 });
+  for (const error of ["declined", "noNamesLeft"]) {
+    it.state = says(429, { error, waitFor: 5000 });
+    expect(await it.bot.link(WISH)).toEqual({ error, waitFor: 5000 });
+  }
   expect(it.logged()).toEqual(["Connected to the backend."]);
 });
 
@@ -281,6 +283,8 @@ test.each<[string, number, unknown]>([
   ["an address with more behind it", 200, { ...LINK, address: `${LINK.address}> @everyone` }],
   ["no end", 200, { ...LINK, until: "soon" }],
   ["a limit without an end", 429, { error: "noNamesLeft" }],
+  ["a wait without an end", 429, { error: "declined" }],
+  ["a wait that is no number", 429, { error: "declined", waitFor: "soon" }],
   ["another secret", 401, { error: "signedOut" }],
 ])("no link when the backend says %s, and the log says it once without a word of it", async (_, status, said) => {
   const it = await backend({ state: says(status, said) });

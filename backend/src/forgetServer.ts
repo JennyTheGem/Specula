@@ -11,6 +11,7 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
   whitelist: "DELETE FROM whitelist WHERE server = ?",
   seenPlayers: "DELETE FROM seenPlayers WHERE server = ?",
   discordNames: "DELETE FROM discordNames WHERE server = ?",
+  declines: "DELETE FROM declines WHERE server = ?",
   // Who did what stays for its 90 days.
   activity: null,
   // The bot needs these rows to delete the channel in Discord.

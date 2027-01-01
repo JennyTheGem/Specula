@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { BOT_LIMITS, type LinkWish, type MadeLink } from "../../shared/bot.ts";
-import type { Invite } from "../../shared/joinPage.ts";
+import { MAX_WAIT_HOURS, type Invite } from "../../shared/joinPage.ts";
 import { isShutOut, MAX_REQUESTS, REQUEST_LASTS } from "../../shared/joinRequests.ts";
 import { publicLook } from "../../shared/pageLook.ts";
 import { samePlayer } from "../../shared/playerName.ts";
@@ -16,6 +16,7 @@ import { serverNow } from "./servers.ts";
 import { readSettings } from "./settings.ts";
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 /** How long a link from Discord works. */
 export const LINK_LASTS = 5 * MINUTE;
 
@@ -55,9 +56,18 @@ export function nameProblem({ db, config }: Parts, { server, discordName }: Pers
   return player && now.whitelist.some((name) => samePlayer(name, player.name)) ? "listed" : null;
 }
 
+/** In how many ms someone who was declined can ask again, 0 for now. The wait that is saved now counts, whenever it was. */
+function declinedFor({ db, clock }: Pick<Parts, "db" | "clock">, { server, discordId }: Pick<Person, "server" | "discordId">) {
+  const at = db.prepare<[string, string], number>("SELECT at FROM declines WHERE server = ? AND discordId = ?").pluck().get(server, discordId);
+  const wait = readSettings(db, server).join.waitHours * HOUR;
+  return at === undefined ? 0 : Math.min(wait, Math.max(0, at + wait - clock()));
+}
+
 /** Why this person gets no link right now. */
 function personProblem(parts: Parts, person: Person): Refusal | null {
-  if (nameProblem(parts, person, null)) return new Refusal("shutOut");
+  if (askProblem(parts, person, null)) return new Refusal("shutOut");
+  const declined = declinedFor(parts, person);
+  if (declined > 0) return new Refusal("declined", declined);
   const waitFor = parts.names.waitOf(personKey(person));
   if (waitFor > 0) return new Refusal("noNamesLeft", waitFor);
   return isFull(parts.db, person) ? new Refusal("requestsFull") : null;
@@ -91,6 +101,14 @@ function clearOld({ db, config, clock, sessions, live }: Parts) {
   const now = clock();
   const times = { now, since: now - REQUEST_LASTS, ahead: now + MINUTE };
   if (db.prepare(`SELECT 1 FROM joinLinks WHERE ${OVER}`).get({ now })) sessions.change(() => db.prepare(`DELETE FROM joinLinks WHERE ${OVER}`).run({ now }));
+  const longest = { ...times, since: now - MAX_WAIT_HOURS * HOUR };
+  if (db.prepare("SELECT 1 FROM declines WHERE at <= @since OR at > @ahead").get(longest)) {
+    sessions.change(() => {
+      db.prepare("DELETE FROM declines WHERE at <= @since").run(longest);
+      // The clock was set back: their wait starts now.
+      db.prepare("UPDATE declines SET at = @now WHERE at > @ahead").run(longest);
+    });
+  }
   const servers = db.prepare<[object], string>("SELECT DISTINCT server FROM joinRequests WHERE at <= @since OR at > @ahead").pluck().all(times);
   if (servers.length === 0) return;
   sessions.change(() => {
@@ -104,11 +122,14 @@ function clearOld({ db, config, clock, sessions, live }: Parts) {
 export type OpenLink = Person & { guild: string; until: number };
 
 /** A link as it is now, or why it does not work. A link of the team is unknown here until the team can make some. */
-export function openLink({ db, clock }: Parts, token: string): OpenLink | "expired" | "used" {
+export function openLink(parts: Parts, token: string): OpenLink | "expired" | "used" {
+  const { db, clock } = parts;
   const link = db.prepare<[object], OpenLink & { used: number }>(`SELECT server, guild, discordId, discordName, until, used FROM joinLinks WHERE tokenHash = @hash AND guild IS NOT NULL AND NOT ${OVER}`).get({ hash: hashOf(token), now: clock() });
   // Unknown, ended and over are the same answer.
   if (!link || problemOf(db, link.server, link.guild)) return "expired";
-  return link.used ? "used" : link;
+  if (link.used) return "used";
+  // Made before they were declined.
+  return declinedFor(parts, link) > 0 ? "expired" : link;
 }
 
 /** Inside a change: its request went through, and until its time is over it says so. */

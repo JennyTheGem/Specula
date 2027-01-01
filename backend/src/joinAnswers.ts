@@ -19,7 +19,7 @@ function keepPerson(db: Db, server: string, { uuid, name, discordId, discordName
 
 /** Accepting and declining a request to join, for whoever has the right to answer there. */
 export function joinAnswers(app: FastifyInstance, parts: Parts) {
-  const { db, config, steady, log, live, whitelist } = parts;
+  const { db, config, clock, steady, log, live, whitelist } = parts;
   type Route = { Params: { server: string; request: string }; Body: { accept: boolean } };
 
   app.post<Route>("/api/servers/:server/requests/:request", { config: { access: { right: "answer" } }, schema: { body: object({ accept: { type: "boolean" } }) } }, async (request, reply) => {
@@ -53,17 +53,29 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
       tell();
       return null;
     };
+    let isIn = false;
     const decline = () => {
       const { account } = askAgain(parts, request);
       const asked = takeRequest(db, server, id);
       if (!asked) throw new Refusal("gone");
+      // Specula can have ended before an accept was through. Nobody gets off the list by this.
+      isIn = listed(asked.uuid) !== undefined;
+      if (isIn) {
+        closeRequests(db, server, [asked.uuid]);
+        return tell();
+      }
+      if (asked.discordId !== null) db.prepare("INSERT OR REPLACE INTO declines (server, discordId, at) VALUES (?, ?, ?)").run(server, asked.discordId, clock());
       log.add(account, { kind: "declined", player: asked.name }, server);
       // Here the answer page of a link hears it, and the bot.
       tell();
     };
 
+    const asked = request.body.accept ? null : openRequest(db, server, id);
+    // Someone can have taken them off in the game just now.
+    if (asked && listed(asked.uuid)) await whitelist.look(server);
     // Declining waits too, or someone could be declined while they are being put on the list.
     await (request.body.accept ? whitelist.change(server, accept, came) : whitelist.between(server, decline, came));
+    if (isIn) throw new Refusal("gone");
     return reply.code(204).send();
   });
 }

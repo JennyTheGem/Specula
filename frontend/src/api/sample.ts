@@ -1957,9 +1957,9 @@ export function createSample(changed = () => {}) {
       change(id, {});
     },
     /** A whitelist page as if an admin had saved it, with the background it has. */
-    showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look" | "links">) {
-      const { links, look: { background } } = joinPage(id);
-      pages.save(id, { join: { ...page, links, look: { background, form } } }, pages.files(id));
+    showJoinPage(id: string, form: JoinPage["look"]["form"], page: Omit<JoinPage, "look" | "links" | "waitHours">) {
+      const { links, waitHours, look: { background } } = joinPage(id);
+      pages.save(id, { join: { ...page, links, waitHours, look: { background, form } } }, pages.files(id));
       change(id, { joinNote: page.note });
     },
     showBot: discord.show,

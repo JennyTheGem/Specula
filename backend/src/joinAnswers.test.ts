@@ -374,8 +374,21 @@ async function halfDone() {
   ask(fox, 2);
   db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES ('survival', ?, 'Mossfox')").run(FOX);
   put([fox]);
-  return { ...all, id, mira: await shows("mira") };
+  return { ...all, id, mira: await shows("mira"), waits: () => db.prepare("SELECT discordId FROM declines").pluck().all() };
 }
+
+test("whoever is on the whitelist already is not declined: the requests close, and nobody hears that they were declined", async () => {
+  const { as, id, asks, rows, file, log, mira, waits } = await halfDone();
+  expect(await (await as("jonas")).call(...answer(id, false))).toEqual(GONE);
+  expect([asks(), rows().length, file(), log(), waits(), mira.last().requests]).toEqual([[], 1, [fox], [], [], []]);
+});
+
+test("someone taken off in the game just now is declined like anyone else", async () => {
+  const { as, id, asks, rows, log, put, waits } = await halfDone();
+  put([tom]);
+  expect(await (await as("jonas")).call(...answer(id, false))).toEqual(DONE);
+  expect([asks().length, rows(), log(), waits()]).toEqual([1, [["survival", TOM, "TinkerTom"]], ['declined jonas survival {"player":"Mossfox"}'], ["1"]]);
+});
 
 test("putting someone on the whitelist who is on it already closes their requests too", async () => {
   const { as, asks, log, mira } = await halfDone();

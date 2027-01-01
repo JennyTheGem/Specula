@@ -12,6 +12,8 @@ const STEADY = 30;
 const LINK_WAIT = 10;
 /** Letters in one line. */
 const LONGEST_LINE = 1024 * 1024;
+/** These come with a waitFor. */
+const WAITS: readonly LinkRefusal["error"][] = ["declined", "noNamesLeft"];
 
 export type Backend = {
   /** What the bot says about itself from now on, null for nothing. Only the newest counts. */
@@ -52,8 +54,9 @@ function readLink(status: number, said: unknown): MadeLink | LinkRefusal {
   const { address, server, until, error, waitFor } = (said ?? {}) as Record<string, unknown>;
   if (status === 200 && typeof address === "string" && /^https?:\/\/[^\s<>]+$/.test(address) && typeof server === "string" && Number.isSafeInteger(until)) return { address, server, until: until as number };
   const refusal = LINK_REFUSALS.find((one) => one === error);
-  if (!refusal || (refusal === "noNamesLeft" && !Number.isSafeInteger(waitFor))) throw failed(status);
-  return refusal === "noNamesLeft" ? { error: refusal, waitFor: waitFor as number } : { error: refusal };
+  const waits = refusal && WAITS.includes(refusal);
+  if (!refusal || (waits && !Number.isSafeInteger(waitFor))) throw failed(status);
+  return waits ? { error: refusal, waitFor: waitFor as number } : { error: refusal };
 }
 
 /** Keeps the one stream to the backend open, for good. onWanted hears everything the bot has to do, at each opening and when it is different. */

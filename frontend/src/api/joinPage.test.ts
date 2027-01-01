@@ -153,7 +153,7 @@ test("a removed server takes its page and files with it", async () => {
 });
 
 test("settings saved before the switch for links existed have them on, a saved choice stays", () => {
-  const { links: _, ...old } = DEFAULT_JOIN_PAGE;
+  const { links: _, waitHours: __, ...old } = DEFAULT_JOIN_PAGE;
   expect(readJoinPage(old)).toEqual(DEFAULT_JOIN_PAGE);
   expect(readJoinPage({ ...old, links: false }).links).toBe(false);
 });

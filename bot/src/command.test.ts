@@ -274,18 +274,21 @@ const TEXTS: Record<(typeof LINK_REFUSALS)[number] | "failed", [string, string]>
   noPublicUrl: ["There is no page yet where you could ask to join. Ask the team instead.", "Es gibt noch keine Seite, auf der du anfragen kannst. Frag stattdessen das Team."],
   shutOut: ["You are banned from **Survival**, so you cannot ask to join it.", "Du bist auf **Survival** gebannt und kannst dort nicht anfragen."],
   requestsFull: ["**Survival** has too many open requests right now. Try again later.", "Bei **Survival** sind gerade zu viele Anfragen offen. Versuch es später noch einmal."],
+  declined: ["Your last request for **Survival** was declined. You can ask again <t:SOON:R>.", "Deine letzte Anfrage bei **Survival** wurde abgelehnt. Du kannst <t:SOON:R> wieder anfragen."],
   noNamesLeft: ["You tried too many names for **Survival**. You can ask again <t:SOON:R>.", "Du hast für **Survival** zu viele Namen ausprobiert. Anfragen kannst du wieder <t:SOON:R>."],
   failed: ["That did not work. Try again in a few minutes.", "Das hat nicht geklappt. Versuch es in ein paar Minuten noch einmal."],
 };
 test("every refusal and a backend without an answer have a text in both languages", async () => {
   const it = await started();
+  const waits = new Map([["declined", 2 * 86_400_000], ["noNamesLeft", 600_000]]);
   for (const error of [...LINK_REFUSALS, null]) {
-    it.link = async () => error && { error, ...(error === "noNamesLeft" && { waitFor: 600_000 }) };
+    const waitFor = waits.get(error ?? "");
+    it.link = async () => error && { error, waitFor };
     for (const [n, person] of [ANNA, BEN].entries()) {
       const text = await it.text(it.discord.use(ONE, person));
       const soon = Number(/<t:(\d+):R>/.exec(text)?.[1] ?? 0);
       expect(text).toBe(TEXTS[error ?? "failed"][n].replace("SOON", String(soon)));
-      if (error === "noNamesLeft") expect(Math.abs(soon * 1000 - Date.now() - 600_000)).toBeLessThan(LOOK);
+      if (waitFor) expect(Math.abs(soon * 1000 - Date.now() - waitFor)).toBeLessThan(LOOK);
     }
   }
 });

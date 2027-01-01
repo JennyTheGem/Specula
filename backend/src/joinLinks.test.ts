@@ -133,14 +133,24 @@ test("without /whitelist or a public address there is no link, and each has a co
 });
 
 test("while a ban lasts for the player behind a Discord name, that person gets no link and keeps the one they have", async () => {
-  const { ask, made, whose } = await filled();
+  const { ask, made, whose, db } = await filled();
   await made();
+  db.prepare("INSERT INTO discordNames VALUES ('survival', 'u', 'Mossfox', ?, 'mo.ss')").run(id(1));
   known = { banned: [{ player: "Mossfox", until: null, reason: "a secret reason" }], discordNames: [{ player: "mossfox", discord: "mo.ss" }, { player: "Wald", discord: "ben.b" }] };
   expect(await ask()).toEqual(refused("shutOut"));
   await made({ discordId: id(2), discordName: "ben.b" });
   expect(whose()).toEqual(["survival mo.ss", "survival ben.b"]);
+  // The person is the id: with a new name they are still out, and whoever has the old one now is not.
+  expect(await ask({ discordName: "moss.new" })).toEqual(refused("shutOut"));
+  await made({ discordId: id(3) });
   known = {};
   expect((await ask())[0]).toBe(200);
+});
+
+test("someone who was declined not long ago hears how long they have to wait", async () => {
+  const { ask, db, now } = await filled();
+  db.prepare("INSERT INTO declines VALUES ('survival', ?, ?)").run(id(1), now() - 1000);
+  expect(await ask()).toEqual([429, { error: "declined", waitFor: 3_599_000 }]);
 });
 
 test("with 100 open requests nobody gets a link but who would replace their own", async () => {
@@ -227,7 +237,7 @@ test("the database takes no half link of a person, none without an end, and no t
 });
 
 const EXPIRED = [200, { status: "expired" }];
-const { links: _, ...PAGE } = DEFAULT_JOIN_PAGE;
+const { links: _, waitHours: __, ...PAGE } = DEFAULT_JOIN_PAGE;
 
 test("a link opens as often as someone looks, with what the page needs and nothing else, and is not kept anywhere", async () => {
   const { made, look, past, rows } = await filled();

@@ -9,8 +9,11 @@ export const JOIN_TEXTS = { heading: 60, intro: 300, question: 120, button: 30, 
 export const JOIN_NOTES: JoinNote[] = ["off", "optional", "required"];
 export const isJoinNote = (note: unknown) => JOIN_NOTES.includes(note as JoinNote);
 export type JoinText = keyof typeof JOIN_TEXTS;
-/** links: the team can make invite links, and those that are open work. Players do not get this one. note: for /whitelist, and what a new invite link starts with. */
-export type JoinPage = { links: boolean; look: PageLook; note: JoinNote; texts: PageTexts<JoinText> };
+/** links: the team can make invite links, and those that are open work. note: for /whitelist, and what a new invite link starts with. waitHours: so many whole hours someone from Discord waits after a decline, 0 for none. Players get neither links nor waitHours. */
+export type JoinPage = { links: boolean; waitHours: number; look: PageLook; note: JoinNote; texts: PageTexts<JoinText> };
+
+/** The longest wait after a decline. */
+export const MAX_WAIT_HOURS = 168;
 
 /** Of the note a player writes. */
 export const MAX_NOTE = 200;
@@ -21,13 +24,14 @@ export function tidyNote(typed: string) {
 }
 
 /** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. */
-export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };
+export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links" | "waitHours"> } | { status: "expired" | "used" };
 
 const EMPTY: Record<JoinText, string> = { heading: "", intro: "", question: "", button: "", sent: "" };
-export const DEFAULT_JOIN_PAGE: JoinPage = { links: true, look: DEFAULT_PAGE_LOOK, note: "optional", texts: { en: EMPTY, de: EMPTY } };
+export const DEFAULT_JOIN_PAGE: JoinPage = { links: true, waitHours: 1, look: DEFAULT_PAGE_LOOK, note: "optional", texts: { en: EMPTY, de: EMPTY } };
 
-export function checkJoinPage({ links, look, note, texts }: JoinPage, uploaded: Media[]): JoinPage {
+export function checkJoinPage({ links, waitHours, look, note, texts }: JoinPage, uploaded: Media[]): JoinPage {
   if (!isJoinNote(note)) throw new Error("The note is off, optional or required");
   if (typeof links !== "boolean") throw new Error("The links are on or off");
-  return { links, look: checkPageLook(look, uploaded), note, texts: checkTexts(JOIN_TEXTS, texts) };
+  if (!Number.isInteger(waitHours) || waitHours < 0 || waitHours > MAX_WAIT_HOURS) throw new Error("The wait is 0 to 168 whole hours");
+  return { links, waitHours, look: checkPageLook(look, uploaded), note, texts: checkTexts(JOIN_TEXTS, texts) };
 }

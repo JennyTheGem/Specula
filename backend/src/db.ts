@@ -327,6 +327,15 @@ export const migrations = [
     PRIMARY KEY (server, uuid)
   ) STRICT;
   `,
+  // When someone from Discord was last declined, they wait after it. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE declines (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    discordId TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (server, discordId)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

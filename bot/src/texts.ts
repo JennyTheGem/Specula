@@ -38,6 +38,10 @@ export const TEXTS = {
     en: "**{server}** has too many open requests right now. Try again later.",
     de: "Bei **{server}** sind gerade zu viele Anfragen offen. Versuch es später noch einmal.",
   },
+  declined: {
+    en: "Your last request for **{server}** was declined. You can ask again {when}.",
+    de: "Deine letzte Anfrage bei **{server}** wurde abgelehnt. Du kannst {when} wieder anfragen.",
+  },
   noNamesLeft: {
     en: "You tried too many names for **{server}**. You can ask again {when}.",
     de: "Du hast für **{server}** zu viele Namen ausprobiert. Anfragen kannst du wieder {when}.",

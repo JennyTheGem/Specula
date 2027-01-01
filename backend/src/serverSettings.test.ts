@@ -84,6 +84,7 @@ const WRONG: [name: string, changes: object | string][] = [
   ["a role of another Discord server", { discord: { guild: id(10), role: id(22) } }],
   ["a role with power", { discord: { guild: id(10), role: id(13) } }],
   ["links as null", { join: { links: null } }],
+  ...[169, 1.5, -1, "1", null].map((waitHours): [string, object] => [`a wait of ${JSON.stringify(waitHours)}`, { join: { waitHours } }]),
   ["an unknown note", { join: { note: "sometimes" } }],
   ["the old name of a note", { join: { note: false } }],
   ["an unknown form", { join: { look: { background: null, form: "left" } } }],

@@ -74,6 +74,14 @@ async function filled() {
   return {
     ...all, db, mojang, tie, link, call, send,
     note: (note: JoinNote) => set("survival", "join", { ...DEFAULT_JOIN_PAGE, note }),
+    wait: (waitHours: number) => set("survival", "join", { ...DEFAULT_JOIN_PAGE, waitHours }),
+    /** A helper declines every open request of survival. */
+    async decline() {
+      const page = all.open();
+      await page.signIn("jonas");
+      for (const id of db.prepare("SELECT id FROM joinRequests WHERE server = 'survival'").pluck().all()) expect((await page.call("POST", `/api/servers/survival/requests/${id}`, { accept: false }))[0]).toBe(204);
+    },
+    declines: () => db.prepare("SELECT server, discordId, at FROM declines").raw().all(),
     look: async (token: string) => (await call("GET", token)).answer.status as string,
     rows: () => db.prepare("SELECT server, name, discordName, note FROM joinRequests ORDER BY id").raw().all(),
     crowd: (count: number) => {
@@ -494,4 +502,72 @@ test("the database takes no half person", async () => {
   for (const person of ["'1', NULL", "NULL, 'n'"]) expect(add(person), person).toThrow(/constraint/i);
   add("'1', 'n'")();
   expect(add("'1', 'other'")).toThrow(/constraint/i);
+});
+
+test("after a decline that person waits an hour for that server, under every name, and nobody else does", async () => {
+  const { link, send, decline, past, look, rows } = await filled();
+  await send(await link());
+  const [open, used] = [await link(), await link(3)];
+  await send(used);
+  await decline();
+  // Made before they were declined.
+  expect([await look(open), await send(open, "Waldkauz"), await look(used)]).toEqual(["expired", "expired", "used"]);
+  expect(await link(1, "survival", "new.name")).toEqual({ error: "declined", waitFor: HOUR });
+  expect([await send(await link(1, "creative")), await send(await link(2))]).toEqual(["sent", "sent"]);
+  past(HOUR - 60_000);
+  expect(await link()).toEqual({ error: "declined", waitFor: 60_000 });
+  past(60_000);
+  expect([await send(await link()), rows().length]).toEqual(["sent", 3]);
+});
+
+test("the wait that is saved now counts, also for someone declined before, and 0 is none", async () => {
+  const { link, send, decline, past, wait, look } = await filled();
+  const token = await link();
+  await send(token);
+  const open = await link();
+  wait(0);
+  await decline();
+  expect(await look(open)).toBe("open");
+  wait(168);
+  past(2 * HOUR);
+  expect(await link()).toEqual({ error: "declined", waitFor: 166 * HOUR });
+  wait(3);
+  expect(await link()).toEqual({ error: "declined", waitFor: HOUR });
+  wait(0);
+  expect(await send(await link())).toBe("sent");
+});
+
+test("a decline while the name is looked up ends that form too", async () => {
+  const { link, send, decline, mojang, rows } = await filled();
+  await send(await link());
+  const token = await link();
+  const slow = slowly(mojang);
+  const sent = send(token);
+  await slow.asked(1);
+  await decline();
+  slow.go(0);
+  expect([await sent, rows()]).toEqual(["expired", []]);
+});
+
+test("who was declined is forgotten after the longest wait, and a clock that is set back makes nobody wait longer than the wait", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { link, send, decline, past, declines, now, db } = await filled();
+  db.exec("INSERT INTO joinRequests (server, uuid, name, at) VALUES ('survival', 'u', 'FromALink', 0)");
+  await send(await link());
+  await decline();
+  expect(declines()).toEqual([["survival", id(1), now()]]);
+  past(168 * HOUR - 1);
+  vi.advanceTimersByTime(CLEAR);
+  expect(declines()).toHaveLength(1);
+  past(1);
+  vi.advanceTimersByTime(CLEAR);
+  expect(declines()).toEqual([]);
+  await send(await link());
+  await decline();
+  past(-365 * 24 * HOUR);
+  expect(await link()).toEqual({ error: "declined", waitFor: HOUR });
+  vi.advanceTimersByTime(CLEAR);
+  expect(declines()).toEqual([["survival", id(1), now()]]);
+  past(HOUR);
+  expect(await send(await link())).toBe("sent");
 });
