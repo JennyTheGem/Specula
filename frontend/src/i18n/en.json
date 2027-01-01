@@ -1595,6 +1595,8 @@
       "reportHint": "Players tell your team about someone. Moderators and admins see who wrote it. The reported player does not, unless they are on your team.",
       "ban": "Ban in Discord too",
       "banHint": "Moderators and admins get a box for it when they ban a player whose Discord name is known. It counts in the whole Discord server.",
+      "askBan": "Only an owner or an admin for all servers can turn it on.",
+      "banAgain": "Once you save, only an owner or an admin for all servers can turn it on again.",
       "mayNotBan": "The bot may not ban anyone there yet.",
       "giveBan": "Give it the right in Discord",
       "channel": "Channel",

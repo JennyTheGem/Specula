@@ -1595,6 +1595,8 @@
       "reportHint": "Damit melden Spieler jemanden beim Team. Moderatoren und Admins sehen, wer gemeldet hat. Die gemeldete Person sieht es nur, wenn sie selbst zum Team gehört.",
       "ban": "Auch in Discord bannen",
       "banHint": "Moderatoren und Admins können es beim Bannen ankreuzen, wenn der Discord-Name bekannt ist. Es gilt für den ganzen Discord-Server.",
+      "askBan": "Einschalten kann es nur ein Owner oder ein Admin für alle Server.",
+      "banAgain": "Sobald du speicherst, kann es nur ein Owner oder ein Admin für alle Server wieder einschalten.",
       "mayNotBan": "Der Bot darf dort noch niemanden bannen.",
       "giveBan": "Recht in Discord geben",
       "channel": "Kanal",

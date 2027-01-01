@@ -100,6 +100,12 @@ test("a start gets what is saved at that moment, and so do the world rules", asy
   for (const id of ["survival", "invented"]) expect(() => savedStart(db, id)).toThrow("not there any more");
 });
 
+test("a row with bans and without a Discord server reads as off", () => {
+  const { put, read } = one();
+  put("discord", { ...DEFAULT_SERVER_DISCORD, ban: true });
+  expect(read().discord).toEqual(DEFAULT_SERVER_DISCORD);
+});
+
 test("the server says what its settings say", () => {
   const { db, read } = one();
   const seen = () => allServers(db, readConfig({ SECRET_KEY })).map(({ links, joinNote, maxPlayers }) => ({ links, joinNote, maxPlayers }));

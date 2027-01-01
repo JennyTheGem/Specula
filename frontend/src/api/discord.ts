@@ -3,8 +3,9 @@ import { DEFAULT_SERVER_DISCORD, isIn, type ServerDiscord } from "../../../share
 
 export { BOT_STATES } from "../../../shared/bot.ts";
 export type { BotState, Channel, DiscordBot, DiscordRole, Guild } from "../../../shared/bot.ts";
-export { BOT_EVENTS, channelIn, checkServerDiscord, DEFAULT_SERVER_DISCORD, isIn, roleIn, roleProblem, type BotEvent, type ServerDiscord } from "../../../shared/serverDiscord.ts";
+export { BOT_EVENTS, channelIn, checkServerDiscord, DEFAULT_SERVER_DISCORD, isIn, keptIn, roleIn, roleProblem, type BotEvent, type ServerDiscord } from "../../../shared/serverDiscord.ts";
 export { isBotToken } from "../../../shared/text.ts";
+export { mayBanThere } from "../../../shared/visible.ts";
 
 /** What was saved before a part existed gets its default. */
 export const readServerDiscord = (saved: Partial<ServerDiscord> = {}): ServerDiscord => ({ ...DEFAULT_SERVER_DISCORD, ...saved });

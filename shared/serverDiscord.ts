@@ -61,8 +61,12 @@ export function roleProblem(bot: Seen, wanted: Pick<ServerDiscord, "guild" | "ro
 
 const isId = (id: unknown) => id === null || (typeof id === "string" && /^\d{17,20}$/.test(id));
 
-/** As it would be saved. Throws when something is wrong. A guild the bot has left can stay, a channel or role that is gone too, but never in another guild. */
-export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, bot: Seen): ServerDiscord {
+/** What counts there before anything else is chosen. Another guild, or none, takes no channel or role along, and not the right to ban: nobody has given it there. */
+export const keptIn = (guild: string | null, saved: ServerDiscord): ServerDiscord => (guild === saved.guild ? saved : { ...saved, channel: null, role: null, ban: false });
+
+/** What changes as it would be saved. Throws when something is wrong. A guild the bot has left can stay, a channel or role that is gone too, but never in another guild. Only changes that say ban themselves have it in another one, and without a guild it is always off. */
+export function checkServerDiscord(changes: Partial<ServerDiscord>, before: ServerDiscord, bot: Seen): ServerDiscord {
+  const next = { ...keptIn(changes.guild === undefined ? before.guild : changes.guild, before), ...changes };
   const { guild, whitelist, report, ban, giveRole, events, status } = next;
   const same = next.channel === before.channel;
   const channel = same && guild !== before.guild ? null : next.channel;
@@ -74,5 +78,5 @@ export function checkServerDiscord(next: ServerDiscord, before: ServerDiscord, b
   // One that is too high can be moved in Discord, one with power would hand its rights to every player.
   if (role !== null && !sameRole && ["gone", "power"].includes(roleProblem(bot, { guild, role }) ?? "")) throw new Error("Players cannot get this role");
   if ([whitelist, report, ban, giveRole, status, ...BOT_EVENTS.map((event) => events[event])].some((on) => typeof on !== "boolean")) throw new Error("A switch is on or off");
-  return { guild, whitelist, report, ban, giveRole, role, channel, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
+  return { guild, whitelist, report, ban: guild !== null && ban, giveRole, role, channel, events: Object.fromEntries(BOT_EVENTS.map((event) => [event, events[event]])) as ServerDiscord["events"], status };
 }

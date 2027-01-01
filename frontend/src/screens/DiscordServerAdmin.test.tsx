@@ -109,6 +109,72 @@ test("what they picked before ending the connection comes back with it", async (
   expect(shown()).not.toEqual(picked);
 });
 
+const ban = () => page().getByRole<HTMLButtonElement>("switch", { name: "Ban in Discord too" });
+const ON = "Only an owner or an admin for all servers can turn it on.";
+
+test("bans in Discord: they switch it off and take that back, and once it is saved they cannot switch it on", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  await screen.findByText("Mossfox & Friends");
+  expect([ban().disabled, ban().getAttribute("aria-checked")]).toEqual([false, "true"]);
+  expect(page().queryByText(/can turn it on/)).toBeNull();
+  fireEvent.click(ban());
+  page().getByText(/Once you save, only an owner or an admin for all servers can turn it on again\.$/);
+  fireEvent.click(ban());
+  await saveGone();
+  fireEvent.click(ban());
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls).toEqual([["survival", { discord: { ban: false } }]]);
+  expect([ban().disabled, ban().getAttribute("aria-checked")]).toEqual([true, "false"]);
+  expect(document.getElementById(ban().getAttribute("aria-describedby")!)!.textContent).toContain(ON);
+  await expect(api.saveSettings("survival", { discord: { ban: true } })).rejects.toThrow("Not allowed");
+});
+
+test("bans switched on again while off is being saved are off after it, and nothing is stuck", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  await screen.findByText("Mossfox & Friends");
+  fireEvent.click(ban());
+  press("Save");
+  fireEvent.click(ban());
+  expect(ban().getAttribute("aria-checked")).toBe("true");
+  await vi.waitFor(() => expect(ban().disabled).toBe(true));
+  await saveGone();
+  expect(ban().getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(page().getByRole("switch", { name: "Status channel" }));
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls).toEqual([["survival", { discord: { ban: false } }], ["survival", { discord: { status: false } }]]);
+  expect((await api.settings("survival")).discord).toMatchObject({ ban: false, status: false });
+});
+
+test("bans switched off elsewhere while the switch has the focus: the one above it takes it", async () => {
+  open();
+  await screen.findByText("Mossfox & Friends");
+  ban().focus();
+  await act(() => api.saveSettings("survival", { discord: { ban: false } }));
+  await vi.waitFor(() => expect(ban().disabled).toBe(true));
+  expect(document.activeElement).toBe(page().getByRole("switch", { name: "/report" }));
+});
+
+test("taking the end of the connection back brings bans back as they were shown", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  await screen.findByText("Mossfox & Friends");
+  press("Disconnect");
+  press("Keep connection");
+  await saveGone();
+  expect(ban().getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(ban());
+  press("Disconnect");
+  press("Keep connection");
+  expect(ban().getAttribute("aria-checked")).toBe("false");
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls).toEqual([["survival", { discord: { ban: false } }]]);
+});
+
 test("once it is saved it is over, one line says who can connect it, and they cannot", async () => {
   open();
   await screen.findByText("Mossfox & Friends");

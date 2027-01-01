@@ -11,8 +11,8 @@ import type { StartsWith } from "./serverProperties.ts";
 type Section<Value> = {
   /** What counts until something is saved. Its keys are all there are. */
   first: Value;
-  /** next as it would be saved, throws when something is wrong. With the same value twice it says whether that can be a saved one, bot is null then. */
-  check(next: Value, before: Value, bot: SeenBot | null): Value;
+  /** changes on top of before as it would be saved, throws when something is wrong. With the same whole value twice it says whether that can be a saved one, bot is null then. */
+  check(changes: Partial<Value>, before: Value, bot: SeenBot | null): Value;
   /** Where it is saved, for the activity log. */
   tab: SettingsTab;
   /** Fields that are only read: a call that names one is refused. */
@@ -31,11 +31,12 @@ function checkGame<Name extends keyof Game>(name: Name, next: Game[Name], before
 /** Every section of a server's settings. A new one is one entry here. */
 export const SECTIONS = {
   // Nothing can be uploaded yet.
-  join: section<JoinPage>({ first: DEFAULT_JOIN_PAGE, check: (next) => checkJoinPage(next, []), tab: "pages" }),
+  join: section<JoinPage>({ first: DEFAULT_JOIN_PAGE, check: (changes, before) => checkJoinPage({ ...before, ...changes }, []), tab: "pages" }),
   discord: section<ServerDiscord>({ first: DEFAULT_SERVER_DISCORD, check: checkServerDiscord, tab: "discord" }),
   game: section<GameSettings>({
     first: DEFAULT_GAME,
-    check(next, before) {
+    check(changes, before) {
+      const next = { ...before, ...changes };
       checkGame("game", next, before);
       // Once, when it comes in.
       if (next.icon !== null && next.icon !== before.icon && !hasPixels(next.icon)) throw new Error("icon is not valid");
@@ -44,7 +45,15 @@ export const SECTIONS = {
     tab: "minecraft",
     fixed: isFixed,
   }),
-  rules: section<WorldRules>({ first: DEFAULT_RULES, check: (next, before) => (checkGame("rules", next, before), next), tab: "minecraft" }),
+  rules: section<WorldRules>({
+    first: DEFAULT_RULES,
+    check(changes, before) {
+      const next = { ...before, ...changes };
+      checkGame("rules", next, before);
+      return next;
+    },
+    tab: "minecraft",
+  }),
 };
 type Name = keyof typeof SECTIONS;
 export type Settings = { [Key in Name]: (typeof SECTIONS)[Key]["first"] };
@@ -112,7 +121,7 @@ export function saveSettings(db: Db, server: string, changes: SettingsChanges, b
   for (const [name, { check }] of changed) {
     let next: object;
     try {
-      next = check({ ...before[name], ...changes[name] }, before[name], bot);
+      next = check(changes[name]!, before[name], bot);
     } catch {
       throw new Refusal("invalid");
     }

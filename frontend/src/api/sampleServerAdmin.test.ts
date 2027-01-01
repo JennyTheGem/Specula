@@ -73,6 +73,18 @@ test("an admin of one server saves its settings, but not its limits or another D
   expect(await save("survival", { discord: { guild } })).toMatchObject({ discord: { guild } });
 });
 
+test("bans in Discord end with the connection, and an admin of one server cannot switch them on again", async () => {
+  const { api, hands, save } = setup();
+  const { guild } = (await api.settings("survival")).discord;
+  expect(await save("survival", { discord: { guild, ban: true } })).toMatchObject({ discord: { ban: true } });
+  expect(await save("survival", { discord: { guild: null, ban: true } })).toMatchObject({ discord: { guild: null, ban: false } });
+  expect(await save("survival", { discord: { ban: true } })).toBe("Not allowed");
+  hands.saveSession("admin");
+  expect(await save("survival", { discord: { guild } })).toMatchObject({ discord: { guild, ban: false } });
+  hands.saveSession("nora");
+  for (const discord of [{ ban: true }, { guild, ban: true }]) expect(await save("survival", { discord })).toBe("Not allowed");
+});
+
 test("they get the bot without the Discord servers of others, and what the settings page needs", async () => {
   const { api, hands } = setup();
   expect((await api.discord())!.guilds.map(({ name, servers }) => [name, servers])).toEqual([["Mossfox & Friends", ["survival"]]]);

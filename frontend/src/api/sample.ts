@@ -1,7 +1,7 @@
 import { ruleTime, UNTIL_RULES } from "../../../shared/gameRules.ts";
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
 import { LEAST_MEMORY, newServerId } from "../../../shared/newServer.ts";
-import { botFor, eventFor, mayTie } from "../../../shared/visible.ts";
+import { botFor, eventFor, mayBanThere, mayTie } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
@@ -1389,7 +1389,7 @@ export function createSample(changed = () => {}) {
       const before = pages.files(id);
       await wait(400);
       const by = need("manage", id);
-      if (!maySave(by, id, changes) || (wanted?.guild !== undefined && !mayTie(by, id, wanted.guild, discord.of(id).guild))) throw new Error("Not allowed");
+      if (!maySave(by, id, changes) || (wanted?.guild !== undefined && !mayTie(by, id, wanted.guild, discord.of(id).guild)) || (wanted?.ban !== undefined && !mayBanThere(by, id, wanted.ban, discord.of(id).ban))) throw new Error("Not allowed");
       const { state, restartAfterCrash: was } = get(id);
       const stopped = ["offline", "crashed"].includes(state);
       const wrong = Object.entries({ general, game, rules, maintenance, backups, schedule }).flatMap(([section, fields]) => Object.keys(fields).filter((key) => !isRight(section, key, fields[key as keyof typeof fields])));

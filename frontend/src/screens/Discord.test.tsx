@@ -298,6 +298,7 @@ test("another Discord server has its own roles, going back brings the saved one,
   open();
   await pickIn("Discord server", "Creative Corner");
   expect(roleBox().textContent).toContain("A new role from the bot");
+  fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
   const rights = (name: RegExp) => new URL(screen.getByRole("link", { name }).getAttribute("href")!).searchParams.get("permissions");
   expect([rights(/^Allow roles in Discord/), rights(/^Give it the right in Discord/), rights(/^Add to Discord/)]).toEqual(["268437524", "268437524", "2064"]);
   expect(new URL(screen.getByRole("link", { name: /^Allow roles in Discord/ }).getAttribute("href")!).searchParams.get("guild_id")).toBe("000000000000000002");
@@ -369,7 +370,7 @@ test("a role picked but not saved says so when it gets power, and is let go when
   const saved = { ...DEFAULT_SERVER_DISCORD, guild: bot.guilds[0].id };
   const values = { ...saved, giveRole: true, role: bot.guilds[0].roles.at(-1)!.id };
   const onChange = vi.fn();
-  const section = (roles: (typeof bot.guilds)[0]["roles"]) => <DiscordSection saved={saved} values={values} onChange={onChange} bot={{ ...bot, guilds: [{ ...bot.guilds[0], roles }] }} onBot={() => {}} />;
+  const section = (roles: (typeof bot.guilds)[0]["roles"]) => <DiscordSection serverId="survival" saved={saved} values={values} onChange={onChange} bot={{ ...bot, guilds: [{ ...bot.guilds[0], roles }] }} onBot={() => {}} />;
   const { rerender } = render(section(bot.guilds[0].roles));
   expect(screen.queryByRole("alert")).toBeNull();
   rerender(section(bot.guilds[0].roles.map((role) => ({ ...role, power: true }))));
@@ -519,6 +520,66 @@ test("nothing else can be pressed while a new token from another page is still b
   });
   act(() => useStore.setState({ running: {} }));
   expect(button("Remove token").hasAttribute("disabled")).toBe(false);
+});
+
+const ban = () => screen.getByRole("switch", { name: "Ban in Discord too" });
+const isOn = () => ban().getAttribute("aria-checked");
+const savedDiscord = async () => (await api.settings("survival")).discord;
+
+test("the right to ban does not go along to another Discord server, switched on by hand it does, and going back shows the saved one", async () => {
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  await pickIn("Discord server", "Creative Corner");
+  expect(isOn()).toBe("false");
+  await pickIn("Discord server", "Mossfox & Friends");
+  expect(isOn()).toBe("true");
+  await saveGone();
+  // Going back also takes back what was switched here.
+  fireEvent.click(ban());
+  await pickIn("Discord server", "Creative Corner");
+  fireEvent.click(ban());
+  await pickIn("Discord server", "Mossfox & Friends");
+  expect(isOn()).toBe("true");
+  await saveGone();
+  // The saved one is on too, and it still has to be sent.
+  await pickIn("Discord server", "Creative Corner");
+  fireEvent.click(ban());
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls).toEqual([["survival", { discord: { guild: "000000000000000002", ban: true } }]]);
+  expect([isOn(), await savedDiscord()]).toMatchObject(["true", { guild: "000000000000000002", ban: true }]);
+  await pickIn("Discord server", "Mossfox & Friends");
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls.at(-1)).toEqual(["survival", { discord: { guild: "000000000000000001" } }]);
+  expect([isOn(), await savedDiscord()]).toMatchObject(["false", { guild: "000000000000000001", ban: false }]);
+});
+
+test("bans switched on never land in a Discord server that was not shown, also when the page did not hear of the move", async () => {
+  await api.saveSettings("survival", { discord: { ban: false } });
+  const sent = vi.spyOn(api, "saveSettings");
+  open();
+  await screen.findByRole("switch", { name: "Ban in Discord too" });
+  const shown = await api.settings("survival");
+  vi.spyOn(api, "settings").mockResolvedValue(shown);
+  await act(() => api.saveSettings("survival", { discord: { guild: "000000000000000002" } }));
+  fireEvent.click(ban());
+  press("Save");
+  await saveGone();
+  expect(sent.mock.calls.at(-1)).toEqual(["survival", { discord: { guild: "000000000000000001", ban: true } }]);
+  vi.mocked(api.settings).mockRestore();
+  expect(await savedDiscord()).toMatchObject({ guild: "000000000000000001", ban: true });
+});
+
+test("bans switched on and not saved are off again when another admin changes the Discord server", async () => {
+  await api.saveSettings("survival", { discord: { ban: false } });
+  open();
+  fireEvent.click(await screen.findByRole("switch", { name: "Ban in Discord too" }));
+  button("Save");
+  await act(() => api.saveSettings("survival", { discord: { guild: "000000000000000002" } }));
+  await vi.waitFor(() => expect(screen.getByRole("combobox", { name: "Discord server" }).textContent).toContain("Creative Corner"));
+  await saveGone();
+  expect(isOn()).toBe("false");
 });
 
 test.each(["admin", "owner"])("only the main owner has the token: %s", async (name) => {

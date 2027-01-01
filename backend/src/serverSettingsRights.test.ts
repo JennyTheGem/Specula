@@ -85,6 +85,42 @@ test("bans in the whole Discord server: its admin switches them off, not on", as
   expect(await save({ discord: { ban: true } })).toEqual(FORBIDDEN);
 });
 
+test("bans do not go along to another Discord server, only a save that switches them on for it has them there", async () => {
+  const { as, adam } = await filled();
+  const nora = await as("nora");
+  const saved = async (page: typeof adam, discord: object) => {
+    const [status, answer] = await page.save({ discord });
+    return status === 200 ? [answer.discord.guild, answer.discord.ban] : status;
+  };
+  expect(await saved(adam, { ban: true })).toEqual([id(10), true]);
+  expect(await saved(adam, { guild: id(20) })).toEqual([id(20), false]);
+  expect(await saved(adam, { guild: id(10), ban: true })).toEqual([id(10), true]);
+  // The same Discord server is no other one.
+  expect(await saved(nora, { guild: id(10) })).toEqual([id(10), true]);
+  // Untied it is off, whatever the save says, and tied again by someone else it stays off.
+  expect(await saved(nora, { guild: null, ban: true })).toEqual([null, false]);
+  expect(await saved(nora, { ban: true })).toBe(403);
+  expect(await saved(adam, { ban: true })).toEqual([null, false]);
+  expect(await saved(adam, { guild: id(10) })).toEqual([id(10), false]);
+  expect(await saved(nora, { ban: true })).toBe(403);
+  expect(await saved(nora, { guild: id(10), ban: true })).toBe(403);
+});
+
+test("two at once: who keeps bans on for the old Discord server does not have them in the new one", async () => {
+  for (const ban of [{ ban: true }, { guild: id(10), ban: true }]) {
+    const { as, adam, between, parts } = await filled();
+    const nora = await as("nora");
+    await adam.save({ discord: { ban: true } });
+    // An overall admin is faster, and what a move writes is what the rule gives.
+    between(() => void parts.db.prepare("UPDATE settings SET value = json_set(value, '$.guild', ?, '$.ban', json('false')) WHERE section = 'discord'").run(id(20)));
+    expect(await nora.save({ discord: ban })).toEqual(FORBIDDEN);
+    await adam.save({ discord: { guild: id(10), ban: true } });
+    const answers = await Promise.all([adam.save({ discord: { guild: id(20) } }), nora.save({ discord: ban })]);
+    expect(answers[0][0]).toBe(200);
+    expect((await adam.call("GET", AT))[1]).toMatchObject({ discord: { guild: id(20), ban: false } });
+  }
+});
+
 test("overall admins and both kinds of owners may all of it", async () => {
   const { as } = await filled();
   for (const name of ["adam", "cora", "olivia"]) {

@@ -52,7 +52,7 @@ export function createSampleDiscord(now: number, changed: () => void) {
       login = setTimeout(() => put(token.startsWith("wrong") ? { ...starting, state: "refused" } : { ...starting, state: "online", ...SEEN }), LOGIN);
     },
     removeToken: () => put(null),
-    check: (id: string, patch: Partial<ServerDiscord>) => checkServerDiscord({ ...of(id), ...patch }, of(id), read()),
+    check: (id: string, patch: Partial<ServerDiscord>) => checkServerDiscord(patch, of(id), read()),
     save(id: string, next: ServerDiscord) {
       wanted.set(id, next);
       changed();

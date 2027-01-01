@@ -18,18 +18,19 @@ type Props = {
 const toTitle = (gone: HTMLElement) => gone.closest("section")?.querySelector<HTMLElement>("h2");
 
 /** In place of the choice for who manages only some servers: the Discord server by name and a button that ends the connection, or takes that back until it is saved. */
-export default function TiedGuild({ bot, saved: { guild, channel, role }, values, busy, onChange }: Props) {
+export default function TiedGuild({ bot, saved, values, busy, onChange }: Props) {
+  const { guild, channel, role, ban } = saved;
   const { t } = useTranslation();
   const textId = useId();
   const button = useRef<HTMLElement>(null);
-  /** The channel and role that were picked and not saved when the connection was ended. */
-  const picked = useRef<Partial<Pick<Props["saved"], "channel" | "role">>>({});
+  /** What was picked and not saved of what ends with the connection. All of it that is saved comes back by itself. */
+  const picked = useRef<Partial<Pick<Props["saved"], "channel" | "role" | "ban">>>({});
   useHandOn(button, toTitle);
   const name = bot.guilds.find(({ id }) => id === guild)?.name;
   const tied = values.guild !== null;
   const press = () => {
     if (!tied) return onChange({ guild, channel, role, ...picked.current });
-    picked.current = { ...(values.channel !== channel && { channel: values.channel }), ...(values.role !== role && { role: values.role }) };
+    picked.current = { ...(values.channel !== channel && { channel: values.channel }), ...(values.role !== role && { role: values.role }), ...(values.ban !== ban && { ban: values.ban }) };
     onChange({ guild: null, channel: null, role: null });
   };
   return (

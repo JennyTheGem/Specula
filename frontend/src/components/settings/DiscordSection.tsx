@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DiscordBot } from "../../api";
-import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, roleIn, roleProblem } from "../../api/discord";
-import { useCan } from "../../store";
+import { BOT_EVENTS, channelIn, extraRights, inviteUrl, isIn, keptIn, mayBanThere, roleIn, roleProblem } from "../../api/discord";
+import { useAccount, useCan } from "../../store";
 import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
@@ -17,6 +17,7 @@ const NONE = "none";
 const PICKS = ["channel", "role"] as const;
 
 type Props = Pick<SectionProps<"discord">, "saved" | "values" | "onChange"> & {
+  serverId: string;
   /** Null without a token. */
   bot: DiscordBot | null;
   /** While it saves. */
@@ -54,22 +55,30 @@ function MissingRight({ text, link, href }: { text: string; link: string; href: 
 }
 
 /** Which Discord server a server belongs to, and what the bot does there. */
-export default function DiscordSection({ saved, values, onChange, bot, busy = false, onBot }: Props) {
+export default function DiscordSection({ serverId, saved, values, onChange, bot, busy = false, onBot }: Props) {
   const { t } = useTranslation();
   // Only they pick a Discord server and have the bot's part of the page.
   const overall = useCan()("manage");
-  const { guild, whitelist, report, ban, giveRole, events, status } = values;
+  const account = useAccount();
+  const { guild, whitelist, report, giveRole, events, status } = values;
+  const kept = keptIn(guild, saved);
   const found = { channel: channelIn(bot, values), role: roleIn(bot, values) };
   // Picked here and not saved, and the shown Discord server has no such channel or role, or roles are off: Save would hold a change nobody sees.
-  const lost = PICKS.filter((pick) => values[pick] !== saved[pick] && ((values[pick] !== null && !found[pick]) || (pick === "role" && !giveRole)));
-  // What Save gives: another Discord server does not take the saved ones along.
-  const [channel, role] = PICKS.map((pick) => {
-    const kept = lost.includes(pick) ? saved[pick] : values[pick];
-    return guild !== saved.guild && kept === saved[pick] ? null : kept;
-  });
+  const lost = PICKS.filter((pick) => values[pick] !== kept[pick] && ((values[pick] !== null && !found[pick]) || (pick === "role" && !giveRole)));
+  const [channel, role] = PICKS.map((pick) => (lost.includes(pick) ? kept : values)[pick]);
+  // Switched on here for the Discord server that was shown then, and not for one that someone else saved meanwhile. Who may only switch it off takes that back only until it is saved.
+  const [banFor, setBanFor] = useState(guild);
+  const mayBan = account !== null && mayBanThere(account, serverId, true, saved.ban);
+  const lostBan = values.ban && !kept.ban && (banFor !== guild || !mayBan);
+  const ban = values.ban && !lostBan;
   useEffect(() => {
-    if (lost.length) onChange(Object.fromEntries(lost.map((pick) => [pick, saved[pick]])));
+    if (lost.length || lostBan) onChange({ ...Object.fromEntries(lost.map((pick) => [pick, kept[pick]])), ...(lostBan && { ban: false }) });
   });
+  // The switch is off for good when someone else turned it off.
+  useLayoutEffect(() => {
+    const row = !mayBan && document.activeElement?.matches("[role=switch]:disabled") && document.activeElement.closest(".settings > *");
+    if (row) handBack(row);
+  }, [mayBan]);
 
   const here = bot?.guilds.find(({ id }) => id === guild);
   const problem = roleProblem(bot, { guild, role });
@@ -110,7 +119,15 @@ export default function DiscordSection({ saved, values, onChange, bot, busy = fa
     return (
       <>
         <Field label={t("discord.server.guild")} hint={t("discord.server.guildHint")} layout="inline">
-          <Select value={guild ?? NONE} options={options} onValueChange={(next) => onChange({ guild: next === NONE ? null : next, channel: next === saved.guild ? saved.channel : null, role: next === saved.guild ? saved.role : null })} />
+          <Select
+            value={guild ?? NONE}
+            options={options}
+            onValueChange={(next) => {
+              const to = next === NONE ? null : next;
+              const { channel, role, ban } = keptIn(to, saved);
+              onChange({ guild: to, channel, role, ban });
+            }}
+          />
         </Field>
         {guild === null && toBot(t("discord.server.pick"), t("discord.server.addBot"))}
         {guild !== null && !here && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
@@ -135,7 +152,16 @@ export default function DiscordSection({ saved, values, onChange, bot, busy = fa
     <>
       <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
       <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
-      <SwitchField label={t("discord.server.ban")} hint={t("discord.server.banHint")} value={ban} onChange={(on) => onChange({ ban: on })} />
+      <SwitchField
+        label={t("discord.server.ban")}
+        hint={[t("discord.server.banHint"), ...(mayBan && (overall || ban) ? [] : [t(mayBan ? "discord.server.banAgain" : "discord.server.askBan")])].join(" ")}
+        value={ban}
+        disabled={!mayBan}
+        onChange={(on) => {
+          setBanFor(guild);
+          onChange({ ban: on });
+        }}
+      />
       {ban && !here.mayBan && toDiscord(t("discord.server.mayNotBan"), t("discord.server.giveBan"))}
       <SwitchField label={t("discord.server.giveRole")} hint={t("discord.server.giveRoleHint")} value={giveRole} onChange={(on) => onChange({ giveRole: on })} />
       {giveRole && (

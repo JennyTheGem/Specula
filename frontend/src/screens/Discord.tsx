@@ -57,7 +57,7 @@ function Parts({ server: { id, name }, bot, saved, onSaved }: PartsProps) {
         {t("discord.forOne", { name })}
       </h2>
       <form id={formId} className="settingsForm" onSubmit={save} noValidate>
-        <DiscordSection saved={saved.discord} values={valuesOf("discord")} onChange={(patch) => edit("discord", patch)} bot={bot} busy={busy} onBot={() => show(botTitle)} />
+        <DiscordSection serverId={id} saved={saved.discord} values={valuesOf("discord")} onChange={(patch) => edit("discord", patch)} bot={bot} busy={busy} onBot={() => show(botTitle)} />
       </form>
     </section>
   );
