@@ -521,7 +521,7 @@
       "section": 1,
       "title": "Live map with BlueMap as a mod, Specula only reads its files",
       "body": "CLAUDE.md plans a BlueMap container for each server, but that version of BlueMap can never show players, and players on the map are promised. So BlueMap runs as a mod inside the server and writes everything into files. The backend only reads these files and never talks to the mod, because a bad mod could answer with anything.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -550,7 +550,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "settings-third-party-api-calls-skins-etc-and",
@@ -1046,8 +1046,6 @@
           "optional-two-factor-sign-in",
           "newer-minecraft-versions-which-settings-became",
           "specula-runs-on-linux-and-windows",
-          "the-real-map-software-must-handle-touch-and",
-          "the-map-runs-shut-off-from-specula",
           "the-right-click-menu-of-a-server-also-works-in",
           "admin-action-audit-log",
           "personal-data-is-kept-short-and-can-be-deleted",
@@ -1055,7 +1053,6 @@
           "put-a-backup-back",
           "ops-management",
           "backgrounds-are-uploaded-safely",
-          "own-server-jar",
           "a-new-person-changes-the-password-an-admin-gave"
         ],
         "how": [
@@ -1074,7 +1071,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01",
+      "note": "Decided 2027-01-01: the map and the own server jar come after the first version. Their lines here are done before the release that brings them."
     },
     {
       "id": "minecraft-settings-on-the-server-settings-page",
@@ -1517,7 +1515,7 @@
       "section": 1,
       "title": "The real map software must handle touch and zoom itself",
       "body": "Found while building the map page on 2026-12-27: with a frame that handles no touch, two fingers zoom the whole browser page. The sample map sets touch-action none and does not. Check with the real BlueMap: pinch, wheel, a real phone, Firefox and Safari.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -1529,7 +1527,7 @@
         "specula:the-map-keeps-the-nav"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "the-new-owner-has-a-password-only-they-know",
@@ -1610,7 +1608,7 @@
       "section": 1,
       "title": "The map runs shut off from Specula",
       "body": "BlueMap cannot start in the shut off frame as it ships: it needs browser storage, and today's headers block its files. The easy repair is allow-same-origin, and then a script in the map has the session of an admin. BlueMap also tells about players in four places, so hiding one file is not enough.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -1645,7 +1643,7 @@
         "specula:maps-for-servers-added-in-the-dashboard"
       ],
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "a-session-that-ends-closes-everything-it-has",
@@ -2283,7 +2281,7 @@
       "section": 1,
       "title": "Own server jar: upload any Minecraft server",
       "body": "The list has the usual types. Everything else (Spigot, Folia, Mohist, snapshots, old versions) comes as one file that an admin uploads. That file is a program that runs on the machine, like a mod. So the wall is the container, never a look into the file. The backend never opens the jar.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "L",
       "pointers": {
@@ -2319,14 +2317,14 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "fingerprint-check-for-server-jars",
       "section": 1,
       "title": "Fingerprint check for server jars",
       "body": "A server jar is a program that runs on the machine. Today nothing tells an admin whether the file that arrived is the one its maker published, or whether a bad mod swapped it later in the server's folder. A fingerprint (SHA-256) shows both. It says that a file is the right one, never that it is harmless: the wall stays the container.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -2356,7 +2354,7 @@
         "specula:mod-and-plugin-upload"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
     {
       "id": "ops-management",
@@ -2572,7 +2570,7 @@
       "section": 1,
       "title": "An admin's Minecraft name follows a rename by itself",
       "body": "Specula saves an admin's Minecraft name and UUID. After a rename at Mojang the UUID still fits, but the old name stays until the admin saves again, and another admin who takes the old name cannot save it.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -2591,7 +2589,7 @@
         "specula:auth-jwt-cookie-bcrypt-per-server-roles-admin"
       ],
       "created": "2026-12-29",
-      "updated": "2026-12-29"
+      "updated": "2027-01-01"
     },
     {
       "id": "backend-invite-links",
@@ -2687,7 +2685,6 @@
         "depends": [
           "everything-in-a-server-s-folder-is-untrusted",
           "backgrounds-are-uploaded-safely",
-          "own-server-jar",
           "a-full-disk-takes-nobody-down"
         ],
         "trap": [
@@ -2713,8 +2710,8 @@
         "specula:mod-manager-modrinth-curseforge-integration"
       ],
       "created": "2026-12-31",
-      "updated": "2026-12-31",
-      "note": "The page is built on sample data (0.19.0 and 0.19.1). Left: the backend. At most one upload at a time per server, at most 1000 files in the list, and when a.jar and a.jar.disabled are both there, the one that is on counts."
+      "updated": "2027-01-01",
+      "note": "Decided 2027-01-01: the own server jar comes after the first version, so this goal builds the upload in parts and the checks of a .jar itself, and the own jar uses them later."
     },
     {
       "id": "server-icon",
