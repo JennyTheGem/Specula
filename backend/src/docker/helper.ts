@@ -185,7 +185,7 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
     return { servers: found.map(({ id, running }) => ({ id, running })), docker: about };
   }
 
-  /** tail: the last lines. since: from a time on, in ms. One of the two, the other is null. */
+  /** tail: the last lines. since: from a time on, in ms. One of the two, the other is null. Docker puts its time before each line, so a reader that lost the connection knows which ones it has. */
   async function logs(body: unknown, res: ServerResponse) {
     const { id: given, tail, since, follow } = fieldsOf(body, ["id", "tail", "since", "follow"]);
     const id = readId(given);
@@ -199,7 +199,7 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
     try {
       const { key } = await own(id);
       const from = since === null ? `tail=${tail}` : `since=${(Number(since) / 1000).toFixed(3)}`;
-      const source = await docker.stream("read the log", `/containers/${key}/logs?stdout=true&stderr=true&follow=${follow}&${from}`);
+      const source = await docker.stream("read the log", `/containers/${key}/logs?stdout=true&stderr=true&timestamps=true&follow=${follow}&${from}`);
       if (res.destroyed) return void source.destroy();
       res.writeHead(200, { "content-type": "application/octet-stream", connection: "close" });
       res.flushHeaders();

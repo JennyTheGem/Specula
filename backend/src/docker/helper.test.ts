@@ -458,7 +458,7 @@ test("the log comes without Docker's frames, from the last lines or a time on", 
   boxes.push(box());
   expect(await logs({})).toEqual({ status: 200, text: "one\n\u001b[31mtwo\nthree\n", broke: false });
   expect(await logs({ tail: null, since: 1_798_000_000_123, follow: true })).toMatchObject({ status: 200 });
-  expect(fake.asked.filter(({ path }) => path.endsWith("/logs")).map(({ query }) => `${query}`)).toEqual(["stdout=true&stderr=true&follow=false&tail=100", "stdout=true&stderr=true&follow=true&since=1798000000.123"]);
+  expect(fake.asked.filter(({ path }) => path.endsWith("/logs")).map(({ query }) => `${query}`)).toEqual(["stdout=true&stderr=true&timestamps=true&follow=false&tail=100", "stdout=true&stderr=true&timestamps=true&follow=true&since=1798000000.123"]);
   for (const [field, body] of Object.entries({ tail: { tail: 10_001 }, since: { since: 5 }, follow: { follow: "true" }, id: { id: "a/b" }, more: { more: 1 } })) expect(await logs(body)).toMatchObject({ status: 400, text: JSON.stringify({ problem: "refused", field }) });
   expect(await logs({ tail: null })).toMatchObject({ status: 400 });
   expect(await logs({ tail: "1&follow=true" })).toMatchObject({ status: 400 });

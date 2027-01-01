@@ -122,7 +122,7 @@ export function openDockerHelper(socketPath: string, limits = LIMITS) {
     },
     stats: (id: string) => ask("stats", { id }, isStats, limits.look),
     list: () => ask("list", {}, isList, limits.look),
-    /** The raw bytes of the log, written by strangers: cut lines and control characters before anyone sees them. Destroy it to end it. It fails when the log breaks off. */
+    /** The raw bytes of the log, each line with Docker's time in front. Strangers wrote them: readLines makes them safe before anyone sees them. Destroy it to end it. It fails when the log breaks off. */
     async logs(id: string, from: { tail: number } | { since: number }, follow: boolean): Promise<Readable> {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), limits.look);
