@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { createActivityLog, type ActivityLog } from "./activity.ts";
-import { createLimits, createNames, type Limits, type Names } from "./auth/limits.ts";
+import { ADDRESS_NAMES, createLimits, createNames, LINK_NAMES, type Limits, type Names } from "./auth/limits.ts";
 import { createPasswords, type Passwords, type ScryptSettings } from "./auth/passwords.ts";
 import { createSessions, type Sessions } from "./auth/sessions.ts";
 import { createBot, type Bot } from "./bot/bot.ts";
@@ -31,6 +31,9 @@ export type Parts = {
   limits: Limits;
   /** The names people from Discord sent with the sign-up form. */
   names: Names;
+  /** The names that came by each link of the team, and from each address by any of them. */
+  linkNames: Names;
+  addressNames: Names;
   passwords: Passwords;
   sessions: Sessions;
   secrets: SecretBox;
@@ -58,11 +61,11 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const sessions = given.sessions ?? createSessions(db, clock);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
-  const live: Live = given.live ?? createLive({ db, config, sessions, logs });
+  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
-  const whitelist = given.whitelist ?? createWhitelist({ config, db, steady, sessions, live, skins }, (id) => control.line(id), docker);
+  const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.line(id), docker);
   const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist }, docker);
   return {
     clock,
@@ -72,6 +75,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     cookies: given.cookies ?? createCookies(config.https),
     limits: given.limits ?? createLimits(steady),
     names: given.names ?? createNames(steady),
+    linkNames: given.linkNames ?? createNames(steady, LINK_NAMES),
+    addressNames: given.addressNames ?? createNames(steady, ADDRESS_NAMES),
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
     secrets,

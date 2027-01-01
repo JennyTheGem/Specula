@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endLink", "endMaintenance", "forgetPlayer", "kick", "maintenance", "makeLink", "plan", "playHours", "player", "removeMod",
+  "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "kick", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
@@ -74,6 +74,9 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["allow", () => api.allow("a/b", "Mossfox"), "PUT", "/api/servers/a%2Fb/whitelist/Mossfox"],
   ["allow back", () => api.allow("one", "Mossfox", true), "PUT", "/api/servers/one/whitelist/Mossfox?back=1"],
   ["disallow", () => api.disallow("one", "a/b"), "DELETE", "/api/servers/one/whitelist/a%2Fb"],
+  ["joinAnswer", () => api.joinAnswer("a/b?c"), "GET", "/api/join/answer/a%2Fb%3Fc"],
+  ["makeLink", () => api.makeLink("a/b", { name: "", lasts: null, uses: null, direct: false, note: "off" }), "POST", "/api/servers/a%2Fb/links", { name: "", lasts: null, uses: null, direct: false, note: "off" }],
+  ["endLink", () => api.endLink("one", "a/b"), "DELETE", "/api/servers/one/links/a%2Fb"],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],
@@ -118,7 +121,7 @@ test("a wrong code comes with how far the clocks are apart, and without a time f
 });
 
 test("no other public page is there yet, and an id that leads elsewhere is no id", async () => {
-  expect([await api.status("one"), await api.map("one"), await api.joinAnswer("one"), await api.reportPage("one")]).toEqual([null, null, null, null]);
+  expect([await api.status("one"), await api.map("one"), await api.reportPage("one")]).toEqual([null, null, null]);
   await expect(api.removeAccount("..")).rejects.toBeInstanceOf(ApiError);
   expect(send).not.toHaveBeenCalled();
 });

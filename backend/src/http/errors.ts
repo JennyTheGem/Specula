@@ -26,6 +26,8 @@ export const STATUS = {
   starting: 409,
   /** There is no room for one more. */
   full: 409,
+  /** The server has its invite links switched off. */
+  linksOff: 409,
   /** Why the bot gets no link, see LinkWish in shared/bot.ts. */
   notTied: 409,
   whitelistOff: 409,

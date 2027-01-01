@@ -141,7 +141,7 @@ export function createServerControl(
   /** Writes how it is now and tells the pages. shouldRun left out stays as it is. fresh: what it ran with and who played does not count any more. Who plays on one that is starting counts only once it is up. */
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed" }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh) }).changes) return;
-    live.send({ type: "server", server: serverNow(db, config, id) });
+    live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
   /** For how something ended, inside alone. A full disk would leave it on its way for good, so it tries until it is written. */
@@ -182,7 +182,7 @@ export function createServerControl(
       plays(players) {
         sessions.change(() => {
           // Before it is up the pages do not show them.
-          if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow(db, config, id) });
+          if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
         });
         heard = true;
       },
@@ -442,7 +442,7 @@ export function createServerControl(
       // Specula was off, so nobody knows. Without a helper none runs.
       for (const { id, state } of all()) {
         if (state === "online" || (!helper && isMoving(state))) await note(id, helper ? "starting" : "offline");
-        else if (state === "stopping") await attempt(id, "Write the state of the server", async () => (forgetPlayers.run(id), live.send({ type: "server", server: serverNow(db, config, id) })));
+        else if (state === "stopping") await attempt(id, "Write the state of the server", async () => (forgetPlayers.run(id), live.send({ type: "server", server: serverNow({ db, config, clock }, id) })));
       }
       if (!helper) return;
       let said = "";

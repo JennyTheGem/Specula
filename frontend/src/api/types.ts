@@ -1,7 +1,9 @@
 import type { Calls } from "../../../shared/calls.ts";
 import type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+import type { LinkPlan, MadeInvite } from "../../../shared/joinLinks.ts";
+import type { JoinAnswer } from "../../../shared/joinPage.ts";
 import type { FormAnswer } from "../../../shared/joinRequests.ts";
-import type { JoinLink, Server, ServerEvent } from "../../../shared/server.ts";
+import type { Server, ServerEvent } from "../../../shared/server.ts";
 import type { Announce, PlannedAction } from "../countdown";
 import type { AlwaysJoin, Maintenance, MaintenancePlan } from "../maintenance";
 import type { PlayHours } from "../playHours";
@@ -12,13 +14,14 @@ import type { DiscordBot, ServerDiscord } from "./discord";
 import type { Game } from "./game";
 import type { Invite, JoinPage } from "./joinPage";
 import type { MapPage, PublicMap } from "./mapPage";
-import type { Language } from "./pageTexts";
-import type { Media, PageLook } from "./pageLook";
+import type { Media } from "./pageLook";
 import type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
 export type { Call, Calls } from "../../../shared/calls.ts";
 export type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+export type { LinkPlan, MadeInvite } from "../../../shared/joinLinks.ts";
+export type { JoinAnswer } from "../../../shared/joinPage.ts";
 export type { Backup, Ban, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
 export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
@@ -61,8 +64,6 @@ export type PlayerInfo = {
 };
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
-/** lasts is one of LINK_TIMES. uses is null for any number of players, always so when lasts is null. isLinkPlan has the rules. */
-export type LinkPlan = Pick<JoinLink, "name" | "uses" | "direct" | "note"> & { lasts: number | null };
 /** Only who manages the server loads and changes them. One key per section of the page. */
 export type ServerSettings = Game & {
   /** memory in GB, cpu in cores or null for no limit. The address is what players type. */
@@ -91,9 +92,6 @@ export type SettingsChanges = { [Section in keyof ServerSettings]?: Partial<Serv
 
 /** The public pages of a server that can have a background. */
 export type PublicPageName = "join" | "status";
-
-/** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
-export type JoinAnswer = { server: string; accent: string | null; icon: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });
 
 /** Everything the pages need from the backend: real.ts asks it, sample.ts plays it. A call without the right for it fails, see access.ts, and how a call can fail is in confirm.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {
@@ -219,7 +217,7 @@ export type Api = {
   /** Needs the right for players. Deletes it, nothing is told to who wrote it. A kick or a ban closes none. */
   closeReport(id: string, reportId: string): Promise<void>;
   /** Needs the right for players, as the next. The address comes only this once. At most MAX_LINKS can be open. All links of someone end when they lose that right on the server, and on every server when someone else sets their password. Both fail while links are off: then every link counts as expired, and works again afterwards if its time is not over. */
-  makeLink(id: string, plan: LinkPlan): Promise<{ id: string; address: string }>;
+  makeLink(id: string, plan: LinkPlan): Promise<MadeInvite>;
   /** Does nothing for one that is over already. */
   endLink(id: string, linkId: string): Promise<void>;
   /** Fails on anything but a picture, GIF or video, and on a big one. It counts once the page is saved with it. */

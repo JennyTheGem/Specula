@@ -7,9 +7,11 @@ import { accountOf, askAgain } from "./auth/gate.ts";
 import { tryOnce, TYPED } from "./auth/signIn.ts";
 import { turnOff } from "./auth/twoFactor.ts";
 import { Refusal } from "./http/errors.ts";
+import { endLinksOf } from "./inviteLinks.ts";
 import { namesChanged } from "./minecraftName.ts";
 import { someoneElse } from "./owners.ts";
 import type { Parts } from "./parts.ts";
+import { serverNow } from "./servers.ts";
 
 /** Where the own account is signed in. */
 export function ownSessions(app: FastifyInstance, parts: Parts) {
@@ -60,6 +62,10 @@ export function accounts(app: FastifyInstance, parts: Parts) {
   const dropRole = db.prepare("DELETE FROM roles WHERE account = ? AND server = ?");
   /** Without servers that are not there, one can be gone since the form was opened. */
   const realRoles = <R extends Role | null>(roles: Record<string, R>) => Object.entries(roles).filter(([server]) => isServer.get(server));
+  /** Their invite links, see endLinksOf. */
+  const endLinks = (id: string, all: boolean) => {
+    for (const server of endLinksOf(db, id, all)) live.send({ type: "server", server: serverNow(parts, server) });
+  };
   /** One at a time for the admin who asks. */
   const hashFor = (request: FastifyRequest, password: string) => tryOnce(parts, { account: request.me!.account.id }, () => passwords.hash(password, "known"));
 
@@ -134,6 +140,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
         db.prepare("UPDATE accounts SET hash = ?, ownPassword = 0 WHERE id = ?").run(hash, id);
         forget(id);
       }
+      endLinks(id, hash !== null);
       end({ account: id });
       live.send({ type: "accounts" });
       if (before.minecraftName !== undefined && !after.admin) namesChanged(parts);
@@ -149,6 +156,7 @@ export function accounts(app: FastifyInstance, parts: Parts) {
       if (admin) askAgain(parts, request, { confirmed: true });
       // Before the account takes them along, or nobody hears of it.
       end({ account: id });
+      endLinks(id, true);
       db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
       live.send({ type: "accounts" });
       if (minecraftName !== undefined) namesChanged(parts);

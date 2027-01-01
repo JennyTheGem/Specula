@@ -336,6 +336,26 @@ export const migrations = [
     PRIMARY KEY (server, discordId)
   ) STRICT;
   `,
+  // Links the team makes, maker is the account. uses: how many it lets through, null for any number. And what became of a request from one: its page has a token of its own, accepted is null while it is open.
+  `
+  ALTER TABLE joinLinks ADD COLUMN id TEXT;
+  ALTER TABLE joinLinks ADD COLUMN name TEXT;
+  ALTER TABLE joinLinks ADD COLUMN uses INTEGER CHECK (uses > 0);
+  ALTER TABLE joinLinks ADD COLUMN note TEXT CHECK (note IN ('off', 'optional', 'required'));
+  ALTER TABLE joinLinks ADD COLUMN maker TEXT REFERENCES accounts (id) ON DELETE CASCADE
+    CHECK ((maker IS NULL) = (discordId IS NOT NULL) AND (id IS NULL) = (maker IS NULL) AND (name IS NULL) = (maker IS NULL) AND (note IS NULL) = (maker IS NULL) AND (uses IS NULL OR (maker IS NOT NULL AND until IS NOT NULL)));
+  CREATE UNIQUE INDEX joinLinksById ON joinLinks (id);
+  CREATE INDEX joinLinksByMaker ON joinLinks (maker);
+  CREATE TABLE joinAnswers (
+    tokenHash BLOB NOT NULL PRIMARY KEY CHECK (length(tokenHash) = 32),
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    request INTEGER UNIQUE,
+    uuid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    accepted INTEGER CHECK (accepted IN (0, 1)),
+    at INTEGER NOT NULL
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

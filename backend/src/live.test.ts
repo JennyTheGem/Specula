@@ -112,7 +112,7 @@ test("a server is as it was written last, for everyone who sees it", async () =>
 
 test("the address of a server is the name people reach Specula by", async () => {
   const { app, open, parts } = await filled({ config: { publicUrl: "http://panel.example.org:9000" } });
-  const addresses = () => allServers(parts.db, parts.config).map(({ address }) => address);
+  const addresses = () => allServers(parts).map(({ address }) => address);
   expect(addresses()).toEqual(["panel.example.org", "panel.example.org"]);
   parts.db.exec("UPDATE servers SET port = 25565 WHERE id = 'survival'; UPDATE servers SET port = 25566 WHERE id = 'creative'");
   expect(addresses()).toEqual(["panel.example.org", "panel.example.org:25566"]);
@@ -251,7 +251,8 @@ test("what another process writes counts within one look", async () => {
   const [admin, helper, moderator] = [await hear("adam"), await hear("jonas"), await hear("mira")];
   const since = (from: typeof admin) => {
     const before = from.heard().length;
-    return () => from.heard().slice(before);
+    // Each server comes again too, in case its links went.
+    return () => from.heard().slice(before).filter(({ type }) => type !== "server");
   };
   let [told, silent] = [since(admin), since(helper)];
   await later();

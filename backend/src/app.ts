@@ -14,6 +14,7 @@ import { shield, shieldOptions } from "./http/shield.ts";
 import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { owners } from "./owners.ts";
+import { inviteLinks } from "./inviteLinks.ts";
 import { joinAnswers } from "./joinAnswers.ts";
 import { joinLinks } from "./joinLinks.ts";
 import { joinRequests } from "./joinRequests.ts";
@@ -57,6 +58,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   serverRoutes(app, parts);
   savedCommands(app, parts);
   joinLinks(app, parts);
+  inviteLinks(app, parts);
   joinRequests(app, parts);
   joinAnswers(app, parts);
   whitelist(app, parts);

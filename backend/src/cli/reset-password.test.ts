@@ -25,6 +25,8 @@ function open(it: Test) {
 test.concurrent("gives a random password once, ends every session of that account and says so in the log", async (it) => {
   const { path, db, signIn, account, signedIn, reset } = open(it);
   for (const id of ["m", "m", "o"]) signIn(id);
+  const makers = () => db.prepare("SELECT maker FROM joinLinks").pluck().all();
+  for (const id of ["m", "m", "o"]) db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) VALUES (randomblob(32), 'survival', 0, hex(randomblob(8)), '', 'off', ?)").run(id);
   const { code, output } = await reset("mira.k-1_X");
   const password = passwordIn(output);
   expect([code, output.split(password).length]).toEqual([0, 2]);
@@ -32,6 +34,7 @@ test.concurrent("gives a random password once, ends every session of that accoun
   expect(await passwords.check(password, account("m").hash, "known")).toBe(true);
   expect([account("m").ownPassword, passwords.needsRehash(account("m").hash)]).toEqual([0, false]);
   expect(signedIn()).toEqual([["o"], ["o"]]);
+  expect(makers()).toEqual(["o"]);
   expect(lastEntry(db)).toEqual({ kind: "accountChanged", account: null, name: "script", details: '{"account":"Mira.K-1_x","parts":["password"]}' });
   expect(db.prepare("SELECT role FROM roles WHERE account = 'm'").pluck().get()).toBe("moderator");
 

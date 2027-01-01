@@ -13,8 +13,8 @@ const VALUES = { type: "object", additionalProperties: false, required: ["name",
 
 /** The buttons above the command line of a server, for whoever has its console. They only keep a text: running one is a normal command. */
 export function savedCommands(app: FastifyInstance, parts: Parts) {
-  const { db, config, sessions, log, live } = parts;
-  const tell = (id: string) => live.send({ type: "server", server: serverNow(db, config, id) });
+  const { db, sessions, log, live } = parts;
+  const tell = (id: string) => live.send({ type: "server", server: serverNow(parts, id) });
 
   /** With an id it changes that one, else it is new. */
   app.post<{ Params: { server: string }; Body: CommandValues }>("/api/servers/:server/commands", { config: { access: { right: "manage" } }, schema: { body: VALUES } }, async (request, reply) => {

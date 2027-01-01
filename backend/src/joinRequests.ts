@@ -1,56 +1,74 @@
 import type { FastifyInstance } from "fastify";
-import { tidyNote } from "../../shared/joinPage.ts";
-import type { FormAnswer } from "../../shared/joinRequests.ts";
+import { tidyNote, type JoinAnswer } from "../../shared/joinPage.ts";
+import { REQUEST_LASTS, type FormAnswer } from "../../shared/joinRequests.ts";
+import { publicLook } from "../../shared/pageLook.ts";
 import { isPlayerName } from "../../shared/playerName.ts";
+import { placesOf } from "./auth/limits.ts";
 import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
+import { newToken } from "./http/cookies.ts";
 import { Refusal } from "./http/errors.ts";
-import { askProblem, endLink, isFull, openLink, personKey, useUp, type OpenLink } from "./joinLinks.ts";
+import { askProblem, endLink, hashOf, isFull, nameProblem, openLink, personKey, useUp, type OpenLink } from "./joinLinks.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
-import { serverNow } from "./servers.ts";
+import { serverNow, whitelistOf } from "./servers.ts";
 import { readSettings } from "./settings.ts";
 
 type Form = { name: string; note: string };
+/** Who came by a link of the team gets the token of the page that tells them more. */
+type Sent = FormAnswer | { answer: string };
 /** The longest note fits, also with every letter escaped. */
 const FORM = { bodyLimit: 4096, schema: { body: object({ name: { type: "string" }, note: { type: "string" } }) } };
 
 /** Everything that is asked before the name, as it is now. Else the answer, which uses nothing up and tells nothing about the name. */
-function read(parts: Parts, token: string, { name, note }: Form): (OpenLink & { note: string | null }) | FormAnswer {
+function read(parts: Parts, token: string, { name, note }: Form): (OpenLink & { written: string | null }) | FormAnswer {
   const link = openLink(parts, token);
   if (typeof link === "string") return link;
   if (!isPlayerName(name)) throw new Refusal("invalid");
-  const needs = readSettings(parts.db, link.server).join.note;
+  const needs = link.note ?? readSettings(parts.db, link.server).join.note;
   const written = needs === "off" ? "" : tidyNote(note);
   if (needs === "required" && !written) return "note";
-  return isFull(parts.db, link) ? "later" : { ...link, note: written || null };
+  return isFull(parts.db, link) ? "later" : { ...link, written: written || null };
 }
 
 /** After the lookup, which can take seconds: everything is read again in the same change that keeps the request. */
 const keep = (parts: Parts, token: string, { name, uuid }: Player, note: string) =>
-  parts.sessions.change((): FormAnswer => {
-    const { db, config, clock, live } = parts;
+  parts.sessions.change((): Sent => {
+    const { db, clock, live } = parts;
     const link = read(parts, token, { name, note });
     if (typeof link === "string") return link;
     const { server, discordId, discordName } = link;
     const problem = askProblem(parts, link, { name, uuid });
     if (problem) return problem;
     db.prepare("DELETE FROM joinRequests WHERE server = ? AND discordId = ?").run(server, discordId);
-    db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, link.note, clock());
+    const request = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, link.written, clock()).lastInsertRowid;
     useUp(db, token);
-    live.send({ type: "server", server: serverNow(db, config, server) });
-    return "sent";
+    live.send({ type: "server", server: serverNow(parts, server) });
+    if (link.id === null) return "sent";
+    const answer = newToken();
+    db.prepare("INSERT INTO joinAnswers (tokenHash, server, request, uuid, name, at) VALUES (?, ?, ?, ?, ?, ?)").run(hashOf(answer), server, request, uuid, name, clock());
+    return { answer };
   });
 
-async function send(parts: Parts, token: string, form: Form): Promise<FormAnswer> {
+/** Counts a name for a link of the team and for the address it comes from, and returns what takes that back. Null when one of them has none left, then it counts for neither. */
+function countName({ linkNames, addressNames }: Parts, link: string, address: string) {
+  const place = placesOf(address).one;
+  if (linkNames.waitOf(link) > 0 || addressNames.waitOf(place) > 0) return null;
+  const counted = [linkNames.use(link), addressNames.use(place)];
+  return () => counted.forEach((giveBack) => giveBack?.());
+}
+
+async function send(parts: Parts, token: string, form: Form, address: string): Promise<Sent> {
   const { db, names, mojang, sessions } = parts;
   const link = read(parts, token, form);
   if (typeof link === "string") return link;
   const person = personKey(link);
-  const giveBack = names.use(person);
-  if (!giveBack) return "expired";
-  // After the last name the link is over, also once an older name does not count any more.
-  const endAfterLast = () => void (names.waitOf(person) > 0 && sessions.change(() => endLink(db, token)));
+  const byTeam = link.id !== null;
+  const giveBack = byTeam ? countName(parts, link.id!, address) : names.use(person);
+  // A link of the team is for others too, so it stays.
+  if (!giveBack) return byTeam ? "later" : "expired";
+  // After the last name the link of a person is over, also once an older name does not count any more.
+  const endAfterLast = () => void (!byTeam && names.waitOf(person) > 0 && sessions.change(() => endLink(db, token)));
   try {
     const answer = askProblem(parts, link, form) ?? keep(parts, token, await mojang.playerCalled(form.name), form.note);
     if (answer === "later" || answer === "note") giveBack();
@@ -65,7 +83,7 @@ async function send(parts: Parts, token: string, form: Form): Promise<FormAnswer
   }
 }
 
-/** Takes an open request off the list, for an answer. Runs inside the caller's `sessions.change`, and the caller sends the live event. */
+/** Takes an open request off the list, for an answer. Runs inside the caller's `sessions.change`, and the caller sends the live event and calls setAnswer. */
 export const takeRequest = (db: Db, server: string, id: string) =>
   (db.prepare("DELETE FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ? RETURNING uuid, name, discordId").get(server, id) ?? null) as { uuid: string; name: string; discordId: string | null } | null;
 
@@ -73,14 +91,43 @@ export const takeRequest = (db: Db, server: string, id: string) =>
 export const openRequest = (db: Db, server: string, id: string) =>
   db.prepare<[string, string], { uuid: string; name: string; discordId: string | null; discordName: string | null }>("SELECT uuid, name, discordId, discordName FROM joinRequests WHERE server = ? AND CAST(id AS TEXT) = ?").get(server, id) ?? null;
 
-/** These players are on the whitelist now, so nobody asks for them any more. Inside the change that put them there, and the caller sends the live event. True when one was open. */
-export const closeRequests = (db: Db, server: string, uuids: string[]) =>
-  db.prepare("DELETE FROM joinRequests WHERE server = ? AND uuid IN (SELECT value FROM json_each(?))").run(server, JSON.stringify(uuids)).changes > 0;
+/** Inside the change that takes a request off the list: what its answer page says from now on. The first answer stays. One from Discord has no page, then it does nothing. */
+export const setAnswer = (db: Db, id: string, accepted: boolean) => void db.prepare("UPDATE joinAnswers SET accepted = ? WHERE CAST(request AS TEXT) = ? AND accepted IS NULL").run(Number(accepted), id);
 
-/** The sign-up form of a link, for strangers. */
+/** These players are on the whitelist now, so nobody asks for them any more, and the answer page of each says that they are in. Inside the change that put them there, and the caller sends the live event. True when one was open. */
+export function closeRequests(db: Db, server: string, uuids: string[]) {
+  const closed = db.prepare<[string, string], number>("DELETE FROM joinRequests WHERE server = ? AND uuid IN (SELECT value FROM json_each(?)) RETURNING id").pluck().all(server, JSON.stringify(uuids));
+  for (const id of closed) setAnswer(db, String(id), true);
+  return closed.length > 0;
+}
+
+/** What became of a request from a link of the team. Null for everything that is unknown, too old or no longer true. */
+function answerOf(parts: Parts, token: string): JoinAnswer | null {
+  const { db, clock } = parts;
+  const asked = db
+    .prepare<[Buffer, number], { server: string; uuid: string; name: string; accepted: number | null; open: number }>("SELECT server, uuid, name, accepted, request IN (SELECT id FROM joinRequests) AS open FROM joinAnswers WHERE tokenHash = ? AND at > ?")
+    .get(hashOf(token), clock() - REQUEST_LASTS);
+  if (!asked || (asked.accepted === null && !asked.open)) return null;
+  const { server, uuid, name: player, accepted } = asked;
+  if (accepted) {
+    // On the list they can have another name by now.
+    const on = whitelistOf(db, server).find((one) => one.uuid === uuid);
+    if (!on || nameProblem(parts, { server, discordName: null }, on) === "refused") return null;
+  }
+  const { name, accent, icon, address, maintenance } = serverNow(parts, server);
+  const { look, texts } = readSettings(db, server).join;
+  const all = { server: name, accent, icon, look: publicLook(look), player };
+  if (accepted) return { status: "accepted", ...all, address, maintenance: maintenance !== null };
+  return accepted === null ? { status: "waiting", ...all, sent: { en: texts.en.sent, de: texts.de.sent } } : { status: "declined", ...all };
+}
+
+/** The sign-up form of a link and the page after it, for strangers. */
 export function joinRequests(app: FastifyInstance, parts: Parts) {
-  app.post<{ Params: { token: string }; Body: Form }>("/api/join/:token", { config: { access: "public" }, ...FORM }, async ({ params, body }, reply) =>
+  app.post<{ Params: { token: string }; Body: Form }>("/api/join/:token", { config: { access: "public" }, ...FORM }, async ({ params, body, address }, reply) =>
     // Fastify would send the word alone as plain text.
-    reply.type("application/json; charset=utf-8").send(JSON.stringify(await send(parts, params.token, body))),
+    reply.type("application/json; charset=utf-8").send(JSON.stringify(await send(parts, params.token, body, address))),
   );
+
+  // Fastify would send nothing at all for null.
+  app.get<{ Params: { token: string } }>("/api/join/answer/:token", { config: { access: "public" } }, async ({ params }, reply) => reply.type("application/json; charset=utf-8").send(JSON.stringify(answerOf(parts, params.token))));
 }

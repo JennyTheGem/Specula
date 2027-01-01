@@ -5,7 +5,7 @@ import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
 import { askProblem } from "./joinLinks.ts";
-import { closeRequests, openRequest, takeRequest } from "./joinRequests.ts";
+import { closeRequests, openRequest, setAnswer, takeRequest } from "./joinRequests.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow, whitelistOf } from "./servers.ts";
 import { putOn } from "./whitelist.ts";
@@ -19,13 +19,13 @@ function keepPerson(db: Db, server: string, { uuid, name, discordId, discordName
 
 /** Accepting and declining a request to join, for whoever has the right to answer there. */
 export function joinAnswers(app: FastifyInstance, parts: Parts) {
-  const { db, config, clock, steady, log, live, whitelist } = parts;
+  const { db, clock, steady, log, live, whitelist } = parts;
   type Route = { Params: { server: string; request: string }; Body: { accept: boolean } };
 
   app.post<Route>("/api/servers/:server/requests/:request", { config: { access: { right: "answer" } }, schema: { body: object({ accept: { type: "boolean" } }) } }, async (request, reply) => {
     const came = steady();
     const { server, request: id } = request.params;
-    const tell = () => live.send({ type: "server", server: serverNow(db, config, server) });
+    const tell = () => live.send({ type: "server", server: serverNow(parts, server) });
     const listed = (uuid: string) => whitelistOf(db, server).find((one) => one.uuid === uuid);
 
     const accept = () => {
@@ -46,7 +46,7 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
         closeRequests(db, server, [asked.uuid]);
         keepPerson(db, server, { ...asked, name }, on !== undefined);
         log.add(account, { kind: "accepted", player: name }, server);
-        // Here the answer page of a link hears it, and the bot.
+        // Here the bot hears it. The answer page of a link has, by closeRequests.
       };
       if (!on) return putOn(parts, server, asked, done);
       done();
@@ -60,13 +60,14 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
       if (!asked) throw new Refusal("gone");
       // Specula can have ended before an accept was through. Nobody gets off the list by this.
       isIn = listed(asked.uuid) !== undefined;
+      setAnswer(db, id, isIn);
       if (isIn) {
         closeRequests(db, server, [asked.uuid]);
         return tell();
       }
       if (asked.discordId !== null) db.prepare("INSERT OR REPLACE INTO declines (server, discordId, at) VALUES (?, ?, ?)").run(server, asked.discordId, clock());
       log.add(account, { kind: "declined", player: asked.name }, server);
-      // Here the answer page of a link hears it, and the bot.
+      // Here the bot hears it. The answer page of a link has, by setAnswer.
       tell();
     };
 

@@ -7,6 +7,7 @@ import { createActivityLog } from "../activity.ts";
 import { createPasswords } from "../auth/passwords.ts";
 import { createSessions } from "../auth/sessions.ts";
 import { turnOff } from "../auth/twoFactor.ts";
+import { endLinksOf } from "../inviteLinks.ts";
 import { accountCommand } from "./command.ts";
 
 const LENGTH = 20;
@@ -21,6 +22,7 @@ await accountCommand("reset-password", async (db, find) => {
     db.prepare("UPDATE accounts SET hash = ?, ownPassword = 0 WHERE id = ?").run(hash, account.id);
     end({ account: account.id });
     forget(account.id);
+    endLinksOf(db, account.id, true);
     const log = createActivityLog(db, Date.now);
     log.add("script", accountChanged(account.name, ["password"], account));
     const wasOn = turnOff(db, account.id);

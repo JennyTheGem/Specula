@@ -28,7 +28,7 @@ function commandLimit({ steady }: Pick<Parts, "steady">) {
 
 /** Adding and removing servers, for overall admins. Starting and stopping one and its console, for whoever manages it. */
 export function serverRoutes(app: FastifyInstance, parts: Parts) {
-  const { db, config, sessions, log, live, control } = parts;
+  const { db, sessions, log, live, control } = parts;
   const countCommand = commandLimit(parts);
 
   app.post<{ Body: NewServer }>("/api/servers", { config: { access: "admin" }, schema: { body: NEW_SERVER } }, async (request, reply) => {
@@ -38,7 +38,7 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
       sessions.change(() => {
         const { account } = askAgain(parts, request);
         writeServer(parts, id, values, checkNewServer(db, values));
-        live.send({ type: "server", server: serverNow(db, config, id) });
+        live.send({ type: "server", server: serverNow(parts, id) });
         log.add(account, { kind: "serverAdded" }, id);
       }),
     );

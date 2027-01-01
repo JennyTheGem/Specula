@@ -26,7 +26,8 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO discordNames VALUES ('one', 'u', 'Mossfox', '1', 'mo.ss'), ('one-2', 'u', 'Mossfox', '1', 'mo.ss');
     INSERT INTO declines VALUES ('one', '1', 0), ('one-2', '1', 0);
     INSERT INTO settings VALUES ('one', 'join', '{}'), ('one', 'discord', '{}'), ('one-2', 'join', '{}');
-    INSERT INTO joinLinks (tokenHash, server, createdAt) VALUES (zeroblob(32), 'one', 0), (randomblob(32), 'one-2', 0);
+    INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) VALUES (zeroblob(32), 'one', 0, 'l1', '', 'off', 'a'), (randomblob(32), 'one-2', 0, 'l2', '', 'off', 'a');
+    INSERT INTO joinAnswers (tokenHash, server, request, uuid, name, at) VALUES (zeroblob(32), 'one', 1, 'u', 'Mossfox', 0), (randomblob(32), 'one-2', 2, 'u', 'Mossfox', 0);
     INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
     INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
     INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
@@ -41,6 +42,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT server FROM seenPlayers").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM discordNames").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM declines").pluck().all()).toEqual(["one-2"]);
+  expect(db.prepare("SELECT server FROM joinAnswers").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
 });

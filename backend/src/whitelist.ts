@@ -38,7 +38,7 @@ export type Whitelist = ReturnType<typeof createWhitelist>;
 
 /** The whitelists of all servers. Outside of maintenance the game's own file is right, SQLite follows it. line: the way to a server that answers, or null. */
 export function createWhitelist(
-  { config, db, steady, sessions, live, skins }: Pick<Parts, "config" | "db" | "steady" | "sessions" | "live" | "skins">,
+  { config, db, clock, steady, sessions, live, skins }: Pick<Parts, "config" | "db" | "clock" | "steady" | "sessions" | "live" | "skins">,
   line: (id: string) => Rcon | null,
   { say = console.log, lists: times = LISTS }: { say?: (line: string) => void; lists?: typeof LISTS } = {},
 ) {
@@ -73,7 +73,7 @@ export function createWhitelist(
     return mine;
   }
 
-  const tell = (id: string) => live.send({ type: "server", server: serverNow(db, config, id) });
+  const tell = (id: string) => live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
   /** Inside a change. Writes only what is different, so the others keep their place. */
   function adopt(id: string, next: Player[]): boolean {
     if (!isThere(id)) return false;
@@ -289,7 +289,7 @@ const BACK = 10 * 60_000;
 
 /** For whoever has the right for players on that server. */
 export function whitelist(app: FastifyInstance, parts: Parts) {
-  const { db, config, sessions, live, log, mojang, steady, whitelist } = parts;
+  const { db, sessions, live, log, mojang, steady, whitelist } = parts;
   type Route = { Params: { server: string; player: string }; Querystring: { back?: string } };
   /** Who was taken off a moment ago. Mojang can know someone else by that name today. */
   const off = new Map<string, Player & { at: number }>();
@@ -311,7 +311,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
         askAgain(parts, request);
         const one = shown(server, typed);
         // Specula can have ended before an accept was through.
-        if (one && sure && closeRequests(db, server, [one.uuid])) live.send({ type: "server", server: serverNow(db, config, server) });
+        if (one && sure && closeRequests(db, server, [one.uuid])) live.send({ type: "server", server: serverNow(parts, server) });
         return one !== undefined;
       });
     // Someone can have taken them off in the game just now.

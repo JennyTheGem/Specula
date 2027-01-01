@@ -411,7 +411,7 @@ test("thousands of kept Discord names do not hold up the server", async () => {
   many("whitelist", "server, uuid, name", "'survival', printf('%036d', i), 'In' || i");
   many("discordNames", "server, uuid, name, discordId, discordName", "'survival', 'out' || i, 'Out' || i, i, 'person' || i");
   const from = performance.now();
-  expect(serverNow(db, parts.config, "survival").discordNames).toHaveLength(5000);
+  expect(serverNow(parts, "survival").discordNames).toHaveLength(5000);
   // It took over a second with a search for each.
   expect(performance.now() - from).toBeLessThan(500);
 });

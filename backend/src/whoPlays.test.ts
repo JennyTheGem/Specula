@@ -179,7 +179,7 @@ async function startedAgain({ parts, given }: Awaited<ReturnType<typeof playing>
   const sent = vi.spyOn(next.live, "send");
   void next.control.begin();
   const now = () => {
-    const { state, online, onlineKnown } = serverNow(next.db, next.config, "survival");
+    const { state, online, onlineKnown } = serverNow(next, "survival");
     return [state, onlineKnown, ...online.map(({ name }) => name)];
   };
   return { next, now, sent };

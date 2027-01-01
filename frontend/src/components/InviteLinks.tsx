@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
-import { api, type JoinLink, type JoinNote, type LinkPlan, type Server } from "../api";
+import { api, ApiError, isSample, type JoinLink, type JoinNote, type LinkPlan, type MadeInvite, type Server } from "../api";
 import { JOIN_NOTES } from "../api/joinPage";
 import { spanText } from "../banTime";
 import { LINK_TIMES, linkName, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
@@ -22,10 +22,11 @@ import { onlyOnce } from "./playerActions";
 import TimeLeft from "./TimeLeft";
 import "./inviteLinks.css";
 
-type Made = { id: string; address: string };
 /** any is the box for no limit. It and uses stay while the link has no end, uses also while the box is ticked, and note while it is a direct one. */
 type Draft = Omit<LinkPlan, "uses"> & { uses: number; any: boolean };
 const START: Draft = { ...USUAL_LINK, any: false };
+/** Someone else was faster: 20 are open, or links are off. */
+const hopeless = (error: unknown) => error instanceof ApiError && (error.code === "full" || error.code === "linksOff");
 
 function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct, note } }: { serverId: string; link: JoinLink }) {
   const { t } = useTranslation();
@@ -34,7 +35,7 @@ function LinkRow({ serverId, link: { id, name, by, until, uses, used, direct, no
   const running = useRunning()(key) !== undefined;
   const kind = t(direct ? "links.rowDirect" : note === "required" ? "links.rowNote" : "links.rowAsks");
   const title = name || kind;
-  const end = (): Promise<boolean> => run(key, "end", () => api.endLink(serverId, id), { done: name ? t("links.endedName", { name: `\u2068${name}\u2069` }) : t("links.ended"), failed: t("links.endFailed"), again: () => end() });
+  const end = (): Promise<boolean> => run(key, "end", () => api.endLink(serverId, id), { done: name ? t("links.endedName", { name: `\u2068${name}\u2069` }) : t("links.ended"), failed: t("links.endFailed"), again: () => end(), hopeless });
 
   return (
     <ListRow
@@ -112,12 +113,15 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
       <Field label={t("links.name")} hint={t("links.nameHint")}>
         <Input value={plan.name} maxLength={MAX_LINK_NAME} autoComplete="off" onChange={(event) => change({ name: event.target.value })} />
       </Field>
-      <Field label={t("links.kind")} hint={t(plan.direct ? "links.directHint" : "links.asksHint")}>
-        <Button.Group type="switcher" tone="field" value={plan.direct ? "direct" : "asks"} onValueChange={(value) => change({ direct: value === "direct" })}>
-          <Button value="asks">{t("links.asks")}</Button>
-          <Button value="direct">{t("links.direct")}</Button>
-        </Button.Group>
-      </Field>
+      {/* The backend has only links that ask. */}
+      {isSample && (
+        <Field label={t("links.kind")} hint={t(plan.direct ? "links.directHint" : "links.asksHint")}>
+          <Button.Group type="switcher" tone="field" value={plan.direct ? "direct" : "asks"} onValueChange={(value) => change({ direct: value === "direct" })}>
+            <Button value="asks">{t("links.asks")}</Button>
+            <Button value="direct">{t("links.direct")}</Button>
+          </Button.Group>
+        </Field>
+      )}
       {!plan.direct && (
         <Field label={t("links.note")} layout="inline">
           <Select value={plan.note} options={JOIN_NOTES.map((value) => ({ value, label: t(`joinPage.notes.${value}`) }))} onValueChange={(note) => change({ note: note as JoinNote })} />
@@ -177,7 +181,7 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
   );
 }
 
-function Address({ made: { id, address }, links, done }: { made: Made; links: JoinLink[]; done: () => void }) {
+function Address({ made: { id, address }, links, done }: { made: MadeInvite; links: JoinLink[]; done: () => void }) {
   const { t } = useTranslation();
   const field = useRef<HTMLInputElement>(null);
   const there = links.some((link) => link.id === id);
@@ -207,7 +211,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // Only here: the address is shown once and kept nowhere.
-  const [made, setMade] = useState<Made | null>(null);
+  const [made, setMade] = useState<MadeInvite | null>(null);
   const [arrive, setArrive] = useState(false);
   const [plan, setPlan] = useState<Draft>(START);
   const first = useRef<HTMLButtonElement>(null);
@@ -236,7 +240,7 @@ export default function InviteLinks({ server, links }: { server: Server; links: 
     // Try again can be pressed after the dialog or the page was left.
     if (!here.current) return;
     show(plan);
-    await run(key, "make", async () => setMade(await api.makeLink(server.id, { name: linkName(name), lasts, uses: any || lasts === null ? null : uses, direct, note: direct ? "off" : note })), { failed: t("links.makeFailed"), again: () => make(plan) });
+    await run(key, "make", async () => setMade(await api.makeLink(server.id, { name: linkName(name), lasts, uses: any || lasts === null ? null : uses, direct, note: direct ? "off" : note })), { failed: t("links.makeFailed"), again: () => make(plan), hopeless });
   };
 
   return (

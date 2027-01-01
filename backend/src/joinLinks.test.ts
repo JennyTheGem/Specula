@@ -53,6 +53,8 @@ async function filled(publicUrl: string | null = PUBLIC) {
     expect([status, link]).toEqual([200, expect.anything()]);
     return link.address.slice(`${PUBLIC}/join/`.length);
   };
+  /** One without an end that the team made. */
+  const byTeam = (server: string, hash = "zeroblob(32)") => db.prepare(`INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) SELECT ${hash}, ?, 0, hex(randomblob(8)), '', 'off', id FROM accounts WHERE name = 'adam'`).run(server);
   const rows = () => db.prepare<[], [string, string, Buffer]>("SELECT server, discordName, tokenHash FROM joinLinks ORDER BY rowid").raw().all();
   /** Whose links there are. */
   const whose = () => rows().map(([server, name]) => `${server} ${name}`);
@@ -61,7 +63,7 @@ async function filled(publicUrl: string | null = PUBLIC) {
     const { statusCode, body, headers } = await app.inject({ url: `/api/join/${encodeURIComponent(token)}`, headers: { host: "specula.example.org" } });
     return { answer: [statusCode, JSON.parse(body)], headers };
   };
-  return { ...all, db, door, lines, look, tie, ask, made, rows, whose, past: (ms: number) => void (now += ms), now: () => now };
+  return { ...all, db, door, lines, look, tie, ask, made, byTeam, rows, whose, past: (ms: number) => void (now += ms), now: () => now };
 }
 const hashOf = (token: string) => createHash("sha256").update(token).digest();
 
@@ -178,7 +180,7 @@ test("a new link ends the older one of the same person for the same server, and 
 });
 
 test("the links of a server end with /whitelist, with its Discord server and with itself, in the same change, and no other setting ends them", async () => {
-  const { made, whose, open, tie, db, parts } = await filled(null).then(async (all) => {
+  const { made, whose, open, tie, db, parts, byTeam } = await filled(null).then(async (all) => {
     // The routes are called at localhost, links need an address.
     all.parts.config.publicUrl = PUBLIC;
     return all;
@@ -195,7 +197,7 @@ test("the links of a server end with /whitelist, with its Discord server and wit
   };
   await made({ server: "creative" });
   await again();
-  db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt) VALUES (zeroblob(32), 'survival', 0)").run();
+  byTeam("survival");
   for (const changes of [{ discord: { report: false } }, { discord: { whitelist: true, guild: ONE } }, { join: { note: "off" } }]) expect(await save(changes)).toBe(200);
   expect(whose()).toEqual(["creative mo.ss", "survival mo.ss", "survival null"]);
   for (const changes of [{ whitelist: false }, { guild: TWO }, { guild: null }]) {
@@ -212,11 +214,11 @@ test("the links of a server end with /whitelist, with its Discord server and wit
 
 test("a link goes by itself once it is over or the clock was set back, and one without an end stays", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const { made, whose, past, db } = await filled();
+  const { made, whose, past, byTeam } = await filled();
   await made();
   past(LINK_LASTS / 2);
   await made({ server: "creative" });
-  db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt) VALUES (zeroblob(32), 'creative', 0)").run();
+  byTeam("creative");
   past(LINK_LASTS / 2 - 1);
   vi.advanceTimersByTime(CLEAR);
   expect(whose()).toEqual(["survival mo.ss", "creative mo.ss", "creative null"]);
@@ -229,11 +231,11 @@ test("a link goes by itself once it is over or the clock was set back, and one w
 });
 
 test("the database takes no half link of a person, none without an end, and no token that is no hash", async () => {
-  const { db } = await filled();
+  const { db, byTeam } = await filled();
   const add = (values: string) => () => db.exec(`INSERT INTO joinLinks (tokenHash, server, guild, discordId, discordName, createdAt, until) VALUES (${values})`);
   for (const values of ["randomblob(32), 'survival', 'g', 'p', NULL, 0, 1", "randomblob(32), 'survival', NULL, 'p', 'n', 0, 1", "randomblob(32), 'survival', 'g', NULL, NULL, 0, 1", "randomblob(32), 'survival', 'g', 'p', 'n', 0, NULL", "zeroblob(16), 'survival', NULL, NULL, NULL, 0, 1", "randomblob(32), 'nowhere', NULL, NULL, NULL, 0, 1"]) expect(add(values), values).toThrow(/constraint/i);
   // Links of the team have no person, so there can be many.
-  for (let i = 0; i < 2; i++) add("randomblob(32), 'survival', NULL, NULL, NULL, 0, NULL")();
+  for (let i = 0; i < 2; i++) byTeam("survival", "randomblob(32)");
 });
 
 const EXPIRED = [200, { status: "expired" }];
@@ -292,10 +294,6 @@ test("a link that is unknown, over, replaced or ended looks the same, however it
   expect(await open(third)).toBe("open");
   parts.sessions.change(() => forgetServer(db, "survival", 7));
   expect((await look(third)).answer).toEqual(EXPIRED);
-  // One of the team: nobody can make them yet, so it opens nothing.
-  tie("creative", { guild: null });
-  db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt, until) VALUES (?, 'creative', 0, ?)").run(hashOf("team"), Number.MAX_SAFE_INTEGER);
-  expect((await look("team")).answer).toEqual(EXPIRED);
 });
 
 test("an error while a link opens says nothing of its token, in the answer and in the log", async () => {

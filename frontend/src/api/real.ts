@@ -84,9 +84,11 @@ export const createRealApi = (): Api => ({
   face: (name) => (isPlayerName(name) ? path`/api/faces/${name}` : null),
   status: none,
   map: none,
-  joinAnswer: none,
   reportPage: none,
   invite: async (token) => call("GET", path`/api/join/${token}`),
+  joinAnswer: async (token) => call("GET", path`/api/join/answer/${token}`),
+  makeLink: async (id, plan) => call("POST", path`/api/servers/${id}/links`, plan),
+  endLink: async (id, linkId) => call("DELETE", path`/api/servers/${id}/links/${linkId}`),
   requestJoin: async (token, name, note) => call("POST", path`/api/join/${token}`, { name, note }),
 
   plan: notBuilt,
@@ -113,7 +115,5 @@ export const createRealApi = (): Api => ({
   answerRequest: notBuilt,
   closeReport: notBuilt,
   report: notBuilt,
-  makeLink: notBuilt,
-  endLink: notBuilt,
   uploadBackground: notBuilt,
 });

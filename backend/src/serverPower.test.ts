@@ -593,7 +593,7 @@ test("a save on a running server sets its world rules at once, and says so when 
   expect(last()).toEqual([false, 30]);
   // Another version alone waits too.
   parts.db.exec("UPDATE servers SET version = '1.21.10' WHERE id = 'survival'");
-  expect(serverNow(parts.db, parts.config, "survival").restartNeeded).toBe(true);
+  expect(serverNow(parts, "survival").restartNeeded).toBe(true);
   // Before 1.21.9 they are lines of the file.
   await page.call(...POWER("stop"));
   await until("offline");

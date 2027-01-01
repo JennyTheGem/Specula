@@ -148,6 +148,32 @@ test("the column for other owners leaves every account of before as it is, and r
   db.exec("UPDATE accounts SET admin = 0, coOwner = 0 WHERE id = 'b'");
 });
 
+test("the invite links of the team leave every row of before as it is, and an open request goes on without an answer page", () => {
+  const db = empty();
+  const at = migrations.findIndex((sql) => sql.includes("CREATE TABLE joinAnswers"));
+  migrate(db, migrations.slice(0, at));
+  addAccount(db, "a", "mira");
+  addSession(db, "s", "a");
+  const [fox, tom] = ["1".repeat(36), "2".repeat(36)];
+  db.exec(`INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('survival', 'Survival', 'Vanilla', '1.21.11', 4, 0);
+    INSERT INTO roles VALUES ('a', 'survival', 'moderator');
+    INSERT INTO settings VALUES ('survival', 'join', '{"links":false}');
+    INSERT INTO joinLinks (tokenHash, server, guild, discordId, discordName, createdAt, until, used) VALUES (zeroblob(32), 'survival', '7', '1', 'mo.ss', 3, 9, 1), (randomblob(32), 'survival', '7', '2', 'tinker', 4, 10, 0);
+    INSERT INTO joinRequests (server, uuid, name, discordId, discordName, note, at) VALUES ('survival', '${fox}', 'Mossfox', '1', 'mo.ss', 'Hi', 5);
+    INSERT INTO whitelist VALUES ('survival', '${tom}', 'TinkerTom');
+    INSERT INTO seenPlayers VALUES ('survival', '${tom}', 'TinkerTom', 1, 2);
+    INSERT INTO discordNames VALUES ('survival', '${tom}', 'TinkerTom', '2', 'tinker');
+    INSERT INTO declines VALUES ('survival', '3', 6)`);
+  const tables = db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
+  const rows = () => Object.fromEntries(tables.map((table) => [table, db.prepare<[], object>(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+  const before = rows();
+  expect(before.joinLinks).toHaveLength(2);
+  migrate(db, migrations);
+  expect(rows()).toEqual({ ...before, joinLinks: before.joinLinks.map((row) => ({ ...row, id: null, name: null, uses: null, note: null, maker: null })) });
+  expect([version(db), all(db, "joinAnswers")]).toEqual([migrations.length, 0]);
+  db.exec("INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) VALUES (randomblob(32), 'survival', 0, 'l1', '', 'off', 'a')");
+});
+
 test("refuses a database from a newer Specula", () => {
   const db = empty();
   db.pragma("user_version = 5");

@@ -108,7 +108,7 @@ test("a row with bans and without a Discord server reads as off", () => {
 
 test("the server says what its settings say", () => {
   const { db, read } = one();
-  const seen = () => allServers(db, readConfig({ SECRET_KEY })).map(({ links, joinNote, maxPlayers }) => ({ links, joinNote, maxPlayers }));
+  const seen = () => allServers({ db, config: readConfig({ SECRET_KEY }), clock: Date.now }).map(({ links, joinNote, maxPlayers }) => ({ links, joinNote, maxPlayers }));
   expect(seen()).toEqual([{ links: [], joinNote: "optional", maxPlayers: 20 }]);
   expect(saveSettings(db, "survival", { join: { links: false, note: "required" }, discord: {} }, null)).toEqual(["join"]);
   saveSettings(db, "survival", { game: { maxPlayers: 7 } }, null);

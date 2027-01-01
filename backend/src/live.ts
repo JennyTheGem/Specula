@@ -9,7 +9,7 @@ import type { Sessions } from "./auth/sessions.ts";
 import { readCalls } from "./calls.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
-import type { Parts } from "./parts.ts";
+import type { Clock, Parts } from "./parts.ts";
 import { countOf, leftOut, type ServerLogs } from "./serverLog.ts";
 import { allServers } from "./servers.ts";
 
@@ -61,7 +61,7 @@ export function finish({ out, response }: Pick<Stream, "out" | "response">) {
 const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
-export function createLive({ db, config, sessions, logs }: { db: Db; config: Config; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail"> }): Live {
+export function createLive({ db, config, clock, sessions, logs }: { db: Db; config: Config; clock: Clock; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail"> }): Live {
   const streams = new Set<Stream>();
   const listeners: (() => void)[] = [];
   let timer: NodeJS.Timeout | undefined;
@@ -138,8 +138,11 @@ export function createLive({ db, config, sessions, logs }: { db: Db; config: Con
       version = versionNow();
       owner = ownerNow();
       if (owner !== undefined && owner !== before.owner) toAll({ type: "owner", id: owner });
-      // A command on the machine wrote something.
-      if (version !== before.version) for (const type of ["accounts", "activity"] as const) toAll({ type });
+      // A command on the machine wrote something. A new password ends links too.
+      if (version !== before.version) {
+        for (const type of ["accounts", "activity"] as const) toAll({ type });
+        for (const server of allServers({ db, config, clock })) toAll({ type: "server", server });
+      }
       for (const listener of listeners) listener();
     } catch (error) {
       // Such as a disk that fails. Nothing is sent without such a look, so nobody hears too much.
@@ -192,7 +195,7 @@ export function createLive({ db, config, sessions, logs }: { db: Db; config: Con
       out.once("close", () => forget(stream));
       const account = sameBrowser(stream);
       if (!account) return out;
-      const servers = allServers(db, config);
+      const servers = allServers({ db, config, clock });
       const each = Math.min(FIRST_LOG.each, FIRST_LOG.all / servers.length);
       const all: ServerEvent[] = [
         ...servers.map((server) => ({ type: "server" as const, server })),

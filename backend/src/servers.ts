@@ -2,11 +2,13 @@ import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
 import type { ShownState } from "../../shared/bot.ts";
+import { isOpenLink } from "../../shared/joinLinks.ts";
 import { isServerName } from "../../shared/playerName.ts";
-import type { JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
+import type { JoinLink, JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Player } from "./mojang.ts";
+import type { Parts } from "./parts.ts";
 import { readSettings, type Settings } from "./settings.ts";
 import { shownPlaying } from "./whoPlays.ts";
 
@@ -41,6 +43,14 @@ const requestsOf = (db: Db, server: string) =>
   db.prepare<[string], { id: number; name: string; discord: string | null; at: number; note: string | null }>("SELECT id, name, discordName AS discord, at, note FROM joinRequests WHERE server = ? ORDER BY id DESC").all(server)
     .map(({ id, note, ...request }): JoinRequest => ({ id: String(id), ...request, ...(note !== null && { note }) }));
 
+/** The open links the team made for a server, the newest first. All of them only ask for now. */
+export const linksOf = (db: Db, server: string, now: number): JoinLink[] =>
+  db
+    .prepare<[string], Omit<JoinLink, "direct">>('SELECT joinLinks.id, joinLinks.name, accounts.name AS "by", joinLinks.createdAt AS at, until, uses, used, note FROM joinLinks JOIN accounts ON accounts.id = maker WHERE server = ? ORDER BY joinLinks.rowid DESC')
+    .all(server)
+    .filter((link) => isOpenLink(link, now))
+    .map((link) => ({ ...link, direct: false }));
+
 /** As in its file, the newest first. */
 export const whitelistOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM whitelist WHERE server = ? ORDER BY rowid DESC").all(id);
 
@@ -67,7 +77,7 @@ function discordNamesOf(db: Db, server: string, whitelist: Player[]): Server["di
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -90,7 +100,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   banned: [],
   operators: [],
   requests,
-  links: join.links ? [] : null,
+  links: join.links ? links : null,
   joinNote: join.note,
   reports: null,
   discordBans: null,
@@ -108,12 +118,13 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
 });
 
 const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online FROM servers WHERE removedAt IS NULL";
-function readServer(db: Db, config: Config, row: Row): Server {
+type Known = Pick<Parts, "db" | "config" | "clock">;
+function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);
-  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, discordNamesOf(db, row.id, whitelist), requestsOf(db, row.id), config);
+  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, discordNamesOf(db, row.id, whitelist), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
 }
 /** Every server that was not removed, the oldest first. */
-export const allServers = (db: Db, config: Config): Server[] => db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(db, config, row));
+export const allServers = (known: Known): Server[] => known.db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(known, row));
 
 /** One of them, for an event about it. It has to be there. */
-export const serverNow = (db: Db, config: Config, id: string): Server => readServer(db, config, db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!);
+export const serverNow = (known: Known, id: string): Server => readServer(known, known.db.prepare<[string], Row>(`${THERE} AND id = ?`).get(id)!);
