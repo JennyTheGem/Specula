@@ -22,6 +22,7 @@ For any change below `backend/src`. A `.ts` name is somewhere below it, `http/` 
 ## Settings of a server
 
 - They lie in one table, a row of JSON for each section (`settings.ts`), and are loaded and saved in `serverSettings.ts`. A new section is one entry in `SECTIONS`: its defaults, its check and its tab. The keys of the defaults are all the fields there are. Raise `bodyLimit` when a section is larger.
+- A check gets only the changes and what was saved before, since what was not sent can count differently, such as bans after another Discord server.
 - A row that is read goes through the check too, with the same value twice: a part that fails gets its default, and what the check returns counts. So a check never relies on something a restart can take away.
 - Who may change only some of it is asked right after `askAgain` in the PATCH, with `maySave`, `mayTie` and `mayBanThere` from `shared`. One field that is not theirs refuses the whole save.
 
@@ -29,7 +30,7 @@ For any change below `backend/src`. A `.ts` name is somewhere below it, `http/` 
 
 - What is stored encrypted goes through `parts.secrets` into the table `secrets` and nowhere else.
 - Secrets at rest: the encryption key is generated at install into a permission-restricted `.env` (gitignored), not typed by the admin. Each server's RCON password is new at every start and goes only into its `server.properties`. RCON passwords and the Discord bot token (entered in the wizard) are stored encrypted in SQLite with the key from `.env`, so a DB leak alone doesn't expose them.
-- A call to another host goes only through `parts.outside` (`outside.ts`), a new host gets its line in `HOSTS` there. Mojang is asked only through `parts.mojang`, which has the limit of 30 lookups a minute for the whole install.
+- A call to another host goes only through `parts.outside` (`outside.ts`), a new host gets its line in `HOSTS` there. Mojang is asked only through `parts.mojang`, which has the limit of 30 lookups a minute for the whole install. What was read before a lookup is read again after it.
 
 ## Tests
 
