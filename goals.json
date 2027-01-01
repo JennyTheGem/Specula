@@ -316,7 +316,8 @@
       "title": "Whitelist flow, with limits and without banned people",
       "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "now",
-      "status": "planned",
+      "status": "partial",
+      "working": "2027-01-01T22:11:54.457Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -350,7 +351,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. Nobody can ask for a link yet: /whitelist in the bot is built and in its checks. Left after that: accept and decline, the bot's message after it, and the wait after a decline."
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -388,7 +390,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-01",
-      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. All shown with a made up Discord. Being built: the warning for a public bot and ids for Discord servers of the same name. Open: the status channel's name while it runs, and the test on the real Discord."
+      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. In its checks: the warning for a public bot and ids for Discord servers of the same name. Open: the status channel's name while the server runs, and a second Discord account that cannot add the bot."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -1466,7 +1468,7 @@
       "title": "The bot proves who it is to the backend, and gets only what it needs",
       "body": "The backend gives the bot its Discord token and takes join links from it, so this door needs a lock of its own. The backend also sits in the network of every Minecraft server, so a door that is open in all networks is open to a bad mod too. A broken package in the bot must not get more than the bot needs.",
       "phase": "now",
-      "status": "planned",
+      "status": "partial",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1501,7 +1503,7 @@
       ],
       "created": "2026-12-27",
       "updated": "2027-01-01",
-      "note": "On main since 2026-12-31: the backend half (0.19.14) and the bot itself (0.19.37). Since 2027-01-01: a server's Discord and whitelist page settings are kept (0.19.66), and the backend has the routes for the bot and its token, with a live event when the bot changes (0.19.73), tried with the real processes and a made up Discord. Left: the Discord page on these routes, join links, channels, what only the real Discord can show (a token that was reset, changes of the bot's own roles, login limits), and the bot in Docker with a real token."
+      "note": "On main: the backend half (0.19.14), the bot itself (0.19.37), the routes for the bot and its token (0.19.73), channels (0.19.79), the Discord page (0.20.10) and join links (0.21.8). A real token works: the bot is online in a real Discord server. Left: a token that was reset, changes of the bot's own roles and login limits on the real Discord, and the bot in Docker."
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -2264,7 +2266,7 @@
       "title": "Public pages have a limit for strangers and stay out of search engines",
       "body": "The status page, the map and the faces answer strangers as often as they ask, so one of them can make the dashboard slow for all. Search engines could also list the sign in page and the player names on a status page.",
       "phase": "now",
-      "status": "planned",
+      "status": "partial",
       "size": "S",
       "pointers": {
         "how": [
@@ -2285,7 +2287,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.21.8: 300 calls a minute for an address without a session, and the noindex header on every answer. The sign-up page is the first page that has it. Left: the counter of its own for map files and faces, and the shared answer of a server, both with the status page and the map."
     },
     {
       "id": "own-server-jar",
@@ -2609,6 +2612,7 @@
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-01T22:04:13.896Z",
       "size": "L",
       "scope": [
         "backend"
@@ -3073,6 +3077,26 @@
         ],
         "check": [
           "A Paper server with a datapack dimension and PvP off: PvP is off there too, or the page says that it is not."
+        ]
+      },
+      "created": "2027-01-01",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "saving-the-minecraft-name-and-ending-sessions",
+      "section": 1,
+      "title": "Saving the Minecraft name and ending sessions also say which account they are for",
+      "body": "When someone else signs in in the same browser, a page that was left open saves its Minecraft name on their account, or signs their other devices out. Password forms are safe from this since forms-say-which-account-they-are-for.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "backend/src/auth/signIn.ts",
+          "frontend/src/someoneElse.ts"
+        ],
+        "how": [
+          "ownForm in backend/src/auth/gate.ts does it, the routes need account in what they send."
         ]
       },
       "created": "2027-01-01",
