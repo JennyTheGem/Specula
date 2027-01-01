@@ -4,7 +4,7 @@ import { lstat, mkdir, open, opendir, realpath, rename, rmdir, unlink, type File
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isServerId } from "../../shared/newServer.ts";
-import { codeOf, onLinux, openSafely, unusable, type Name, type NotUsed, type Pause } from "./openSafely.ts";
+import { codeOf, markOf, onLinux, openSafely, unusable, type Name, type NotUsed, type Pause } from "./openSafely.ts";
 
 /** Everything that touches files below data/servers/<id> goes through here. A bad mod writes what it likes in there, at any moment. */
 
@@ -16,9 +16,9 @@ const MAX_DEPTH = 64;
 /** A crash leaves one file or two. A mod can make any number that look the same, and the first write waits for this. */
 const MAX_CLEANED = 1000;
 
-/** "taken": a new server found something in its place. "missing": the folder of a server is gone, it is never made again by itself. "closed": it is there, but the server took the rights from it. "blocked": a folder has the place of the file, or the server took the new file away before it was in place. The others: a walk that stopped. */
+/** "taken": a new server found something in its place. "missing": the folder of a server is gone, it is never made again by itself. "closed": it is there, but the server took the rights from it. "blocked": a folder has the place of the file, or the server took the new file away before it was in place. "changed": not the file any more that the write was made from. The others: a walk that stopped. */
 export class ServerFolderError extends Error {
-  readonly problem: "taken" | "missing" | "closed" | "blocked" | "tooMany" | "tooDeep";
+  readonly problem: "taken" | "missing" | "closed" | "blocked" | "changed" | "tooMany" | "tooDeep";
   constructor(problem: ServerFolderError["problem"], id: string) {
     super(`The folder of the server ${id}: ${problem}.`);
     this.problem = problem;
@@ -80,6 +80,8 @@ export function listOf<T>(data: unknown, entry: Entry<number, T>): T[] | null {
 }
 
 export type Read<T> = { state: "read"; value: T } | NotUsed;
+/** Two marks are only ever compared, nothing is read out of one. */
+export type Marked<T> = { file: Read<T>; mark: string };
 /** names from the top folder down, handle is closed once the caller is done with it. */
 export type WalkedFile = { names: Buffer[]; size: number; handle: FileHandle };
 /** leftOut: links, pipes, sockets, devices, and what a crash of Specula left in the top folder. unreadable: files and folders that should be there but could not be opened. */
@@ -101,9 +103,10 @@ function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
-/** Windows refuses while someone else has the old file open. */
-async function replace(from: string, to: string) {
+/** Windows refuses while someone else has the old file open. That one can write meanwhile, so check runs before each try. */
+async function replace(from: string, to: string, check: () => Promise<void>) {
   for (let tries = 0; ; tries++) {
+    await check();
     try {
       return await rename(from, to);
     } catch (error) {
@@ -175,23 +178,33 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
       });
     });
 
-  /** At most max bytes, never more than MAX_FILE. */
-  async function read(names: string[], max = MAX_FILE): Promise<Read<Buffer>> {
+  async function openFile(names: string[]) {
     if (!names.length) throw new TypeError("No name of a file.");
-    const most = Math.min(max, MAX_FILE);
     const opened = await openSafely(await root(), names.map(checked), pause);
-    if (opened.state !== "open") return opened;
+    return opened.state === "open" ? opened : { ...opened, mark: opened.state === "missing" ? "missing" : opened.why };
+  }
+
+  /** The mark is from before the first byte: a change while it is read gives another one. */
+  async function readMarked(names: string[], max = MAX_FILE): Promise<Marked<Buffer>> {
+    const { mark, ...opened } = await openFile(names);
+    if (opened.state !== "open") return { file: opened, mark };
     try {
-      if (opened.folder) return unusable("kind");
-      const value = opened.size > most ? null : await readAll(opened.handle, opened.size, most, pause);
-      return value ? { state: "read", value } : unusable("size");
+      if (opened.folder) return { file: unusable("kind"), mark };
+      const value = opened.size > max ? null : await readAll(opened.handle, opened.size, max, pause);
+      return { file: value ? { state: "read", value } : unusable("size"), mark };
     } finally {
       await opened.handle.close();
     }
   }
+  /** At most max bytes, never more than MAX_FILE. */
+  const read = async (names: string[], max = MAX_FILE) => (await readMarked(names, Math.min(max, MAX_FILE))).file;
+  async function markOfFile(names: string[]) {
+    const opened = await openFile(names);
+    if (opened.state === "open") await opened.handle.close();
+    return opened.mark;
+  }
 
-  async function readJson<T>(names: string[], shape: (data: unknown) => T | null): Promise<Read<T>> {
-    const file = await read(names);
+  function jsonOf<T>(file: Read<Buffer>, shape: (data: unknown) => T | null): Read<T> {
     if (file.state !== "read") return file;
     let data: unknown;
     try {
@@ -220,29 +233,42 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
 
     read,
     /** A JSON array, such as whitelist.json. When it is not usable, keep the values from before. */
-    readList: <T>(names: string[], entry: Entry<number, T>) => readJson(names, (data) => listOf(data, entry)),
+    readList: async <T>(names: string[], entry: Entry<number, T>) => jsonOf(await read(names), (data) => listOf(data, entry)),
+    /** The same, with the mark of exactly the file that was read. max can be more than MAX_FILE. */
+    async readMarkedList<T>(names: string[], entry: Entry<number, T>, max?: number): Promise<Marked<T[]>> {
+      const { file, mark } = await readMarked(names, max);
+      return { file: jsonOf(file, (data) => listOf(data, entry)), mark };
+    },
     /** A JSON object, such as the stats of a player. */
-    readMap: <T>(names: string[], entry: Entry<string, T>) => readJson(names, (data) => mapOf(data, entry)),
+    readMap: async <T>(names: string[], entry: Entry<string, T>) => jsonOf(await read(names), (data) => mapOf(data, entry)),
 
-    /** Puts a whole file into the top folder, also while the server runs. A link in its place is replaced, what it points to stays as it is (Windows: a link to a folder is "blocked"). Throws "closed" or "blocked" when the server is in the way. */
-    async write(name: string, data: string | Uint8Array) {
+    /** A cheap look whether a file is still the one that was read or written, without reading it. */
+    mark: markOfFile,
+
+    /** Puts a whole file into the top folder, also while the server runs. A link in its place is replaced, what it points to stays as it is (Windows: a link to a folder is "blocked"). Throws "closed" or "blocked" when the server is in the way. Gives the mark of the new file. was: the mark of the one it was made from, another one there throws "changed". */
+    async write(name: string, data: string | Uint8Array, { max = MAX_FILE, was }: { max?: number; was?: string } = {}): Promise<string> {
       checked(name);
       const bytes = Buffer.from(data as Uint8Array);
-      if (bytes.length > MAX_FILE) throw new RangeError("Too large to be read again.");
-      await change(async (top) => {
+      if (bytes.length > max) throw new RangeError("Too large to be read again.");
+      return change(async (top) => {
         await cleanUp(top);
         const fresh = join(top, `.specula-${randomBytes(16).toString("hex")}.tmp`);
         const handle = await open(fresh, "wx", 0o600);
         try {
+          let mark: string;
           try {
             await handle.writeFile(bytes);
             // One at a time for all servers: on a slow disk each holds one of Node's four threads, and passwords need one.
             await inTurn("sync", () => handle.sync());
+            mark = markOf(await handle.stat({ bigint: true }));
           } finally {
             await handle.close();
           }
           await pause?.("rename");
-          await replace(fresh, join(top, name));
+          await replace(fresh, join(top, name), async () => {
+            if (was !== undefined && (await markOfFile([name])) !== was) throw new ServerFolderError("changed", id);
+          });
+          return mark;
         } catch (error) {
           await unlink(fresh).catch(() => {});
           throw error;

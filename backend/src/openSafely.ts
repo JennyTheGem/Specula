@@ -1,11 +1,11 @@
-import { constants } from "node:fs";
+import { constants, type BigIntStats } from "node:fs";
 import { lstat, open, readlink, type FileHandle } from "node:fs/promises";
 import { join, sep } from "node:path";
 
 /** Why something in a server's folder is not used. "link": it is one, or one lies on the way. "outside": that one leads out of the folder. "kind": a folder, pipe, socket or device. "content": not what was asked for. */
 export type Unusable = "link" | "outside" | "kind" | "unreadable" | "size" | "content";
 export type NotUsed = { state: "missing" } | { state: "unusable"; why: Unusable };
-export type Opened = { state: "open"; handle: FileHandle; size: number; folder: boolean };
+export type Opened = { state: "open"; handle: FileHandle; size: number; folder: boolean; mark: string };
 
 /** Bytes for a name on Linux that is no UTF-8. */
 export type Name = string | Buffer;
@@ -25,9 +25,13 @@ const REASONS = new Map<string | undefined, NotUsed>([
   ["ENOTDIR", unusable("kind")],
   ["ENXIO", unusable("kind")],
   ["ENODEV", unusable("kind")],
-  ...["EACCES", "EPERM", "EAGAIN", "ENAMETOOLONG"].map((code) => [code, unusable("unreadable")] as [string, NotUsed]),
+  // EBUSY: on Windows another program has it for itself.
+  ...["EACCES", "EPERM", "EBUSY", "EAGAIN", "ENAMETOOLONG"].map((code) => [code, unusable("unreadable")] as [string, NotUsed]),
 ]);
 export const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code;
+
+/** Another one once the file was changed or replaced. Exact numbers: an id on Windows can be larger than a number holds. */
+export const markOf = ({ size, mtimeNs, ino }: BigIntStats) => `${size}-${mtimeNs}-${ino}`;
 
 const pathTo = (from: string, names: Name[]) => (names.every((name) => typeof name === "string") ? join(from, ...names) : Buffer.concat([from, ...names].flatMap((part, i) => [Buffer.from(i ? sep : ""), Buffer.from(part)])));
 
@@ -52,9 +56,9 @@ export async function openSafely(root: string, names: Name[], pause?: Pause, see
     await pause?.("open");
     handle = await open(pathTo(root, names), FLAGS);
     await pause?.("opened");
-    const stats = await handle.stat();
+    const stats = await handle.stat({ bigint: true });
     const why = !stats.isFile() && !stats.isDirectory() ? "kind" : onLinux ? await whereIs(handle, root, names) : null;
-    if (!why) return { state: "open", handle, size: stats.size, folder: stats.isDirectory() };
+    if (!why) return { state: "open", handle, size: Number(stats.size), folder: stats.isDirectory(), mark: markOf(stats) };
     await handle.close();
     return unusable(why);
   } catch (error) {
