@@ -13,13 +13,15 @@ const fieldsOf = (value: unknown): object => {
   return { type: "object", additionalProperties: false, required: Object.keys(value), properties: Object.fromEntries(Object.entries(value).map(([key, one]) => [key, fieldsOf(one)])) };
 };
 const CHANGES = {
-  // The longest texts in both languages fit, also with every letter escaped.
-  bodyLimit: 16 * 1024,
+  // The longest texts in both languages fit, also with every letter escaped, and the biggest icon beside them.
+  bodyLimit: 64 * 1024,
   schema: {
     body: {
       type: "object",
       additionalProperties: false,
-      properties: Object.fromEntries(Object.entries(SECTIONS).map(([name, { first }]) => [name, { ...fieldsOf(first), required: [] }])),
+      properties: Object.fromEntries(
+        Object.entries(SECTIONS).map(([name, { first, fixed }]) => [name, { ...fieldsOf(Object.fromEntries(Object.entries(first).filter(([key]) => !fixed?.(key)))), required: [] }]),
+      ),
     },
   },
 };
@@ -41,13 +43,13 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       const before = readSettings(db, server).discord;
       const may = maySave(account, server, request.body) && (guild === undefined || mayTie(account, server, guild, before.guild)) && (ban === undefined || mayBanThere(account, server, ban, before.ban));
       if (!may) throw new Refusal("forbidden");
-      const { joinNote, links } = serverNow(db, config, server);
+      const { joinNote, links, maxPlayers } = serverNow(db, config, server);
       const saved = saveSettings(db, server, request.body, bot.seen());
       if (saved.length === 0) return readSettings(db, server);
       if (saved.includes("discord")) bot.changed();
       live.send({ type: "settings", serverId: server });
       const now = serverNow(db, config, server);
-      if (now.joinNote !== joinNote || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
+      if (now.joinNote !== joinNote || now.maxPlayers !== maxPlayers || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
       log.add(account, { kind: "settingsSaved", tabs: [...new Set(saved.map((name) => SECTIONS[name].tab))] }, server);
       return readSettings(db, server);
     });

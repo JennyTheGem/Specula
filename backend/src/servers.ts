@@ -7,7 +7,7 @@ import { readSettings, type Settings } from "./settings.ts";
 type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number };
 
 /** What a server is right now, with everything on it. The part that controls Minecraft replaces only this one: until then each server is off and nothing is known about it. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt }: Row, { join }: Settings, { publicUrl }: Config): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt }: Row, { join, game }: Settings, { publicUrl }: Config): Server => ({
   id,
   name,
   type,
@@ -20,7 +20,8 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt }: Row, { j
   since: createdAt,
   restartAfterCrash: true,
   restartNeeded: false,
-  maxPlayers: 20,
+  // The saved one as long as nothing runs, else the one it was started with.
+  maxPlayers: game.maxPlayers,
   memory: { used: 0, limit: memory },
   cpu: 0,
   online: [],

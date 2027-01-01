@@ -54,7 +54,7 @@ test("what this version cannot do yet is said once, without a button to try agai
   }
 });
 
-/** What the backend has so far. */
+/** A backend that has only these. */
 const some = ({ join, discord }: ServerSettings) => ({ join, discord }) as ServerSettings;
 
 test("without a bot the way to its page stays when the rest of the general tab is not there", async () => {
@@ -74,7 +74,7 @@ test("without a bot the way to its page stays when the rest of the general tab i
   await screen.findByRole("heading", { level: 1, name: "Discord" });
 });
 
-/** With one more section there than so far. */
+/** And one more. */
 const withOne = (section: "general" | "maintenance" | "game" | "rules") => {
   const { settings } = api;
   vi.spyOn(api, "settings").mockImplementation(async (id) => {

@@ -53,6 +53,35 @@ export type WorldRules = {
 
 export type Game = { game: GameSettings; rules: WorldRules };
 
+/** What counts until someone saves something. The seed is empty until there is a world. */
+export const DEFAULT_GAME: GameSettings = {
+  maxPlayers: 20,
+  whitelist: true,
+  messageTop: "A Minecraft Server",
+  messageBottom: "",
+  showPlayers: false,
+  resourcePack: "",
+  resourcePackRequired: false,
+  idleKick: 0,
+  logAddresses: false,
+  difficulty: "easy",
+  gameMode: "survival",
+  forceGameMode: false,
+  pvp: true,
+  monsters: true,
+  nether: true,
+  commandBlocks: false,
+  spawnProtection: 16,
+  worldBorder: 29_999_984,
+  viewDistance: 10,
+  simulationDistance: 10,
+  seed: "",
+  hardcore: false,
+  // Last: the slowest to check, and settings.ts checks what it has after each field.
+  icon: null,
+};
+export const DEFAULT_RULES: WorldRules = { keepInventory: false, mobGriefing: true, fireSpread: true, dayNight: true, weather: true, phantoms: true, sleepPercent: 100 };
+
 /** What came later. A server saved before that does not have it. */
 type Added = Pick<GameSettings, "icon" | "showPlayers" | "logAddresses" | "commandBlocks">;
 export type SavedGame = Omit<GameSettings, keyof Added> & Partial<Added>;
@@ -81,13 +110,15 @@ export const DIFFICULTIES = ["peaceful", "easy", "normal", "hard"] as const;
 export const GAME_MODES = ["survival", "creative", "adventure", "spectator"] as const;
 export const MESSAGE_LENGTH = 59;
 export const PACK_LENGTH = 500;
+const SEED_LENGTH = 200;
 
 type Check = (value: unknown) => boolean;
 const within = ({ min, max }: { min: number; max: number }): Check => (value) => Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
 const oneOf = (list: readonly string[]): Check => (value) => list.includes(value as string);
 const isOn: Check = (value) => typeof value === "boolean";
 // A line break would start a new setting in Minecraft's file.
-const isLine: Check = (value) => typeof value === "string" && value.length <= MESSAGE_LENGTH && !/[\p{Cc}\u2028\u2029]/u.test(value);
+const isLine: Check = (value) => isText(value, MESSAGE_LENGTH);
+const isText = (value: unknown, longest: number) => typeof value === "string" && value.length <= longest && !/[\p{Cc}\u2028\u2029]/u.test(value);
 const isPack: Check = (value) => value === "" || (typeof value === "string" && value.length <= PACK_LENGTH && /^https:\/\/[^\s\p{Cc}]+$/iu.test(value) && URL.canParse(value));
 
 /** Every field that can be saved. */
@@ -125,6 +156,10 @@ const CHECKS: { game: Record<Exclude<keyof GameSettings, "seed" | "hardcore">, C
     sleepPercent: within(LIMITS.sleepPercent),
   },
 };
+
+/** The two that are fixed with the world. Nobody saves them, so isGameValue refuses them. */
+export const isFixed = (key: string) => key === "seed" || key === "hardcore";
+export const isFixedValue = (key: string, value: unknown) => (key === "seed" ? isText(value, SEED_LENGTH) : key === "hardcore" && isOn(value));
 
 /** The form and the backend ask this for every changed field. */
 export function isGameValue(section: keyof Game, key: string, value: unknown) {

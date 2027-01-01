@@ -1,7 +1,11 @@
 import { expect, test, vi } from "vitest";
 import type { BotGuild } from "../../shared/bot.ts";
+import { DEFAULT_GAME, DEFAULT_RULES, LIMITS, type Game } from "../../shared/game.ts";
 import { DEFAULT_JOIN_PAGE, JOIN_TEXTS, type JoinPage } from "../../shared/joinPage.ts";
 import { DEFAULT_SERVER_DISCORD } from "../../shared/serverDiscord.ts";
+import { ICON_BYTES } from "../../shared/serverIcon.ts";
+import { address, MAGIC, part, pngParts, testIcon } from "../../shared/testIcon.ts";
+import { isObject } from "./settings.ts";
 import { filledApp } from "./testAccounts.ts";
 
 const AT = "/api/servers/survival/settings";
@@ -33,22 +37,28 @@ async function filled() {
     return page;
   };
   const page = await as("adam");
-  const read = async () => (await page.call("GET", AT))[1] as { join: JoinPage; discord: typeof DEFAULT_SERVER_DISCORD };
-  const save = (changes: object | string) => page.call("PATCH", AT, changes) as Promise<[number, { discord: object; join: object; error?: string }]>;
+  const read = async () => (await page.call("GET", AT))[1] as Game & { join: JoinPage; discord: typeof DEFAULT_SERVER_DISCORD };
+  const save = (changes: object | string) => page.call("PATCH", AT, changes) as Promise<[number, Game & { discord: object; join: object; error?: string }]>;
   const entries = () => parts.db.prepare("SELECT name, server, details FROM activity WHERE kind = 'settingsSaved' ORDER BY id").all();
   return { ...all, as, page, read, save, entries, report };
 }
+/** A PNG with the right parts and nothing in them, as big as an icon may be or smaller. */
+const junkIcon = (size = 300) => {
+  const { head, end } = pngParts();
+  const around = MAGIC.length + head.length + end.length + 12;
+  return address([...MAGIC, ...head, ...part("IDAT", Array<number>(size - around).fill(1)), ...end]);
+};
 const INVALID = [400, { error: "invalid" }];
 
 test("a change is saved, answered whole, and everything else stays", async () => {
   const { read, save, parts } = await filled();
   const first = await read();
-  expect(first).toEqual({ join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD });
+  expect(first).toEqual({ join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES });
   const discord = { ...DEFAULT_SERVER_DISCORD, guild: id(10), channel: id(11), role: id(12), whitelist: false, events: { ...EVENTS, backup: false } };
   const [status, saved] = await save({ discord: { guild: id(10), channel: id(11), role: id(12), whitelist: false, events: discord.events }, ...withText({ heading: "Hello" }) });
   expect([status, saved.discord]).toEqual([200, discord]);
   expect(await read()).toEqual(saved);
-  expect((await save({ join: { note: "required" } }))[1]).toEqual({ discord, join: { ...DEFAULT_JOIN_PAGE, ...withText({ heading: "Hello" }).join, note: "required" } });
+  expect((await save({ join: { note: "required" } }))[1]).toEqual({ ...first, discord, join: { ...DEFAULT_JOIN_PAGE, ...withText({ heading: "Hello" }).join, note: "required" } });
   expect(parts.db.prepare("SELECT server, section FROM settings ORDER BY section").raw().all()).toEqual([["survival", "discord"], ["survival", "join"]]);
 });
 
@@ -79,6 +89,19 @@ const WRONG: [name: string, changes: object | string][] = [
   ["an unknown form", { join: { look: { background: null, form: "left" } } }],
   ...[0, "", false, {}, { url: "https://example.org/x.png", kind: "image", name: "x.png" }].map((background): [string, object] => [`the background ${JSON.stringify(background)}`, { join: { look: { background, form: "side" } } }]),
   ...Object.entries(JOIN_TEXTS).flatMap(([key, max]) => ["en", "de"].map((language): [string, object] => [`a ${language} ${key} that is too long`, withText({ [key]: "x".repeat(max + 1) }, language)])),
+  ...["game", "rules"].flatMap((section) => [null, [], "x", { pvpOn: true }, { constructor: true }, { toString: true }].map((value): [string, object] => [`${section} as ${JSON.stringify(value)}`, { [section]: value }])),
+  ["a world rule among Minecraft's settings", { game: { keepInventory: true } }],
+  ["PvP among the world rules", { rules: { pvp: true } }],
+  // Also as it is: nobody saves these.
+  ...[{ seed: "7" }, { seed: "" }, { seed: null }, { hardcore: true }, { hardcore: false }].map((game): [string, object] => [`the world's ${JSON.stringify(game)}`, { game }]),
+  ...Object.entries(LIMITS).flatMap(([key, { min, max }]) => [min - 1, max + 1, min + 0.5, String(min), null, true].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { [key === "sleepPercent" ? "rules" : "game"]: { [key]: value } }])),
+  ...[...Object.entries(DEFAULT_GAME).map(([key, value]) => ["game", key, value]), ...Object.entries(DEFAULT_RULES).map(([key, value]) => ["rules", key, value])]
+    .filter(([, key, value]) => typeof value === "boolean" && key !== "hardcore")
+    .flatMap(([section, key]) => [null, 1, "true"].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { [String(section)]: { [String(key)]: value } }])),
+  ...["messageTop", "messageBottom"].flatMap((key) => ["x".repeat(60), "a\nonline-mode=false", "a\r", "\u2028", 5, null].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { game: { [key]: value } }])),
+  ...["http://packs.example.org/a.zip", `https://packs.example.org/${"x".repeat(500)}`, "https://packs.example.org/a b", 5, null].map((value): [string, object] => ["a resource pack", { game: { resourcePack: value } }]),
+  ...["difficulty", "gameMode"].flatMap((key) => ["constructor", "", 1, null].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { game: { [key]: value } }])),
+  ...["", 5, {}, "https://example.org/x.png", testIcon().slice(0, -8), junkIcon()].map((value): [string, object] => ["an icon", { game: { icon: value } }]),
   ["a text that is none", withText({ heading: 5 })],
   ["only one language", { join: { texts: { en: TEXTS.en } } }],
 ];
@@ -91,9 +114,10 @@ test("a wrong value is refused, and nothing of the same call is saved, told or l
   for (const [name, changes] of WRONG) {
     expect([name, ...(await save(changes))]).toEqual([name, ...INVALID]);
     // The same beside something that is right, in both orders of the sections.
-    if (typeof changes === "string") continue;
-    const both = { join: { links: false, ...(changes as { join?: object }).join }, discord: { status: false, ...(changes as { discord?: object }).discord } };
-    if (Object.values(changes).every((fields) => fields && !Array.isArray(fields))) expect([name, ...(await save({ ...changes, ...both }))]).toEqual([name, ...INVALID]);
+    if (typeof changes === "string" || !Object.values(changes).every(isObject)) continue;
+    const wrong = changes as Record<string, object | undefined>;
+    const all = { join: { links: false, ...wrong.join }, discord: { status: false, ...wrong.discord }, game: { pvp: false, ...wrong.game }, rules: { weather: false, ...wrong.rules } };
+    expect([name, ...(await save({ ...changes, ...all }))]).toEqual([name, ...INVALID]);
   }
   expect(await read()).toEqual(before);
   expect(entries()).toHaveLength(1);
@@ -106,6 +130,11 @@ test("the longest texts fit however they are sent, a megabyte does not", async (
   const body = JSON.stringify({ join: { texts: { en: longest, de: longest } } }).replace(/\u4e16/g, "\\u4e16");
   expect((await save(body))[0]).toBe(200);
   expect((await read()).join.texts).toEqual({ en: longest, de: longest });
+  // With the biggest icon beside them it is the icon that is wrong, not the size.
+  const game = { icon: junkIcon(ICON_BYTES), messageTop: longest.heading.slice(0, 59), messageBottom: "\u4e16".repeat(59), resourcePack: `https://packs.example.org/${"x".repeat(474)}` };
+  const both = body.replace(/}$/, `,"game":${JSON.stringify(game)},"discord":${JSON.stringify(DEFAULT_SERVER_DISCORD)}}`);
+  expect(await save(both)).toEqual(INVALID);
+  expect((await save(both.replace(game.icon, testIcon())))[0]).toBe(200);
   expect(await save(withText({ heading: "x".repeat(1024 * 1024) }))).toEqual([413, { error: "invalid" }]);
 });
 
@@ -127,6 +156,56 @@ test("another Discord server sets channel and role back, and one the bot left st
   expect(await saved({ whitelist: true })).toMatchObject({ guild: id(20), whitelist: true });
   expect(await saved({ guild: id(10) })).toBe("invalid");
   expect(await saved({ guild: null })).toMatchObject({ guild: null, channel: null, role: null });
+});
+
+test("Minecraft's settings and world rules are saved, each alone, and a saved icon can stay or go", async () => {
+  const { read, save, entries, parts } = await filled();
+  const game = { ...DEFAULT_GAME, maxPlayers: 8, messageTop: "  §aHello", icon: testIcon(), viewDistance: 6, gameMode: "creative", pvp: false };
+  const { seed: _seed, hardcore: _hardcore, ...all } = game;
+  expect(await save({ game: all, rules: { sleepPercent: 30 } })).toMatchObject([200, { game, rules: { ...DEFAULT_RULES, sleepPercent: 30 }, join: DEFAULT_JOIN_PAGE }]);
+  await save({ rules: { weather: false } });
+  await save({ game: { nether: false } });
+  expect(await read()).toMatchObject({ game: { ...game, nether: false }, rules: { ...DEFAULT_RULES, sleepPercent: 30, weather: false } });
+  expect((await save({ game: { icon: null } }))[1].game.icon).toBeNull();
+  expect(entries()).toEqual([1, 2, 3, 4].map(() => ({ name: "adam", server: "survival", details: '{"tabs":["minecraft"]}' })));
+  expect(JSON.stringify(parts.db.prepare("SELECT * FROM activity").all())).not.toMatch(/Hello|png/);
+});
+
+test("two at once: different fields of Minecraft both stay, of the same one the later", async () => {
+  const { as, read, save } = await filled();
+  const owner = await as("olivia");
+  await Promise.all([save({ game: { pvp: false } }), owner.call("PATCH", AT, { game: { viewDistance: 5 } }), save({ rules: { weather: false } }), owner.call("PATCH", AT, { rules: { phantoms: false } })]);
+  expect(await read()).toMatchObject({ game: { pvp: false, viewDistance: 5 }, rules: { weather: false, phantoms: false } });
+  await Promise.all([save({ game: { viewDistance: 9 } }), owner.call("PATCH", AT, { game: { viewDistance: 12 } })]);
+  expect((await read()).game.viewDistance).toBe(12);
+});
+
+test("who manages only this server saves them too, a moderator and a helper get neither them nor the values", async () => {
+  const { as, save, fill, read, parts } = await filled();
+  await fill.account("nora", { roles: { survival: "admin" } });
+  const nora = await as("nora");
+  expect(await nora.call("PATCH", AT, { game: { messageTop: "Only for us" }, rules: { weather: false } })).toMatchObject([200, { game: { messageTop: "Only for us" } }]);
+  const before = parts.db.prepare("SELECT * FROM settings ORDER BY section").all();
+  for (const name of ["mira", "jonas"]) {
+    const page = await as(name);
+    const live = await page.listen();
+    for (const changes of [{ game: { pvp: false } }, { rules: { weather: true } }]) expect([name, ...(await page.call("PATCH", AT, changes))]).toEqual([name, 403, { error: "forbidden" }]);
+    expect([name, ...(await page.call("GET", AT))]).toEqual([name, 403, { error: "forbidden" }]);
+    await save({ game: { viewDistance: 6 } });
+    expect(live.text()).not.toMatch(/Only for us|viewDistance|"settings"/);
+  }
+  expect((await read()).game.viewDistance).toBe(6);
+  await save({ game: { viewDistance: 10 } });
+  expect(parts.db.prepare("SELECT * FROM settings ORDER BY section").all()).toEqual(before);
+});
+
+test("everyone who sees the server hears of a new limit of players, and of nothing else in it", async () => {
+  const { as, save } = await filled();
+  const live = await (await as("jonas")).listen();
+  const limits = () => live.heard().flatMap((event) => (event.type === "server" ? [event.server.maxPlayers] : []));
+  await save({ game: { pvp: false, messageTop: "Hello" } });
+  await save({ game: { maxPlayers: 7 } });
+  await vi.waitFor(() => expect(limits()).toEqual([20, 7]));
 });
 
 test("two at once keep both fields, and of the same field the later one", async () => {

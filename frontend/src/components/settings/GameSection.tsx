@@ -201,9 +201,11 @@ export default function GameSection({ server, version, values, errors = {}, onCh
         <Fact label={t("game.hardcore")} hint={t("game.hardcoreHint")}>
           {t(values.hardcore ? "game.on" : "game.off")}
         </Fact>
-        <Fact label={t("game.seed")} hint={t("game.seedHint")}>
-          <span className="selectable">{values.seed}</span>
-        </Fact>
+        {values.seed && (
+          <Fact label={t("game.seed")} hint={t("game.seedHint")}>
+            <span className="selectable">{values.seed}</span>
+          </Fact>
+        )}
       </section>
 
       <section className="settings" aria-labelledby="settings-performance">

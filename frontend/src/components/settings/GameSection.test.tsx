@@ -91,6 +91,12 @@ test("seed and hardcore are only shown, and hardcore holds the difficulty", asyn
   expect(screen.getByRole("combobox", { name: /Difficulty/ })).toHaveProperty("disabled", true);
 });
 
+test("a seed nobody knows is not shown", async () => {
+  const { game } = await createSampleApi().settings("survival");
+  render(<GameSection server={{ name: "Survival", online: [], version: "26.4.1", state: "offline" }} version="26.4.1" values={{ ...game, seed: "" }} onChange={() => {}} />);
+  expect([screen.queryByText("Seed"), screen.queryByText("Hardcore")]).toEqual([null, expect.anything()]);
+});
+
 const choose = async (file: File) => {
   const input = screen.getByRole("button", { name: /Choose a picture/ }).parentElement!.querySelector("input")!;
   await act(async () => void fireEvent.change(input, { target: { files: [file] } }));

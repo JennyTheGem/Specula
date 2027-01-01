@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { DIFFICULTIES, GAME_MODES, isGameValue, readGame, type GameSettings, type SavedGame } from "../../shared/game.ts";
+import { DIFFICULTIES, GAME_MODES, isFixed, isFixedValue, isGameValue, readGame, type GameSettings, type SavedGame } from "../../shared/game.ts";
 import { ruleRange, RULES, UNTIL_RULES } from "../../shared/gameRules.ts";
 import { compareVersions, PLAIN } from "../../shared/minecraftVersions.ts";
 import type { Db } from "./db.ts";
@@ -9,15 +9,11 @@ import { serverFiles } from "./serverFiles.ts";
 /** What one start runs with. ownJar: it can be another version than the typed one, so it gets the lines of every range. maintenance: it is on, so the whitelist is too, whatever the settings say. */
 export type StartsWith = { game: SavedGame; version: string; ownJar: boolean; maintenance: boolean };
 
-/** Nobody can save them again. */
-const FIXED = new Set(["seed", "hardcore"]);
-const SEED_LENGTH = 200;
-
 /** A saved setting that isGameValue refuses. Nothing starts with a guess. It names the setting, never its value. */
 export class GameSettingError extends Error {
   readonly key: string;
   constructor(key: string) {
-    super(`The Minecraft setting ${key} is not valid.${FIXED.has(key) ? "" : " Save it again in the settings."}`);
+    super(`The Minecraft setting ${key} is not valid.${isFixed(key) ? "" : " Save it again in the settings."}`);
     this.key = key;
   }
 }
@@ -31,8 +27,7 @@ function checked(saved: SavedGame) {
   const game = readGame(saved);
   return <Key extends keyof GameSettings>(key: Key): GameSettings[Key] => {
     const value: unknown = game[key];
-    const right = key === "seed" ? typeof value === "string" && value.length <= SEED_LENGTH && !/[\p{Cc}\u2028\u2029]/u.test(value) : key === "hardcore" ? typeof value === "boolean" : isGameValue("game", key, value);
-    if (!right) throw new GameSettingError(key);
+    if (!(isFixed(key) ? isFixedValue(key, value) : isGameValue("game", key, value))) throw new GameSettingError(key);
     return value as GameSettings[Key];
   };
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { testIcon } from "./testIcon.ts";
-import { canBeOff, isGameValue, readGame } from "./game.ts";
+import { canBeOff, DEFAULT_GAME, DEFAULT_RULES, isFixed, isFixedValue, isGameValue, readGame } from "./game.ts";
 
 test("world rules: a percent, the rest is on or off, and no field of another section", () => {
   for (const [key, value] of [["sleepPercent", 0], ["sleepPercent", 100], ["keepInventory", true]] as const) expect([key, value, isGameValue("rules", key, value)]).toEqual([key, value, true]);
@@ -28,6 +28,17 @@ test("Minecraft settings: each field has its limits", () => {
   ];
   for (const [key, value] of right) expect([key, value, isGameValue("game", key, value)]).toEqual([key, value, true]);
   for (const [key, value] of wrong) expect([key, value, isGameValue("game", key, value)]).toEqual([key, value, false]);
+});
+
+test("every default is one that could be saved, or fixed with the world", () => {
+  for (const [key, value] of Object.entries(DEFAULT_GAME)) expect([key, isFixed(key) ? isFixedValue(key, value) : isGameValue("game", key, value)]).toEqual([key, true]);
+  for (const [key, value] of Object.entries(DEFAULT_RULES)) expect([key, isGameValue("rules", key, value)]).toEqual([key, true]);
+  expect(Object.keys(DEFAULT_GAME).filter(isFixed)).toEqual(["seed", "hardcore"]);
+});
+
+test("a seed is one line of text, hardcore is on or off", () => {
+  for (const [key, value] of [["seed", ""], ["seed", "1".repeat(200)], ["hardcore", true]] as const) expect([key, value, isFixedValue(key, value)]).toEqual([key, value, true]);
+  for (const [key, value] of [["seed", "1".repeat(201)], ["seed", "a\nb"], ["seed", 7], ["hardcore", 1], ["pvp", true]] as const) expect([key, value, isFixedValue(key, value)]).toEqual([key, value, false]);
 });
 
 test("settings saved before there was an icon have none, and the later switches are off", () => {

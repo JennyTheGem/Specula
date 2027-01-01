@@ -19,7 +19,7 @@ export function crc(bytes: Uint8Array) {
 }
 
 /** The parts of a PNG that is whole and ends with its last one, or null. */
-function partsOf(bytes: Uint8Array) {
+export function partsOf(bytes: Uint8Array) {
   if (!MAGIC.every((byte, at) => bytes[at] === byte)) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const parts: { name: string; whole: Uint8Array }[] = [];

@@ -1,9 +1,12 @@
 import type { SettingsTab } from "../../shared/activity.ts";
+import { DEFAULT_GAME, DEFAULT_RULES, isFixed, isFixedValue, isGameValue, type Game, type GameSettings, type WorldRules } from "../../shared/game.ts";
 import { checkJoinPage, DEFAULT_JOIN_PAGE, type JoinPage } from "../../shared/joinPage.ts";
 import { checkServerDiscord, DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
 import type { SeenBot } from "./bot/bot.ts";
 import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
+import { hasPixels } from "./iconPixels.ts";
+import type { StartsWith } from "./serverProperties.ts";
 
 type Section<Value> = {
   /** What counts until something is saved. Its keys are all there are. */
@@ -12,14 +15,36 @@ type Section<Value> = {
   check(next: Value, before: Value, bot: SeenBot | null): Value;
   /** Where it is saved, for the activity log. */
   tab: SettingsTab;
+  /** Fields that are only read: a call that names one is refused. */
+  fixed?(key: string): boolean;
 };
 const section = <Value extends object>(one: Section<Value>) => one;
+
+/** Throws for a field that isGameValue refuses, and for a world that would be another one. */
+function checkGame<Name extends keyof Game>(name: Name, next: Game[Name], before: Game[Name]) {
+  for (const [key, value] of Object.entries(next)) {
+    const right = isFixed(key) ? isFixedValue(key, value) && value === before[key as keyof Game[Name]] : isGameValue(name, key, value);
+    if (!right) throw new Error(`${key} is not valid`);
+  }
+}
 
 /** Every section of a server's settings. A new one is one entry here. */
 export const SECTIONS = {
   // Nothing can be uploaded yet.
   join: section<JoinPage>({ first: DEFAULT_JOIN_PAGE, check: (next) => checkJoinPage(next, []), tab: "pages" }),
   discord: section<ServerDiscord>({ first: DEFAULT_SERVER_DISCORD, check: checkServerDiscord, tab: "discord" }),
+  game: section<GameSettings>({
+    first: DEFAULT_GAME,
+    check(next, before) {
+      checkGame("game", next, before);
+      // Once, when it comes in.
+      if (next.icon !== null && next.icon !== before.icon && !hasPixels(next.icon)) throw new Error("icon is not valid");
+      return next;
+    },
+    tab: "minecraft",
+    fixed: isFixed,
+  }),
+  rules: section<WorldRules>({ first: DEFAULT_RULES, check: (next, before) => (checkGame("rules", next, before), next), tab: "minecraft" }),
 };
 type Name = keyof typeof SECTIONS;
 export type Settings = { [Key in Name]: (typeof SECTIONS)[Key]["first"] };
@@ -33,7 +58,8 @@ export const isObject = (value: unknown): value is Record<string, unknown> => ty
 
 /** Every part of saved that fits, and first for the rest: a row can be older than a part or broken. */
 function fill(first: unknown, saved: unknown, fits: (value: unknown) => boolean): unknown {
-  if (!isObject(first) || !isObject(saved)) return fits(saved) ? saved : first;
+  if (!isObject(first)) return fits(saved) ? saved : first;
+  if (!isObject(saved)) return first;
   let value = first;
   for (const key of Object.keys(first)) {
     if (Object.hasOwn(saved, key)) value = { ...value, [key]: fill(first[key], saved[key], (part) => fits({ ...value, [key]: part })) };
@@ -66,6 +92,16 @@ function readSection({ first, check }: Section<object>, text: string | undefined
 export function readSettings(db: Db, server: string): Settings {
   const rows = new Map(db.prepare<[string], [string, string]>("SELECT section, value FROM settings WHERE server = ?").raw().all(server));
   return Object.fromEntries(ALL.map(([name, one]) => [name, readSection(one, rows.get(name))])) as Settings;
+}
+
+/** What a start and the world rules go by, as it is saved right now: for prepareStart as it is, for setWorldRules as `() => savedStart(db, id)`. Nothing calls it yet, what starts the servers will. */
+export function savedStart(db: Db, server: string): StartsWith & Pick<Settings, "game" | "rules"> {
+  const version = db.prepare<[string], string>("SELECT version FROM servers WHERE id = ? AND removedAt IS NULL").pluck().get(server);
+  // The defaults would count for it.
+  if (version === undefined) throw new Error("This server is not there any more.");
+  const { game, rules } = readSettings(db, server);
+  // There are no own jars and no maintenance here yet.
+  return { game, rules, version, ownJar: false, maintenance: false };
 }
 
 /** Saves all of changes or throws the Refusal. Only inside sessions.change. Returns which sections had one. */

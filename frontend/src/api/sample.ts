@@ -18,7 +18,7 @@ import { SAVED_ON } from "../settingsTabs";
 import { accountAdded, accountChanged, changedParts, type By, type Deed } from "./activity";
 import { ApiError, ConfirmError, MustChangePasswordError, NotOwnPasswordError, SamePasswordError, TooOldError } from "./confirm";
 import { bansIn, isBotToken, takesReports, takesRequests } from "./discord";
-import { isGameValue, readGame, type Game, type GameSettings, type SavedGame, type WorldRules } from "./game";
+import { DEFAULT_GAME, DEFAULT_RULES, isGameValue, readGame, type Game, type GameSettings, type SavedGame, type WorldRules } from "./game";
 import { tidyNote, type JoinPage } from "./joinPage";
 import { strangersMap } from "./mapPage";
 import { publicLook } from "./pageLook";
@@ -272,28 +272,8 @@ const firstJobs = (): [string, Job[]][] => [
 
 type StoredGame = { game: Omit<SavedGame, "maxPlayers">; rules: WorldRules };
 const newGame = (game: Partial<GameSettings> = {}, rules: Partial<WorldRules> = {}): StoredGame => ({
-  game: {
-    whitelist: true,
-    messageTop: "A Minecraft Server",
-    messageBottom: "",
-    resourcePack: "",
-    resourcePackRequired: false,
-    idleKick: 0,
-    difficulty: "easy",
-    gameMode: "survival",
-    forceGameMode: false,
-    pvp: true,
-    monsters: true,
-    nether: true,
-    spawnProtection: 16,
-    worldBorder: 29_999_984,
-    viewDistance: 10,
-    simulationDistance: 10,
-    seed: "-4172144997902289642",
-    hardcore: false,
-    ...game,
-  },
-  rules: { keepInventory: false, mobGriefing: true, fireSpread: true, dayNight: true, weather: true, phantoms: true, sleepPercent: 100, ...rules },
+  game: { ...DEFAULT_GAME, seed: "-4172144997902289642", ...game },
+  rules: { ...DEFAULT_RULES, ...rules },
 });
 const firstGames = () =>
   new Map([
