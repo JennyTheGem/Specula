@@ -1,4 +1,5 @@
 import { Locale } from "discord.js";
+import type { Language } from "../../shared/pageTexts.ts";
 
 /** Everything the bot says to a person in Discord. {clock} and {when} are times that Discord writes itself, in the language of whoever reads them. */
 export const TEXTS = {
@@ -57,9 +58,12 @@ export const TEXTS = {
   },
 };
 
-/** A text in the language of someone's Discord: German or else English. */
+/** German, or else English. */
+export const languageOf = (locale: string): Language => (locale === Locale.German ? "de" : "en");
+
+/** A text in the language of someone's Discord. */
 export const textOf = (name: keyof typeof TEXTS, locale: string, values: Record<string, string> = {}) =>
-  TEXTS[name][locale === Locale.German ? "de" : "en"].replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+  TEXTS[name][languageOf(locale)].replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 /** A name somebody else typed, so that Discord formats nothing in it: after a backslash it takes each of these as it is. */
 export const asTyped = (name: string) => name.replace(/[!-/:-@[-`{-~]/g, "\\$&");

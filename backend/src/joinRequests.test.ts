@@ -53,8 +53,8 @@ async function filled() {
   tie("survival");
   tie("creative");
   /** The link of one person, or why there is none. */
-  const link = async (person = 1, server = "survival", discordName = `person${person}`) => {
-    const answer = (await door.inject({ method: "POST", url: "/link", headers: { authorization: `Bearer ${BOT_SECRET}` }, payload: { guild: ONE, server, discordId: id(person), discordName } })).json();
+  const link = async (person = 1, server = "survival", discordName = `person${person}`, more: object = {}) => {
+    const answer = (await door.inject({ method: "POST", url: "/link", headers: { authorization: `Bearer ${BOT_SECRET}` }, payload: { guild: ONE, server, discordId: id(person), discordName, ...more } })).json();
     return (answer.address?.slice(`${PUBLIC}/join/`.length) ?? answer) as string;
   };
   const call = async (method: "GET" | "POST", token: string, payload?: object | string, app = all.app) => {
@@ -110,6 +110,16 @@ test("the form is kept with Mojang's name and UUID, the link works once, and nob
   expect([headers["content-type"], headers["cache-control"], headers["referrer-policy"], headers["x-robots-tag"], headers["set-cookie"]]).toEqual(["application/json; charset=utf-8", "no-store", "no-referrer", "noindex", undefined]);
   expect(db.prepare("SELECT server, uuid, name, discordId, discordName, note, at FROM joinRequests").raw().all()).toEqual([["survival", "00000000-0000-4000-8000-0000000000af", "Mossfox", id(1), "person1", "Hi \nthere", now()]]);
   expect([await look(token), await send(token)]).toEqual(["used", "used"]);
+});
+
+test("the language someone asked in goes with their request, a bot that does not say it means English, and no page gets it", async () => {
+  const { link, send, db, hears } = await filled();
+  const jonas = await hears("jonas");
+  const ask = async (person: number, more?: object) => send(await link(person, "survival", undefined, more), `Player${person}`);
+  expect([await ask(1, { language: "de" }), await ask(2, { language: "en" }), await ask(3)]).toEqual(Array(3).fill("sent"));
+  expect(db.prepare("SELECT name, language FROM joinRequests ORDER BY id").raw().all()).toEqual([["Player1", "de"], ["Player2", "en"], ["Player3", "en"]]);
+  expect((await jonas.requests()).at(-1)).toHaveLength(3);
+  expect(jonas.text()).not.toContain("language");
 });
 
 test("the newest request of a person for a server counts, by the id, and those of others stay", async () => {

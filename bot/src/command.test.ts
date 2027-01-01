@@ -256,7 +256,7 @@ test("one Minecraft server: the link, private from the first answer on, with its
   const { content, allowed_mentions } = await it.seen(use);
   expect(content).toBe("Here you can ask to join **Survival**:\n<http://localhost:5880/join/a-secret>\n\nThe link works once, until <t:1800000300:t> (<t:1800000300:R>). It is only for you, so do not pass it on.");
   expect(allowed_mentions).toEqual({ parse: [] });
-  expect(it.wishes).toEqual([{ guild: ONE, server: "survival", discordId: ANNA.id, discordName: "anna_x" }]);
+  expect(it.wishes).toEqual([{ guild: ONE, server: "survival", discordId: ANNA.id, discordName: "anna_x", language: "en" }]);
 });
 
 test("several Minecraft servers: a private choice first, and each pick has an answer of its own", async () => {
@@ -272,7 +272,7 @@ test("several Minecraft servers: a private choice first, and each pick has an an
     expect(await it.text(pick)).toMatch(/^Hier kannst du bei \*\*survival\*\* anfragen:\n<https:\S+-survival>\n\n/);
     expect(pick.private).toBe(true);
   }
-  expect(it.wishes).toHaveLength(2);
+  expect(it.wishes.map(({ language }) => language)).toEqual(["de", "de"]);
 });
 
 test("a picked value counts only while it is on the list of that Discord server", async () => {
@@ -296,7 +296,7 @@ test("a name typed after it goes along with the wish, and the answer is the same
   expect(await it.words(it.discord.use(ONE, { ...ANNA, typed: "Mossfox" }))).toBe(without);
   // A phone puts a blank after a word.
   expect(await it.words(it.discord.use(ONE, { ...ANNA, typed: "Mossfox " }))).toBe(without);
-  const wish = { guild: ONE, server: "survival", discordId: ANNA.id, discordName: "anna_x" };
+  const wish = { guild: ONE, server: "survival", discordId: ANNA.id, discordName: "anna_x", language: "en" };
   expect(it.wishes).toEqual([wish, { ...wish, player: "Mossfox" }, { ...wish, player: "Mossfox" }]);
 });
 

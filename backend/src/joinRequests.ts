@@ -37,11 +37,11 @@ const keep = (parts: Parts, token: string, { name, uuid }: Player, note: string)
     const { db, clock, live } = parts;
     const link = read(parts, token, { name, note });
     if (typeof link === "string") return link;
-    const { server, discordId, discordName } = link;
+    const { server, discordId, discordName, language } = link;
     const problem = askProblem(parts, link, { name, uuid });
     if (problem) return problem;
     db.prepare("DELETE FROM joinRequests WHERE server = ? AND discordId = ?").run(server, discordId);
-    const request = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, link.written, clock()).lastInsertRowid;
+    const request = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, language, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(server, uuid, name, discordId, discordName, language, link.written, clock()).lastInsertRowid;
     useUp(db, token);
     live.send({ type: "server", server: serverNow(parts, server) });
     if (link.id === null) return "sent";

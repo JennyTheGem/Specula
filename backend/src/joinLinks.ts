@@ -4,6 +4,7 @@ import { BOT_LIMITS, type LinkWish, type MadeLink } from "../../shared/bot.ts";
 import { MAX_WAIT_HOURS, type Invite } from "../../shared/joinPage.ts";
 import { MAX_REQUESTS, REQUEST_LASTS, waitAfterDecline } from "../../shared/joinRequests.ts";
 import { publicLook } from "../../shared/pageLook.ts";
+import type { Language } from "../../shared/pageTexts.ts";
 import { isPlayerName } from "../../shared/playerName.ts";
 import type { JoinNote } from "../../shared/server.ts";
 import { canBeSeen, plain } from "../../shared/text.ts";
@@ -23,7 +24,7 @@ export const LINK_LASTS = 5 * MINUTE;
 export const hashOf = (token: string) => createHash("sha256").update(token).digest();
 
 /** A LinkWish. A player of any kind passes: one that is no name is left out, and the link is made all the same. */
-export const LINK_WISH = { bodyLimit: BOT_LIMITS.link, schema: { body: object({ guild: ID, server: { type: "string" }, discordId: ID, discordName: { type: "string" } }, { player: {} }) } };
+export const LINK_WISH = { bodyLimit: BOT_LIMITS.link, schema: { body: object({ guild: ID, server: { type: "string" }, discordId: ID, discordName: { type: "string" } }, { player: {}, language: { enum: ["en", "de"] } }) } };
 
 /** Whether /whitelist works there for this Discord server, as it is now. */
 function problemOf(db: Db, server: string, guild: string | null): RefusalCode | null {
@@ -73,7 +74,7 @@ function personProblem(parts: Parts, person: Person): Refusal | null {
 }
 
 /** Makes the link of someone in Discord and ends their older one for this server. Its token is only in what this returns, stored is the hash. */
-export function makeLink(parts: Parts, { guild, server, discordId, discordName, player }: LinkWish): MadeLink {
+export function makeLink(parts: Parts, { guild, server, discordId, discordName, player, language = "en" }: LinkWish): MadeLink {
   const { db, config, clock, sessions } = parts;
   const name = plain(discordName, BOT_LIMITS.userName);
   if (!canBeSeen(name)) throw new Refusal("invalid");
@@ -83,7 +84,7 @@ export function makeLink(parts: Parts, { guild, server, discordId, discordName, 
     if (refusal) throw refusal;
     const [token, now] = [newToken(), clock()];
     db.prepare("DELETE FROM joinLinks WHERE server = ? AND discordId = ?").run(server, discordId);
-    db.prepare("INSERT INTO joinLinks (tokenHash, server, guild, discordId, discordName, player, createdAt, until) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(hashOf(token), server, guild, discordId, name, isPlayerName(player) ? player : null, now, now + LINK_LASTS);
+    db.prepare("INSERT INTO joinLinks (tokenHash, server, guild, discordId, discordName, player, language, createdAt, until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(hashOf(token), server, guild, discordId, name, isPlayerName(player) ? player : null, language, now, now + LINK_LASTS);
     return { address: `${config.publicUrl}/join/${token}`, server: serverNow(parts, server).name, until: now + LINK_LASTS };
   });
 }
@@ -124,12 +125,12 @@ function clearOld(parts: Parts) {
 }
 
 /** id and note are those of a link of the team and null for one from Discord, guild the other way round. */
-export type OpenLink = Person & { guild: string | null; player: string | null; until: number | null; id: string | null; note: JoinNote | null };
+export type OpenLink = Person & { guild: string | null; player: string | null; language: Language; until: number | null; id: string | null; note: JoinNote | null };
 
 /** A link as it is now, or why it does not work. */
 export function openLink(parts: Parts, token: string): OpenLink | "expired" | "used" {
   const { db, clock } = parts;
-  const link = db.prepare<[object], OpenLink & { used: number; uses: number | null }>(`SELECT server, guild, discordId, discordName, player, until, used, uses, id, note FROM joinLinks WHERE tokenHash = @hash AND NOT ${OVER}`).get({ hash: hashOf(token), now: clock() });
+  const link = db.prepare<[object], OpenLink & { used: number; uses: number | null }>(`SELECT server, guild, discordId, discordName, player, language, until, used, uses, id, note FROM joinLinks WHERE tokenHash = @hash AND NOT ${OVER}`).get({ hash: hashOf(token), now: clock() });
   // Unknown, ended, over and switched off are the same answer.
   if (!link) return "expired";
   const byTeam = link.id !== null;

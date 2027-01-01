@@ -5,7 +5,7 @@ import { plain } from "../../shared/text.ts";
 import type { Backend } from "./backend.ts";
 import { COMMAND } from "./command.ts";
 import { writeError } from "./log.ts";
-import { asTyped, textOf } from "./texts.ts";
+import { asTyped, languageOf, textOf } from "./texts.ts";
 
 /** As many as Discord takes in one choice. */
 const CHOICES = 25;
@@ -41,7 +41,7 @@ export async function answer(asked: Interaction, serversOf: (guild: string) => S
 
     // Discord waits 3 seconds, the backend can need longer. A picked one gets a message of its own: the choice stays, and two picks at once cannot put the link that is over above the one that works.
     await asked.deferReply({ flags });
-    const made = await link({ guild, server: server.id, discordId: user.id, discordName: user.username, ...(player && { player }) });
+    const made = await link({ guild, server: server.id, discordId: user.id, discordName: user.username, language: languageOf(locale), ...(player && { player }) });
     const seconds = made && "until" in made ? Math.floor(made.until / 1000) : Math.ceil((Date.now() + (made?.waitFor ?? 0)) / 1000);
     const values = {
       server: asTyped(made && "server" in made ? made.server : server.name),

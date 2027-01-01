@@ -382,6 +382,11 @@ export const migrations = [
     PRIMARY KEY (server, uuid)
   ) STRICT;
   `,
+  // The language of their Discord, for what the bot writes to whoever asked.
+  `
+  ALTER TABLE joinLinks ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'de'));
+  ALTER TABLE joinRequests ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'de'));
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

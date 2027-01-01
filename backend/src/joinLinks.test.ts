@@ -87,6 +87,7 @@ const WRONG: [name: string, wish: object | string][] = [
   ["a field too many", { note: "hello" }],
   ...(["guild", "server", "discordId", "discordName"] as const).flatMap((field) => [undefined, null, 7, ["x"]].map((value): [string, object] => [`${field} as ${JSON.stringify(value)}`, { [field]: value }])),
   ...(["guild", "discordId"] as const).flatMap((field) => ["", "1".repeat(16), "1".repeat(21), `${id(1)}\n`, "1".repeat(17) + "x", "\u0661".repeat(18)].map((value): [string, object] => [`${field} as ${JSON.stringify(value)}`, { [field]: value }])),
+  ...["fr", "", null, "DE"].map((value): [string, object] => [`the language ${JSON.stringify(value)}`, { language: value }]),
   ...["", "  ", "\u200b\u200b", "\n"].map((value): [string, object] => [`the name ${JSON.stringify(value)}`, { discordName: value }]),
 ];
 
