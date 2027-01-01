@@ -21,6 +21,8 @@ async function filled() {
   const all = await filledApp({ config: { botSecret: BOT_SECRET } });
   const { parts } = all;
   const { db, bot, sessions } = parts;
+  // Else its pages' timer runs on into a later test, which counts what that one reads.
+  onTestFinished(() => all.app.close());
   const door = buildDoor(parts)!;
   onTestFinished(() => door.close());
   const tie = (server: string, value: Partial<ServerDiscord>) =>
