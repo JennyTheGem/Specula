@@ -376,6 +376,32 @@ test("tries again after 1, 2, 4, 8, 16 and then every 30 seconds, and after a go
   expect(states).toEqual(["connected", "connecting", "connected"]);
 });
 
+test("a server that starts gets a try every second until it answers once, and a growing pause after that", async () => {
+  let closes = true;
+  const server = await fake({ instead: (socket) => closes && !!socket.destroy() });
+  const rcon = open({ ...server, starts: true });
+  const tries = async (seconds: number, seen: number) => {
+    await settle();
+    await wait(seconds * 1000 - 1);
+    await settle();
+    expect(server.opened).toBe(seen);
+    await wait(1);
+    await until(() => server.opened === seen + 1 && (!closes || !server.lines.size));
+  };
+  await until(() => server.opened === 1 && !server.lines.size);
+  for (let seen = 1; seen < 8; seen++) {
+    if (seen === 7) closes = false;
+    await tries(1, seen);
+  }
+  await until(() => rcon.state === "connected");
+  closes = true;
+  server.cut();
+  await until(() => rcon.state === "connecting");
+  await tries(1, 8);
+  await tries(2, 9);
+  await tries(4, 10);
+});
+
 test("nobody there, or someone who says nothing, only means that it tries on", async () => {
   const gone = await fakeRcon();
   await gone.close();

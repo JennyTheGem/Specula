@@ -58,8 +58,8 @@ export type Rcon = {
   /** For good. Whatever waits fails, and nothing of it keeps the process running. */
   close(): void;
 };
-/** Never from a browser. onState hears each new state right after it came, but not "closed". What it throws only goes into the log. */
-export type RconOptions = { host: string; port: number; password: string; onState?: (state: RconState) => void };
+/** Never from a browser. onState hears each new state right after it came, but not "closed". What it throws only goes into the log. starts: the server is still on its way, so there is a try every second until it was connected once. */
+export type RconOptions = { host: string; port: number; password: string; starts?: boolean; onState?: (state: RconState) => void };
 
 type Job = { command: string; resolve: (answer: string) => void; reject: (error: RconError) => void };
 
@@ -74,7 +74,7 @@ function packet(id: number, type: number, text: string) {
 }
 
 /** The one line to a Minecraft server. It stays open and connects again when it breaks. */
-export function openRcon({ host, port, password, onState }: RconOptions): Rcon {
+export function openRcon({ host, port, password, starts = false, onState }: RconOptions): Rcon {
   if (lineProblem(password)) throw new Error("RCON cannot take this password");
   let state: Rcon["state"] = "connecting";
   let waiting: Job[] = [];
@@ -115,7 +115,7 @@ export function openRcon({ host, port, password, onState }: RconOptions): Rcon {
       for (const job of left) job.reject(new RconError(problem === "closed" ? "closed" : "offline"));
       if (problem === "closed") return;
       again = setTimeout(() => void (line = openLine()), wrongPassword ? LAST_TRY : pause);
-      pause = Math.min(LAST_TRY, 2 * pause);
+      if (!starts) pause = Math.min(LAST_TRY, 2 * pause);
       void change(wrongPassword ? "wrongPassword" : "connecting");
     }
 
@@ -137,6 +137,7 @@ export function openRcon({ host, port, password, onState }: RconOptions): Rcon {
         if (id === -1) return stop("answer", true);
         if (id !== 1) return stop("answer");
         clearTimeout(timer);
+        starts = false;
         return void change("connected");
       }
       // Nobody asked, or it answers something else.
