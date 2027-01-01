@@ -13,9 +13,9 @@ const start = (env: Record<string, string>) => {
 };
 const marked = (name: string) => ({ [name]: "a-mark" });
 
-/** A process that calls run and then does more. A message to it is a signal, since Windows has none. */
+/** A process that calls run and then does more. A message to it is a signal, since Windows has none, and the process says itself how long its end took. */
 function running({ onTestFinished }: Pick<TestContext, "onTestFinished">, url: string, options: object, more = "") {
-  const code = `import { run } from ${JSON.stringify(pathToFileURL("bot/src/run.ts").href)}; process.once("message", (signal) => process.emit(signal)); run(process.env, ${JSON.stringify(options)}); ${more}`;
+  const code = `import { writeSync } from "node:fs"; import { run } from ${JSON.stringify(pathToFileURL("bot/src/run.ts").href)}; process.once("message", (signal) => { const asked = performance.now(); process.once("exit", () => writeSync(1, "Ended after " + Math.round(performance.now() - asked) + " ms")); process.emit(signal); }); run(process.env, ${JSON.stringify(options)}); ${more}`;
   const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: { SYSTEMROOT: process.env.SYSTEMROOT, BOT_SECRET, BACKEND_URL: url }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   onTestFinished(() => void child.kill());
   const it = { child, text: "", ended: once(child, "close") };
@@ -48,10 +48,9 @@ test.concurrent.for<[string, boolean]>([
   await own.expect.poll(() => it.text, { timeout: 20_000 }).toContain("Online in Discord");
   expect(discord.online()).toEqual([token]);
   discord.deaf = deaf;
-  const start = performance.now();
   it.child.send(signal);
   expect((await it.ended)[0]).toBe(0);
-  expect(performance.now() - start).toBeLessThan(5000);
+  expect(Number(/Ended after (\d+) ms$/.exec(it.text)?.[1])).toBeLessThan(5000);
   // It said goodbye, it did not only vanish.
   expect(discord.goodbyes).toBe(1);
 });

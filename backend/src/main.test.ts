@@ -17,10 +17,10 @@ const LONG = { timeout: 15_000 };
 /** Of the test itself, since several run at the same moment. */
 type Test = Pick<TestContext, "onTestFinished" | "expect">;
 
-/** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. */
-async function run({ onTestFinished }: Test, env: Record<string, string> = {}, given?: string) {
+/** The real process on a free port. Windows has no SIGTERM to catch, so a message stands in for it. The process says itself how long its end took: what the computer needs around it is not its own. */
+async function run({ onTestFinished, expect }: Test, env: Record<string, string> = {}, given?: string) {
   const folder = given ?? mkdtempSync(join(tmpdir(), "specula-main-"));
-  const signal = 'data:text/javascript,process.once("message", (name) => { process.disconnect(); process.emit(name); }); process.channel.unref();';
+  const signal = 'data:text/javascript,import { writeSync } from "node:fs"; process.once("message", (name) => { const asked = performance.now(); process.once("exit", () => writeSync(1, "Ended after " + Math.round(performance.now() - asked) + " ms")); process.disconnect(); process.emit(name); }); process.channel.unref();';
   const child = spawn(process.execPath, ["--import", signal, fileURLToPath(new URL("main.ts", import.meta.url))], {
     env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: folder, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", HELPER_SOCKET: "", ...env },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -48,10 +48,9 @@ test("it answers, and ends within 5 s with the database closed, even with a conn
   await new Promise<void>((resolve) => half.write("GET /api/health HTTP/1.1\r\nHost: localhost\r\nX-Half", () => resolve()));
   await health();
   expect(existsSync(join(folder, "specula.db-wal"))).toBe(true);
-  const asked = performance.now();
   child.send("SIGTERM");
   expect(await ended, output()).toBe(0);
-  expect(performance.now() - asked).toBeLessThan(5000);
+  expect(Number(/Ended after (\d+) ms$/.exec(output())?.[1])).toBeLessThan(5000);
   // SQLite removes it when the last connection closes.
   expect(existsSync(join(folder, "specula.db-wal"))).toBe(false);
 }, 30_000);
