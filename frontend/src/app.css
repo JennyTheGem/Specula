@@ -1012,6 +1012,7 @@ dt {
 .commandLine input {
   font-family: var(--font-mono);
   font-weight: var(--weight-body);
+  text-overflow: ellipsis;
 }
 
 /* The placeholder says it on screen, the label stays for screen readers. */

@@ -208,7 +208,7 @@
     "title": "Console",
     "command": "Command",
     "placeholder": "Type a command, such as list",
-    "stopped": "Start the server to send commands",
+    "stopped": "Start the server first",
     "send": "Send",
     "failed": "The command was not sent",
     "sure": "Send {{command}} to {{name}}?",

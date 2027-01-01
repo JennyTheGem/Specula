@@ -208,7 +208,7 @@
     "title": "Konsole",
     "command": "Befehl",
     "placeholder": "Befehl eingeben, zum Beispiel list",
-    "stopped": "Starte den Server, um Befehle zu senden",
+    "stopped": "Starte zuerst den Server",
     "send": "Senden",
     "failed": "Der Befehl wurde nicht gesendet",
     "sure": "{{command}} an {{name}} senden?",
