@@ -13,6 +13,7 @@ import { shield, shieldOptions } from "./http/shield.ts";
 import { events } from "./live.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { owners } from "./owners.ts";
+import { joinLinks } from "./joinLinks.ts";
 import type { Parts } from "./parts.ts";
 import { savedCommands } from "./savedCommands.ts";
 import { serverRoutes } from "./serverRoutes.ts";
@@ -50,6 +51,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   faces(app, parts);
   serverRoutes(app, parts);
   savedCommands(app, parts);
+  joinLinks(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

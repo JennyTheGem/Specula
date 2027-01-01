@@ -261,6 +261,20 @@ export const migrations = [
   ) STRICT;
   CREATE INDEX commandsByServer ON commands (server);
   `,
+  // The links to the sign-up page, see joinLinks.ts. One from Discord has the Discord server it was made in, the person and an end, one a person for each server.
+  `
+  CREATE TABLE joinLinks (
+    tokenHash BLOB NOT NULL PRIMARY KEY CHECK (length(tokenHash) = 32),
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    guild TEXT,
+    discordId TEXT,
+    discordName TEXT,
+    createdAt INTEGER NOT NULL,
+    until INTEGER,
+    CHECK ((guild IS NULL) = (discordId IS NULL) AND (discordName IS NULL) = (discordId IS NULL) AND (discordId IS NULL OR until IS NOT NULL))
+  ) STRICT;
+  CREATE UNIQUE INDEX joinLinksByPerson ON joinLinks (server, discordId);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

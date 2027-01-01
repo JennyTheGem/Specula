@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { answered, withRequest } from "./joinRequests.ts";
+import { answered, isShutOut, withRequest } from "./joinRequests.ts";
 import type { JoinRequest } from "./server.ts";
 
 const ask = (id: string, name: string, discord: string | null): JoinRequest => ({ id, name, discord, at: 0 });
@@ -19,4 +19,10 @@ test("accepting closes the others with that name, declining only that one", () =
   const link = answered(server, "link", true)!;
   expect([ids(link.requests), link.whitelist, "discordNames" in link]).toEqual([["x"], ["Wald", "Moss"], false]);
   expect(answered(server, "ben", true)).toMatchObject({ requests: [{ id: "x" }], discordNames: [{ player: "WALD", discord: "ben.b" }] });
+});
+
+test("a ban counts for the name and for the Discord person behind it, also before they said a name", () => {
+  const server = { banned: [{ player: "Moss", until: null, reason: "" }], discordNames: [{ player: "moss", discord: "mo.ss" }, { player: "Wald", discord: "ben.b" }] };
+  const asks: [name: string | null, discord: string | null, out: boolean][] = [["MOSS", null, true], ["Other", "mo.ss", true], [null, "mo.ss", true], [null, "ben.b", false], [null, null, false], ["Wald", "ben.b", false]];
+  for (const [name, discord, out] of asks) expect([name, discord, isShutOut(server, name, discord)]).toEqual([name, discord, out]);
 });

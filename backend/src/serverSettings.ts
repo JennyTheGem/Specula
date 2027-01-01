@@ -3,6 +3,7 @@ import { maySave } from "../../shared/access.ts";
 import { mayBanThere, mayTie } from "../../shared/visible.ts";
 import { askAgain } from "./auth/gate.ts";
 import { Refusal } from "./http/errors.ts";
+import { endDiscordLinks } from "./joinLinks.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 import { isObject, readSettings, saveSettings, SECTIONS, type Settings, type SettingsChanges } from "./settings.ts";
@@ -46,7 +47,11 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       const { joinNote, links, maxPlayers, restartNeeded } = serverNow(db, config, server);
       const saved = saveSettings(db, server, request.body, bot.seen());
       if (saved.length === 0) return readSettings(db, server);
-      if (saved.includes("discord")) bot.changed();
+      if (saved.includes("discord")) {
+        bot.changed();
+        const after = readSettings(db, server).discord;
+        if (after.guild !== before.guild || !after.whitelist) endDiscordLinks(db, server);
+      }
       if (saved.includes("game") || saved.includes("rules")) sessions.after(() => control.setRules(server));
       live.send({ type: "settings", serverId: server });
       const now = serverNow(db, config, server);

@@ -24,6 +24,12 @@ export const STATUS = {
   starting: 409,
   /** There is no room for one more. */
   full: 409,
+  /** Why the bot gets no link, see LinkWish in shared/bot.ts. */
+  notTied: 409,
+  whitelistOff: 409,
+  noPublicUrl: 409,
+  shutOut: 409,
+  requestsFull: 409,
   wait: 429,
   /** Too much to do, or something else happens to this server already. */
   busy: 503,

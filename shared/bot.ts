@@ -20,6 +20,11 @@ export type Wanted = {
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };
 
+/** Someone typed /whitelist. server is the id of the Minecraft server they ask for, guild where they are. discordName is the user name, not what they call themselves there. */
+export type LinkWish = { guild: string; server: string; discordId: string; discordName: string };
+/** Only for this person, and the address is in no other answer. server is the name, until is when it ends. Without a link the answer is one of these: notTied (the server does not belong to this Discord server), whitelistOff, noPublicUrl, shutOut (a ban lasts) or requestsFull. */
+export type MadeLink = { address: string; server: string; until: number };
+
 /** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. mayBan and mayGiveRoles: whether it has Discord's right to ban and to manage roles there. */
 export type Guild = { id: string; name: string; servers: string[]; mayBan: boolean; mayGiveRoles: boolean; channels: Channel[]; roles: DiscordRole[] };
 /** A role in Discord's order, never the everyone role, one of a bot or an integration, or one the bot made itself. canGive: it is below the bot's own. power: it can administrate, manage, kick, ban, time out or the like. */
@@ -46,5 +51,5 @@ export type DiscordBot = {
 /** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. away: ids of Discord servers with an outage that the bot is in and knows nothing of, so what was last seen of them stays. */
 export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[]; away: string[] });
 
-/** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. own: bytes of one OwnReport. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
-export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, own: 1024, report: 4 * 1024 * 1024 };
+/** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. own: bytes of one OwnReport, link of one LinkWish. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
+export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, own: 1024, link: 1024, report: 4 * 1024 * 1024 };

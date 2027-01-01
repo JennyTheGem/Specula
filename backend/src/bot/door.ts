@@ -1,12 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
-import { BOT_LIMITS, type BotReport, type OwnReport } from "../../../shared/bot.ts";
+import { BOT_LIMITS, type BotReport, type LinkWish, type MadeLink, type OwnReport } from "../../../shared/bot.ts";
 import { STRICT } from "../app.ts";
 import { isInDocker, StartError } from "../config.ts";
 import { errors, Refusal, STATUS } from "../http/errors.ts";
 import { notFound } from "../http/pages.ts";
 import { shieldOptions } from "../http/shield.ts";
+import { LINK_WISH, makeLink } from "../joinLinks.ts";
 import type { Parts } from "../parts.ts";
 import { keyFrom } from "../secretBox.ts";
 import { OWN_REPORT } from "./channels.ts";
@@ -18,7 +19,8 @@ export const REPORT_PAUSE = 10_000;
 const hashOf = (text: string) => createHash("sha256").update(text).digest();
 
 /** Where the Discord bot connects, on a port of its own: none of the web routes is here, and none of these is there. Null without a BOT_SECRET. */
-export function buildDoor({ config, bot, sessions, steady }: Parts, options: FastifyServerOptions = {}) {
+export function buildDoor(parts: Parts, options: FastifyServerOptions = {}) {
+  const { config, bot, sessions, steady } = parts;
   const { botSecret, secretKey } = config;
   if (!botSecret) return null;
   const makeKey = isInDocker() ? "npm run docker" : "npm run make-key";
@@ -92,6 +94,8 @@ export function buildDoor({ config, bot, sessions, steady }: Parts, options: Fas
     sessions.change(() => bot.keepChannel(request.body));
     return reply.code(204).send();
   });
+
+  door.post<{ Body: LinkWish }>("/link", LINK_WISH, async ({ body }): Promise<MadeLink> => makeLink(parts, body));
 
   notFound(door);
   errors(door);

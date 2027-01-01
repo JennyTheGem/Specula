@@ -5,7 +5,8 @@ import { Refusal } from "../http/errors.ts";
 export const ID = { type: "string", pattern: "^\\d{17,20}$" };
 const NAME = { type: "string" };
 const YES_NO = { type: "boolean" };
-const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+/** Exactly these fields, and all of them. */
+export const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const list = (maxItems: number, properties: Record<string, object>) => ({ type: "array", maxItems, items: object(properties) });
 
 const tokenSetAt = { type: "integer" };
