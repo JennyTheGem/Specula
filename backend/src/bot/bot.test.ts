@@ -15,7 +15,9 @@ import { buildDoor } from "./door.ts";
 beforeEach(() => void vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
 afterEach(() => void vi.useRealTimers());
 const TOKEN = "a-mark.of-the.bot-token";
-const NONE = { token: null, tokenSetAt: null };
+/** What the bot has to do when no server is tied. */
+const line = (token: string | null, tokenSetAt: number | null) => ({ token, tokenSetAt, channels: [], remove: [], own: [] });
+const NONE = line(null, null);
 const headers = { authorization: `Bearer ${BOT_SECRET}` };
 
 /** An open door on a database in a file. listen opens the stream of the bot, set stores a token as the routes do, other is a second process. */
@@ -64,7 +66,7 @@ test("the stream has everything at the start, and again as soon as a token is st
   expect(bot.lines()).toEqual([NONE]);
   set(TOKEN);
   await settle();
-  expect(bot.lines()).toEqual([NONE, { token: TOKEN, tokenSetAt: 1001 }]);
+  expect(bot.lines()).toEqual([NONE, line(TOKEN, 1001)]);
   // Also the same one again: it was typed again.
   set(TOKEN);
   await settle();
@@ -94,9 +96,9 @@ test("what another process deletes is gone after the next look", async () => {
   const bot = await listen();
   other.exec("DELETE FROM secrets");
   await settle();
-  expect(bot.lines()).toEqual([{ token: TOKEN, tokenSetAt: 1001 }]);
+  expect(bot.lines()).toEqual([line(TOKEN, 1001)]);
   await later();
-  expect(bot.lines()).toEqual([{ token: TOKEN, tokenSetAt: 1001 }, NONE]);
+  expect(bot.lines()).toEqual([line(TOKEN, 1001), NONE]);
 });
 
 test("a second stream has everything too and ends the first, which hears nothing more", async () => {
@@ -108,8 +110,8 @@ test("a second stream has everything too and ends the first, which hears nothing
   expect(first.answer.complete).toBe(true);
   set("another.bot.token");
   await later();
-  expect(first.lines()).toEqual([{ token: TOKEN, tokenSetAt: 1001 }]);
-  expect(second.lines()).toEqual([{ token: TOKEN, tokenSetAt: 1001 }, { token: "another.bot.token", tokenSetAt: 1002 }]);
+  expect(first.lines()).toEqual([line(TOKEN, 1001)]);
+  expect(second.lines()).toEqual([line(TOKEN, 1001), line("another.bot.token", 1002)]);
   expect(second.over()).toBe(false);
 });
 
@@ -147,7 +149,7 @@ test("while the database fails the bot keeps what it has, and nobody reads the t
   const refused = await listen();
   await expect.poll(refused.over).toBe(true);
   expect([refused.answer.statusCode, refused.text()]).toEqual([500, '{"error":"Something went wrong"}']);
-  expect([bot.over(), bot.lines()]).toEqual([false, [{ token: TOKEN, tokenSetAt: 1001 }]]);
+  expect([bot.over(), bot.lines()]).toEqual([false, [line(TOKEN, 1001)]]);
   expect(warned).toHaveBeenCalledTimes(1);
   expect(log.filter((line) => line.includes('"level":50'))).toHaveLength(1);
   expect(String(warned.mock.calls[0][0]) + log.join("")).not.toMatch(new RegExp(`a-mark|${BOT_SECRET.slice(0, 20)}`));

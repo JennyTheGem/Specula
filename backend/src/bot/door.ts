@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
-import { BOT_LIMITS, type BotReport } from "../../../shared/bot.ts";
+import { BOT_LIMITS, type BotReport, type OwnReport } from "../../../shared/bot.ts";
 import { STRICT } from "../app.ts";
 import { isInDocker, StartError } from "../config.ts";
 import { errors, Refusal, STATUS } from "../http/errors.ts";
@@ -9,6 +9,7 @@ import { notFound } from "../http/pages.ts";
 import { shieldOptions } from "../http/shield.ts";
 import type { Parts } from "../parts.ts";
 import { keyFrom } from "../secretBox.ts";
+import { OWN_REPORT } from "./channels.ts";
 import { REPORT } from "./state.ts";
 
 /** Reading a large report holds up the pages, so after each one the next is not looked at for a while: so long after a refused one, which an honest bot never sends, and after the largest, else by its size. */
@@ -17,7 +18,7 @@ export const REPORT_PAUSE = 10_000;
 const hashOf = (text: string) => createHash("sha256").update(text).digest();
 
 /** Where the Discord bot connects, on a port of its own: none of the web routes is here, and none of these is there. Null without a BOT_SECRET. */
-export function buildDoor({ config, bot, steady }: Parts, options: FastifyServerOptions = {}) {
+export function buildDoor({ config, bot, sessions, steady }: Parts, options: FastifyServerOptions = {}) {
   const { botSecret, secretKey } = config;
   if (!botSecret) return null;
   const makeKey = isInDocker() ? "npm run docker" : "npm run make-key";
@@ -84,6 +85,11 @@ export function buildDoor({ config, bot, steady }: Parts, options: FastifyServer
   };
   door.put<{ Body: BotReport }>("/state", { ...REPORT, onRequest, onSend }, async (request, reply) => {
     bot.report(request.body);
+    return reply.code(204).send();
+  });
+
+  door.put<{ Body: OwnReport }>("/channels", OWN_REPORT, async (request, reply) => {
+    sessions.change(() => bot.keepChannel(request.body));
     return reply.code(204).send();
   });
 

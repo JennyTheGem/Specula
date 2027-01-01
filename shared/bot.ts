@@ -1,11 +1,24 @@
 // The Discord bot, for the pages, the backend and the bot itself.
 
+export const OWN_KINDS = ["category", "log", "status"] as const;
+/** What the bot makes itself: one category in each Discord server, and in it for each Minecraft server a channel for messages and a voice channel whose name is its state. server is null for the category. */
+export type OwnPlace = { guild: string; server: string | null; kind: (typeof OWN_KINDS)[number] };
+export const samePlace = (a: OwnPlace, b: OwnPlace) => a.guild === b.guild && a.server === b.server && a.kind === b.kind;
+
 /** Everything the bot has to do, always the whole of it: one line of JSON on its stream at the start and whenever something is different. An empty line is only a sign of life. */
 export type Wanted = {
   token: string | null;
   /** Another number is another token, also when the text is the same. */
   tokenSetAt: number | null;
+  /** What has to be there. name is that of the Minecraft server, id the one that is stored for it. */
+  channels: (OwnPlace & { name: string | null; id: string | null })[];
+  /** The stored voice channels that have to go, never anything else. */
+  remove: { guild: string; id: string }[];
+  /** The ids of everything this application ever made. */
+  own: string[];
 };
+/** One channel the bot has made, or deleted when place is null. */
+export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };
 
 /** A Discord server the bot is in, and the ids of the Minecraft servers that belong to it. mayBan and mayGiveRoles: whether it has Discord's right to ban and to manage roles there. */
 export type Guild = { id: string; name: string; servers: string[]; mayBan: boolean; mayGiveRoles: boolean; channels: Channel[]; roles: DiscordRole[] };
@@ -33,5 +46,5 @@ export type DiscordBot = {
 /** What the bot tells the backend, always the whole of it: right after its stream has opened, and when something is different. tokenSetAt is the one that came with the token it speaks for. away: ids of Discord servers with an outage that the bot is in and knows nothing of, so what was last seen of them stays. */
 export type BotReport = { tokenSetAt: number } & ({ state: "starting" | "refused" } | { state: "online"; name: string; applicationId: string; guilds: BotGuild[]; away: string[] });
 
-/** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
-export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, report: 4 * 1024 * 1024 };
+/** How many Discord servers, and channels and roles in each. The names as long as Discord lets them be, userName is that of the bot. own: bytes of one OwnReport. report: bytes of one BotReport, full lists fit with names of 20 letters. A larger one is refused, so the bot leaves something out. */
+export const BOT_LIMITS = { guilds: 50, channels: 500, roles: 250, name: 100, userName: 32, own: 1024, report: 4 * 1024 * 1024 };

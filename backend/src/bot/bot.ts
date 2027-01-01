@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import { BOT_LIMITS, type BotGuild, type BotReport, type DiscordBot, type Wanted } from "../../../shared/bot.ts";
+import { BOT_LIMITS, type BotGuild, type BotReport, type DiscordBot, type OwnReport, type Wanted } from "../../../shared/bot.ts";
 import { plain } from "../../../shared/text.ts";
 import type { Sessions } from "../auth/sessions.ts";
 import type { Db } from "../db.ts";
@@ -8,6 +8,7 @@ import { Refusal } from "../http/errors.ts";
 import { BEATS, finish, isLost, LOOK } from "../live.ts";
 import type { Clock } from "../parts.ts";
 import type { SecretBox } from "../secretBox.ts";
+import { createChannels } from "./channels.ts";
 import { readGuilds } from "./state.ts";
 
 /** sent is the last line, timer looks for a new one, report what the bot said since it opened. */
@@ -26,7 +27,9 @@ export type Bot = {
   open(response: ServerResponse): Readable | string;
   /** What the bot says about itself. Refuses what is about an older token. */
   report(report: BotReport): void;
-  /** Null without a token. Everything but the state is as last seen. */
+  /** What the bot says about one channel it made or deleted. Refuses what it was not asked for. Only inside sessions.change. */
+  keepChannel(report: OwnReport): void;
+  /** Null without a token. Everything but the state is as last seen. The bot's own channels are not in it. */
   seen(): SeenBot | null;
   /** Hears whenever seen() or the Discord server of a Minecraft server may be different now. atOnce: a person did it, not the bot. */
   onChange(listener: (atOnce: boolean) => void): void;
@@ -38,6 +41,7 @@ export type Bot = {
 export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: Sessions; secrets: SecretBox; clock: Clock }): Bot {
   const token = db.prepare<[], { sealed: Buffer; tokenSetAt: number }>("SELECT sealed, tokenSetAt FROM bot JOIN secrets ON purpose = token");
   const saved = db.prepare<[], { tokenSetAt: number; name: string | null; applicationId: string | null; guilds: string }>("SELECT tokenSetAt, name, applicationId, guilds FROM bot");
+  const channels = createChannels(db);
   const save = db.prepare("UPDATE bot SET name = ?, applicationId = ?, guilds = ? WHERE tokenSetAt = ?");
   let stream: Stream | null = null;
   let closed = false;
@@ -49,7 +53,7 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
 
   const lineNow = () => {
     const row = token.get();
-    const wanted: Wanted = row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null };
+    const wanted: Wanted = { ...(row ? { token: secrets.open(row.sealed, "botToken"), tokenSetAt: row.tokenSetAt } : { token: null, tokenSetAt: null }), ...channels.wanted(saved.get()) };
     return `${JSON.stringify(wanted)}\n`;
   };
 
@@ -129,11 +133,21 @@ export function createBot({ db, sessions, secrets, clock }: { db: Db; sessions: 
       if (stream) stream.report = { state, tokenSetAt };
       // The small ones can come quickly.
       if (state === "online" || stateOf(tokenSetAt) !== before) tell();
+      // In a Discord server it was not in before there can be something to make.
+      if (state === "online") send();
+    },
+    keepChannel({ tokenSetAt, ...report }) {
+      const row = saved.get();
+      if (row?.tokenSetAt !== tokenSetAt) throw new Refusal("oldToken");
+      channels.keep(row, report);
+      sessions.after(send);
     },
     seen() {
       const row = saved.get();
       if (!row) return null;
-      return { ...row, state: stateOf(row.tokenSetAt), guilds: JSON.parse(row.guilds) };
+      const own = channels.own(row.applicationId);
+      const guilds: BotGuild[] = JSON.parse(row.guilds);
+      return { ...row, state: stateOf(row.tokenSetAt), guilds: guilds.map((guild) => ({ ...guild, channels: guild.channels.filter(({ id }) => !own.has(id)) })) };
     },
     onChange: (listener) => void listeners.push(listener),
     close() {

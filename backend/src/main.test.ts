@@ -137,7 +137,7 @@ test("a stream of the bot ends whole when the process ends, and does not keep it
   const { doorPort, child, ended, output } = await runWithDoor();
   const { body } = await fetch(`http://127.0.0.1:${doorPort}/stream`, asBot);
   const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
-  expect((await reader.read()).value).toBe('{"token":null,"tokenSetAt":null}\n');
+  expect((await reader.read()).value).toBe('{"token":null,"tokenSetAt":null,"channels":[],"remove":[],"own":[]}\n');
   const asked = performance.now();
   child.send("SIGTERM");
   // Cut off, it would throw.

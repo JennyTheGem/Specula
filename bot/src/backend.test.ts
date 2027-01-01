@@ -7,7 +7,8 @@ import { connectBackend } from "./backend.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
 const SECRET = Buffer.alloc(32, "door").toString("base64");
-const line = (tokenSetAt: number | null) => `${JSON.stringify({ token: tokenSetAt && TOKEN, tokenSetAt })}\n`;
+const all = (tokenSetAt: number | null): Wanted => ({ token: tokenSetAt === null ? null : TOKEN, tokenSetAt, channels: [], remove: [], own: [] });
+const line = (tokenSetAt: number | null) => `${JSON.stringify(all(tokenSetAt))}\n`;
 const starting = (tokenSetAt: number): BotReport => ({ tokenSetAt, state: "starting" });
 type Answer = (response: ServerResponse, request: IncomingMessage) => void;
 
@@ -57,7 +58,7 @@ test("lines come in pieces or several at once, empty ones are only a sign of lif
       }
     },
   });
-  await expect.poll(() => wanted).toEqual([{ token: null, tokenSetAt: null }, { token: TOKEN, tokenSetAt: 1 }, { token: TOKEN, tokenSetAt: 2 }]);
+  await expect.poll(() => wanted).toEqual([null, 1, 2].map(all));
   expect([streams.length, wrong, logged()]).toEqual([1, 0, ["Connected to the backend."]]);
 });
 
@@ -100,9 +101,10 @@ test("a stream without a sign of life is over after 45 seconds, an empty line ke
 
 test.each([
   ["no JSON", `{"token":"${TOKEN}"\n`],
-  ["another shape", `{"token":"${TOKEN}"}\n`],
-  ["a token as a number", '{"token":5,"tokenSetAt":5}\n'],
-  ["a time without a token", '{"token":null,"tokenSetAt":5}\n'],
+  ["a token without a time", `${JSON.stringify({ ...all(1), tokenSetAt: undefined })}\n`],
+  ["a token as a number", `${JSON.stringify({ ...all(1), token: 5 })}\n`],
+  ["a time without a token", `${JSON.stringify({ ...all(1), token: null })}\n`],
+  ["no list of channels", `${JSON.stringify({ ...all(1), channels: undefined })}\n`],
   ["null", "null\n"],
   ["a line without an end", "x".repeat(1024 * 1024 + 1)],
 ])("%s ends the stream, changes nothing and is not in the log", async (_, text) => {

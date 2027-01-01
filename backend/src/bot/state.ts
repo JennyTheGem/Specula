@@ -2,7 +2,7 @@ import { BOT_LIMITS, type BotGuild, type BotReport } from "../../../shared/bot.t
 import { plain } from "../../../shared/text.ts";
 import { Refusal } from "../http/errors.ts";
 
-const ID = { type: "string", pattern: "^\\d{17,20}$" };
+export const ID = { type: "string", pattern: "^\\d{17,20}$" };
 const NAME = { type: "string" };
 const YES_NO = { type: "boolean" };
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });

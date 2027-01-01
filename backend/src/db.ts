@@ -211,6 +211,17 @@ export const migrations = [
   ) STRICT;
   CREATE TRIGGER settingsGone AFTER UPDATE OF removedAt ON servers WHEN new.removedAt IS NOT NULL BEGIN DELETE FROM settings WHERE server = new.id; END;
   `,
+  // The channels the Discord bot made itself, see bot/channels.ts: it deletes only what is in here. They stay when the token goes, and count again with a token of the same application. server is null for a category.
+  `
+  CREATE TABLE botChannels (
+    id TEXT NOT NULL PRIMARY KEY,
+    application TEXT NOT NULL,
+    guild TEXT NOT NULL,
+    server TEXT REFERENCES servers (id),
+    kind TEXT NOT NULL CHECK (kind IN ('category', 'log', 'status') AND (kind = 'category') = (server IS NULL))
+  ) STRICT;
+  CREATE UNIQUE INDEX botChannelsByPlace ON botChannels (application, guild, kind, coalesce(server, ''));
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
