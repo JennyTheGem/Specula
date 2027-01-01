@@ -4,7 +4,8 @@ export const ICON_SIZE = 64;
 export const ICON_BYTES = 24 * 1024;
 
 const START = "data:image/png;base64,";
-const MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/** What every PNG starts with. */
+export const MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** What a picture without a palette needs. Everything else can say something about where it is from. */
 const NEEDED = ["IHDR", "IDAT", "IEND"];
 
