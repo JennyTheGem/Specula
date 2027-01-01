@@ -10,8 +10,8 @@ export function path(parts: TemplateStringsArray, ...values: string[]) {
   return String.raw({ raw: parts }, ...values.map(encodeURIComponent));
 }
 
-/** Every call to the backend goes through here, and none is sent twice. Fails with an error of confirm.ts. */
-export async function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", address: string, body?: object): Promise<T> {
+/** Every call to the backend goes through here, and none is sent twice. Fails with an error of confirm.ts. onDate: hears what time it was at the backend, in ms. */
+export async function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", address: string, body?: object, onDate?: (at: number) => void): Promise<T> {
   const ending = new AbortController();
   const timer = setTimeout(() => ending.abort(), LONGEST);
   let status: number;
@@ -25,6 +25,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE
       signal: ending.signal,
     });
     status = response.status;
+    onDate?.(Date.parse(response.headers.get("date") ?? ""));
     text = await response.text();
   } catch {
     throw new ApiError(ending.signal.aborted ? "late" : "unreachable");

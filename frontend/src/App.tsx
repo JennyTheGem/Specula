@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation, useMatch, useParams } from "react-router";
 
@@ -47,11 +47,12 @@ const AGAIN = 15_000;
 const NEW_PASSWORD = "/new-password";
 
 function ToNewPassword() {
-  const { pathname, search, hash } = useLocation();
-  return <Navigate to={NEW_PASSWORD} state={{ from: pathname + search + hash }} replace />;
+  const { pathname, search, hash, state } = useLocation();
+  // The sign in page knows already what was asked for.
+  return <Navigate to={NEW_PASSWORD} state={pathname === "/login" ? state : { from: pathname + search + hash }} replace />;
 }
 
-/** To the page that was asked for before the password. */
+/** To the page that was asked for before the password or the sign in. */
 function Onward() {
   const from: unknown = useLocation().state?.from;
   // Two slashes would lead to another host.
@@ -72,6 +73,11 @@ function Pages() {
   const connects = useStore((s) => s.connects);
   const { failed, again, trying } = useLive(askWho, undefined, null);
 
+  const { pathname, search, hash } = useLocation();
+  // Whoever signs in next does not get the page that the last one had open.
+  const [known, setKnown] = useState(false);
+  if (account && !known) setKnown(true);
+
   const down = useStore((s) => s.lost && !s.connecting);
 
   useEffect(() => (live ? connect() : undefined), [live, connects]);
@@ -87,7 +93,7 @@ function Pages() {
     return (
       <Routes>
         <Route path={page} element={status === "setup" ? <Setup /> : <Login />} />
-        <Route path="*" element={<Navigate to={page} replace />} />
+        <Route path="*" element={<Navigate to={page} state={known ? null : { from: pathname + search + hash }} replace />} />
       </Routes>
     );
   }
@@ -102,6 +108,7 @@ function Pages() {
   return (
     <Routes>
       <Route path={NEW_PASSWORD} element={<Onward />} />
+      <Route path="/login" element={<Onward />} />
       {/* Nothing that was typed or open goes to the next person. */}
       <Route element={<Shell key={live} />}>
         <Route path="/servers" element={<Servers />} />

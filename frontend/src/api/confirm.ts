@@ -46,8 +46,8 @@ export class NotBuiltError extends Error {
   }
 }
 
-const REFUSALS = ["invalid", "tooCommon", "signedOut", "otherAccount", "forbidden", "unknown", "noSuchPlayer", "taken", "portsFull", "running", "notRunning", "starting", "full", "wait", "busy", "mojangDown", "noDocker", "noLine", "noAnswer", "mayHaveRun", "notTaken"] as const;
-/** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. otherAccount: the form was opened for someone else than who is signed in now, and nothing was changed. The rest is what the backend refuses. */
+const REFUSALS = ["invalid", "tooCommon", "signedOut", "expired", "otherAccount", "forbidden", "unknown", "noSuchPlayer", "taken", "portsFull", "running", "notRunning", "starting", "full", "wait", "busy", "mojangDown", "noDocker", "noLine", "noAnswer", "mayHaveRun", "notTaken"] as const;
+/** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. expired: the code of a sign in came too late, the password is needed again. otherAccount: the form was opened for someone else than who is signed in now, and nothing was changed. The rest is what the backend refuses. */
 export type ApiErrorCode = (typeof REFUSALS)[number] | "unreachable" | "late" | "broken" | "failed";
 
 /** Every failed call that has no error of its own above. waitFor: how many ms until the next try counts, only with `wait`. */

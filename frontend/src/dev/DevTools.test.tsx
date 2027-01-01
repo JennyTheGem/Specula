@@ -54,8 +54,8 @@ test("the owner of the role switch is finja, and the main owner stays its own bu
   await vi.waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
   expect(screen.getByRole("button", { name: "Main owner" }).getAttribute("aria-pressed")).toBe("false");
   expect(useStore.getState().session).toMatchObject({ status: "signedIn", account: { name: "finja", admin: true, coOwner: true } });
-  // The sign in page takes any password for her.
-  await expect(api.signIn("finja", "anything at all")).resolves.toMatchObject({ account: { name: "finja", coOwner: true } });
+  // The sign in page takes any password for her, and then asks for a code.
+  await expect(api.signIn("finja", "anything at all")).resolves.toEqual({ status: "code", expiresIn: 300_000 });
 });
 
 test("someone else signs in without a word to this page, and the next form says so", async () => {

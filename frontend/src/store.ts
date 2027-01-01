@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { can, type Right } from "./access";
-import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type LogLine, type Server, type ServerEvent, type Session } from "./api";
+import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type CodeNeeded, type LogLine, type Server, type ServerEvent, type Session } from "./api";
 import { lay, type Change } from "./waiting";
 
 /** late: it takes long enough to show it where nothing was pressed. */
@@ -44,13 +44,15 @@ type State = {
   accountsChanged: number;
   /** The last session was ended from elsewhere. The sign in page says so. */
   ended: boolean;
+  /** The password of this account was right, and its code is next. until is on performance.now(). */
+  codeStep: { name: string; until: number } | null;
   /** On performance.now(): until then dangerous actions work without the password. */
   confirmedUntil: number;
 };
 
 const EMPTY = { servers: [], real: [], waiting: [], loaded: false, logs: {} };
 
-export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, callsChanged: 0, skins: true, discordChanged: 0, ownerChanged: 0, accountsChanged: 0, ended: false, confirmedUntil: 0 }));
+export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, callsChanged: 0, skins: true, discordChanged: 0, ownerChanged: 0, accountsChanged: 0, ended: false, codeStep: null, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -200,7 +202,7 @@ export const passwordNeeded = () => performance.now() >= useStore.getState().con
 const confirmed = (left: number) => ({ confirmedUntil: performance.now() + left });
 export const passwordConfirmed = (left: number) => useStore.setState(confirmed(left));
 
-const entered = (session: Session) => ({ session, ended: false, ...confirmed(session.status === "signedIn" ? session.confirmedFor : 0) });
+const entered = (session: Session) => ({ session, ended: false, codeStep: null, ...confirmed(session.status === "signedIn" ? session.confirmedFor : 0) });
 export const setSession = (session: Session) => useStore.setState(entered(session));
 
 /** Another session, without anything the last one saw. */
@@ -275,13 +277,29 @@ const tellTabs = () => tabs.postMessage(null);
 /** The page for an own password is up instead of what was asked for: no message about that. */
 export const isHeldBack = (error: unknown) => error instanceof MustChangePasswordError && accountNow()?.ownPassword === false;
 
-/** False when the name or the password is wrong. */
+export const askForCode = (name: string, { expiresIn }: CodeNeeded) => useStore.setState({ codeStep: { name, until: performance.now() + expiresIn }, ended: false });
+
+/** False when the name or the password is wrong. With two-factor on codeStep is there afterwards, and nobody is signed in. */
 export async function signIn(name: string, password: string) {
-  const session = await api.signIn(name, password);
-  if (!session) return false;
+  const answer = await api.signIn(name, password);
+  if (!answer) return false;
+  if (answer.status === "code") askForCode(name, answer);
+  else letIn(answer);
+  return true;
+}
+
+/** Null once signed in. before: what the page has to finish first. */
+export async function signInCode(code: string, before: () => Promise<void>) {
+  const answer = await api.signInCode(code);
+  if (answer.status === "wrong") return answer;
+  await before();
+  letIn(answer);
+  return null;
+}
+
+function letIn(session: Session) {
   setSession(session);
   tellTabs();
-  return true;
 }
 
 export async function signOut() {

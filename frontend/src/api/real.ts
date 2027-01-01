@@ -1,4 +1,4 @@
-import type { CodeNeeded, SignedIn } from "../../../shared/contract.ts";
+import type { SignedIn } from "../../../shared/contract.ts";
 import { isPlayerName } from "../playerName";
 import { asTyped } from "../../../shared/command";
 import { call, path } from "./call";
@@ -19,10 +19,13 @@ export const createRealApi = (): Api => ({
   session: () => call("GET", "/api/session"),
   async signIn(name, password) {
     power.drop();
-    const answer = await call<SignedIn | CodeNeeded | null>("POST", "/api/session", { name, password });
-    // Nobody is signed in then, and no page asks for the code yet.
-    if (answer?.status === "code") throw new NotBuiltError();
-    return answer;
+    return call("POST", "/api/session", { name, password });
+  },
+  async signInCode(code) {
+    power.drop();
+    let clockOff = 0;
+    const answer = await call<SignedIn | null>("POST", "/api/session/code", { code }, (at) => (clockOff = Math.abs(Date.now() - at) || 0));
+    return answer ?? { status: "wrong", clockOff };
   },
   confirmPassword: (account, password) => call("POST", "/api/session/confirm", { account, password }),
   signOut: () => call("DELETE", "/api/session"),

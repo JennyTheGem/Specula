@@ -145,6 +145,11 @@ test("no action leaves a password, token, code or link in the log", async () => 
     answerRequest: () => api.answerRequest("survival", hands.servers()[0].requests[0].id, true),
     uploadBackground: () => api.uploadBackground("survival", "join", new File(["GIF89a"], `${S}.gif`)),
     signOut: () => api.signOut(),
+    signInCode: async () => {
+      await api.signIn("finja", S);
+      await api.signInCode(`000000 ${S}`);
+      return api.signInCode("S3CR-ETAA-AAAA-AAAA");
+    },
     signIn: async () => {
       // The password in the field for the name.
       await api.signIn(S, "wrong");
@@ -161,9 +166,10 @@ test("no action leaves a password, token, code or link in the log", async () => 
   }
   const log = await all();
   const kinds = new Set(log.slice(0, log.length - before.length).map((e) => e.kind));
-  for (const kind of ["signIn", "signOut", "signInFailed", "passwordWrong", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "playerForgotten", "accountAdded", "accountChanged", "accountRemoved", "handedOver", "ownerTaken", "ownerGiven", "ownerGivenUp", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "callSwitched", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "deopped", "accepted", "linkMade", "linkEnded", "joinedByLink", "modUploaded", "modSwitched", "modRemoved", "backupMade", "backupDeleted", "backupDownloaded", "backupRestored", "restoreFailed", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
+  for (const kind of ["signIn", "signOut", "signInFailed", "recoveryCodeUsed", "passwordWrong", "sessionEnded", "otherSessionsEnded", "passwordChanged", "minecraftNameSet", "minecraftNameRemoved", "playerForgotten", "accountAdded", "accountChanged", "accountRemoved", "handedOver", "ownerTaken", "ownerGiven", "ownerGivenUp", "serverAdded", "serverRemoved", "started", "stopped", "restarted", "countdownPlanned", "countdownCancelled", "crashRestart", "callSwitched", "maintenanceOn", "maintenanceOff", "settingsSaved", "command", "commandSaved", "commandChanged", "commandRemoved", "kicked", "banned", "banEnded", "unbanned", "listed", "unlisted", "deopped", "accepted", "linkMade", "linkEnded", "joinedByLink", "modUploaded", "modSwitched", "modRemoved", "backupMade", "backupDeleted", "backupDownloaded", "backupRestored", "restoreFailed", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const) expect(kinds, kind).toContain(kind);
   const text = JSON.stringify(log);
   expect(text).not.toContain(S);
+  expect(text).not.toMatch(/S3CR-?ET/);
   expect(addresses.map((token) => token.length)).toEqual([32, 32]);
   for (const token of addresses) expect(text).not.toContain(token);
   expect(text).not.toMatch(/:\/\/|data:/);

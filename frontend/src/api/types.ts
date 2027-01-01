@@ -1,5 +1,5 @@
 import type { Calls } from "../../../shared/calls.ts";
-import type { Access, AccessChanges, Account, NewServer, OpenSession, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+import type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 import type { FormAnswer } from "../../../shared/joinRequests.ts";
 import type { JoinLink, Server, ServerEvent } from "../../../shared/server.ts";
 import type { Announce, PlannedAction } from "../countdown";
@@ -18,11 +18,14 @@ import type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
 import type { PublicStatus, StatusPage } from "./statusPage";
 
 export type { Call, Calls } from "../../../shared/calls.ts";
-export type { Access, AccessChanges, Account, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+export type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { Backup, Ban, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
 export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
+
+/** clockOff: how many ms the clocks of this device and of the backend differ. */
+export type WrongCode = { status: "wrong"; clockOff: number };
 
 /** A kick or a ban that happened. The reason can be empty. until and lifted are for bans: lifted is null while it lasts, its by is null when the time ran out. */
 export type PlayerMark = { action: "kick" | "ban"; at: number; by: string; reason: string; until?: number | null; lifted?: { at: number; by: string | null } | null };
@@ -93,8 +96,10 @@ export type JoinAnswer = { server: string; accent: string | null; icon: string |
 /** Everything the pages need from the backend: real.ts asks it, sample.ts plays it. A call without the right for it fails, see access.ts, and how a call can fail is in confirm.ts. One that says "Asks" fails with a ConfirmError when the password was typed more than 10 minutes ago. While Account.ownPassword is false every call that needs an account fails with a MustChangePasswordError, except session, changePassword and signOut. */
 export type Api = {
   session(): Promise<Session>;
-  /** Null when the name or password is wrong. */
-  signIn(name: string, password: string): Promise<SignedIn | null>;
+  /** Null when the name or password is wrong. With two-factor on nobody is signed in yet, signInCode is next. */
+  signIn(name: string, password: string): Promise<SignedIn | CodeNeeded | null>;
+  /** The second step, after the right password in this browser: 6 digits from the app or a recovery code, each works once. Fails with `expired` when the password has to be typed again: after 5 minutes, 5 wrong codes, a new password, or once it was used in another tab. Wrong digits count apart from wrong passwords, a recovery code never has to wait. */
+  signInCode(code: string): Promise<SignedIn | WrongCode>;
   /** The signed-in account's own password. account, here and below: the id of whom the form was opened for, kept from then on. With someone else signed in by now it fails with otherAccount, before the password counts for anything. Returns the new confirmedFor, or null when it is wrong. Wrong tries count in this session, apart from those of signIn, and 20 in a row end it. */
   confirmPassword(account: string, password: string): Promise<number | null>;
   signOut(): Promise<void>;

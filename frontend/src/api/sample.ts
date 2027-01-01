@@ -6,6 +6,7 @@ import { botFor, eventFor, mayBanThere, mayTie } from "../../../shared/visible.t
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn, type Right } from "../access";
 import { backupsAfter } from "../backups";
+import { codeKind } from "../codeKind";
 import { isBanTime } from "../banTime";
 import { checkAnnounce, plain, type PlannedAction } from "../countdown";
 import { isLinkPlan, MAX_LINKS, USUAL_LINK } from "../joinLinks";
@@ -40,6 +41,7 @@ import { createSchedules } from "./sampleSchedule";
 import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
+import { createSampleTwoFactor } from "./sampleTwoFactor";
 import type { Access, Account, Api, Backup, Ban, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn } from "./types";
 
 const MINUTE = 60_000;
@@ -339,6 +341,10 @@ export function createSample(changed = () => {}) {
   };
   const players = createPlayers(servers, TIME_ZONE);
   const hours = createHours(servers, TIME_ZONE);
+  const twoFactor = createSampleTwoFactor([CO_OWNER], (id) => {
+    const account = accounts.find((a) => a.id === id);
+    if (account) activity.add(account, { kind: "codeMissing" });
+  });
   const activity = createActivity(servers, Date.now(), {
     knows: (id, player) => servers.some((s) => s.id === id && players.info(s, player, true, shownOf(id, player)) !== null),
     isThere: (id) => accounts.some((a) => a.id === id),
@@ -417,11 +423,11 @@ export function createSample(changed = () => {}) {
   const store = stored(SESSION_KEY);
   const sessions = createSampleSessions(Date.now());
   // A reload forgets every account but the first ones, so the name is saved with its access. A name alone is an admin who typed the password long ago.
-  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; coOwns?: boolean; ownPassword: boolean; saysOwn?: boolean; typedAt: number; signedInAt?: number } => {
+  const saved = (): { name: string | null; access: Access & Pick<Account, "minecraftName">; nameless?: boolean; owns?: boolean; coOwns?: boolean; ownPassword: boolean; saysOwn?: boolean; twoFactor?: boolean; typedAt: number; signedInAt?: number } => {
     const text = store.get();
     try {
       const value = JSON.parse(text ?? "");
-      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, coOwns: typeof value.coOwner === "boolean" && value.owner !== true ? value.admin === true && value.coOwner : undefined, ownPassword: value.ownPassword !== false, saysOwn: typeof value.ownPassword === "boolean", typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
+      if (typeof value?.name === "string") return { name: value.name, access: { admin: value.admin === true, servers: realRoles(Object(value.servers)), ...(value.admin === true && isPlayerName(value.minecraftName) && { minecraftName: value.minecraftName }) }, nameless: value.minecraftName === null, owns: value.admin === true && value.owner === true, coOwns: typeof value.coOwner === "boolean" && value.owner !== true ? value.admin === true && value.coOwner : undefined, ownPassword: value.ownPassword !== false, saysOwn: typeof value.ownPassword === "boolean", twoFactor: typeof value.twoFactor === "boolean" ? value.twoFactor : undefined, typedAt: Number(value.typedAt) || 0, signedInAt: Number(value.signedInAt) || undefined };
     } catch {
       // It is a name alone.
     }
@@ -430,7 +436,7 @@ export function createSample(changed = () => {}) {
   const savedName = () => saved().name;
   const saveSession = (name: string | null, typedAt = Date.now(), signedInAt = Date.now()) => {
     const account = name ? named(name) : undefined;
-    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, coOwner: coOwners.has(account.id), ownPassword: account.ownPassword, minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
+    store.set(account ? JSON.stringify({ name, admin: account.admin, servers: account.servers, owner: account.id === owner, coOwner: coOwners.has(account.id), ownPassword: account.ownPassword, twoFactor: twoFactor.isOn(account.id), minecraftName: account.minecraftName ?? null, typedAt, signedInAt }) : name);
   };
   const signedInAt = () => saved().signedInAt ?? sessions.longAgo;
   /** In a row in this session. */
@@ -458,8 +464,10 @@ export function createSample(changed = () => {}) {
     accounts = accounts.map((a) => (names.includes(a.name) || !taken.some((player) => same(player)(a.minecraftName ?? "")) ? a : { ...a, minecraftName: undefined }));
   };
   const signedIn = () => {
-    const { name, access, owns, coOwns, ownPassword, saysOwn } = saved();
+    const { name, access, owns, coOwns, ownPassword, saysOwn, twoFactor: hasCodes } = saved();
     const account = name ? accountFor(name, access, owns, ownPassword) : null;
+    // Turned on or off before a reload.
+    if (account && hasCodes !== undefined) twoFactor.set(account.id, hasCodes);
     // Given up in another tab, or given before a reload.
     if (account?.admin && coOwns !== undefined && account.id !== owner) coOwners[coOwns ? "add" : "delete"](account.id);
     if (!account || !saysOwn || account.ownPassword === ownPassword) return account;
@@ -1015,8 +1023,19 @@ export function createSample(changed = () => {}) {
     }
   };
 
-  const shown = (account: Kept): Account => (account.id === owner ? { ...account, admin: true, owner: true } : coOwners.has(account.id) ? { ...account, admin: true, coOwner: true } : account);
+  const withRole = (account: Kept): Account => (account.id === owner ? { ...account, admin: true, owner: true } : coOwners.has(account.id) ? { ...account, admin: true, coOwner: true } : account);
+  const shown = (account: Kept): Account => (twoFactor.isOn(account.id) ? { ...withRole(account), twoFactor: true } : withRole(account));
   const enter = (account: Kept): SignedIn => ({ status: "signedIn", account: shown(account), confirmedFor: confirmedFor() });
+  const signInAs = (account: Kept) => {
+    // It replaces the session of whoever was signed in here, maybe still open in another tab.
+    const replaced = signedIn()?.id;
+    if (replaced) tellAccount(replaced, { type: "ended" });
+    closeStreams(replaced);
+    wrongOnes = 0;
+    saveSession(account.name);
+    activity.add(account, { kind: "signIn" });
+    return enter(account);
+  };
   const readSession = (): Session => {
     if (savedName() === null) return { status: "setup" };
     const account = signedIn();
@@ -1043,14 +1062,30 @@ export function createSample(changed = () => {}) {
         if (before !== null) activity.add(named(name) ?? "unknown", { kind: "signInFailed" });
         return null;
       }
-      // It replaces the session of whoever was signed in here, maybe still open in another tab.
-      const replaced = signedIn()?.id;
-      if (replaced) tellAccount(replaced, { type: "ended" });
-      closeStreams(replaced);
-      wrongOnes = 0;
-      saveSession(account.name);
-      activity.add(account, { kind: "signIn" });
-      return enter(account);
+      return twoFactor.isOn(account.id) ? twoFactor.openTicket(account.id) : signInAs(account);
+    },
+    async signInCode(code) {
+      const waited = () => {
+        const id = twoFactor.ticketOf();
+        const account = accounts.find((a) => a.id === id);
+        if (!account) throw new ApiError("expired");
+        return account;
+      };
+      waited();
+      await wait(400);
+      const account = waited();
+      twoFactor.begin(account.id, code);
+      const spend = twoFactor.find(account.id, code);
+      if (!spend) {
+        twoFactor.wrong(account.id, code);
+        twoFactor.wrongTicket();
+        return { status: "wrong", clockOff: twoFactor.clockOff() };
+      }
+      spend();
+      twoFactor.useTicket();
+      twoFactor.finished(account.id);
+      if (codeKind(code) === "recovery") activity.add(account, { kind: "recoveryCodeUsed" });
+      return signInAs(account);
     },
     async confirmPassword(id, password) {
       needSame(me(), id);
@@ -1089,6 +1124,7 @@ export function createSample(changed = () => {}) {
       if (!isRightPassword(current)) return wrongPassword(account);
       if (next === current) throw new SamePasswordError();
       sessions.endOthers(account.id);
+      twoFactor.endTicket(account.id);
       if (!account.ownPassword) passwordIsOwn(account.id, true);
       typedAgain();
       tellAccount(account.id, { type: "sessions" });
@@ -1204,6 +1240,7 @@ export function createSample(changed = () => {}) {
       if (password !== undefined || other.admin || after.admin || given.some(([server, role]) => isRaise(roleOn(other.servers, server), role))) needPassword();
       const changed = { ...other, ...after, ownPassword: password === undefined && other.ownPassword, ...(!after.admin && { minecraftName: undefined }) };
       endSessions(id);
+      if (password !== undefined) twoFactor.endTicket(id);
       accounts = accounts.map((a) => (a.id === id ? changed : a));
       send({ type: "accounts" });
       if (other.minecraftName && !after.admin) namesChanged();
@@ -1785,6 +1822,19 @@ export function createSample(changed = () => {}) {
     setup,
     /** As if the 10 minutes were over. */
     expirePassword: () => typedAgain(0),
+    /** Turns two-factor on or off for whoever is signed in. */
+    switchTwoFactor() {
+      const { id } = someone(signedIn());
+      twoFactor.set(id, !twoFactor.isOn(id));
+      typedAgain(saved().typedAt);
+      send({ type: "accounts" });
+    },
+    /** finja typed the right password. The code may take this long, and a wrong one says how far the clock is off. */
+    waitForCode(lasts?: number, clockOff?: number) {
+      twoFactor.set(CO_OWNER, true);
+      saveSession("");
+      return twoFactor.openTicket(CO_OWNER, lasts, clockOff);
+    },
     /** As if this account signed in on another device. */
     addSession() {
       const account = someone(signedIn()).id;
@@ -1825,7 +1875,10 @@ export function createSample(changed = () => {}) {
         if (owner === CO_OWNER) coOwners.add(owner);
         owner = OWNER;
       }
-      for (const { id, name } of accounts) if (names.includes(name)) coOwners[id === CO_OWNER ? "add" : "delete"](id);
+      for (const { id, name } of accounts) if (names.includes(name)) {
+        coOwners[id === CO_OWNER ? "add" : "delete"](id);
+        twoFactor.set(id, id === CO_OWNER);
+      }
       oneNameEach(names);
       endLostLinks();
       saveSession(name);

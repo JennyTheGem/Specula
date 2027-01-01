@@ -121,6 +121,18 @@ test("signing in leads there, a public page stays open", async () => {
   }
 });
 
+test("signing in on the way to a page leads there after the own password", async () => {
+  localStorage.setItem(KEY, "");
+  const { path } = open("/servers/survival/players?a=1");
+  fireEvent.change(await screen.findByLabelText("User name"), { target: { value: "lotte" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await page();
+  send("old password", "another long one");
+  await gone();
+  await vi.waitFor(() => expect(path()).toBe("/servers/survival/players?a=1"));
+});
+
 test("each mistake says so in its field and moves the focus there", async () => {
   open("/servers");
   await page();

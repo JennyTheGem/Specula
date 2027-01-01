@@ -5,7 +5,7 @@ import { useLocation, useMatch, useNavigate } from "react-router";
 import { can } from "../access";
 import { dev as tools, type Session } from "../api";
 import { pickReal } from "../api/devSource";
-import { hasOwnPassword, lookOf, type AnswerKind, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
+import { hasOwnPassword, lookOf, type AnswerKind, type CodeStepKind, type InviteKind, type LinkKind, type Look, type PublicKind, type SetupKind } from "../api/sampleDev";
 import { BOT_KINDS } from "../api/sampleDiscord";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { clock, close as closeIcon, eyeOff, flag, key, link, mapPin, robot, server as serverIcon, terminal, timeline, user, users } from "../components/beyond/icons/plain";
@@ -17,7 +17,7 @@ import Select from "../components/beyond/primitives/select";
 import Sheet from "../components/beyond/primitives/sheet";
 import Tabs from "../components/beyond/primitives/tabs";
 import { playerPath } from "../playerName";
-import { accountId, passwordNeeded, readAgain, setSession, startSession, useStore } from "../store";
+import { accountId, askForCode, passwordNeeded, readAgain, setSession, startSession, useStore } from "../store";
 import { EVENTS, PUBLIC } from "./groups";
 import { restage, showDev, useDev } from "./open";
 import "./dev.css";
@@ -32,6 +32,7 @@ const INVITES: InviteKind[] = ["fresh", "note", "soon", "expired", "used"];
 const LINKS: LinkKind[] = ["asks", "note", "direct", "usedUp"];
 const ANSWERS: AnswerKind[] = ["waiting", "accepted", "declined", "over"];
 const SETUPS: SetupKind[] = ["code", "wait", "open"];
+const CODE_STEPS: CodeStepKind[] = ["soonOver", "clockOff"];
 const NOWHERE = "/servers/no-such-server";
 
 const opener = () => document.querySelector<HTMLElement>("[data-dev-tools]") ?? document.querySelector("main");
@@ -225,8 +226,20 @@ function SampleTools() {
               </Press>
             ))}
           </Group>
-          <Group icon={user} title={t("dev.group.firstSignIn")}>
+          <Group icon={user} title={t("dev.group.signIn")}>
             <Press onClick={() => enter(dev.givenPassword(), "/new-password")}>{t("dev.givenPassword")}</Press>
+            {CODE_STEPS.map((kind) => (
+              <Press
+                key={kind}
+                onClick={() => {
+                  const { name, ...needed } = dev.waitForCode(kind);
+                  enter(dev.session());
+                  askForCode(name, needed);
+                }}
+              >
+                {t(`dev.codeStep.${kind}`)}
+              </Press>
+            ))}
           </Group>
           <Group icon={link} title={t("dev.group.invite")}>
             {INVITES.map((kind) => (
@@ -292,6 +305,9 @@ function SampleTools() {
           <Group icon={user} title={t("dev.group.account")}>
             <Press disabled={!on || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
               {t("dev.expirePassword")}
+            </Press>
+            <Press disabled={!on} onClick={() => setSession(dev.switchTwoFactor())}>
+              {t("dev.switchTwoFactor")}
             </Press>
             <Press disabled={!on} onClick={dev.addSession}>
               {t("dev.addSession")}

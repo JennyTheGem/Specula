@@ -11,6 +11,7 @@ import type { Api, JoinNote, Report, Server, Session } from "./types";
 
 /** owner is the main owner, coOwner another one. */
 export type Look = "owner" | "coOwner" | "admin" | "serverAdmin" | "moderator" | "helper" | "signedOut" | "setup";
+export type CodeStepKind = "soonOver" | "clockOff";
 export type SetupKind = "code" | "wait" | "open";
 export type InviteKind = "fresh" | "note" | "soon" | "expired" | "used";
 /** Some without one, one as long as it can be. */
@@ -249,6 +250,16 @@ export function createSampleDev() {
     expirePassword(): Session {
       sample.hands.expirePassword();
       return sample.hands.session();
+    },
+    switchTwoFactor(): Session {
+      sample.hands.switchTwoFactor();
+      return sample.hands.session();
+    },
+    /** finja's sign in, 15 seconds before the time for the code is over or with a clock that is 2 minutes off. */
+    waitForCode(kind: CodeStepKind) {
+      turn++;
+      sample.hands.setup.forget();
+      return { name: "finja", ...(kind === "soonOver" ? sample.hands.waitForCode(15_000) : sample.hands.waitForCode(undefined, 120_000)) };
     },
     /** Something someone else did, another thing each time. */
     addActivity() {

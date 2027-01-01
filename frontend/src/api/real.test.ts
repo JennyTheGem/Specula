@@ -38,6 +38,7 @@ const values: SetupValues = { user: "nora", password: "long enough", discordToke
 const calls: [name: string, work: () => Promise<unknown>, method: string, address: string, body?: object][] = [
   ["session", () => api.session(), "GET", "/api/session"],
   ["signIn", () => api.signIn("nora", "pw"), "POST", "/api/session", { name: "nora", password: "pw" }],
+  ["signInCode", () => api.signInCode("123456"), "POST", "/api/session/code", { code: "123456" }],
   ["confirmPassword", () => api.confirmPassword("a1", "pw"), "POST", "/api/session/confirm", { account: "a1", password: "pw" }],
   ["signOut", () => api.signOut(), "DELETE", "/api/session"],
   ["sessions", () => api.sessions(), "GET", "/api/sessions"],
@@ -104,9 +105,15 @@ test("a face has an address only for a name that Mojang could know", () => {
   expect(send).not.toHaveBeenCalled();
 });
 
-test("a sign in that needs a code is none", async () => {
-  answer = { status: "code", expiresIn: 300_000 };
-  await expect(api.signIn("nora", "pw")).rejects.toBeInstanceOf(NotBuiltError);
+test("a wrong code comes with how far the clocks are apart, and without a time from the backend with nothing", async () => {
+  const at = (ms: number) => send.mockResolvedValueOnce(new Response("null", { headers: { date: new Date(Date.now() + ms).toUTCString() } }));
+  for (const ms of [90_000, -90_000]) {
+    at(ms);
+    const wrong = await api.signInCode("123456");
+    expect(wrong).toEqual({ status: "wrong", clockOff: expect.any(Number) });
+    expect(Math.abs((wrong as { clockOff: number }).clockOff - 90_000)).toBeLessThan(3000);
+  }
+  expect(await api.signInCode("123456")).toEqual({ status: "wrong", clockOff: 0 });
 });
 
 test("no other public page is there yet, and an id that leads elsewhere is no id", async () => {

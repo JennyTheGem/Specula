@@ -19,7 +19,7 @@ function setup(name = "nora") {
 
 /** Whom each call is for. A new one needs its line. any: who manages a server, whichever. own: no role counts. mainOwner: an admin is refused too. */
 const FOR: Record<keyof Api, "overall" | "any" | "manage" | "players" | "answer" | "own" | "mainOwner"> = {
-  session: "own", signIn: "own", confirmPassword: "own", signOut: "own", sessions: "own", endSession: "own", endOtherSessions: "own", changePassword: "own",
+  session: "own", signIn: "own", signInCode: "own", confirmPassword: "own", signOut: "own", sessions: "own", endSession: "own", endOtherSessions: "own", changePassword: "own",
   setupAccess: "own", sendSetupCode: "own", finishSetup: "own", face: "own", connect: "own",
   status: "own", map: "own", reportPage: "own", report: "own", invite: "own", requestJoin: "own", joinAnswer: "own",
   setMinecraftName: "overall", accounts: "overall", addAccount: "overall", changeAccount: "overall", removeAccount: "overall", activity: "overall", calls: "overall", saveCalls: "overall", setDiscordToken: "mainOwner", removeDiscordToken: "mainOwner", addServer: "overall", removeServer: "overall", forgetPlayer: "overall",

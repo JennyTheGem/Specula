@@ -1739,6 +1739,14 @@ span.serverEntry__icon {
   display: none;
 }
 
+/* Their text starts where the button above does. */
+.codeWays {
+  display: grid;
+  justify-items: start;
+  gap: var(--gap-xs);
+  margin-inline-start: calc(-1 * var(--padding-md));
+}
+
 .sampleNote .beyBadge {
   margin-inline-end: var(--gap-xs);
 }
