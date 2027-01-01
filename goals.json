@@ -559,6 +559,7 @@
       "body": "An admin who turns calls to others off should know what still goes out, or off promises more than it does. The Minecraft server itself asks Mojang about everyone who joins, and downloads files when it starts.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T18:01:32.316Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -577,7 +578,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "per-server-feature-toggles-e-g-disable",
@@ -732,6 +733,7 @@
       "body": "The app shows drawn default faces until the backend serves real ones: it cuts the face and the hat layer out of the skin, keeps them on disk and refreshes them weekly. Mojang's answer holds an address with http that the backend would open, and a picture it would unpack. A wrong one could lead it into its own network or fill the memory.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-01T18:01:32.804Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -753,7 +755,7 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2026-12-28"
+      "updated": "2027-01-01"
     },
     {
       "id": "maps-for-servers-added-in-the-dashboard",
@@ -3028,8 +3030,7 @@
       "title": "The server's icon shows on its public pages too",
       "body": "Asked for by the owner on 2027-01-01: pages like the status page still show a placeholder icon where the server's own icon should be.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T15:27:20.346Z",
+      "status": "done",
       "pointers": {
         "files": [
           "frontend/src/screens/StatusPage.tsx"
@@ -3042,7 +3043,8 @@
         ]
       },
       "created": "2027-01-01",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.19.96: the status page and the map page show the server's own icon, on the status page with the online dot. Without one they stay as they were. The real address comes with backend-server-icon."
     },
     {
       "id": "world-rules-in-extra-dimensions-on-paper",

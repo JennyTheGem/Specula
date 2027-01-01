@@ -26,11 +26,11 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
 - `player-list-kick-ban-teleport-gamemode-toggle` Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove (next)
 - `live-minimap-via-bluemap-replaces-dynmap` Live map with BlueMap as a mod, Specula only reads its files (later)
-- `settings-third-party-api-calls-skins-etc-and` One list of every call that leaves the server, with switches (next)
+- `settings-third-party-api-calls-skins-etc-and` One list of every call that leaves the server, with switches (next, working on)
 - `per-server-feature-toggles-e-g-disable` Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them) (next)
 - `connect-frontend-to-backend` Connect the frontend to the real backend (next)
 - `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next, partial)
-- `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
+- `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next, working on)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (now)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (now)
 - `locked-down-containers` Locked down containers, and only a small helper talks to Docker (next)
@@ -67,7 +67,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `several-owners` Several owners under one main owner (now, working on)
 - `backend-server-icon` Backend: a server's icon has its own address (next)
 - `backend-operators` Backend: operators from Minecraft's own list (next)
-- `the-server-s-icon-shows-on-its-public-pages-too` The server's icon shows on its public pages too (now, working on)
 - `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 
 ## 2. Phase 2: Hosting panel expansion
