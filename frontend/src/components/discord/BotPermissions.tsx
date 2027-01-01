@@ -7,8 +7,10 @@ export default function BotPermissions() {
     <div>
       <p>{t("setup.permissions")}</p>
       <ul className="plainList">
+        <li>{t("setup.viewChannels")}</li>
         <li>{t("setup.manageChannels")}</li>
         <li>{t("setup.sendMessages")}</li>
+        <li>{t("setup.connect")}</li>
         <li>{t("setup.slashCommands")}</li>
       </ul>
     </div>

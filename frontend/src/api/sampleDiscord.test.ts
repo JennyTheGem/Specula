@@ -21,13 +21,13 @@ function setup() {
 
 test("the invite asks for exactly what the page names", () => {
   const { searchParams, origin } = new URL(inviteUrl("42"));
-  expect([origin, ...["client_id", "scope", "permissions"].map((key) => searchParams.get(key))]).toEqual(["https://discord.com", "42", "bot applications.commands", String(16 + 2048)]);
+  expect([origin, ...["client_id", "scope", "permissions"].map((key) => searchParams.get(key))]).toEqual(["https://discord.com", "42", "bot applications.commands", String(16 + 1024 + 2048 + 1048576)]);
 });
 
 test("a link for a right asks for each one that is on or held there, or opening it takes that away", async () => {
   const guild = (await setup().guilds())[1];
   const asks = (held: object, on: object) => Number(new URL(inviteUrl("42", extraRights({ ...guild, mayBan: false, mayGiveRoles: false, ...held }, { ...DEFAULT_SERVER_DISCORD, ...on }))).searchParams.get("permissions"));
-  const [usual, ban, roles] = [2064, 4, 268435456];
+  const [usual, ban, roles] = [1051664, 4, 268435456];
   expect([asks({}, {}), asks({}, { ban: true }), asks({}, { giveRole: true }), asks({}, { ban: true, giveRole: true })]).toEqual([usual, usual + ban, usual + roles, usual + ban + roles]);
   expect([asks({ mayBan: true }, { giveRole: true }), asks({ mayGiveRoles: true }, { ban: true }), asks({ mayBan: true, mayGiveRoles: true }, {})]).toEqual(Array(3).fill(usual + ban + roles));
 });
@@ -38,7 +38,7 @@ test("a link for a right opens only the Discord server it was made for, or anoth
   expect(ask(inviteUrl("42", extraRights(guild, DEFAULT_SERVER_DISCORD)))).toMatchObject({ guild_id: guild.id, disable_guild_select: "true" });
   expect(Object.keys(ask(inviteUrl("42")))).toEqual(["client_id", "scope", "permissions"]);
   // Both ids come from the bot, they add nothing to the link.
-  expect(ask(inviteUrl("42&permissions=8", extraRights({ ...guild, id: "1&permissions=8#" }, DEFAULT_SERVER_DISCORD)))).toMatchObject({ client_id: "42&permissions=8", guild_id: "1&permissions=8#", permissions: "268437524" });
+  expect(ask(inviteUrl("42&permissions=8", extraRights({ ...guild, id: "1&permissions=8#" }, DEFAULT_SERVER_DISCORD)))).toMatchObject({ client_id: "42&permissions=8", guild_id: "1&permissions=8#", permissions: "269487124" });
 });
 
 test("a token never comes back, not from the bot, an event or the storage", async () => {

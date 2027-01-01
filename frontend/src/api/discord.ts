@@ -18,8 +18,8 @@ export const takesReports = (bot: DiscordBot | null | undefined, wanted: ServerD
 /** The Discord server where a ban can count too. */
 export const bansIn = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => (takesRequests(bot, { ...wanted, whitelist: wanted.ban }) && bot?.guilds.find(({ id, mayBan }) => id === wanted.guild && mayBan)?.name) || null;
 
-// Manage Channels and Send Messages. Slash commands come with their own scope.
-const PERMISSIONS = (1 << 4) | (1 << 11);
+// Manage Channels, View Channels, Send Messages and Connect: what channels.ts of the bot works with. BotPermissions.tsx lists them. Slash commands come with their own scope.
+const PERMISSIONS = (1 << 4) | (1 << 10) | (1 << 11) | (1 << 20);
 const BAN_MEMBERS = 1 << 2;
 const MANAGE_ROLES = 1 << 28;
 type ExtraRights = { guild: string; ban: boolean; roles: boolean };

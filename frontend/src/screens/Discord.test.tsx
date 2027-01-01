@@ -300,10 +300,10 @@ test("another Discord server has its own roles, going back brings the saved one,
   expect(roleBox().textContent).toContain("A new role from the bot");
   fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
   const rights = (name: RegExp) => new URL(screen.getByRole("link", { name }).getAttribute("href")!).searchParams.get("permissions");
-  expect([rights(/^Allow roles in Discord/), rights(/^Give it the right in Discord/), rights(/^Add to Discord/)]).toEqual(["268437524", "268437524", "2064"]);
+  expect([rights(/^Allow roles in Discord/), rights(/^Give it the right in Discord/), rights(/^Add to Discord/)]).toEqual(["269487124", "269487124", "1051664"]);
   expect(new URL(screen.getByRole("link", { name: /^Allow roles in Discord/ }).getAttribute("href")!).searchParams.get("guild_id")).toBe("000000000000000002");
   fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
-  expect(rights(/^Allow roles in Discord/)).toBe("268437520");
+  expect(rights(/^Allow roles in Discord/)).toBe("269487120");
   fireEvent.click(screen.getByRole("switch", { name: "Ban in Discord too" }));
   await pickIn("Discord server", "Mossfox & Friends");
   expect(roleBox().textContent).toContain("@Player");
@@ -580,6 +580,12 @@ test("bans switched on and not saved are off again when another admin changes th
   await vi.waitFor(() => expect(screen.getByRole("combobox", { name: "Discord server" }).textContent).toContain("Creative Corner"));
   await saveGone();
   expect(isOn()).toBe("false");
+});
+
+test("what the invite asks for stands below it", async () => {
+  open();
+  const { nextElementSibling: list } = await screen.findByText("It needs these permissions when you invite it");
+  expect([...list!.children].map((one) => one.textContent!.split(",")[0])).toEqual(["View Channels", "Manage Channels", "Send Messages", "Connect", "Use slash commands"]);
 });
 
 test.each(["admin", "owner"])("only the main owner has the token: %s", async (name) => {
