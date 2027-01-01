@@ -1,7 +1,13 @@
 import promises from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { expect, onTestFinished, vi } from "vitest";
 import { settle, tick, until } from "../../shared/testTime.ts";
+
+setFlagsFromString("--expose-gc");
+/** A garbage collection, now. */
+export const gc = runInNewContext("gc") as () => void;
 
 /** From here on the clock and all timers, also those of discord.js, stand still until the test moves them. The network goes on. */
 export function stopTime() {

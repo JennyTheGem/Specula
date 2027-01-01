@@ -21,6 +21,9 @@ export type Backend = {
 
 const failed = (status: number) => Object.assign(new Error("The backend said no"), { status });
 
+/** The signal of a fetch alone no longer ends its body once Node has collected the request. */
+const endedBy = (signal: AbortSignal, body: ReadableStream<Uint8Array>) => body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>(), { signal });
+
 async function* linesOf(body: AsyncIterable<Uint8Array>, onBytes: () => void) {
   const decoder = new TextDecoder();
   let rest = "";
@@ -54,9 +57,10 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
   let telling = false;
 
   async function put(path: string, body: string) {
-    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * 1000) });
+    const signal = AbortSignal.timeout(LONGEST_WAIT * 1000);
+    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal });
     const { status } = answer;
-    if (status === 429) return { status, waitFor: Number(((await answer.json()) as { waitFor?: number }).waitFor) };
+    if (status === 429) return { status, waitFor: Number(((await new Response(answer.body && endedBy(signal, answer.body)).json()) as { waitFor?: number }).waitFor) };
     await answer.body?.cancel();
     return { status };
   }
@@ -107,7 +111,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
       try {
         const answer = await fetch(`${url}/stream`, { headers, redirect: "error", signal });
         if (!answer.ok || !answer.body) throw failed(answer.status);
-        for await (const line of linesOf(answer.body, () => silence.refresh())) {
+        for await (const line of linesOf(endedBy(signal, answer.body), () => silence.refresh())) {
           const wanted = readWanted(line);
           if (closed) return;
           if (!isOpen) {

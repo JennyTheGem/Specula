@@ -4,8 +4,8 @@ import type { AddressInfo } from "node:net";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { BotReport, OwnReport, Wanted } from "../../shared/bot.ts";
 import { settle, tick, until } from "../../shared/testTime.ts";
-import { connectBackend } from "./backend.ts";
-import { stopTime } from "./testTime.ts";
+import { connectBackend, type Backend } from "./backend.ts";
+import { gc, stopTime } from "./testTime.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
 const SECRET = Buffer.alloc(32, "door").toString("base64");
@@ -100,6 +100,7 @@ test("a stream without a sign of life is over after 45 seconds, an empty line ke
   for (let n = 0; n < 3; n++) {
     await it.pass(44_999);
     await it.write("\n");
+    gc();
   }
   await it.pass(44_999);
   expect([it.opened(), it.logged().length]).toEqual([1, 1]);
@@ -147,6 +148,24 @@ test("a report goes nowhere else either, and one without an answer is tried agai
   await it.pass(1000);
   expect([it.bodies.length, new Set(it.urls), it.wrong]).toEqual([3, new Set(["/state"]), 0]);
   expect(it.logged()).toEqual(["Connected to the backend.", "The backend did not take what the bot told, it tries again (TypeError)."]);
+});
+
+test.each<[string, (bot: Backend) => unknown]>([
+  ["a report", (bot) => bot.tell(starting(1))],
+  ["what it tells of a channel", (bot) => bot.keep({ tokenSetAt: 1, id: "1".repeat(18), place: null })],
+])("%s whose answer stops in the middle is tried again after 30 seconds", async (_, tell) => {
+  const it = await backend({
+    state(response) {
+      if (it.bodies.length === 1) response.writeHead(429, { "content-type": "application/json" }).write("{");
+      else response.writeHead(204).end();
+    },
+  });
+  await until(() => it.wanted.length);
+  void tell(it.bot);
+  await until(() => it.heard === line(1).length + 1);
+  gc();
+  await it.pass(30_000);
+  await it.pause(1000, () => it.bodies.length);
 });
 
 test("it tells the newest state, never two at once, and again after each opening", async () => {
