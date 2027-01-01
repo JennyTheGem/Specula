@@ -14,6 +14,8 @@ const KEY = "specula-sample-session";
 const CODE = "Code from your authenticator app";
 const WRONG = "Password or code is wrong. Each code works only once.";
 const SHORT = "Enter the 6 digits from the app or a recovery code";
+/** The line under a field. A screen reader gets a copy of it a moment later. */
+const LINE = { selector: ".beyField__error span" };
 
 const as = (name: string, twoFactor: boolean, more: object = {}) => localStorage.setItem(KEY, JSON.stringify({ name, admin: true, twoFactor, typedAt: Date.now(), ...more }));
 beforeEach(async () => {
@@ -49,7 +51,7 @@ test("a question without two-factor has no field for a code and sends none", asy
   expect(screen.queryByLabelText(CODE)).toBeNull();
   fill("Your password", "wrong");
   await press("Confirm");
-  screen.getByText("This password is wrong");
+  screen.getByText("This password is wrong", LINE);
   expect(send.mock.calls).toEqual([[typed("wrong")]]);
 });
 
@@ -65,7 +67,7 @@ test("with it on the question needs both in one call, says never which was wrong
     fill("Your password", "long enough");
     fill(CODE, nothing);
     await press("Confirm");
-    screen.getByText(SHORT);
+    screen.getByText(SHORT, LINE);
     expect(document.activeElement).toBe(field(CODE));
   }
   expect(confirm).not.toHaveBeenCalled();
@@ -75,7 +77,7 @@ test("with it on the question needs both in one call, says never which was wrong
     await press("Confirm");
     // The line of the last try can still fade out.
     await vi.waitFor(() => expect([field("Your password").value, field(CODE).value]).toEqual(["", ""]));
-    await screen.findByText(WRONG);
+    await screen.findByText(WRONG, LINE);
     expect(document.activeElement).toBe(field("Your password"));
   }
   fill("Your password", "long enough");
@@ -93,7 +95,7 @@ test("while the digits have to wait the question still takes a recovery code", a
   const both = (code: string) => (fill("Your password", "long enough"), fill(CODE, code));
   both("111111");
   await press("Confirm");
-  screen.getByText("Too many tries. Wait for the next one, or use a recovery code.");
+  screen.getByText("Too many tries. Wait for the next one, or use a recovery code.", LINE);
   screen.getByRole("timer");
   // Too old once the wait is over, and a dead one would count as wrong.
   expect([field("Your password").value, field(CODE).value]).toEqual(["long enough", ""]);
@@ -103,7 +105,7 @@ test("while the digits have to wait the question still takes a recovery code", a
   both("ABCD-EFGH-JKLM-NPQR");
   await press("Confirm");
   expect(send).toHaveBeenCalledTimes(2);
-  screen.getByText(WRONG);
+  screen.getByText(WRONG, LINE);
 });
 
 test("a recovery code that was refused has to wait as well", async () => {
@@ -117,8 +119,8 @@ test("a recovery code that was refused has to wait as well", async () => {
     fill(CODE, code);
     await press("Confirm");
   }
-  await screen.findByText("Too many tries. Wait a moment before the next one.");
-  expect(screen.queryByText(/or use a recovery code/)).toBeNull();
+  await screen.findByText("Too many tries. Wait a moment before the next one.", LINE);
+  expect(screen.queryByText(/or use a recovery code/, LINE)).toBeNull();
   // It was not used up.
   expect(field(CODE).value).toBe("ABCD-EFGH-JKLM-NPQR");
   expect(screen.getByRole("button", { name: "Confirm" }).getAttribute("aria-disabled")).toBe("true");

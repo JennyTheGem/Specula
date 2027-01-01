@@ -13,6 +13,8 @@ const RECOVERY = "Recovery code";
 const WRONG = "This code is wrong. Each one works only once, so wait for the next.";
 const OVER = "Time or tries for the code ran out. Enter your password again.";
 const CLOCK = /^The clock of this device or of the server is wrong/;
+/** The line under a field. A screen reader gets a copy of it a moment later. */
+const LINE = { selector: ".beyField__error span" };
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -62,7 +64,7 @@ test("the right password alone signs nobody in and asks for nothing of the serve
   await type(CODE, "12345");
   expect(send).not.toHaveBeenCalled();
   await press("Sign in");
-  screen.getByText("Enter all 6 digits");
+  screen.getByText("Enter all 6 digits", LINE);
   expect(send).not.toHaveBeenCalled();
   await type(CODE, "123456");
   await screen.findByRole("heading", { name: "Players" });
@@ -86,13 +88,13 @@ test("a wrong code says so, empties the field and keeps the focus there, a used 
   show();
   await toCode();
   await type(CODE, "000000");
-  await screen.findByText(WRONG);
+  await screen.findByText(WRONG, LINE);
   expect([field(CODE).value, document.activeElement, screen.queryByText(CLOCK)]).toEqual(["", field(CODE), null]);
   const send = vi.spyOn(api, "signInCode");
   for (const [clockOff, shown] of [[30_000, false], [31_000, true]] as const) {
     send.mockResolvedValueOnce({ status: "wrong", clockOff });
     await type(CODE, "111111");
-    await screen.findByText(WRONG);
+    await screen.findByText(WRONG, LINE);
     expect(screen.queryByText(CLOCK) !== null, String(clockOff)).toBe(shown);
   }
   await type(CODE, "1");
@@ -105,7 +107,7 @@ test("too many wrong codes count down and send nothing meanwhile, a recovery cod
   await toCode();
   const send = vi.spyOn(api, "signInCode").mockRejectedValueOnce(new ApiError("wait", 60_000));
   await type(CODE, "111111");
-  await screen.findByText("Too many tries. Wait for the next one, or use a recovery code.");
+  await screen.findByText("Too many tries. Wait for the next one, or use a recovery code.", LINE);
   expect(screen.getByRole("timer").textContent).toMatch(/^Next try in (1:00|0:59)$/);
   await type(CODE, "222222");
   fireEvent.submit(field(CODE).form!);
@@ -115,12 +117,12 @@ test("too many wrong codes count down and send nothing meanwhile, a recovery cod
   expect([document.activeElement, recovery.type, recovery.autocomplete, recovery.value, screen.queryByRole("timer")]).toEqual([recovery, "text", "off", "", null]);
   await type(RECOVERY, "ABCD-EFGH");
   await press("Sign in");
-  screen.getByText(/^A recovery code has 16 letters and digits/);
+  screen.getByText(/^A recovery code has 16 letters and digits/, LINE);
   expect(send).toHaveBeenCalledOnce();
   send.mockResolvedValueOnce({ status: "wrong", clockOff: 99_000 });
   await type(RECOVERY, "abcd efgh jklm npqr");
   await press("Sign in");
-  await screen.findByText("This recovery code is wrong or was used already");
+  await screen.findByText("This recovery code is wrong or was used already", LINE);
   expect(screen.queryByText(CLOCK)).toBeNull();
   await type(RECOVERY, "abcd efgh jklm npqr");
   await press("Sign in");
@@ -262,7 +264,7 @@ test("the browser's back does nothing while a code is on its way, and leads to t
   await back();
   expect(field(CODE).value).toBe("111111");
   await act(async () => answer({ status: "wrong", clockOff: 0 }));
-  await screen.findByText(WRONG);
+  await screen.findByText(WRONG, LINE);
   await back();
   await screen.findByLabelText("User name");
   atPassword();
@@ -280,14 +282,14 @@ test("a recovery code pasted into the cells lands in its own field and sends not
   // All of them at once, as they were saved.
   await paste("abcd-2345-6789-npqr\nefgh-2345-6789-npqr");
   await press("Sign in");
-  screen.getByText(/^A recovery code has 16 letters and digits/);
+  screen.getByText(/^A recovery code has 16 letters and digits/, LINE);
   expect(send).not.toHaveBeenCalled();
   await press("Use the app");
   send.mockResolvedValueOnce({ status: "wrong", clockOff: 0 });
   await paste("123 456");
-  await screen.findByText(WRONG);
+  await screen.findByText(WRONG, LINE);
   await paste("ABCD 2345 6789 NPQR");
-  expect(screen.queryByText(WRONG)).toBeNull();
+  expect(screen.queryByText(WRONG, LINE)).toBeNull();
   await press("Sign in");
   await screen.findByRole("heading", { name: "Players" });
   expect(send.mock.calls).toEqual([["123456"], ["ABCD 2345 6789 NPQR"]]);
