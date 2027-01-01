@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, onTestFinished, test, vi } from "vitest";
-import type { BotReport, Wanted } from "../../shared/bot.ts";
+import type { BotReport, OwnReport, Wanted } from "../../shared/bot.ts";
 import { connectBackend } from "./backend.ts";
 
 const TOKEN = "made-up-mark.of-the.bot-token";
@@ -209,4 +209,19 @@ test("after waitFor it tries again, after another failure with growing waits, a 
     expect(at).toHaveLength(n);
   }
   expect(it.logged().slice(1)).toEqual(["The backend did not take what the bot told, it tries again (Error, status 500).", ...[400, 413].map((status) => `The backend refused what the bot told about its Discord servers (Error, status ${status}).`)]);
+});
+
+test("a channel is told until the backend answers, and nobody knows when the stream ends before", async () => {
+  const answers = [500, 204, 400, 409];
+  const it = await backend({ second: 20, stream: alive, state: (response) => void response.writeHead(answers.shift() ?? 500).end() });
+  await expect.poll(() => it.wanted.length).toBe(1);
+  const report: OwnReport = { tokenSetAt: 1, id: "1".repeat(18), place: null };
+  expect([await it.bot.keep(report), await it.bot.keep(report), await it.bot.keep(report)]).toEqual(["kept", "refused", "refused"]);
+  expect([it.told(), new Set(it.urls)]).toEqual([Array(4).fill(report), new Set(["/channels"])]);
+  const last = it.bot.keep(report);
+  await expect.poll(() => it.bodies.length).toBeGreaterThan(4);
+  it.stream = (response) => void response.writeHead(500).end();
+  it.streams[0].end();
+  expect(await last).toBe("lost");
+  expect(it.logged().filter((line) => line.startsWith("The backend did not take"))).toHaveLength(2);
 });

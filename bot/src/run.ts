@@ -23,7 +23,7 @@ export function run(env: Record<string, string | undefined>, options?: Partial<C
   catchAll();
   const config = configOf(env);
   if (!config) return;
-  const discord = createDiscord((report) => backend.tell(report), options);
+  const discord = createDiscord({ tell: (report) => backend.tell(report), keep: (report) => backend.keep(report) }, options);
   const backend = connectBackend(config, discord.want);
 
   let leaving = false;
@@ -32,8 +32,11 @@ export function run(env: Record<string, string | undefined>, options?: Partial<C
     leaving = true;
     // Discord may never answer the goodbye.
     setTimeout(() => process.exit(0), LONGEST_END);
-    backend.close();
-    void discord.close().then(() => process.exit(0));
+    // The backend last: it has to hear of a channel the bot is making right now.
+    void discord.close().then(() => {
+      backend.close();
+      process.exit(0);
+    });
   };
   process.on("SIGINT", leave).on("SIGTERM", leave);
 }

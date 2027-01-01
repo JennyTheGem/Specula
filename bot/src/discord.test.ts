@@ -1,6 +1,7 @@
 import { Client } from "discord.js";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { BotReport, Wanted } from "../../shared/bot.ts";
+import type { Kept } from "./channels.ts";
 import { createDiscord } from "./discord.ts";
 import { testDiscord, testGuild, testId } from "./testDiscord.ts";
 
@@ -15,7 +16,7 @@ async function started(second = 20) {
   for (const name of ["log", "error", "warn"] as const) vi.spyOn(console, name).mockImplementation((...all) => void log.push(all.join(" ")));
   const told: (BotReport | null)[] = [];
   // The same twice in a row is no news, see backend.ts.
-  const { want, close } = createDiscord((report) => void (JSON.stringify(report) === JSON.stringify(told.at(-1)) || told.push(report)), discord.options, second);
+  const { want, close } = createDiscord({ tell: (report) => void (JSON.stringify(report) === JSON.stringify(told.at(-1)) || told.push(report)), keep: async (): Promise<Kept> => "kept" }, discord.options, second);
   const bot = { close, want: (wanted: Pick<Wanted, "token" | "tokenSetAt"> & Partial<Wanted>) => want({ channels: [], remove: [], own: [], ...wanted }) };
   onTestFinished(async () => {
     await bot.close();

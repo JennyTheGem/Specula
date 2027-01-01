@@ -1,4 +1,5 @@
-import type { BotReport, Wanted } from "../../shared/bot.ts";
+import type { BotReport, OwnReport, Wanted } from "../../shared/bot.ts";
+import type { Kept } from "./channels.ts";
 import type { Config } from "./config.ts";
 import { complain, say, writeError } from "./log.ts";
 
@@ -13,6 +14,8 @@ const LONGEST_LINE = 1024 * 1024;
 export type Backend = {
   /** What the bot says about itself from now on, null for nothing. Only the newest counts. */
   tell(report: BotReport | null): void;
+  /** Says that the bot made or deleted a channel, until the backend answers or is away. */
+  keep(report: OwnReport): Promise<Kept>;
   close(): void;
 };
 
@@ -50,8 +53,8 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
   let told: string | null = null;
   let telling = false;
 
-  async function put(body: string) {
-    const answer = await fetch(`${url}/state`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * second) });
+  async function put(path: string, body: string) {
+    const answer = await fetch(`${url}/${path}`, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(LONGEST_WAIT * second) });
     const { status } = answer;
     if (status === 429) return { status, waitFor: Number(((await answer.json()) as { waitFor?: number }).waitFor) };
     await answer.body?.cancel();
@@ -66,7 +69,7 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
       const mine = report;
       const opening = openings;
       try {
-        const { status, waitFor } = await put(mine);
+        const { status, waitFor } = await put("state", mine);
         if (waitFor !== undefined) {
           await sleep(Math.min(waitFor / second || wait, LONGEST_WAIT));
           continue;
@@ -140,6 +143,23 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
     tell(next) {
       report = next && JSON.stringify(next);
       void tellIt();
+    },
+    async keep(report) {
+      let wait = 1;
+      while (isOpen) {
+        try {
+          const { status } = await put("channels", JSON.stringify(report));
+          if (status === 204) return "kept";
+          // Nobody wants it any more, or the token is another one.
+          if (status === 400 || status === 409) return "refused";
+          throw failed(status);
+        } catch (error) {
+          if (wait === 1) writeError("The backend did not take what the bot told about a channel, it tries again", error);
+          await sleep(wait);
+          wait = Math.min(2 * wait, LONGEST_WAIT);
+        }
+      }
+      return "lost";
     },
     close() {
       closed = true;

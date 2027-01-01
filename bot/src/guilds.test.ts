@@ -5,6 +5,7 @@ import { fit, readBot, watchChannels } from "./guilds.ts";
 
 const id = (n: number) => String(10n ** 17n + BigInt(n));
 const BOT = id(1);
+const OWN = id(50);
 const TEXT = Right.ViewChannel | Right.SendMessages;
 const over = (who: string, allow: bigint, deny = 0n) => ({ id: who, type: who === BOT ? 1 : 0, allow: String(allow), deny: String(deny) });
 const role = (n: number, position: number, permissions = 0n, more = {}) => ({ id: id(n), name: `role ${n}`, position, permissions: String(permissions), managed: false, hoist: false, mentionable: false, color: 0, ...more });
@@ -33,7 +34,7 @@ function read(...guilds: Raw[]) {
     client.emit("raw", { t: "GUILD_CREATE", d: raw }, 0);
     made.guilds._add(raw);
   }
-  return readBot(client as Client<true>, 1000, strong);
+  return readBot(client as Client<true>, 1000, strong, (_, channel) => channel === OWN);
 }
 const only = (raw: Raw) => read(raw).guilds[0];
 
@@ -58,6 +59,7 @@ test("only the channels it can see and write in, in Discord's order, with their 
         channel(21, 0, { parent_id: id(31) }),
         channel(22, 0, { parent_id: id(30) }),
         channel(24, 3),
+        channel(50, 3),
         channel(23, 3),
         channel(25, 9, { type: 5 }),
         channel(26, 0, { permission_overwrites: [over(id(2), 0n, Right.ViewChannel)] }),
