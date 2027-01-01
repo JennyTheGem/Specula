@@ -1,5 +1,6 @@
 import type { Calls } from "../../../shared/calls.ts";
 import type { Access, AccessChanges, Account, NewServer, OpenSession, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
+import type { FormAnswer } from "../../../shared/joinRequests.ts";
 import type { JoinLink, Server, ServerEvent } from "../../../shared/server.ts";
 import type { Announce, PlannedAction } from "../countdown";
 import type { AlwaysJoin, Maintenance, MaintenancePlan } from "../maintenance";
@@ -225,8 +226,8 @@ export type Api = {
   report(id: string, values: TypedReport): Promise<"sent" | "later" | "gone">;
   /** These three need no session, the token is the key. Looking at an invite does not use it up. One from Discord counts as expired while /whitelist is off for its server, and once that moved to another Discord server. The note is text, tidyNote cuts it and says whether there is one. */
   invite(token: string): Promise<Invite>;
-  /** note: one is required and this has none, asked again when it is sent and before anything about the name. It uses up neither the link nor one of the names an hour. refused: a ban lasts for the name or for the Discord person behind it. later: too many requests are open. The link stays good then, as after listed. An invite link gives back the token for joinAnswer when it worked, Discord people hear from the bot. */
-  requestJoin(token: string, name: string, note: string): Promise<"sent" | "note" | "listed" | "refused" | "later" | "expired" | "used" | { answer: string }>;
+  /** note: one is required and this has none, asked again when it is sent and before anything about the name. It uses up neither the link nor one of the names an hour. refused: a ban lasts for the name or for the Discord person behind it. later: too many requests are open or Mojang does not answer. The link stays good then, as after listed. Fails with noSuchPlayer when nobody in Minecraft has the name. An invite link gives back the token for joinAnswer when it worked, Discord people hear from the bot. */
+  requestJoin(token: string, name: string, note: string): Promise<FormAnswer | { answer: string }>;
   /** Null for an unknown token, 30 days after the request, and for an accepted player who is not on the whitelist any more or banned. A ban declines an open request. */
   joinAnswer(token: string): Promise<JoinAnswer | null>;
 };

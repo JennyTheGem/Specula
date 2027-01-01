@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import type { LinkWish, MadeLink } from "../../shared/bot.ts";
 import { DEFAULT_JOIN_PAGE } from "../../shared/joinPage.ts";
 import { MAX_REQUESTS } from "../../shared/joinRequests.ts";
-import type { JoinRequest, Server } from "../../shared/server.ts";
+import type { Server } from "../../shared/server.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
 import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
@@ -13,7 +13,7 @@ import { CLEAR, LINK_LASTS } from "./joinLinks.ts";
 import { filledApp } from "./testAccounts.ts";
 import { BOT_SECRET } from "./testParts.ts";
 
-/** What the database does not have yet: bans, requests and who is behind a player. */
+/** What the database does not have yet: bans and who is behind a player. */
 let known: Partial<Server> = {};
 vi.mock("./servers.ts", async (original) => {
   const real = await original<typeof import("./servers.ts")>();
@@ -143,13 +143,15 @@ test("while a ban lasts for the player behind a Discord name, that person gets n
 });
 
 test("with 100 open requests nobody gets a link but who would replace their own", async () => {
-  const { ask } = await filled();
-  const open = (count: number): JoinRequest[] => Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Player${i}`, discord: i ? `person${i}` : null, at: 0 }));
-  known = { requests: open(MAX_REQUESTS - 1) };
+  const { ask, db } = await filled();
+  const add = (i: number) => db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES ('survival', 'u', ?, ?, ?, 0)").run(`Player${i}`, i ? id(200 + i) : null, i ? "mo.ss" : null);
+  for (let i = 0; i < MAX_REQUESTS - 1; i++) add(i);
   expect((await ask())[0]).toBe(200);
-  known = { requests: open(MAX_REQUESTS) };
+  add(MAX_REQUESTS);
   expect(await ask()).toEqual(refused("requestsFull"));
-  expect((await ask({ discordName: "person7" }))[0]).toBe(200);
+  // The person is the id, also under another name.
+  expect((await ask({ discordId: id(207), discordName: "new.name" }))[0]).toBe(200);
+  expect((await ask({ server: "creative" }))[0]).toBe(200);
 });
 
 test("a new link ends the older one of the same person for the same server, and no other", async () => {

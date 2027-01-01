@@ -166,6 +166,43 @@ export function createStrangers(steady: Clock) {
   };
 }
 
+/** So many names an hour someone from Discord can send for one server, over all their links. */
+export const NAMES = 5;
+
+/** Counts the names of each person for each server, in memory. */
+export function createNames(steady: Clock) {
+  // When each name was, oldest first, free are those that were given back. Whoever sent one last comes last.
+  const kept = new Map<string, { names: number[]; free: number[] }>();
+  const recent = (key: string, now: number) => {
+    const { names, free } = kept.get(key) ?? { names: [], free: [] };
+    const isRecent = (time: number) => now - time < 60 * MINUTE;
+    return { names: names.filter(isRecent), free: free.filter(isRecent) };
+  };
+  return {
+    /** The ms until the next name counts, 0 when one is left. */
+    waitOf(key: string): number {
+      const now = steady();
+      const { names } = recent(key, now);
+      return names.length < NAMES ? 0 : Math.ceil(names[0] + 60 * MINUTE - now);
+    },
+    /** Counts one and returns what takes that back, null when none is left. Only as many an hour are taken back as count, or someone could try names without an end while Mojang is down. */
+    use(key: string): (() => void) | null {
+      const now = steady();
+      const { names, free } = recent(key, now);
+      if (names.length >= NAMES) return null;
+      kept.delete(key);
+      kept.set(key, { names: [...names, now], free });
+      if (kept.size > MOST) kept.delete(kept.keys().next().value!);
+      return () => {
+        const { names, free } = recent(key, steady());
+        const mine = names.indexOf(now);
+        if (mine >= 0 && free.length < NAMES) kept.set(key, { names: names.toSpliced(mine, 1), free: [...free, now] });
+      };
+    },
+  };
+}
+export type Names = ReturnType<typeof createNames>;
+
 /** An address in the one form that is compared and stored: IPv4 inside IPv6 as IPv4, IPv6 in its short form, without a zone. Empty when it is none. */
 export function addressForm(address: string): string {
   const plain = address.trim().replace(/%.*$/s, "");

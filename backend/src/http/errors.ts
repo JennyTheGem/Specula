@@ -30,6 +30,7 @@ export const STATUS = {
   noPublicUrl: 409,
   shutOut: 409,
   requestsFull: 409,
+  noNamesLeft: 429,
   wait: 429,
   /** Too much to do, or something else happens to this server already. */
   busy: 503,

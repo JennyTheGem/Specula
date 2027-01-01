@@ -275,6 +275,22 @@ export const migrations = [
   ) STRICT;
   CREATE UNIQUE INDEX joinLinksByPerson ON joinLinks (server, discordId);
   `,
+  // used: how often a link went through. The open requests to join, one a person from Discord for each server. AUTOINCREMENT: an answer to one that is gone must never reach another.
+  `
+  ALTER TABLE joinLinks ADD COLUMN used INTEGER NOT NULL DEFAULT 0 CHECK (used >= 0);
+  CREATE TABLE joinRequests (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    discordId TEXT,
+    discordName TEXT,
+    note TEXT,
+    at INTEGER NOT NULL,
+    CHECK ((discordName IS NULL) = (discordId IS NULL))
+  ) STRICT;
+  CREATE UNIQUE INDEX joinRequestsByPerson ON joinRequests (server, discordId);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

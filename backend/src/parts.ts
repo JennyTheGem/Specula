@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { createActivityLog, type ActivityLog } from "./activity.ts";
-import { createLimits, type Limits } from "./auth/limits.ts";
+import { createLimits, createNames, type Limits, type Names } from "./auth/limits.ts";
 import { createPasswords, type Passwords, type ScryptSettings } from "./auth/passwords.ts";
 import { createSessions, type Sessions } from "./auth/sessions.ts";
 import { createBot, type Bot } from "./bot/bot.ts";
@@ -28,6 +28,8 @@ export type Parts = {
   steady: Clock;
   cookies: Cookies;
   limits: Limits;
+  /** The names people from Discord sent with the sign-up form. */
+  names: Names;
   passwords: Passwords;
   sessions: Sessions;
   secrets: SecretBox;
@@ -63,6 +65,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     db,
     cookies: given.cookies ?? createCookies(config.https),
     limits: given.limits ?? createLimits(steady),
+    names: given.names ?? createNames(steady),
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
     secrets,

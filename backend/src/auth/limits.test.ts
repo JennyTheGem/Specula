@@ -1,7 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
-import { addressForm, createLimits, createStrangers, LOST, MOST, STRANGER_CALLS, type Outcome, type Who } from "./limits.ts";
+import { addressForm, createLimits, createNames, createStrangers, LOST, MOST, NAMES, STRANGER_CALLS, type Outcome, type Who } from "./limits.ts";
 
 const SECOND = 1000;
 const HOUR = 3_600_000;
@@ -401,4 +401,49 @@ test("of the strangers the 10,000 newest are remembered", () => {
   expect([waitOf("192.0.2.1"), waitOf("192.0.2.2")]).toEqual([60 * SECOND, 30 * SECOND]);
   waitOf("203.0.113.1");
   expect([waitOf("192.0.2.1"), waitOf("192.0.2.2")]).toEqual([60 * SECOND, 0]);
+});
+
+test("five names an hour for each person, each counts for an hour, and one that is given back never counted", () => {
+  let now = 7;
+  const names = createNames(() => now);
+  const back = names.use("one");
+  now += 10 * 60 * SECOND;
+  for (let i = 0; i < 3; i++) expect(names.use("one")).not.toBeNull();
+  back!();
+  for (let i = 0; i < 2; i++) expect([names.waitOf("one"), names.use("one")]).toEqual([0, expect.any(Function)]);
+  expect([names.waitOf("one"), names.use("one"), names.waitOf("two")]).toEqual([3600 * SECOND, null, 0]);
+  now += 3600 * SECOND - 0.5;
+  expect([names.waitOf("one"), names.use("one")]).toEqual([1, null]);
+  now += 0.5;
+  expect(names.waitOf("one")).toBe(0);
+});
+
+test("of the people who sent names the 10,000 newest are remembered", () => {
+  const names = createNames(() => 0);
+  const fill = (key: string, count = NAMES) => Array.from({ length: count }, () => names.use(key));
+  fill("first", 1);
+  fill("second");
+  fill("first", NAMES - 1);
+  for (let i = 0; i < MOST - 2; i++) names.use(`${i}`);
+  expect([names.waitOf("first"), names.waitOf("second")].map(Boolean)).toEqual([true, true]);
+  names.use("one more");
+  expect([names.waitOf("first"), names.waitOf("second")].map(Boolean)).toEqual([true, false]);
+});
+
+test("only five names an hour can be given back, the next ones count", () => {
+  let now = 7;
+  const names = createNames(() => now);
+  const back = (count: number) => Array.from({ length: count }, () => names.use("one")!());
+  back(5);
+  now += 30 * 60 * SECOND;
+  back(4);
+  expect([names.waitOf("one"), names.waitOf("two")]).toEqual([0, 0]);
+  back(1);
+  expect([names.waitOf("one"), names.use("one")]).toEqual([3600 * SECOND, null]);
+  // The first five are over, and each that counted half an hour later.
+  now += 30 * 60 * SECOND;
+  expect(names.waitOf("one")).toBe(30 * 60 * SECOND);
+  now += 30 * 60 * SECOND;
+  back(5);
+  expect(names.waitOf("one")).toBe(0);
 });

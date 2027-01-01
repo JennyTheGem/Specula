@@ -2,6 +2,7 @@
 import { checkPageLook, DEFAULT_PAGE_LOOK, type Media, type PageLook } from "./pageLook.ts";
 import { checkTexts, type PageTexts } from "./pageTexts.ts";
 import type { JoinNote } from "./server.ts";
+import { canBeSeen, plainLines } from "./text.ts";
 
 /** The texts of the whitelist page and their most characters. */
 export const JOIN_TEXTS = { heading: 60, intro: 300, question: 120, button: 30, sent: 300 } as const;
@@ -10,6 +11,14 @@ export const isJoinNote = (note: unknown) => JOIN_NOTES.includes(note as JoinNot
 export type JoinText = keyof typeof JOIN_TEXTS;
 /** links: the team can make invite links, and those that are open work. Players do not get this one. note: for /whitelist, and what a new invite link starts with. */
 export type JoinPage = { links: boolean; look: PageLook; note: JoinNote; texts: PageTexts<JoinText> };
+
+/** Of the note a player writes. */
+export const MAX_NOTE = 200;
+/** The same as what is kept, for the form and the api. Empty when nothing of it can be seen. */
+export function tidyNote(typed: string) {
+  const note = plainLines(typed, MAX_NOTE);
+  return canBeSeen(note) ? note : "";
+}
 
 /** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. */
 export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links"> } | { status: "expired" | "used" };

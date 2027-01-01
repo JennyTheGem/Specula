@@ -11,6 +11,12 @@ export const isShutOut = ({ banned, discordNames }: Behind, name: string | null,
 /** Open ones of one server. */
 export const MAX_REQUESTS = 100;
 
+/** How long an open one is kept, in ms. */
+export const REQUEST_LASTS = 30 * 24 * 60 * 60_000;
+
+/** What came of the form, explained at requestJoin in the contract. */
+export type FormAnswer = "sent" | "note" | "listed" | "refused" | "later" | "expired" | "used";
+
 /** The newest request of a Discord person replaces their older one. Behind a link nobody is known, so a request from there neither replaces one nor is replaced. */
 export const withRequest = (requests: JoinRequest[], request: JoinRequest) => [request, ...requests.filter(({ discord }) => discord === null || discord !== request.discord)];
 

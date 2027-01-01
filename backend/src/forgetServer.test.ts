@@ -23,6 +23,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO commands VALUES ('c1', 'one', 'Day', 'time set day'), ('c2', 'one-2', 'Day', 'time set day');
     INSERT INTO settings VALUES ('one', 'join', '{}'), ('one', 'discord', '{}'), ('one-2', 'join', '{}');
     INSERT INTO joinLinks (tokenHash, server, createdAt) VALUES (zeroblob(32), 'one', 0), (randomblob(32), 'one-2', 0);
+    INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
     INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
     INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
   forgetServer(db, "one", 7);
@@ -31,6 +32,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT server FROM settings").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT id FROM commands").pluck().all()).toEqual(["c2"]);
   expect(db.prepare("SELECT server FROM joinLinks").pluck().all()).toEqual(["one-2"]);
+  expect(db.prepare("SELECT server FROM joinRequests").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
 });
