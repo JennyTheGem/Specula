@@ -487,8 +487,8 @@
       "title": "Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove",
       "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T20:37:05.877Z",
+      "status": "partial",
+      "working": "2027-01-01T22:23:50.420Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -518,7 +518,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. Tried on Paper and Vanilla, newest and 1.20.1. Still open: ban, unban, kick, teleport, gamemode, and everything about maintenance."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -2888,8 +2889,7 @@
       "title": "A form says which account it is for, so nobody changes the next person's password",
       "body": "Two people share a browser. In the short moment after the second one signed in and before the first one's tab hears it, a password form there still goes out with the new session. The page alone cannot close that.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T19:00:07.618Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "files": [
@@ -2905,7 +2905,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "Every form for the own password or sign in says which account it was opened for, the backend refuses it for anyone else before it looks at a password, and the page says so. The Minecraft name and ending sessions are a goal of their own."
     },
     {
       "id": "a-server-s-icon-in-specula-is-its-minecraft-icon",
