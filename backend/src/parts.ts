@@ -63,7 +63,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
   const whitelist = given.whitelist ?? createWhitelist({ config, db, steady, sessions, live, skins }, (id) => control.line(id), docker);
-  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, whitelist }, docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist }, docker);
   return {
     clock,
     steady,

@@ -89,7 +89,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, secrets, live, log, logs, bot, whitelist }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "whitelist">,
+  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist">,
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
   const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -182,7 +182,7 @@ export function createServerControl(
       plays(players) {
         sessions.change(() => {
           // Before it is up the pages do not show them.
-          if (notePlayers(db, id, players, clock()) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow(db, config, id) });
+          if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow(db, config, id) });
         });
         heard = true;
       },

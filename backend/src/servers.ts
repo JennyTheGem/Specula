@@ -7,7 +7,7 @@ import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Player } from "./mojang.ts";
 import { readSettings, type Settings } from "./settings.ts";
-import type { Playing } from "./whoPlays.ts";
+import { shownPlaying } from "./whoPlays.ts";
 
 type Ran = { game: GameSettings; version: string };
 type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; ranWith: string | null; online: string | null };
@@ -19,11 +19,9 @@ function waits(ran: Ran, game: GameSettings, version: string) {
   return ran.version !== version || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
 }
 
-/** Who played before Specula started again shows only once the server said so. */
-function playersOf({ state, online }: Pick<Row, "state" | "online">): { online: Online[]; onlineKnown: boolean } {
-  if (state === "offline" || state === "crashed") return { online: [], onlineKnown: true };
-  if (state === "starting" || online === null) return { online: [], onlineKnown: false };
-  return { online: (JSON.parse(online) as Playing[]).map(({ name, joinedAt }) => ({ name, joinedAt })), onlineKnown: true };
+function playersOf(row: Pick<Row, "state" | "online">): { online: Online[]; onlineKnown: boolean } {
+  const playing = shownPlaying(row);
+  return { online: (playing ?? []).map(({ name, joinedAt }) => ({ name, joinedAt })), onlineKnown: playing !== null };
 }
 
 /** The oldest first. */

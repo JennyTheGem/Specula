@@ -304,7 +304,8 @@ test("everyone who was seen is kept with their last name and the first and last 
 test("at most 1000 new ones a day are kept for each server, and all of them show", async () => {
   const { parts } = await playing(list());
   const { db } = parts;
-  const note = (from: number, count: number, at: number, server = "survival") => notePlayers(db, server, Array.from({ length: count }, (_, i) => ({ uuid: id(from + i), name: `P${from + i}` })), at);
+  const faces = new Set<string>();
+  const note = (from: number, count: number, at: number, server = "survival") => notePlayers(db, server, Array.from({ length: count }, (_, i) => ({ uuid: id(from + i), name: `P${from + i}` })), at, (uuid) => faces.add(uuid));
   const count = (server = "survival") => db.prepare("SELECT count(*) FROM seenPlayers WHERE server = ?").pluck().get(server);
   parts.control.close();
   note(0, 700, 1000);
@@ -312,10 +313,29 @@ test("at most 1000 new ones a day are kept for each server, and all of them show
   expect([count(), JSON.parse(db.prepare<[], string>("SELECT online FROM servers WHERE id = 'survival'").pluck().get()!).length]).toEqual([1000, 700]);
   note(5000, 700, 3000);
   note(9000, 10, 1000 + 86_399_999);
-  expect(count()).toBe(1000);
+  // Mojang is not asked about the others either.
+  expect([count(), faces.size]).toEqual([1000, 1000]);
   note(5000, 10, 1000, "creative");
   expect(count("creative")).toBe(10);
   // The first 700 are a day old.
   note(9000, 10, 1000 + 86_400_000);
-  expect(count()).toBe(1010);
+  // They were online before, and get their face only now.
+  expect([count(), faces.has(id(9000)), faces.size]).toEqual([1010, true, 1010]);
+});
+
+test("whoever comes online needs a face from then on, who just stays or left is not asked for again", async () => {
+  const { game, now, at, parts } = await playing();
+  const needed = () => parts.db.prepare("SELECT uuid, neededAt FROM skins ORDER BY uuid").raw().all();
+  await expect.poll(now).toEqual(["online", true, "Alex"]);
+  expect(needed()).toEqual([[id(0), 1000]]);
+  at(5000);
+  game.says = list("Alex", "Kim");
+  await expect.poll(now).toEqual(["online", true, "Kim", "Alex"]);
+  expect(needed()).toEqual([[id(0), 1000], [id(1), 5000]]);
+  game.says = list();
+  await expect.poll(now).toEqual(["online", true]);
+  at(9000);
+  game.says = list("Alex");
+  await expect.poll(now).toEqual(["online", true, "Alex"]);
+  expect(needed()).toEqual([[id(0), 9000], [id(1), 5000]]);
 });

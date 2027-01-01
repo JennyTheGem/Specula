@@ -11,6 +11,7 @@ import { Refusal } from "./http/errors.ts";
 import { OutsideError, type Outside } from "./outside.ts";
 import type { Clock, Parts } from "./parts.ts";
 import { faceIn } from "./skinFace.ts";
+import { playingAs } from "./whoPlays.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -30,9 +31,9 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/;
 const TEXTURE = /^https?:\/\/textures\.minecraft\.net\/texture\/([\da-f]{1,64})$/;
 
 export type Skins = {
-  /** A player joined, was accepted or is needed otherwise: their skin is fetched in the background, and again every week. Works inside sessions.change too. */
+  /** A player came online, was accepted or is needed otherwise: their skin is fetched in the background, and again every week. Works inside sessions.change too. */
   seen(uuid: string): void;
-  /** They are off a list: without another one and without an account nobody needs them. The file goes with the next tidying. Works inside sessions.change too. */
+  /** They are off a list: without another one and without an account nobody needs them, unless they were seen on a server: they can play right now, or come back soon. The file goes with the next tidying. Works inside sessions.change too. */
   left(uuid: string): void;
   /** The face as a PNG, null without one and while skins are off. It never asks Mojang. */
   face(uuid: string): Buffer | null;
@@ -56,7 +57,8 @@ export function createSkins({ db, config, clock, sessions, outside }: { db: Db; 
   const drop = db.prepare("DELETE FROM skins WHERE rowid = ?");
   const NOBODYS = "NOT EXISTS (SELECT 1 FROM accounts WHERE minecraftUuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM whitelist WHERE uuid = skins.uuid)";
   const forget = db.prepare(`DELETE FROM skins WHERE neededAt < ? AND ${NOBODYS}`);
-  const leave = db.prepare(`DELETE FROM skins WHERE uuid = ? AND ${NOBODYS}`);
+  // Through the servers, so that the key of seenPlayers finds them.
+  const leave = db.prepare(`DELETE FROM skins WHERE uuid = ? AND ${NOBODYS} AND NOT EXISTS (SELECT 1 FROM seenPlayers WHERE server IN (SELECT id FROM servers) AND uuid = skins.uuid)`);
 
   let state: "new" | "open" | "closed" = "new";
   let running = false;
@@ -223,15 +225,18 @@ function textureIn(profile: Buffer, uuid: string): string | null {
   }
 }
 
-/** The player with this name, when whoever asks sees them somewhere. That is an admin's own player for the other overall admins, and who is on a whitelist for those with the right for players there. Who plays comes in here once the backend knows it, and for strangers those that a public status page or map shows right now. */
+/** The player with this name, when whoever asks sees them somewhere. That is an admin's own player for the other overall admins, who is on a whitelist for those with the right for players there, and who plays for everyone who sees that server. Later for strangers those that a public status page or map shows right now. */
 function visiblePlayer(db: Db, me: Me | null, name: string) {
   // While someone else knows the password they are a stranger.
   if (!me?.account.ownPassword) return null;
   const own = can(me.account, undefined, "manage") && db.prepare<[string], string>("SELECT minecraftUuid FROM accounts WHERE minecraftName = ?").pluck().get(name);
-  if (own) return own;
   // The newest, as the page shows it.
   const listed = db.prepare<[string], { server: string; uuid: string }>("SELECT server, uuid FROM whitelist WHERE name = ? ORDER BY rowid DESC").all(name);
-  return listed.find(({ server }) => can(me.account, server, "players"))?.uuid ?? null;
+  const known = own || listed.find(({ server }) => can(me.account, server, "players"))?.uuid;
+  const found = new Set(playingAs(db, name, (server) => can(me.account, server, "answer")));
+  if (known) found.add(known);
+  // The address has only the name. With two of them one would get the face of the other.
+  return found.size === 1 ? [...found][0] : null;
 }
 
 /** So long a browser may keep a face, in seconds. Switched off or signed out, it is gone after that. */

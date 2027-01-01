@@ -13,6 +13,7 @@ import { GO, UNNEEDED, WEEK } from "./skins.ts";
 import { filledApp } from "./testAccounts.ts";
 import { testFolder } from "./testParts.ts";
 import { skinFile, testSkin } from "./testSkin.ts";
+import { notePlayers } from "./whoPlays.ts";
 
 const [ONE, TWO, THREE] = ["1", "2", "3"].map((last) => `00000000-0000-4000-8000-00000000000${last}`);
 const bare = (uuid: string) => uuid.replaceAll("-", "");
@@ -290,6 +291,91 @@ test("a player on a whitelist has a face for those with the right for players th
   expect(await seen("mira")).toEqual([404, 404]);
 });
 
+/** The app with players who came online, as the server says it. */
+async function withPlayers() {
+  const all = await filled();
+  const { parts, db, skins, time, fill, open, as } = all;
+  const plays = (players: Record<string, string>, server = "survival") =>
+    parts.sessions.change(() => notePlayers(db, server, Object.entries(players).map(([uuid, name]) => ({ uuid, name })), time.now, skins.seen));
+  const stateIs = (state: string, server = "survival") => db.prepare("UPDATE servers SET state = ? WHERE id = ?").run(state, server);
+  for (const server of ["survival", "creative"]) stateIs("online", server);
+  await fill.account("nina", { roles: { creative: "admin" } });
+  const pages = { adam: await as("adam"), mira: await as("mira"), jonas: await as("jonas"), nina: await as("nina"), stranger: open() };
+  const face = async (who: keyof typeof pages, name = "Mossfox") => (await pages[who].send("GET", `/api/faces/${name}`)).statusCode;
+  const everyone = () => Promise.all((["adam", "mira", "jonas", "nina", "stranger"] as const).map((who) => face(who)));
+  skins.begin();
+  return { ...all, plays, stateIs, face, everyone };
+}
+
+test("who plays has a face for everyone who sees that server, and only while the page shows them", async () => {
+  const { plays, stateIs, face, everyone, done, called, skins, db } = await withPlayers();
+  plays({ [ONE]: "Mossfox" });
+  await done();
+  expect([await everyone(), await face("jonas", "MOSSFOX"), await face("jonas", "Mossfo"), await face("jonas", ONE)]).toEqual([[200, 200, 200, 404, 404], 200, 404, 404]);
+  for (const [state, status] of [["stopping", 200], ["starting", 404], ["offline", 404], ["crashed", 404], ["online", 200]] as const) {
+    stateIs(state);
+    expect([state, await face("jonas")]).toEqual([state, status]);
+  }
+  plays({});
+  expect(await everyone()).toEqual([404, 404, 404, 404, 404]);
+  // Back again: the face is still there, and Mojang is not asked a second time.
+  plays({ [ONE]: "Mossfox" });
+  await turns();
+  expect([await face("jonas"), called.length]).toEqual([200, 2]);
+  db.exec("UPDATE accounts SET ownPassword = 0 WHERE name = 'jonas'");
+  expect(await face("jonas")).toBe(404);
+  expect(skins.face(ONE)).toEqual(FACE);
+});
+
+test("the list of a server someone may not see is not even read for them", async () => {
+  const { plays, face, done, db } = await withPlayers();
+  plays({ [ONE]: "Mossfox" });
+  await done();
+  // Whoever reads it fails.
+  db.prepare("UPDATE servers SET online = ? WHERE id = 'creative'").run('"name":"mossfox"');
+  expect([await face("jonas"), await face("adam")]).toEqual([200, 500]);
+});
+
+test("with one name for two players nobody gets the face of the other", async () => {
+  const { plays, face, done, db, skins } = await withPlayers();
+  skins.seen(TWO);
+  plays({ [ONE]: "Mossfox" });
+  await done(ONE);
+  await done(TWO);
+  // Who was accepted under the name is someone else. A helper sees only who plays.
+  db.prepare("INSERT INTO whitelist VALUES ('survival', ?, 'mossfox')").run(TWO);
+  expect([await face("adam"), await face("mira"), await face("jonas")]).toEqual([404, 404, 200]);
+  db.prepare("UPDATE whitelist SET uuid = ?").run(ONE);
+  expect([await face("adam"), await face("mira"), await face("jonas")]).toEqual([200, 200, 200]);
+  db.prepare("UPDATE accounts SET minecraftName = 'Mossfox', minecraftUuid = ? WHERE name = 'olivia'").run(TWO);
+  expect([await face("adam"), await face("mira")]).toEqual([404, 200]);
+  db.exec("UPDATE accounts SET minecraftName = NULL, minecraftUuid = NULL");
+  // On another server, for those who see both.
+  plays({ [TWO]: "Mossfox" }, "creative");
+  expect([await face("adam"), await face("jonas"), await face("nina")]).toEqual([404, 200, 200]);
+  plays({}, "creative");
+  plays({ [ONE]: "Mossfox", [TWO]: "MossFox" });
+  expect([await face("adam"), await face("jonas")]).toEqual([404, 404]);
+});
+
+test("who is taken off the whitelist keeps the face while that server knows them, and with skins off nobody who comes online is asked for", async () => {
+  const { plays, face, done, db, skins, called, next } = await withPlayers();
+  plays({ [ONE]: "Mossfox" });
+  skins.seen(TWO);
+  await done(ONE);
+  await done(TWO);
+  for (const uuid of [ONE, TWO]) skins.left(uuid);
+  expect([next(ONE) !== undefined, next(TWO), await face("jonas")]).toEqual([true, undefined, 200]);
+  db.exec("DELETE FROM seenPlayers");
+  skins.left(ONE);
+  expect(next(ONE)).toBe(undefined);
+  db.exec("INSERT INTO callsOff VALUES ('skins')");
+  called.length = 0;
+  plays({ [ONE]: "Mossfox", [THREE]: "TinkerTom" });
+  await turns();
+  expect([called, next(THREE), await face("jonas")]).toEqual([[], 0, 404]);
+});
+
 test("for a stranger neither the database nor the disk is asked about the name", async () => {
   const { open, parts } = await filled();
   const face = vi.spyOn(parts.skins, "face");
@@ -355,6 +441,21 @@ test("one fetch at a time, however many wait", async () => {
   await turns();
   await turns();
   expect([mojang.most, mojang.asked.length, files().length]).toEqual([1, 6, 3]);
+});
+
+test("1000 who come online at once are one look for what is due, and after an undone change the next one is fetched", async () => {
+  const { plays, parts, db, skins, time, done } = await withPlayers();
+  const many = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`00000000-0000-4000-8000-${String(i + 10).padStart(12, "0")}`, `Player${i}`]));
+  const add = db.prepare("INSERT INTO skins (uuid, neededAt, nextAt) VALUES (?, ?, ?)");
+  for (const uuid of Object.keys(many)) add.run(uuid, time.now, time.now + DAY);
+  const get = vi.spyOn(Object.getPrototypeOf(add), "get");
+  plays(many);
+  expect(get.mock.contexts.filter((one) => (one as typeof add).source.includes("WHERE nextAt <="))).toHaveLength(1);
+  get.mockRestore();
+  expect(() => parts.sessions.change(() => (skins.seen(ONE), expect.fail("undone")))).toThrow("undone");
+  // One server keeps only 1000 new ones a day.
+  plays({ [TWO]: "Mossfox" }, "creative");
+  await done(TWO);
 });
 
 test("a long list goes to Mojang in parts", async () => {

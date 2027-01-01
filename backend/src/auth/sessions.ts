@@ -62,7 +62,7 @@ export type Sessions = {
   change<T>(work: (changing: Changing) => T): T;
   /** Hears the ids of ended sessions and their accounts, right after they ended. Returns the way to stop. */
   onEnd(listener: (ids: string[], accounts: Set<string>) => void): () => void;
-  /** Runs work once the change around it is written and its ended sessions are told, never when it threw. Outside of one right away. */
+  /** Runs work once the change around it is written and its ended sessions are told, never when it threw. The same function runs once for a change, however often it was given. Outside of one right away. */
   after(work: () => void): void;
 };
 
@@ -77,7 +77,7 @@ export function createSessions(db: Db, clock: Clock): Sessions {
   const known = db.prepare<[Buffer, string], { row: number; signedInAt: number }>("SELECT rowid AS row, signedInAt FROM knownBrowsers WHERE tokenHash = ? AND account = ?");
   const listeners = new Set<Parameters<Sessions["onEnd"]>[0]>();
   /** What waits for the change that runs. */
-  let waiting: (() => void)[] | null = null;
+  let waiting: Set<() => void> | null = null;
   /** When the last use could not be written. */
   let failedAt = -Infinity;
 
@@ -106,7 +106,7 @@ export function createSessions(db: Db, clock: Clock): Sessions {
     if (db.inTransaction) throw new Error("A change cannot run inside another transaction");
     const ended: { id: string; account: string }[] = [];
     const all = (sql: string, ...values: unknown[]) => void ended.push(...(db.prepare(`${sql} RETURNING id, account`).all(...values) as typeof ended));
-    const later: (() => void)[] = [];
+    const later = new Set<() => void>();
     waiting = later;
     let result: T;
     try {
@@ -210,7 +210,7 @@ export function createSessions(db: Db, clock: Clock): Sessions {
       return () => void listeners.delete(listener);
     },
     after(work) {
-      if (waiting) return void waiting.push(work);
+      if (waiting) return void waiting.add(work);
       // It could still be undone.
       if (db.inTransaction) throw new Error("What pages hear of belongs into sessions.change");
       work();
