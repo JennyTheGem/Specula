@@ -31,5 +31,6 @@
 }
 
 .mapPage > main > :not(.map, p) {
+  inline-size: auto;
   margin: var(--padding-lg);
 }

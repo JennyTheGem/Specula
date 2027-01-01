@@ -1,3 +1,7 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -73,6 +77,11 @@ test("the bar shows the server's icon in the place of the logo, and the logo wit
   await screen.findByRole("heading", { name: "Creative" });
   expect(bar()).toEqual(["/specula.svg"]);
   expect(document.querySelector(".mapPage header .beyAvatar")).toBeNull();
+});
+
+test("what stands there while it loads is as wide as its margin leaves", () => {
+  const css = readFileSync(join(import.meta.dirname, "mapPage.css"), "utf8");
+  expect(css.split(".mapPage > main > :not(.map, p) {")[1].split("}")[0]).toContain("inline-size: auto;");
 });
 
 test("the map takes the server's accent, also while it loads for someone who came from the app", async () => {
