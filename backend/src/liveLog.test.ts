@@ -44,7 +44,7 @@ test("a page that opens gets all states, then the end of each log, then ready, a
   await creative("two");
   const { heard } = await (await page("adam")).listen();
   const events = heard();
-  expect(events.map(({ type }) => type)).toEqual(["server", "server", "log", "log", "owner", "password", "minecraftName", "ready"]);
+  expect(events.map(({ type }) => type)).toEqual(["server", "server", "log", "log", "owner", "skins", "password", "minecraftName", "ready"]);
   const [first, second] = events.filter((event) => event.type === "log");
   const size = Buffer.byteLength(JSON.stringify(first.lines));
   expect([size <= FIRST_LOG.each, size > FIRST_LOG.each - 1000, first.lines.at(-1)!.message.slice(0, 4)]).toEqual([true, true, "999 "]);

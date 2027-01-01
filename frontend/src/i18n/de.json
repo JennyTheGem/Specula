@@ -1717,6 +1717,10 @@
       "maintenanceOff": "Wartung ausgeschaltet",
       "crashRestartOn": "Neustart nach Absturz eingeschaltet",
       "crashRestartOff": "Neustart nach Absturz ausgeschaltet",
+      "skinsOn": "Skins von Mojang eingeschaltet",
+      "skinsOff": "Skins von Mojang ausgeschaltet",
+      "versionsOn": "Suche nach einer neuen Version eingeschaltet",
+      "versionsOff": "Suche nach einer neuen Version ausgeschaltet",
       "countdownPlanned": {
         "restart": "Neustart in {{time}} geplant",
         "stop": "Stopp in {{time}} geplant",

@@ -240,6 +240,8 @@ export const migrations = [
   `
   ALTER TABLE servers ADD COLUMN ranWith TEXT;
   `,
+  // The calls to others that an admin switched off, see shared/calls.ts. Without a row one is on.
+  "CREATE TABLE callsOff (call TEXT NOT NULL PRIMARY KEY) STRICT",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

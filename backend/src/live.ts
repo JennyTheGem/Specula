@@ -6,6 +6,7 @@ import type { LogLine, ServerEvent } from "../../shared/server.ts";
 import { eventFor } from "../../shared/visible.ts";
 import { accountOf } from "./auth/gate.ts";
 import type { Sessions } from "./auth/sessions.ts";
+import { readCalls } from "./calls.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Parts } from "./parts.ts";
@@ -197,6 +198,7 @@ export function createLive({ db, config, sessions, logs }: { db: Db; config: Con
         ...servers.map((server) => ({ type: "server" as const, server })),
         ...servers.map(({ id }) => ({ type: "log" as const, serverId: id, lines: logs.tail(id, each) })).filter(({ lines }) => lines.length),
         { type: "owner", id: ownerNow()! },
+        { type: "skins", on: readCalls(db).skins },
         { type: "password", own: true },
         { type: "minecraftName", name: account.minecraftName ?? null },
         { type: "ready" },

@@ -90,6 +90,8 @@ test("each event reaches only who may hear it, and an unknown one nobody", () =>
     [{ type: "removed", serverId: "modded" }, "admin"],
     [{ type: "settings", serverId: "modded" }, "admin"],
     [{ type: "activity" }, "admin"],
+    [{ type: "calls" }, "admin"],
+    [{ type: "skins", on: false }, "stranger helper moderator serverAdmin admin"],
     [{ type: "discord" }, "serverAdmin admin"],
     [{ type: "owner", id: "a" }, "admin"],
     [{ type: "accounts" }, "admin"],

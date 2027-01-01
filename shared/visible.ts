@@ -62,6 +62,8 @@ const EVENTS: Record<ServerEvent["type"], "all" | "managers" | Right> = {
   settings: "manage",
   sessions: "all",
   activity: "manage",
+  calls: "manage",
+  skins: "all",
   // It has no content: what they get is up to botFor.
   discord: "managers",
   owner: "manage",

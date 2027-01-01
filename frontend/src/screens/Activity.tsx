@@ -71,6 +71,8 @@ function useWords() {
         return { text: t(`activity.did.countdownCancelled.${entry.action}`) };
       case "crashRestart":
         return { text: t(entry.on ? "activity.did.crashRestartOn" : "activity.did.crashRestartOff") };
+      case "callSwitched":
+        return { text: t(`activity.did.${entry.call}${entry.on ? "On" : "Off"}`) };
       case "maintenanceOn":
       case "maintenanceChanged":
         return { text: t(`activity.did.${entry.kind}`), more: entry.kicked > 0 && t("activity.kickedPlayers", { count: entry.kicked }) };

@@ -108,6 +108,10 @@ export type ServerEvent =
   | { type: "sessions" }
   /** The activity log has a new entry, load its newest again. Overall admins only. */
   | { type: "activity" }
+  /** A switch for calls to others changed, load them again. Overall admins only. */
+  | { type: "calls" }
+  /** Whether players get the face of their skin. Also sent at the start, for everyone. */
+  | { type: "skins"; on: boolean }
   /** The Discord bot changed: its state, its token, where it is or which servers belong there. Load it again. For everyone who manages a server, each gets their own answer. */
   | { type: "discord" }
   /** This account is the main owner now, the last one became another owner. Sessions go on. Also sent at the start, so a reconnect never misses it. Overall admins only. */

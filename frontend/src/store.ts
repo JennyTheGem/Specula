@@ -32,6 +32,10 @@ type State = {
   sessionsChanged: number;
   /** The same for the activity log. */
   activityChanged: number;
+  /** The same for the switches for calls to others. */
+  callsChanged: number;
+  /** Whether players get the face of their skin. Without a session nobody tells. */
+  skins: boolean;
   /** The same for the Discord bot. */
   discordChanged: number;
   /** The same for who the main owner is. */
@@ -46,7 +50,7 @@ type State = {
 
 const EMPTY = { servers: [], real: [], waiting: [], loaded: false, logs: {} };
 
-export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, discordChanged: 0, ownerChanged: 0, accountsChanged: 0, ended: false, confirmedUntil: 0 }));
+export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, callsChanged: 0, skins: true, discordChanged: 0, ownerChanged: 0, accountsChanged: 0, ended: false, confirmedUntil: 0 }));
 
 const NONE: LogLine[] = [];
 export const useServer = (id: string | undefined) => useStore((s) => s.servers.find((server) => server.id === id));
@@ -86,6 +90,8 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "settings") return { settingsChanged: s.settingsChanged + 1 };
     if (event.type === "sessions") return { sessionsChanged: s.sessionsChanged + 1 };
     if (event.type === "activity") return { activityChanged: s.activityChanged + 1 };
+    if (event.type === "calls") return { callsChanged: s.callsChanged + 1 };
+    if (event.type === "skins") return { skins: event.on };
     if (event.type === "discord") return { discordChanged: s.discordChanged + 1 };
     if (event.type === "owner") return { ownerChanged: s.ownerChanged + 1, session: withOwner(s.session, event.id) };
     if (event.type === "accounts") return { accountsChanged: s.accountsChanged + 1 };
@@ -170,7 +176,7 @@ function listen() {
     early = null;
     const { waiting } = useStore.getState();
     // What changed meanwhile was not told.
-    useStore.setState((s) => ({ ...EMPTY, loaded: true, settingsChanged: s.settingsChanged + 1, sessionsChanged: s.sessionsChanged + 1, activityChanged: s.activityChanged + 1, discordChanged: s.discordChanged + 1 }));
+    useStore.setState((s) => ({ ...EMPTY, loaded: true, settingsChanged: s.settingsChanged + 1, sessionsChanged: s.sessionsChanged + 1, activityChanged: s.activityChanged + 1, callsChanged: s.callsChanged + 1, discordChanged: s.discordChanged + 1 }));
     all.forEach(applyEvent);
     // Once every server is back, or theirs would count as gone.
     waiting.forEach(layOver);

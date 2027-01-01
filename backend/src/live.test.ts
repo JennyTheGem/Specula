@@ -95,12 +95,12 @@ test("at the start everyone gets what they may see, then ready", async () => {
   parts.db.prepare("UPDATE accounts SET minecraftName = 'Mossfox', minecraftUuid = ? WHERE id = ?").run("0".repeat(36), ids.adam);
   const server = (what: Partial<Server> = {}) => ({ type: "server", server: { ...SURVIVAL, ...what } });
   const owner = { type: "owner", id: ids.olivia };
-  const [password, ready] = [{ type: "password", own: true }, { type: "ready" }];
-  expect((await hear("jonas")).heard()).toEqual([server({ links: [], joinNote: null }), password, ready]);
-  expect((await hear("mira")).heard()).toEqual([server(), password, ready]);
+  const [skins, password, ready] = [{ type: "skins", on: true }, { type: "password", own: true }, { type: "ready" }];
+  expect((await hear("jonas")).heard()).toEqual([server({ links: [], joinNote: null }), skins, password, ready]);
+  expect((await hear("mira")).heard()).toEqual([server(), skins, password, ready]);
   const creative = server({ id: "creative", name: "creative" });
-  expect((await hear("adam")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: "Mossfox" }, ready]);
-  expect((await hear("olivia")).heard()).toEqual([server(), creative, owner, password, { type: "minecraftName", name: null }, ready]);
+  expect((await hear("adam")).heard()).toEqual([server(), creative, owner, skins, password, { type: "minecraftName", name: "Mossfox" }, ready]);
+  expect((await hear("olivia")).heard()).toEqual([server(), creative, owner, skins, password, { type: "minecraftName", name: null }, ready]);
 });
 
 test("a server is as it was written last, for everyone who sees it", async () => {
@@ -391,7 +391,7 @@ test("an admin of one server hears all of that, of another what the role there g
   fill.server("modded");
   const [nora, adam, jonas] = [await hear("nora"), await hear("adam"), await hear("jonas")];
   const start = (server: string) => ({ type: "server", server: expect.objectContaining({ id: server }) });
-  expect(nora.heard()).toEqual([start("survival"), start("creative"), { type: "password", own: true }, { type: "ready" }]);
+  expect(nora.heard()).toEqual([start("survival"), start("creative"), { type: "skins", on: true }, { type: "password", own: true }, { type: "ready" }]);
   // Each field that not everyone gets has something in it.
   const full: Server = { ...SURVIVAL, world: "unknown", whitelist: ["Mossfox"], banned: [{ player: "Finn", until: null, reason: "" }], links: [], reports: [], discordBans: "Our server", discordNames: [{ player: "Mossfox", discord: "mossfox" }], backups: [{ id: "b", at: 1, size: 1, automatic: true, ran: null }], backingUp: true, restoring: { id: "b", at: 1 }, restored: { of: 1, worked: true }, commands: [{ id: "c", name: "day", command: "time set day" }], nextJob: { action: "backup", at: 9, timeZone: "Europe/Berlin" }, mods: [] };
   const about = (serverId: string): ServerEvent[] => [{ type: "server", server: { ...full, id: serverId } }, { type: "log", serverId, lines: [] }, { type: "settings", serverId }, { type: "removed", serverId }];

@@ -1,3 +1,4 @@
+import type { Call } from "./calls.ts";
 import type { Access, Account, Role } from "./contract.ts";
 
 export const ACTIONS = ["restart", "stop", "backup"] as const;
@@ -52,6 +53,7 @@ export type Deed =
   | { kind: "countdownPlanned"; action: PlannedAction; seconds: number }
   | { kind: "countdownCancelled"; action: PlannedAction }
   | { kind: "crashRestart"; on: boolean }
+  | { kind: "callSwitched"; call: Call; on: boolean }
   /** kicked: how many players had to leave. */
   | { kind: "maintenanceOn" | "maintenanceChanged"; kicked: number }
   | { kind: "settingsSaved"; tabs: SettingsTab[] }
@@ -141,6 +143,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   restoreFailed: "backups",
   settingsSaved: "settings",
   crashRestart: "settings",
+  callSwitched: "settings",
   maintenanceOn: "server",
   maintenanceChanged: "server",
   maintenanceOff: "server",

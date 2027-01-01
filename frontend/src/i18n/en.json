@@ -1717,6 +1717,10 @@
       "maintenanceOff": "Turned off maintenance",
       "crashRestartOn": "Turned on restart after a crash",
       "crashRestartOff": "Turned off restart after a crash",
+      "skinsOn": "Turned on skins from Mojang",
+      "skinsOff": "Turned off skins from Mojang",
+      "versionsOn": "Turned on looking for a new version",
+      "versionsOff": "Turned off looking for a new version",
       "countdownPlanned": {
         "restart": "Planned a restart in {{time}}",
         "stop": "Planned a stop in {{time}}",

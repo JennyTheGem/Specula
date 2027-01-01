@@ -33,6 +33,7 @@ const DEEDS: Deed[] = [
   { kind: "countdownPlanned", action: "stop", seconds: 60 },
   { kind: "countdownCancelled", action: "stop" },
   { kind: "crashRestart", on: false },
+  { kind: "callSwitched", call: "skins", on: false },
   { kind: "maintenanceOn", kicked: 2 },
   { kind: "maintenanceChanged", kicked: 0 },
   { kind: "settingsSaved", tabs: ["general"] },
