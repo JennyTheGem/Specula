@@ -357,8 +357,8 @@
       "title": "The bot makes its own Discord channels, with few rights and only in your Discord servers",
       "body": "The bot makes its category and channels by itself, nobody types in ids. The right it needs for that can delete every channel of a Discord server for good, so it must never touch one it did not make. A new bot can also be added by strangers to a Discord server that looks like yours.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-01T14:21:09.947Z",
+      "status": "partial",
+      "working": "2027-01-01T16:20:28.474Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -386,7 +386,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels, shown with a made up Discord. Open: the invite with four rights, the warning for a public bot, ids for Discord servers of the same name, the status channel's name while it runs, and the test on the real Discord."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -656,8 +657,7 @@
       "title": "Backend: create and remove server containers from one fixed template",
       "body": "What the template leaves out becomes Docker's default: root, all memory, endless logs and no limit on processes. After a crash Docker and the database can also disagree, and then a server runs that nobody sees on the page. Until this is built the Add and Remove buttons run on sample data.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-01T14:24:06.259Z",
+      "status": "partial",
       "size": "L",
       "pointers": {
         "files": [
@@ -710,7 +710,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.19.80 to 0.19.87: overall admins add and remove servers on the real backend, each with its own port and folder. Tried in real Docker: container and network go, the world stays, a removal that broke off is finished at the next start, containers of others are untouched. The container is made at the first start, which comes with start and stop. Open: Server.world with tooOld, and the checks with one real server of each type."
     },
     {
       "id": "accounts-with-roles-admin-moderator-helper",
@@ -1096,7 +1097,7 @@
       "title": "Newer Minecraft versions: which settings became world rules",
       "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
       "phase": "next",
-      "status": "planned",
+      "status": "partial",
       "working": "2027-01-01T14:24:05.795Z",
       "size": "S",
       "pointers": {
@@ -1129,7 +1130,8 @@
         ]
       },
       "created": "2026-12-27",
-      "updated": "2027-01-01"
+      "updated": "2027-01-01",
+      "note": "0.19.88 to 0.19.90: one table for the three ranges, a function that sets the rules, and the page says what works at once. Seen on real servers: an update from 1.21.8 to 1.21.11 keeps PvP, monsters and Nether off, Paper in all three dimensions, an own jar with a wrong version typed in. Open: start and stop call it after each start."
     },
     {
       "id": "search-in-the-whitelist",
@@ -3040,6 +3042,28 @@
         ],
         "check": [
           "A server with and one without an own icon, on each of these pages, signed out."
+        ]
+      },
+      "created": "2027-01-01",
+      "updated": "2027-01-01"
+    },
+    {
+      "id": "world-rules-in-extra-dimensions-on-paper",
+      "section": 1,
+      "title": "World rules in extra dimensions on Paper",
+      "body": "Paper keeps its rules for each dimension. A dimension from a datapack or plugin is not one of the three Specula sets, so PvP and command blocks stay on there although the page says off. Seen on a real Paper server on 2027-01-01.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "backend/src/worldRules.ts"
+        ],
+        "how": [
+          "Ask the server which dimensions it has and send each rule there too, or say on the page that the settings hold for the three normal worlds."
+        ],
+        "check": [
+          "A Paper server with a datapack dimension and PvP off: PvP is off there too, or the page says that it is not."
         ]
       },
       "created": "2027-01-01",

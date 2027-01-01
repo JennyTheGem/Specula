@@ -20,7 +20,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (next)
 - `crash-handling-auto-restart-by-default` Crash handling: auto-restart by default (next)
 - `whitelist-flow` Whitelist flow, with limits and without banned people (next)
-- `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (next, working on)
+- `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (next, partial, working on)
 - `discord-status-notifications-crash-backup-start` Discord messages about crash, backup, start and stop, closed for members at first (next)
 - `live-status-voice-channel-per-server` Live status voice channel per server (next)
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
@@ -29,13 +29,13 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `settings-third-party-api-calls-skins-etc-and` One list of every call that leaves the server, with switches (next)
 - `per-server-feature-toggles-e-g-disable` Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them) (next)
 - `connect-frontend-to-backend` Connect the frontend to the real backend (next)
-- `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next, working on)
+- `backend-create-and-remove-server-containers` Backend: create and remove server containers from one fixed template (next, partial)
 - `backend-player-faces-from-mojang-skins-cached` Backend: player faces from Mojang skins, cached (next)
 - `optional-two-factor-sign-in` Two-factor sign in, optional or required by an admin (now)
 - `no-passwords-over-plain-http` No passwords over plain HTTP (now)
 - `locked-down-containers` Locked down containers, and only a small helper talks to Docker (next)
 - `security-check-before-the-first-release` Security check before the first release: eight things tried on a fresh VPS (next)
-- `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next, working on)
+- `newer-minecraft-versions-which-settings-became` Newer Minecraft versions: which settings became world rules (next, partial, working on)
 - `specula-runs-on-linux-and-windows` Specula runs on Linux and Windows (now)
 - `backend-checks-every-player-name-before-a` Backend checks every name and text before a command, file or log (next, partial)
 - `the-bot-proves-who-it-is-to-the-backend` The bot proves who it is to the backend, and gets only what it needs (next)
@@ -68,6 +68,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-server-icon` Backend: a server's icon has its own address (next)
 - `backend-operators` Backend: operators from Minecraft's own list (next)
 - `the-server-s-icon-shows-on-its-public-pages-too` The server's icon shows on its public pages too (now, working on)
+- `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 
 ## 2. Phase 2: Hosting panel expansion
 
