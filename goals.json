@@ -4387,12 +4387,14 @@
           "Players have no account in Specula. What shows who they are is their Discord person, which stays with them after an accept, so the way in is the bot, with a private answer.",
           "The backend checks at each link that they are on the whitelist of that server right now. Off the whitelist or banned: their open links end in the same change.",
           "The team sees at a request who invited that person, and can end such a link.",
-          "To decide before it is built: does a friend still need an accept (suggestion: yes), does the limit count links or friends who got in, and does it fill up again after some time."
+          "To decide before it is built: does a friend still need an accept (suggestion: yes), does the limit count links or friends who got in, and does it fill up again after some time.",
+          "Decided 2027-01-02: such a link is also the way to a second account of one's own or a sibling's, and it counts toward the same limit."
         ],
         "check": [
           "Switch off: nobody can make a link, and links made before answer as expired.",
           "One more than the limit is refused, also with two at the same moment.",
-          "Someone who is not on the whitelist gets no link. Someone who is banned loses the open ones."
+          "Someone who is not on the whitelist gets no link. Someone who is banned loses the open ones.",
+          "Someone on the whitelist gets a second account of theirs in with such a link."
         ]
       },
       "created": "2027-01-02",
@@ -4427,7 +4429,9 @@
           "Declined: the page also says when they can ask again, and after that time /whitelist gives the form as before.",
           "Who is banned hears the same as today, without a reason or an end.",
           "The token is random and stored only as a hash, as for the other links. The page shows and changes only the request of the person who typed the command.",
-          "The rules in docs/agents/join.md change in the same piece of work."
+          "The rules in docs/agents/join.md change in the same piece of work.",
+          "Decided 2027-01-02: beside the button to change it there is one that takes the request back. It asks once, then the request is gone for the team too, and /whitelist gives the form again without a wait. Names an hour still count, or taking back would get around them.",
+          "Decided 2027-01-02: a button for a second account comes only where a server switches it on, in a goal of its own (ask-for-a-second-minecraft-account)."
         ],
         "check": [
           "Ask, then /whitelist again: the page says waiting, and the request is still there unchanged.",
@@ -4436,7 +4440,127 @@
           "Accept it while the page is open: it says so without a reload, with the address.",
           "Declined with 1 hour: the page with the time, no button to change, and after the hour the form.",
           "Taken off the whitelist later: /whitelist gives the form again.",
-          "Another Discord person never gets this page for someone else's request."
+          "Another Discord person never gets this page for someone else's request.",
+          "Take it back: it is gone from the team's list without a reload, and an accept that was already on its way fails."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "ask-for-a-second-minecraft-account",
+      "section": 2,
+      "title": "Ask for a second Minecraft account",
+      "body": "Asked for by the owner on 2027-01-02, only where a server wants it. Once a second /whitelist shows how the request stands, someone on the whitelist could no longer ask for another account of theirs. With this on, that page has a button that opens the form again.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend",
+        "bot",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/join.md"
+        ],
+        "depends": [
+          "a-second-whitelist-shows-how-your-request-stands"
+        ],
+        "how": [
+          "Each server has its own switch, off at first, and beside it how many accounts for each Discord person. Off: no button, and the links for friends are the other way, where those are on.",
+          "It is a request like the first one: the team accepts it, and every check, limit and ban runs the same. The team sees which accounts this person has there already.",
+          "The accounts on the whitelist and the open request of the person count together. One Discord person has one open request at a time, as today.",
+          "Until now one Discord person means one player in places such as the role in Discord and the ban in Discord. Look at each of them: the role goes only once none of their accounts is on the whitelist."
+        ],
+        "check": [
+          "Switch off: no button, and sending the form by hand is refused.",
+          "At the limit: no button, and two sends at the same moment give one request at most.",
+          "Take one of two accounts off the whitelist: the role stays."
+        ]
+      },
+      "related": [
+        "specula:a-second-whitelist-shows-how-your-request-stands"
+      ],
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-answer-page-shows-the-player-s-face",
+      "section": 2,
+      "title": "The answer page shows the player's face",
+      "body": "A mistyped name often belongs to someone else, so the form takes it and the wrong person gets in. After sending, the page shows the face and the exact name from Mojang, next to the button to change it. Only while skins are switched on, else just the name.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "S",
+      "related": [
+        "specula:a-second-whitelist-shows-how-your-request-stands"
+      ],
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "a-short-text-with-a-decline-if-the-team-wants",
+      "section": 2,
+      "title": "A short text with a decline, if the team wants",
+      "body": "Today a declined player is never told why and asks again with the same mistake or writes to the team privately. A moderator can add one line that the player sees on the answer page and in the bot's message. Empty by default, then it stays as it is.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "Asked for by the owner on 2027-01-02. Optional in the question before a decline, one line of plain text with a limit. Left empty, player and page get what they get today.",
+          "The player sees it on the answer page and in the bot's private message, always as text. Never who wrote it.",
+          "It stays only as long as the answer page does, and never goes into the activity log.",
+          "The line 'declined without a reason' in docs/agents/join.md changes in the same piece of work."
+        ],
+        "check": [
+          "With a line: it is on the page and in the message. Without: both as today.",
+          "HTML, a link and a mention in it show as plain text and ping nobody."
+        ]
+      },
+      "related": [
+        "specula:a-second-whitelist-shows-how-your-request-stands",
+        "specula:whitelist-flow"
+      ],
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "a-player-s-page-shows-who-invited-them-and-who",
+      "section": 2,
+      "title": "A player's page shows who invited them and who they invited",
+      "body": "Asked for by the owner on 2027-01-02. When one group misbehaves, the team sees who belongs to it and can ban all of them at once.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/players.md",
+          "docs/agents/join.md"
+        ],
+        "depends": [
+          "players-on-the-whitelist-can-invite-their"
+        ],
+        "how": [
+          "On the page of a player: 'invited by' with a link to that player, and below it everyone they invited, each with a link and whether they are on the whitelist, banned or online right now.",
+          "Further accounts of the same Discord person belong to it too, marked as such (ask-for-a-second-minecraft-account).",
+          "The group can have several steps: whom an invited friend invited counts too. The page shows the direct ones, and the ban of a group lists all steps.",
+          "Ban the group: a list with everyone in it, where each one can be left out, one reason and one length for all. Nobody is banned who was not in the list that was shown, also when someone new came in meanwhile. It asks like every ban does.",
+          "Each ban is one of its own, with its own entry in the activity log, and can be lifted alone. Someone who cannot be banned right now is named, the others are banned.",
+          "For moderators and admins of that server. Helpers, strangers and the players themselves never see who invited whom.",
+          "Kept by UUID for each server and only as long as the player is known there: forgetting one of the two deletes the link between them, and the table goes into the list of how long personal data stays."
+        ],
+        "check": [
+          "A invites B, B invites C: the page of B shows both, and the ban of the group from A lists all three.",
+          "Leave B out: A and C are banned, B is not.",
+          "B changes their Minecraft name: the pages show the new one.",
+          "Forget A: the page of B says nothing about A any more.",
+          "A helper gets none of it, also not from the backend."
         ]
       },
       "created": "2027-01-02",

@@ -102,7 +102,10 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `public-api` Public API: keys so own scripts can use Specula (later)
 - `players-on-the-whitelist-can-invite-their` Players on the whitelist can invite their friends (later)
 - `a-second-whitelist-shows-how-your-request-stands` A second /whitelist shows how your request stands (later)
-- Plus 2 maybe: `upgo list --section 2 --phase maybe`
+- `ask-for-a-second-minecraft-account` Ask for a second Minecraft account (later)
+- `a-short-text-with-a-decline-if-the-team-wants` A short text with a decline, if the team wants (later)
+- `a-player-s-page-shows-who-invited-them-and-who` A player's page shows who invited them and who they invited (later)
+- Plus 3 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
 
