@@ -5,6 +5,7 @@ import { BUILT } from "../http/pages.ts";
 import { browser, filledApp, openLimits } from "../testAccounts.ts";
 import { testParts } from "../testParts.ts";
 import { askAgain, type RouteAccess } from "./gate.ts";
+import { STRANGER_CALLS } from "./limits.ts";
 
 // What each route answers a stranger, helper, moderator, someone who is admin of survival and helper of creative, overall admin, another owner and the main owner, then a stranger before the setup. "in" is let in, whatever it says then.
 // Every route needs its line. :server is survival, where the first three have their role. HEAD is the same as GET.
@@ -68,8 +69,14 @@ const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
 const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /api/faces/:name", "GET /*", "GET /api", "GET /api/*"];
 
+/** A second for each look at it, so these many sign ins are never too many a minute. */
+const slow = () => {
+  let now = 0;
+  return () => (now += 1000);
+};
+
 test("every route lets in exactly who its line says", async () => {
-  const all = await filledApp();
+  const all = await filledApp({ steady: slow() });
   const { app, open } = all;
   await addNora(all);
   await addCora(all);
@@ -127,7 +134,7 @@ async function answerOf(page: ReturnType<typeof browser>, method: string, url: s
 
 /** The filled app with one more route per access. */
 async function withRoutes() {
-  const all = await filledApp();
+  const all = await filledApp({ steady: slow() });
   await addNora(all);
   await addCora(all);
   for (const access of ["account", "manager", "admin", "owner", "coOwner", "setup", "setupOpen"] as const) all.app.get(`/api/try/${access}`, { config: { access } }, () => "in");
@@ -330,4 +337,26 @@ test("no route gives the token of the bot back, not to the main owner either", a
     }
   }
   parts.live.close();
+});
+
+test("a stranger who asks too often has to wait, and nobody who is signed in from the same address does", async () => {
+  let now = 0;
+  const { app, open } = await filledApp({ steady: () => now });
+  const mira = open();
+  // Counts too.
+  await mira.signIn("mira");
+  const stranger = open();
+  const asked: [method: "GET" | "POST", url: string][] = [["GET", "/api/session"], ["GET", "/api/accounts"], ["GET", "/api/nowhere"], ["POST", "/api/session"]];
+  for (let i = 1; i < STRANGER_CALLS; i++) expect((await stranger.send(...asked[i % asked.length], asked[i % asked.length][0] === "POST" ? {} : undefined)).statusCode).not.toBe(429);
+  now = 1000;
+  const cookies = new Map([["specula", "a".repeat(43)]]);
+  for (const page of [stranger, browser(app, cookies)]) for (const [method, url] of asked) expect([url, await page.call(method, url, method === "POST" ? {} : undefined)]).toEqual([url, [429, { error: "wait", waitFor: 59_000 }]]);
+  const { statusCode, headers } = await app.inject({ url: "/api/events", headers: { host: "localhost:8080" } });
+  expect([statusCode, headers["cache-control"], headers["x-robots-tag"]]).toEqual([429, "no-store", "noindex"]);
+  // The app itself still loads, with or without a build, and Docker can ask.
+  for (const url of ["/", "/login", "/join/x", "/assets/x.js", "/api/health"]) expect([200, 404]).toContain((await stranger.send("GET", url)).statusCode);
+  for (let i = 0; i < 2 * STRANGER_CALLS; i++) expect((await mira.send("GET", "/api/session")).statusCode).toBe(200);
+  expect((await app.inject({ url: "/api/session", remoteAddress: "192.0.2.7", headers: { host: "localhost:8080" } })).statusCode).toBe(200);
+  now = 60_000;
+  expect((await stranger.send("GET", "/api/session")).statusCode).toBe(200);
 });

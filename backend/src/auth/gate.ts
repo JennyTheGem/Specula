@@ -5,6 +5,7 @@ import type { Db } from "../db.ts";
 import { Refusal } from "../http/errors.ts";
 import type { Parts } from "../parts.ts";
 import { codeAccepted } from "../setupCode.ts";
+import { createStrangers } from "./limits.ts";
 import type { SessionRow } from "./sessions.ts";
 
 /** Who may call a route. */
@@ -129,6 +130,9 @@ const ONLY = new Map<unknown, string>([
   ["givenPassword", "/api/session/password"],
 ]);
 
+/** The files of the app and Docker's check: a stranger can ask for them as often as they like. */
+const UNCOUNTED = new Set<string | undefined>(["/*", "/api/health"]);
+
 /** What is wrong with who may call a route, or null. */
 function accessProblem(url: string, { access, givenPassword }: { access?: unknown; givenPassword?: unknown } = {}) {
   const byRight = typeof access === "object" && access !== null && "right" in access && RIGHTS.has(access.right);
@@ -146,11 +150,16 @@ export function gate(app: FastifyInstance, parts: Parts) {
     if (problem) throw new Error(`The route ${String(method)} ${url} ${problem}`);
   });
 
+  const waitOf = createStrangers(parts.steady);
   app.decorateRequest("me", null);
   app.addHook("onRequest", async (request) => {
     // Nothing is there, the not found handler answers.
     if (request.is404) return;
     request.me = whoAsks(parts, request);
+    if (!request.me && !UNCOUNTED.has(request.routeOptions.url)) {
+      const waitFor = waitOf(request.address);
+      if (waitFor > 0) throw new Refusal("wait", waitFor);
+    }
     check(parts, request, request.me);
     if (request.me) parts.sessions.use(request.me.session.id);
   });

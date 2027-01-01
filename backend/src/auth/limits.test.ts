@@ -1,7 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
-import { addressForm, createLimits, LOST, MOST, type Outcome, type Who } from "./limits.ts";
+import { addressForm, createLimits, createStrangers, LOST, MOST, STRANGER_CALLS, type Outcome, type Who } from "./limits.ts";
 
 const SECOND = 1000;
 const HOUR = 3_600_000;
@@ -363,3 +363,42 @@ test.each([
   ["192.0.2.4/24", ""],
   ["192.0.2.04", ""],
 ])("the form of %s is %s", (address, form) => expect(addressForm(address)).toBe(form));
+
+/** The calls of strangers on a clock that the test moves. use calls so often and returns the last wait. */
+function strangers() {
+  let now = 5000;
+  const waitOf = createStrangers(() => now);
+  const use = (address: string, calls = STRANGER_CALLS) => Array.from({ length: calls }, () => waitOf(address)).at(-1);
+  return { waitOf, use, pass: (ms: number) => void (now += ms) };
+}
+
+test("a stranger has 300 calls a minute, then waits until the minute is over, and calling on does not make it longer", () => {
+  const { waitOf, use, pass } = strangers();
+  expect([use("192.0.2.1", 300), waitOf("192.0.2.1")]).toEqual([0, 60 * SECOND]);
+  pass(20 * SECOND + 0.5);
+  expect([use("192.0.2.1", 1000), waitOf("192.0.2.2")]).toEqual([40 * SECOND, 0]);
+  pass(40 * SECOND - 1);
+  expect(waitOf("192.0.2.1")).toBe(1);
+  pass(1);
+  expect([use("192.0.2.1", 300), waitOf("192.0.2.1")]).toEqual([0, 60 * SECOND]);
+});
+
+test("a whole /64 of IPv6 is one stranger, and so is one address in several forms", () => {
+  const { waitOf, use } = strangers();
+  for (const [same, other] of [["2001:db8:1:1::1", "2001:db8:1:2::1"], ["192.0.2.1", "192.0.2.2"]]) expect([use(same), waitOf(other)]).toEqual([0, 0]);
+  for (const same of ["2001:db8:1:1:ffff::9", "::ffff:192.0.2.1"]) expect(waitOf(same)).toBe(60 * SECOND);
+});
+
+test("of the strangers the 10,000 newest are remembered", () => {
+  const { waitOf, use, pass } = strangers();
+  use("192.0.2.1");
+  pass(30 * SECOND);
+  use("192.0.2.2");
+  pass(30 * SECOND);
+  // Its next minute, so the other one is the oldest.
+  use("192.0.2.1");
+  for (let i = 0; i < MOST - 2; i++) waitOf(v4(i));
+  expect([waitOf("192.0.2.1"), waitOf("192.0.2.2")]).toEqual([60 * SECOND, 30 * SECOND]);
+  waitOf("203.0.113.1");
+  expect([waitOf("192.0.2.1"), waitOf("192.0.2.2")]).toEqual([60 * SECOND, 0]);
+});

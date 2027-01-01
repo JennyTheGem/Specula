@@ -38,6 +38,8 @@ export const FRAMED_CSP = rules({ sandbox: "allow-scripts", "default-src": "'non
 const headersOf = ({ https }: Config): Record<string, string> => ({
   "content-security-policy": CSP,
   "x-content-type-options": "nosniff",
+  // No robots.txt that forbids something: search engines would never see this then.
+  "x-robots-tag": "noindex",
   "referrer-policy": "no-referrer",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()",
   "cross-origin-opener-policy": "same-origin",

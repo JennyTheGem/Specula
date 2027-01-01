@@ -143,6 +143,29 @@ export function createLimits(steady: Clock): Limits {
   };
 }
 
+/** So many calls a minute an address has without a session. */
+export const STRANGER_CALLS = 300;
+
+/** Counts the calls nobody is signed in for, in memory. What it returns gives the ms a call from this address has to wait, 0 lets it in. */
+export function createStrangers(steady: Clock) {
+  // The one whose minute began first comes first.
+  const kept = new Map<string, { since: number; calls: number }>();
+  return (address: string): number => {
+    const { one } = placesOf(address);
+    const now = steady();
+    let minute = kept.get(one);
+    if (!minute || now - minute.since >= MINUTE) {
+      minute = { since: now, calls: 0 };
+      kept.delete(one);
+      kept.set(one, minute);
+      if (kept.size > MOST) kept.delete(kept.keys().next().value!);
+    }
+    if (minute.calls >= STRANGER_CALLS) return Math.ceil(minute.since + MINUTE - now);
+    minute.calls++;
+    return 0;
+  };
+}
+
 /** An address in the one form that is compared and stored: IPv4 inside IPv6 as IPv4, IPv6 in its short form, without a zone. Empty when it is none. */
 export function addressForm(address: string): string {
   const plain = address.trim().replace(/%.*$/s, "");

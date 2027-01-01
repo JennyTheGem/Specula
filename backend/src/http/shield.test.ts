@@ -175,7 +175,7 @@ test("with a proxy only that one connects, and its last forwarded address counts
   await app.close();
 });
 
-const ALWAYS = ["content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "cache-control"];
+const ALWAYS = ["content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "x-robots-tag", "cache-control"];
 
 test("every answer has the headers, also what the gate, Fastify or nobody answers", async () => {
   const { app } = shielded();
@@ -197,7 +197,7 @@ test("every answer has the headers, also what the gate, Fastify or nobody answer
     const { statusCode, headers, body } = await app.inject(request);
     expect([request.url, statusCode]).toEqual([request.url, status]);
     expect(ALWAYS.filter((name) => headers[name] === undefined), String(request.url)).toEqual([]);
-    expect(headers["cache-control"]).toBe("no-store");
+    expect([headers["cache-control"], headers["x-robots-tag"]]).toEqual(["no-store", "noindex"]);
     if (status >= 400) expect(Object.keys(JSON.parse(body))).toEqual(["error"]);
   }
   const { headers } = await app.inject({ url: "/api/open", headers: own });
