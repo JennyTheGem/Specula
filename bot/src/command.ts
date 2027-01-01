@@ -1,4 +1,5 @@
-import { ApplicationCommandType, DiscordAPIError, Locale, RateLimitError, RESTJSONErrorCodes as Code, Routes, type APIApplicationCommand, type Client, type RESTPostAPIApplicationGuildCommandsJSONBody } from "discord.js";
+import { isDeepStrictEqual } from "node:util";
+import { ApplicationCommandOptionType, ApplicationCommandType, DiscordAPIError, Locale, RateLimitError, RESTJSONErrorCodes as Code, Routes, type APIApplicationCommand, type Client, type RESTPostAPIApplicationGuildCommandsJSONBody } from "discord.js";
 import { wordsOf, writeError } from "./log.ts";
 import { TEXTS } from "./texts.ts";
 
@@ -6,20 +7,26 @@ import { TEXTS } from "./texts.ts";
 const SHORTEST_WAIT = 1;
 const LONGEST_WAIT = 3600;
 
-/** For everyone in the Discord server, and without anything to fill in. */
+/** For everyone in the Discord server. The name has no limits at Discord: one that does not fit gives a link too. */
 export const COMMAND = {
   name: "whitelist",
   type: ApplicationCommandType.ChatInput,
   description: TEXTS.command.en,
   description_localizations: { [Locale.German]: TEXTS.command.de },
   default_member_permissions: null,
+  options: [{ type: ApplicationCommandOptionType.String, name: "name", description: TEXTS.commandName.en, description_localizations: { [Locale.German]: TEXTS.commandName.de } }],
 } satisfies RESTPostAPIApplicationGuildCommandsJSONBody;
 
 const isOurs = ({ name, type }: APIApplicationCommand) => name === COMMAND.name && type === COMMAND.type;
-const isSame = (one: APIApplicationCommand) => {
-  const others = Object.entries(one.description_localizations ?? {});
-  return one.description === COMMAND.description && others.length === 1 && others[0].join() === `${Locale.German},${TEXTS.command.de}` && !one.options?.length && one.default_member_permissions === null && !one.nsfw;
+/** Without what is empty or off, since Discord can leave that out or send it, and without its copies in one language. */
+const bare = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(bare);
+  if (typeof value !== "object" || value === null) return value;
+  const isNothing = (one: unknown) => !one || (typeof one === "object" && Object.keys(one).length === 0);
+  return Object.fromEntries(Object.entries(value).filter(([key, one]) => !isNothing(one) && !key.endsWith("_localized")).map(([key, one]) => [key, bare(one)]));
 };
+const parts = ({ description, description_localizations, name_localizations, options, default_member_permissions, nsfw }: Partial<APIApplicationCommand>) => bare({ description, description_localizations, name_localizations, options, default_member_permissions, nsfw });
+const isSame = (one: APIApplicationCommand) => isDeepStrictEqual(parts(one), parts(COMMAND));
 
 export type Command = {
   /** Adds and takes away what is different, one look after the other. What is known to be right costs no call. */

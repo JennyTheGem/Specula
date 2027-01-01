@@ -82,10 +82,10 @@ test("the bot gets an address, the server's name and the end, and only the hash 
 test("an error says nothing of the token or the person, in the answer and in the log", async () => {
   const { ask, db, lines } = await filled();
   db.exec("CREATE TRIGGER full BEFORE INSERT ON joinLinks BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
-  expect(await ask()).toEqual([500, { error: "Something went wrong" }]);
+  expect(await ask({ player: "Mossfox" })).toEqual([500, { error: "Something went wrong" }]);
   expect(lines).toHaveLength(1);
   expect(lines[0]).toContain("the disk is full");
-  expect(lines[0]).not.toMatch(new RegExp(`${PUBLIC.replaceAll(".", "\\.")}/join/|mo\\.ss|${id(1)}|[\\w-]{43}`));
+  expect(lines[0]).not.toMatch(new RegExp(`${PUBLIC.replaceAll(".", "\\.")}/join/|Mossfox|mo\\.ss|${id(1)}|[\\w-]{43}`));
 });
 
 const WRONG: [name: string, wish: object | string][] = [
@@ -247,10 +247,46 @@ test("a link opens as often as someone looks, with what the page needs and nothi
   past(1000);
   for (let i = 0; i < 3; i++) {
     const { answer, headers } = await look(token);
-    expect(answer).toEqual([200, { status: "open", server: "survival", accent: null, icon: null, discord: "mo.ss", direct: false, expiresIn: LINK_LASTS - 1000, page: PAGE }]);
+    expect(answer).toEqual([200, { status: "open", server: "survival", accent: null, icon: null, discord: "mo.ss", player: null, direct: false, expiresIn: LINK_LASTS - 1000, page: PAGE }]);
     expect([headers["cache-control"], headers["referrer-policy"], headers["x-robots-tag"], headers["set-cookie"]]).toEqual(["no-store", "no-referrer", "noindex", undefined]);
   }
   expect(rows()).toHaveLength(1);
+});
+
+test("the name typed after /whitelist is on the page of the newest link, as often as someone looks, and uses nothing up", async () => {
+  const { app, made, look, db, parts } = await filled();
+  const lookup = vi.spyOn(parts.mojang, "playerCalled");
+  const player = async (token: string) => ((await look(token)).answer[1] as { status: string; player?: string | null }).player;
+  const first = await made({ player: "Mossfox" });
+  const before = db.prepare("SELECT * FROM joinLinks").all();
+  expect([await player(first), await player(first)]).toEqual(["Mossfox", "Mossfox"]);
+  expect([db.prepare("SELECT * FROM joinLinks").all(), db.prepare("SELECT count(*) FROM joinRequests").pluck().get()]).toEqual([before, 0]);
+  expect([lookup.mock.calls, parts.names.waitOf(`survival ${id(1)}`)]).toEqual([[], 0]);
+  // What is sent is what counts.
+  lookup.mockImplementation(async (name) => ({ uuid: "u", name }));
+  const second = await made({ player: "Wald_16_letters_" });
+  expect([await player(first), await player(second)]).toEqual([undefined, "Wald_16_letters_"]);
+  const sent = await app.inject({ method: "POST", url: `/api/join/${second}`, headers: { host: "specula.example.org", origin: PUBLIC, "x-specula": "1" }, payload: { name: "Ben", note: "" } });
+  expect([sent.json(), db.prepare("SELECT name FROM joinRequests").pluck().all()]).toEqual(["sent", ["Ben"]]);
+  expect(await player(await made())).toBe(null);
+});
+
+test("what is no name gives a link with none, and the same answer as any name", async () => {
+  const { ask, db, lines, parts } = await filled();
+  const answer = async (wish: object) => {
+    const [status, { address, ...rest }] = await ask(wish);
+    return [status, address.length, rest];
+  };
+  const without = await answer({});
+  for (const player of ["Moss fox", "@a", "<b>x</b>", "ab", "x".repeat(17), "x".repeat(200), "Mossfox\n", "Mößfox", "", null, 7, true, ["Mossfox"], { name: "Mossfox" }]) {
+    expect([player, await answer({ player })]).toEqual([player, without]);
+    expect([player, db.prepare("SELECT player FROM joinLinks").pluck().all()]).toEqual([player, [null]]);
+  }
+  // Banned, listed and made up.
+  known = { banned: [{ player: "Griefer", until: null, reason: "" }], whitelist: ["Listed"] };
+  const lookup = vi.spyOn(parts.mojang, "playerCalled");
+  for (const player of ["Griefer", "Listed", "Nobody_at_all"]) expect([player, await answer({ player })]).toEqual([player, without]);
+  expect([lookup.mock.calls, lines]).toEqual([[], []]);
 });
 
 test("the page has the texts, the note and the form of now, and never a file that is not there", async () => {

@@ -29,8 +29,8 @@ export type Wanted = {
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };
 
-/** Someone typed /whitelist. server is the id of the Minecraft server they ask for, guild where they are. discordName is the user name, not what they call themselves there. */
-export type LinkWish = { guild: string; server: string; discordId: string; discordName: string };
+/** Someone typed /whitelist. server is the id of the Minecraft server they ask for, guild where they are. discordName is the user name, not what they call themselves there. player is the Minecraft name they typed after it, it only fills the field of the form. */
+export type LinkWish = { guild: string; server: string; discordId: string; discordName: string; player?: string };
 /** Only for this person, and the address is in no other answer. server is the name, until is when it ends. */
 export type MadeLink = { address: string; server: string; until: number };
 /** Why there is no link. notTied: the server does not belong to this Discord server. shutOut: a ban lasts. declined: not long ago. noNamesLeft: too many names this hour. For these two waitFor says in how many ms it goes again. */

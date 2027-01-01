@@ -395,7 +395,7 @@ export function createSample(changed = () => {}) {
 
   const opened = (server: Server, discordName: string | null, direct: boolean, note: JoinNote, until: number | null): Invite => {
     const { look, texts } = joinPage(server.id);
-    return { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: discordName, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), note, texts } };
+    return { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: discordName, player: null, direct, expiresIn: until && until - Date.now(), page: { look: publicLook(look), note, texts } };
   };
 
   const links = createLinks(servers, (name) => accounts.find((a) => a.name === name)!.id);

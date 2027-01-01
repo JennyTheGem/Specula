@@ -63,6 +63,8 @@ async function started(whitelist: Wanted["whitelist"] = [at(ONE, "Survival")]) {
     writes: () => discord.commandCalls.filter((call) => !call.startsWith("GET")),
     names: () => [ONE, TWO].map((guild) => discord.commandsOf(guild).map(({ name }) => name)),
     text: async (use: Use) => (await seen(use)).content,
+    /** The same without its times. */
+    words: async (use: Use) => (await seen(use)).content.replace(/:\d+/g, ""),
     logged: () => log.filter((line) => !line.startsWith("Online in Discord")),
     async restart(whitelist: Wanted["whitelist"]) {
       await bot.close();
@@ -79,7 +81,9 @@ async function started(whitelist: Wanted["whitelist"] = [at(ONE, "Survival")]) {
 test("/whitelist is there only where it works, for everyone and in both languages", async () => {
   const it = await started();
   expect(it.names()).toEqual([["whitelist"], []]);
-  expect(it.discord.commandsOf(ONE)[0]).toMatchObject({ type: 1, description: COMMAND.description, description_localizations: COMMAND.description_localizations, default_member_permissions: null });
+  expect(it.discord.commandsOf(ONE)[0]).toMatchObject({ type: 1, description: COMMAND.description, description_localizations: COMMAND.description_localizations, default_member_permissions: null, options: COMMAND.options });
+  expect(COMMAND.options).toMatchObject([{ type: 3, name: "name", description: expect.stringContaining("Minecraft name"), description_localizations: { de: expect.stringContaining("Minecraft-Name") } }]);
+  expect(COMMAND.options[0]).not.toHaveProperty("required");
   expect(it.discord.intents).toEqual([1]);
   // Another Minecraft server there is no reason to write.
   it.want([at(ONE, "Survival", "Creative"), at(TWO, "Sky")]);
@@ -103,6 +107,37 @@ test("a new start writes nothing that is there already, and repairs what is diff
   // Switched off while the bot was away.
   await it.restart([]);
   expect([it.names(), it.writes().sort()]).toEqual([[[], []], [`DELETE ${ONE}`, `DELETE ${TWO}`]]);
+});
+
+type Command = ReturnType<Awaited<ReturnType<typeof testDiscord>>["commandsOf"]>[number];
+test.each<[string, (command: Command) => void]>([
+  ["from before the name", (command) => void delete command.options],
+  ["with another text at the name", ({ options }) => void (options![0].description = "An older text")],
+  ["without German at the name", ({ options }) => void (options![0].description_localizations = null)],
+  ["with a name that is a number", ({ options }) => void (options![0].type = 4)],
+  ["with a name that has to be there", ({ options }) => void Object.assign(options![0], { required: true })],
+  ["with a name that has a limit", ({ options }) => void Object.assign(options![0], { max_length: 16 })],
+  ["with something more to type", ({ options }) => void options!.push({ ...options![0], name: "more" })],
+  ["with a German name of its own", (command) => void Object.assign(command, { name_localizations: { de: "liste" } })],
+  ["for adults only", (command) => void (command.nsfw = true)],
+])("a command %s is replaced once in each Discord server", async (_, change) => {
+  const all = [at(ONE, "Survival"), at(TWO, "Sky")];
+  const it = await started(all);
+  for (const guild of [ONE, TWO]) change(it.discord.commandsOf(guild)[0]);
+  await it.restart(all);
+  expect(it.writes().sort()).toEqual([`POST ${ONE}`, `POST ${TWO}`]);
+  expect([ONE, TWO].map((guild) => it.discord.commandsOf(guild).map(({ options }) => options))).toEqual(Array(2).fill([COMMAND.options]));
+  await it.restart(all);
+  expect(it.writes()).toEqual([]);
+});
+
+test("what Discord adds to a command that is as it should be is no reason to write", async () => {
+  const it = await started();
+  const [command] = it.discord.commandsOf(ONE);
+  Object.assign(command, { name_localizations: null, version: "1", description_localized: "x" });
+  Object.assign(command.options![0], { required: false, autocomplete: false, choices: [], name_localizations: null, description_localized: "x" });
+  await it.restart([at(ONE, "Survival")]);
+  expect(it.writes()).toEqual([]);
 });
 
 test("other commands and those of another application stay", async () => {
@@ -251,6 +286,61 @@ test("a picked value counts only while it is on the list of that Discord server"
   const other = it.discord.use(ONE, ANNA, "creative", "other");
   await it.pass(LOOK);
   expect(other.message).toBeNull();
+});
+
+const NO_NAMES = ["Moss fox", "@a", "@everyone", "<b>x</b>", "ab", "x".repeat(17), "x".repeat(200), "Mossfox\nBen", "Mößfox", "whitelist:Mossfox", "", " "];
+
+test("a name typed after it goes along with the wish, and the answer is the same as without one", async () => {
+  const it = await started();
+  const without = await it.words(it.discord.use(ONE, ANNA));
+  expect(await it.words(it.discord.use(ONE, { ...ANNA, typed: "Mossfox" }))).toBe(without);
+  // A phone puts a blank after a word.
+  expect(await it.words(it.discord.use(ONE, { ...ANNA, typed: "Mossfox " }))).toBe(without);
+  const wish = { guild: ONE, server: "survival", discordId: ANNA.id, discordName: "anna_x" };
+  expect(it.wishes).toEqual([wish, { ...wish, player: "Mossfox" }, { ...wish, player: "Mossfox" }]);
+});
+
+test("what is no Minecraft name still gives the link, without a word about it and without the name", async () => {
+  const it = await started();
+  const without = await it.words(it.discord.use(ONE, ANNA));
+  for (const typed of NO_NAMES) expect([typed, await it.words(it.discord.use(ONE, { ...ANNA, typed }))]).toEqual([typed, without]);
+  expect(it.wishes).toHaveLength(NO_NAMES.length + 1);
+  for (const wish of it.wishes) expect(wish).toEqual(it.wishes[0]);
+  expect(it.logged()).toEqual([]);
+});
+
+test("with several servers the name waits in the choice, and only one of the right shape", async () => {
+  const it = await started([at(ONE, "Survival", "Creative")]);
+  const ask = async (typed?: string) => (await it.seen(it.discord.use(ONE, { ...ANNA, typed }))) as { content: string; components: { components: { custom_id: string }[] }[] };
+  const [plain, named] = [await ask(), await ask("Mossfox_16_chars")];
+  expect([plain, named].map(({ content }) => content)).toEqual(Array(2).fill("Which Minecraft server do you want to join?"));
+  const [{ custom_id }] = named.components[0].components;
+  expect([plain.components[0].components[0].custom_id, custom_id]).toEqual(["whitelist", "whitelist:Mossfox_16_chars"]);
+  for (const typed of NO_NAMES) expect((await ask(typed)).components[0].components[0].custom_id).toBe("whitelist");
+  for (const server of ["survival", "creative"]) await it.text(it.discord.use(ONE, ANNA, server, custom_id));
+  expect(it.wishes.map(({ server, player }) => [server, player])).toEqual([["survival", "Mossfox_16_chars"], ["creative", "Mossfox_16_chars"]]);
+});
+
+test("a name in a choice that somebody changed is checked again, and the choice of another program stays alone", async () => {
+  const it = await started([at(ONE, "Survival", "Creative")]);
+  const without = await it.words(it.discord.use(ONE, ANNA, "creative"));
+  for (const name of NO_NAMES) expect([name, await it.words(it.discord.use(ONE, ANNA, "creative", `whitelist:${name}`))]).toEqual([name, without]);
+  expect(it.wishes).toHaveLength(NO_NAMES.length + 1);
+  for (const wish of it.wishes) expect(wish).toEqual(it.wishes[0]);
+  const others = ["whitelist2:Mossfox", "other:Mossfox", "whitelistMossfox"].map((id) => it.discord.use(ONE, ANNA, "creative", id));
+  await it.pass(LOOK);
+  expect(others.map(({ message }) => message)).toEqual([null, null, null]);
+});
+
+test("nothing of a name gets into the log when an answer fails", async () => {
+  const it = await started();
+  it.link = async () => {
+    it.discord.uses.at(-1)!.message = null;
+    return { address: "https://specula.example.org/join/a-secret", server: "Survival", until: NOW };
+  };
+  it.discord.use(ONE, { ...ANNA, typed: "Mossfox" });
+  await until(() => it.logged().length);
+  expect([it.wishes[0].player, /Mossfox/.test(it.log.join())]).toEqual(["Mossfox", false]);
 });
 
 test("no more than 25 to choose from, the first by name", async () => {

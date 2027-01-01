@@ -52,7 +52,7 @@ export default function JoinForm({ invite, left, onSend, onEnd, preview }: Props
   const { t } = useTranslation();
   const own = useOwnText(invite);
   const { server, accent, icon, discord, direct, page } = invite;
-  const [name, setName] = useState("");
+  const [name, setName] = useState(invite.player ?? "");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [noNote, setNoNote] = useState(false);

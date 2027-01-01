@@ -123,7 +123,7 @@ test("a link makes a request, tells its address once, and only the hash of both 
   const row = { id, name: "Forum", by: "adam", at: now(), until: now() + 7 * DAY, uses: 2, used: 0, direct: false, note: "optional" };
   expect(await links()).toEqual([row]);
   const { links: _, waitHours: __, ...page } = DEFAULT_JOIN_PAGE;
-  expect(await look(token)).toEqual([200, { status: "open", server: "survival", accent: null, icon: null, discord: null, direct: false, expiresIn: null, page }]);
+  expect(await look(token)).toEqual([200, { status: "open", server: "survival", accent: null, icon: null, discord: null, player: null, direct: false, expiresIn: null, page }]);
   const said = (await ask(token, "Wandervogel", " Hi\n")) as { answer: string };
   expect(said).toEqual(SENT);
   expect(requests()).toEqual([["Wandervogel", null, "Hi"]]);

@@ -47,6 +47,23 @@ test("the link has a spinner, a failed look that tries again, and then the form"
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
+test("a name typed in Discord stands in the field, can be changed or cleared, and nothing is sent before Send", async () => {
+  const real = api.invite;
+  vi.spyOn(api, "invite").mockImplementation(async (token) => ({ ...(await real(token)), player: "Mossfox" }) as Awaited<ReturnType<typeof real>>);
+  const send = vi.spyOn(api, "requestJoin");
+  open();
+  const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");
+  expect([field.value, document.activeElement, field.getAttribute("aria-invalid"), send.mock.calls]).toEqual(["Mossfox", field, null, []]);
+  fireEvent.change(field, { target: { value: "" } });
+  expect(field.value).toBe("");
+  fireEvent.submit(field.form!);
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: "Waldkauz" } });
+  fireEvent.submit(field.form!);
+  await screen.findByRole("heading", { name: "Request sent" }, { timeout: 3000 });
+  expect(send.mock.calls.map(([, name]) => name)).toEqual(["Waldkauz"]);
+});
+
 test("a banned name is refused at its field without a reason, and the same link takes another name", async () => {
   open();
   const field = await screen.findByLabelText<HTMLInputElement>("Minecraft name");

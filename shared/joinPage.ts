@@ -23,8 +23,8 @@ export function tidyNote(typed: string) {
   return canBeSeen(note) ? note : "";
 }
 
-/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. */
-export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links" | "waitHours"> } | { status: "expired" | "used" };
+/** What a sign-up link from Discord or an invite link of the team leads to. discord is null for one of the team, only that can be direct. An unknown link counts as expired, as one that was ended. expiresIn is in ms, so a wrong clock on the player's side does not matter, and null for every link of the team: nothing tells a player which one has no end. The background comes without its file name, note is the link's own for one of the team, for one from Discord what the server has right now. player is the name typed after /whitelist: unchecked but for its shape, it only fills the field. */
+export type Invite = { status: "open"; server: string; accent: string | null; icon: string | null; discord: string | null; player: string | null; direct: boolean; expiresIn: number | null; page: Omit<JoinPage, "links" | "waitHours"> } | { status: "expired" | "used" };
 
 /** What became of someone who used an invite link. sent is the server's own text for after sending. The address comes only once they are in. */
 export type JoinAnswer = { server: string; accent: string | null; icon: string | null; look: PageLook; player: string } & ({ status: "waiting"; sent: Record<Language, string> } | { status: "declined" } | { status: "accepted"; address: string; maintenance: boolean });

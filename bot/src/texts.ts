@@ -6,6 +6,11 @@ export const TEXTS = {
     en: "Ask to join the Minecraft server",
     de: "Frag an, ob du auf dem Minecraft-Server mitspielen darfst",
   },
+  // What can be typed after it is called "name" in both languages.
+  commandName: {
+    en: "Your Minecraft name, so the page already has it filled in",
+    de: "Dein Minecraft-Name, dann steht er auf der Seite schon drin",
+  },
   choose: {
     en: "Which Minecraft server do you want to join?",
     de: "Auf welchem Minecraft-Server willst du mitspielen?",

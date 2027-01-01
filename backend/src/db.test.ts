@@ -168,9 +168,9 @@ test("the invite links of the team leave every row of before as it is, and an op
   const rows = () => Object.fromEntries(tables.map((table) => [table, db.prepare<[], object>(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
   const before = rows();
   expect(before.joinLinks).toHaveLength(2);
-  migrate(db, migrations);
+  migrate(db, migrations.slice(0, at + 1));
   expect(rows()).toEqual({ ...before, joinLinks: before.joinLinks.map((row) => ({ ...row, id: null, name: null, uses: null, note: null, maker: null })) });
-  expect([version(db), all(db, "joinAnswers")]).toEqual([migrations.length, 0]);
+  expect([version(db), all(db, "joinAnswers")]).toEqual([at + 1, 0]);
   db.exec("INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) VALUES (randomblob(32), 'survival', 0, 'l1', '', 'off', 'a')");
 });
 

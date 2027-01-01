@@ -60,12 +60,14 @@ type Call = { method: string; path: string; body: Partial<RawChannel> | null };
 /** retryAfter: in seconds, for a 429, null for one that does not say. global: it counts for every address. */
 type Refusal = { status: number; code: number; retryAfter?: number | null; global?: boolean };
 
+type RawOption = { type: number; name: string; description: string; description_localizations?: Record<string, string> | null };
 /** A command of an application in one Discord server. */
-type RawCommand = { id: string; name: string; type: number; description: string; description_localizations?: Record<string, string> | null; default_member_permissions: string | null; options?: object[]; nsfw?: boolean };
+type RawCommand = { id: string; name: string; type: number; description: string; description_localizations?: Record<string, string> | null; default_member_permissions: string | null; options?: RawOption[]; nsfw?: boolean };
 type Message = { content: string; flags?: number; components?: { components: { custom_id: string; placeholder?: string; options: { label: string; value: string }[] }[] }[]; allowed_mentions?: object };
 /** One use of a command or a choice. message is what the person sees, thinking until there is one. */
 export type Use = { id: string; token: string; at: number; private: boolean; message: Message | "thinking" | null };
-type Person = { id: string; username: string; locale?: string };
+/** typed: what they type after the command, when it takes something. */
+type Person = { id: string; username: string; locale?: string; typed?: string };
 
 type Session = { token: string | null; send(event: string, data: object): void; end(code: number): void };
 
@@ -119,15 +121,15 @@ export async function testDiscord(port = 0) {
     /** Discord servers that gave the application no scope for commands. */
     closed: new Set<string>(),
     uses: [] as Use[],
-    /** Someone types a command that is there, or with a value picks that in a choice. */
-    use(guild: string, { locale = "en-US", ...user }: Person, value?: string, name = "whitelist") {
+    /** Someone types a command that is there, or with a value picks that in a choice, whose id is name then. */
+    use(guild: string, { locale = "en-US", typed, ...user }: Person, value?: string, name = "whitelist") {
       const application = it.applications.get(it.online()[0]) ?? testId(8);
       const command = it.commandsOf(guild, application).find((one) => one.name === name);
       if (value === undefined && !command) throw new Error("Nobody can type it here");
       const use: Use = { id: testId(5_000_000 + it.uses.length), token: `a-key-to-answer-${it.uses.length}`, at: Date.now(), private: false, message: null };
       it.uses.push(use);
       const channel = { id: it.channelsOf(guild)[0].id, type: 0 };
-      const data = value === undefined ? { id: command!.id, name, type: 1, guild_id: guild } : { custom_id: name, component_type: 3, values: [value] };
+      const data = value === undefined ? { id: command!.id, name, type: 1, guild_id: guild, ...(typed !== undefined && { options: command!.options?.map((one) => ({ name: one.name, type: one.type, value: typed })) }) } : { custom_id: name, component_type: 3, values: [value] };
       const member = { user: { ...user, discriminator: "0", avatar: null }, roles: [], joined_at: new Date(0).toISOString(), permissions: "0", flags: 0 };
       const message = value === undefined ? {} : { message: { id: testId(6_000_000), channel_id: channel.id, author: { id: BOT, username: "Specula" }, content: "", attachments: [], embeds: [], mentions: [], mention_roles: [], timestamp: new Date(0).toISOString(), type: 0 } };
       it.send("INTERACTION_CREATE", { id: use.id, application_id: application, type: value === undefined ? 2 : 3, data, guild_id: guild, channel, channel_id: channel.id, member, token: use.token, version: 1, locale, app_permissions: "0", entitlements: [], authorizing_integration_owners: {}, context: 0, ...message });
@@ -213,17 +215,17 @@ export async function testDiscord(port = 0) {
     if (it.closed.has(guild) || !it.bots.get(token)!.some((one) => one.id === guild)) return { status: 403, code: 50001 };
     const list = it.commandsOf(guild, application);
     const keep = (next: RawCommand[]) => void it.commands.set(`${application} ${guild}`, next);
-    if (method === "GET") return list.map(({ description_localizations, ...one }) => (full ? { ...one, description_localizations } : one));
+    if (method === "GET") return (full ? list : list.map(({ description_localizations: _, ...one }) => ({ ...one, options: one.options?.map(({ description_localizations: _, ...option }) => option) })));
     if (method === "DELETE") {
       if (!list.some((one) => one.id === id)) return { status: 404, code: 10063 };
       keep(list.filter((one) => one.id !== id));
       return null;
     }
-    const { name = "", type = 1, description = "", description_localizations = null, default_member_permissions = null } = body as unknown as RawCommand;
-    const texts = [description, ...Object.values(description_localizations ?? {})];
-    if (!/^[-_\p{Ll}\p{N}]{1,32}$/u.test(name) || texts.some((text) => text.length < 1 || text.length > 100)) return INVALID;
+    const { name = "", type = 1, description = "", description_localizations = null, default_member_permissions = null, options } = body as unknown as RawCommand;
+    const texts = [{ description, description_localizations }, ...(options ?? [])].flatMap((one) => [one.description, ...Object.values(one.description_localizations ?? {})]);
+    if (![name, ...(options ?? []).map((one) => one.name)].every((one) => /^[-_\p{Ll}\p{N}]{1,32}$/u.test(one)) || texts.some((text) => text.length < 1 || text.length > 100)) return INVALID;
     const old = list.find((one) => one.name === name && one.type === type);
-    const next: RawCommand = { id: old?.id ?? testId(7_000_000 + ++made), name, type, description, description_localizations, default_member_permissions, nsfw: false };
+    const next: RawCommand = { id: old?.id ?? testId(7_000_000 + ++made), name, type, description, description_localizations, default_member_permissions, ...(options && { options }), nsfw: false };
     keep([...list.filter((one) => one !== old), next]);
     return next;
   }
@@ -233,7 +235,7 @@ export async function testDiscord(port = 0) {
     const use = it.uses.find((one) => (first ? one.id === id && one.token === first : one.token === later));
     const isWrong = ({ content = "", components = [] }: Message) => {
       const choices = components.flatMap((row) => row.components);
-      return content.length < 1 || content.length > 2000 || choices.some(({ options, placeholder = "" }) => options.length < 1 || options.length > 25 || placeholder.length > 150 || new Set(options.map(({ value }) => value)).size < options.length || options.some(({ label, value }) => [label, value].some((text) => text.length < 1 || text.length > 100)));
+      return content.length < 1 || content.length > 2000 || choices.some(({ custom_id, options, placeholder = "" }) => custom_id.length < 1 || custom_id.length > 100 || options.length < 1 || options.length > 25 || placeholder.length > 150 || new Set(options.map(({ value }) => value)).size < options.length || options.some(({ label, value }) => [label, value].some((text) => text.length < 1 || text.length > 100)));
     };
     if (method === "POST" && first) {
       if (!use || Date.now() - use.at > 3000) return { status: 404, code: 10062 };

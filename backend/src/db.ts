@@ -356,6 +356,8 @@ export const migrations = [
     at INTEGER NOT NULL
   ) STRICT;
   `,
+  // The Minecraft name someone typed after /whitelist, null for none.
+  "ALTER TABLE joinLinks ADD COLUMN player TEXT",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

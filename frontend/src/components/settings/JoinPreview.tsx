@@ -20,7 +20,7 @@ type Props = { byLink: boolean; page: JoinPage; server: Pick<Server, "name" | "a
 export default function JoinPreview({ byLink, page, server, language }: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"form" | "sent">("form");
-  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: byLink ? null : "wanda.w", direct: false, expiresIn: LEFT, page };
+  const invite: OpenInvite = { status: "open", server: server.name, accent: server.accent, icon: server.icon, discord: byLink ? null : "wanda.w", player: null, direct: false, expiresIn: LEFT, page };
   return (
     <PagePreview
       language={language}
