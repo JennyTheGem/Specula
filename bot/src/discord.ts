@@ -5,6 +5,7 @@ import { createChannels } from "./channels.ts";
 import { keepCommand } from "./command.ts";
 import { readBot, watchChannels } from "./guilds.ts";
 import { complain, say, writeError } from "./log.ts";
+import { createNames } from "./names.ts";
 import { answer } from "./whitelist.ts";
 
 // In seconds.
@@ -22,7 +23,7 @@ export type Discord = {
   /** Logs out for good. */
   close(): Promise<void>;
 };
-type Login = { client: Client; end(): Promise<void>; look?(): void; lookAtCommand?(): void; later?(): void };
+type Login = { client: Client; end(): Promise<void>; look?(): void; rename?(): void; lookAtCommand?(): void; later?(): void };
 
 /** Everything but the ids it told of itself: they bring nothing to do. */
 const needsOf = ({ channels, remove }: Wanted) => JSON.stringify([channels.map((one) => ({ ...one, id: null })), remove]);
@@ -35,7 +36,7 @@ function makeLogin(options: Partial<ClientOptions>): Login {
   const client = new Client({
     ...options,
     // discord.js would ask a second time by itself, and after 15 seconds take no answer for a failure: a channel could be there twice. An answer that never comes can still leave one behind.
-    // It would also keep a call that Discord's limit holds back, and send it after the logout. channels.ts and command.ts wait themselves. Only an answer to a person is held back, at most a second: Discord has no such limit for it, discord.js does.
+    // It would also keep a call that Discord's limit holds back, and send it after the logout. channels.ts, names.ts and command.ts wait themselves. Only an answer to a person is held back, at most a second: Discord has no such limit for it, discord.js does.
     rest: { retries: 0, timeout: PATIENCE * 1000, rejectOnRateLimit: ({ method, route }) => method.toUpperCase() !== "GET" && !route.startsWith("/webhooks"), ...options.rest },
     intents: [GatewayIntentBits.Guilds],
     allowedMentions: { parse: [] },
@@ -60,6 +61,7 @@ function makeLogin(options: Partial<ClientOptions>): Login {
 /** The bot in Discord: one login at most, with the token that is wanted now. The backend hears how it is and which channels it made. options are for a made up Discord, tests give a shorter second too. */
 export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep" | "link">, options: Partial<ClientOptions> = {}, second = 1000): Discord {
   const channels = createChannels(keep, second);
+  const names = createNames(second);
   let wanted: Wanted | undefined;
   let closed = false;
   /** The login that counts. Whatever an older one still says is ignored. */
@@ -107,7 +109,9 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       wait = Math.min(2 * wait, LONGEST_WAIT);
     };
     const isHere = () => client.isReady() && client.ws.shards.every(({ status }) => status === Status.Ready);
-    const look = () => channels.look({ client, tokenSetAt, now: () => (login === mine && wanted?.tokenSetAt === tokenSetAt && isHere() ? wanted : null) });
+    const discord = { client, tokenSetAt, now: () => (login === mine && wanted?.tokenSetAt === tokenSetAt && isHere() ? wanted : null) };
+    const look = () => channels.look(discord);
+    const rename = () => names.look(discord);
     const read = (client: Client<true>) => readBot(client, tokenSetAt, strong, (guild, id) => wanted?.own.includes(id) || channels.isFresh(client.application.id, guild, id), isPublic);
     const serversOf = (guild: string) => wanted?.whitelist.find((one) => one.guild === guild)?.servers ?? [];
     const command = keepCommand(client as Client<true>, (guild) => (login === mine && isHere() ? serversOf(guild).length > 0 : null), second);
@@ -145,7 +149,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       }
       asking = setTimeout(ask, ASK * second);
     };
-    Object.assign(mine, { look, lookAtCommand: command.look, later });
+    Object.assign(mine, { look, rename, lookAtCommand: command.look, later });
     const isBack = () => {
       clearTimeout(patience);
       patience = undefined;
@@ -166,6 +170,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       say(`Online in Discord. Discord servers: ${client.guilds.cache.size}.`);
       report();
       look();
+      rename();
       command.look();
       void ask();
     }));
@@ -179,6 +184,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
     // Only what was left undone: what somebody deleted comes back at the next login or change, or the two would fight.
     for (const back of [Events.ShardResume, Events.ShardReady, Events.GuildAvailable] as const) client.on(back, on(() => {
       if (channels.unfinished()) look();
+      rename();
       command.look();
     }));
     client.on(Events.GuildCreate, on(({ id }) => {
@@ -198,6 +204,7 @@ export function createDiscord({ tell, keep, link }: Pick<Backend, "tell" | "keep
       const before = wanted;
       wanted = next;
       if (next.tokenSetAt === before?.tokenSetAt) {
+        login?.rename?.();
         if (!opened && withoutStates(next) === withoutStates(before)) return;
         if (channels.unfinished() || needsOf(next) !== needsOf(before)) login?.look?.();
         if (commandsOf(next) !== commandsOf(before)) login?.lookAtCommand?.();

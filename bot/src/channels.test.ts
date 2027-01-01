@@ -2,8 +2,9 @@ import { Client, DefaultRestOptions } from "discord.js";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { samePlace, type BotReport, type OwnPlace, type OwnReport, type ShownState, type Wanted } from "../../shared/bot.ts";
 import { tick, until } from "../../shared/testTime.ts";
-import { statusName, type Kept } from "./channels.ts";
+import type { Kept } from "./channels.ts";
 import { createDiscord } from "./discord.ts";
+import { statusName } from "./names.ts";
 import { testDiscord, testGuild, testId, type RawChannel } from "./testDiscord.ts";
 import { stopTime } from "./testTime.ts";
 
@@ -621,5 +622,303 @@ test("names are as Discord takes them", async () => {
   const names = it.discord.channelsOf(ONE).slice(2).map(({ name }: RawChannel) => name);
   expect(names.map((name) => [...name].length)).toEqual([100, 100]);
   expect(names).toEqual([expect.stringMatching(/^moss-fox-\u{1F98A}+-log$/u), expect.stringMatching(/^🔴 Moss fox \u{1F98A}+: offline$/u)]);
-  expect(statusName("survival", "online")).toBe("🟢 survival: online");
+  const full = statusName(long, { server: "survival", state: "online", players: 1000, maxPlayers: 1000 });
+  expect([[...full].length, full.endsWith("\u{1F98A}: 1000/1000")]).toEqual([100, true]);
+});
+
+const MINUTE = 60_000;
+/** One server with only its status channel, and whatever else is said of it. */
+const only = (more: Partial<Server> = {}) => ({ survival: { guild: ONE, log: false, ...more } });
+const playing = (players: number | null) => only({ state: "online", players });
+const OFFLINE = only({ state: "offline", players: 0 });
+/** The names the status channels got, one for each call. */
+const renamed = (it: Awaited<ReturnType<typeof started>>) => it.discord.calls.filter(({ method }) => method === "PATCH").map(({ body }) => body?.name);
+
+/** Its channel is there. news is what the backend says while its connection stays, and so many ms after it. */
+async function named(servers: Record<string, Server> = OFFLINE) {
+  const it = await started(servers);
+  it.send();
+  await it.settled();
+  const news = async (servers: Record<string, Server>, ms = 1000) => {
+    it.servers = servers;
+    it.send(false);
+    await it.drift(ms, 5000);
+  };
+  return Object.assign(it, { news, names: () => renamed(it), nameThere: (id = it.idOf("status")) => it.discord.channelsOf(ONE).find((one) => one.id === id)?.name });
+}
+
+test.each<[string, Partial<Server>, string]>([
+  ["online", { state: "online", players: 5 }, "🟢 survival: 5/20"],
+  ["online, and nobody knows how many play", { state: "online" }, "🟢 survival: online"],
+  ["starting", { state: "starting" }, "🔴 survival: offline"],
+  ["stopping", { state: "stopping", players: 5 }, "🔴 survival: offline"],
+  ["crashed", { state: "crashed", players: 0 }, "🔴 survival: offline"],
+])("the channel of a server that is %s has the right name in the call that makes it", async (_, more, name) => {
+  const it = await named(only(more));
+  expect([it.made(), it.names()]).toEqual([["1 Minecraft", `1 ${name}`], []]);
+});
+
+test("online and offline show at once with only the name in the call, and the number once in 10 minutes with the newest", async () => {
+  const it = await named();
+  const { permission_overwrites } = it.discord.channelsOf(ONE).at(-1)!;
+  await it.news(playing(0));
+  expect(it.discord.calls.slice(2)).toEqual([{ method: "PATCH", path: `/channels/${it.idOf("status")}`, body: { name: "🟢 survival: 0/20" } }]);
+  for (let players = 1; players <= 10; players++) await it.news(playing(players), 5000);
+  await it.drift(8 * MINUTE, 5000);
+  expect(it.names()).toHaveLength(1);
+  // One that came back meanwhile costs nothing.
+  await it.news(playing(0), 5 * MINUTE);
+  expect(it.names()).toHaveLength(1);
+  await it.news(playing(3));
+  await it.news(playing(4));
+  await it.news(playing(5), 9 * MINUTE);
+  // The other one of Discord's two is still free.
+  await it.news(OFFLINE);
+  expect(it.names().slice(1)).toEqual(["🟢 survival: 3/20", "🔴 survival: offline"]);
+  await it.news(playing(6), 20 * MINUTE);
+  expect(it.names().slice(3)).toEqual(["🟢 survival: 6/20"]);
+  expect(it.discord.channelsOf(ONE).at(-1)).toMatchObject({ name: "🟢 survival: 6/20", permission_overwrites });
+});
+
+test("a restart costs no rename, and nobody in Discord can tell a crash from a stop", async () => {
+  const it = await named(playing(5));
+  for (const state of ["stopping", "starting"] as const) for (const players of [5, 0, null]) await it.news(only({ state, players }), MINUTE);
+  await it.news(playing(5), MINUTE);
+  expect(it.names()).toEqual([]);
+  await it.news(only({ state: "crashed", players: 0 }));
+  await it.news(OFFLINE);
+  expect(it.names()).toEqual(["🔴 survival: offline"]);
+});
+
+test("with both used up it waits for the next one and then sends only the newest", async () => {
+  const it = await named();
+  await it.news(playing(1), 2 * MINUTE);
+  await it.news(OFFLINE, 2 * MINUTE);
+  for (const players of [2, 3]) {
+    await it.news(playing(players), MINUTE);
+    await it.news(OFFLINE, 1000);
+  }
+  await it.news(playing(4), 3 * MINUTE);
+  expect(it.names()).toEqual(["🟢 survival: 1/20", "🔴 survival: offline"]);
+  await it.drift(2 * MINUTE, 5000);
+  expect(it.names().slice(2)).toEqual(["🟢 survival: 4/20"]);
+});
+
+test("another name of the server shows at once", async () => {
+  const it = await named(playing(1));
+  await it.news(playing(2));
+  await it.news(only({ state: "online", players: 2, name: "Mossy" }));
+  expect(it.names()).toEqual(["🟢 survival: 2/20", "🟢 Mossy: 2/20"]);
+});
+
+test("a name that is the start of the old one is another name too, and after a colon in it the number still waits", async () => {
+  const lobby = (name: string, players: number) => only({ state: "online", players, name });
+  const it = await named(lobby("Lobby: West", 1));
+  await it.news(lobby("Lobby: West", 2));
+  await it.news(lobby("Lobby: West", 3), MINUTE);
+  expect(it.names()).toEqual(["🟢 Lobby: West: 2/20"]);
+  await it.news(lobby("Lobby", 3));
+  expect(it.names().slice(1)).toEqual(["🟢 Lobby: 3/20"]);
+});
+
+test("a new login starts no new count and no new wait", async () => {
+  const servers = { ...OFFLINE, creative: { guild: ONE, log: false } };
+  const it = await named(servers);
+  const id = it.idOf("status");
+  const creative = { guild: ONE, log: false, state: "online" as const, players: 1 };
+  await it.news({ ...playing(1), creative: servers.creative });
+  await it.news(servers);
+  // Discord asks for a wait for the other one.
+  it.discord.refuse = ({ path }) => (path.endsWith(id) ? undefined : { ...LONG_LIMIT, retryAfter: 300 });
+  await it.news({ ...playing(2), creative });
+  it.discord.refuse = () => undefined;
+  const before = ["🟢 survival: 1/20", "🔴 survival: offline", "🟢 creative: 1/20"];
+  expect(it.names()).toEqual(before);
+  it.tokenSetAt = 2;
+  it.send();
+  await it.settled();
+  await it.drift(4 * MINUTE, 5000);
+  expect([it.names(), it.log.filter((line) => line.startsWith("Online in Discord")).length]).toEqual([before, 2]);
+  await it.drift(7 * MINUTE, 5000);
+  expect(it.names().slice(3)).toEqual(["🟢 creative: 1/20", "🟢 survival: 2/20"]);
+});
+
+test("a refusal that comes after a new login does not count for the new one", async () => {
+  const it = await named();
+  it.discord.slowAnswer = 30_000;
+  it.discord.refuse = ({ method }) => (method === "PATCH" ? { status: 403, code: 50013 } : undefined);
+  await it.news(playing(1));
+  it.discord.refuse = () => undefined;
+  it.tokenSetAt = 2;
+  it.send();
+  await it.becomes(() => it.reports.at(-1), expect.objectContaining({ tokenSetAt: 2, state: "online" }), LOOK);
+  expect(it.names()).toHaveLength(1);
+  await it.drift(11 * MINUTE, 5000);
+  expect([it.names().length, it.nameThere()]).toEqual([2, "🟢 survival: 1/20"]);
+});
+
+test("several that Discord refuses for the same reason are one line in the log", async () => {
+  const servers = (players: number) => Object.fromEntries(["survival", "creative", "lobby"].map((name) => [name, { guild: ONE, log: false, state: "online" as const, players }]));
+  const it = await named(servers(1));
+  const lobby = it.idOf("status", "lobby");
+  it.discord.refuse = ({ path }) => (path.endsWith(lobby) ? { status: 404, code: 10003 } : { status: 403, code: 50013 });
+  await it.news(servers(2), 11 * MINUTE);
+  await it.news(servers(3), MINUTE);
+  expect(it.names()).toHaveLength(6);
+  expect(count(it.log).sort()).toEqual([expect.stringContaining("code 10003"), expect.stringContaining("code 50013")]);
+});
+
+test("a number stays for a minute while nobody knows who plays, as after a restart of the backend", async () => {
+  const it = await named(playing(5));
+  await it.news(playing(null), MINUTE - 5000);
+  await it.news(playing(5), 2 * MINUTE);
+  await it.news(playing(null), MINUTE - 5000);
+  expect(it.names()).toEqual([]);
+  await it.drift(10_000, 1000);
+  expect(it.names()).toEqual(["🟢 survival: online"]);
+});
+
+test.each([[30, 25_000, 10_000], [1200, 19 * MINUTE, 2 * MINUTE]])("when Discord says to wait %i seconds only this channel waits, and then gets the newest", async (retryAfter, before, after) => {
+  const servers = { ...OFFLINE, creative: { guild: ONE, log: false } };
+  const it = await named(servers);
+  const id = it.idOf("status");
+  it.discord.refuse = ({ path }) => (path.endsWith(id) ? { ...LONG_LIMIT, retryAfter } : undefined);
+  await it.news({ ...servers, ...playing(1) });
+  it.discord.refuse = () => undefined;
+  const rest = { creative: { guild: ONE, log: false, state: "online" as const, players: 9 } };
+  await it.news({ ...playing(2), ...rest, lobby: { guild: TWO } });
+  expect([it.names(), it.made().at(-1)]).toEqual([["🟢 survival: 1/20", "🟢 creative: 9/20"], "2 🔴 lobby: offline"]);
+  await it.news({ ...playing(3), ...rest }, before);
+  expect([it.names().length, it.deleted().length]).toEqual([2, 1]);
+  await it.drift(after, 1000);
+  expect([it.names().slice(2), count(it.log)]).toEqual([["🟢 survival: 3/20"], []]);
+});
+
+test.each<[string, object]>([
+  ["without a token", { token: null, tokenSetAt: null }],
+  ["with a token Discord refuses", { token: "made-up-wrong.of-the.bot-token", tokenSetAt: 2 }],
+])("%s the rename that waited is never sent", async (_, change) => {
+  const it = await named();
+  it.discord.refuse = ({ method }) => (method === "PATCH" ? LONG_LIMIT : undefined);
+  await it.news(playing(1));
+  it.discord.refuse = () => undefined;
+  Object.assign(it, change);
+  it.send();
+  await it.drift(20 * MINUTE, 5000);
+  expect(it.names()).toHaveLength(1);
+  Object.assign(it, { token: TOKEN, tokenSetAt: 3, servers: playing(2) });
+  it.send();
+  await it.becomes(() => it.names().slice(1), ["🟢 survival: 2/20"], LOOK);
+});
+
+test("without a connection nothing is sent, and the newest right after it", async () => {
+  const it = await named();
+  it.discord.closesWith = 4000;
+  it.discord.drop(4000);
+  await it.becomes(() => it.reports.at(-1)?.state, "starting", LOOK);
+  await it.news(playing(1), 5000);
+  await it.news(playing(2), 5000);
+  expect(it.names()).toEqual([]);
+  it.discord.closesWith = 0;
+  await it.becomes(it.names, ["🟢 survival: 2/20"], 6 * MINUTE);
+  const guild = it.discord.bots.get(TOKEN)![0];
+  await it.heard(() => it.discord.send("GUILD_DELETE", { id: ONE, unavailable: true }));
+  await it.news(OFFLINE);
+  expect(it.names()).toHaveLength(1);
+  it.discord.send("GUILD_CREATE", guild);
+  await it.becomes(() => it.names().slice(1), ["🔴 survival: offline"], LOOK);
+});
+
+test("who renamed it by hand gets no fight: it comes back at the next change or login, and a login with the right name writes nothing", async () => {
+  const it = await named(playing(1));
+  await it.restart();
+  await it.news(playing(1), 11 * MINUTE);
+  expect(it.names()).toEqual([]);
+  const channel = it.discord.channelsOf(ONE).at(-1)!;
+  const byHand = () => it.heard(() => it.discord.send("CHANNEL_UPDATE", { ...Object.assign(channel, { name: "Party" }), guild_id: ONE }));
+  await byHand();
+  it.send();
+  await it.drift(11 * MINUTE, 5000);
+  expect(it.names()).toEqual([]);
+  await it.news(playing(2));
+  await byHand();
+  await it.restart();
+  expect([it.names(), it.nameThere()]).toEqual([["🟢 survival: 2/20", "🟢 survival: 2/20"], "🟢 survival: 2/20"]);
+  // The same with a new login of a bot that goes on, once Discord lets it again.
+  await it.drift(11 * MINUTE, 5000);
+  await byHand();
+  it.tokenSetAt = 2;
+  it.send();
+  await it.settled();
+  expect([it.names().length, it.nameThere()]).toEqual([3, "🟢 survival: 2/20"]);
+});
+
+test.each([[50013, 403], [50001, 403], [10003, 404]])("one that Discord refuses with %i is in the log once without its name, and comes again only at a change", async (code, status) => {
+  const it = await named();
+  it.discord.refuse = ({ method }) => (method === "PATCH" ? { status, code } : undefined);
+  await it.news(playing(1), 30 * MINUTE);
+  expect(it.names()).toHaveLength(1);
+  await it.news(playing(2), MINUTE);
+  const log = [`The bot could not rename a status channel, it tries again later (DiscordAPIError, code ${code}, status ${status}, method PATCH).`];
+  expect([it.names().length, count(it.log)]).toEqual([2, log]);
+  it.discord.refuse = () => undefined;
+  await it.news(playing(3), 11 * MINUTE);
+  expect([it.nameThere(), count(it.log)]).toEqual(["🟢 survival: 3/20", log]);
+  it.discord.refuse = ({ method }) => (method === "PATCH" ? { status, code } : undefined);
+  await it.news(playing(4), 11 * MINUTE);
+  expect(count(it.log)).toEqual([...log, ...log]);
+});
+
+test("without an answer it asks again after a minute, also when the old name is right again by then", async () => {
+  const it = await named(playing(1));
+  // Discord did it all the same.
+  it.discord.refuse = ({ path, body }) => {
+    Object.assign(it.discord.channelsOf(ONE).find(({ id }) => path.endsWith(id))!, { name: body!.name });
+    return "cut";
+  };
+  await it.news(OFFLINE);
+  it.discord.refuse = () => undefined;
+  await it.news(playing(1), MINUTE - 10_000);
+  expect(it.names()).toEqual(["🔴 survival: offline"]);
+  await it.drift(20_000, 1000);
+  expect([it.nameThere(), count(it.log).length]).toEqual(["🟢 survival: 1/20", 1]);
+});
+
+test("it renames only what is stored as a voice channel of that Discord server", async () => {
+  const it = await started(playing(1));
+  const ids = [it.discord.add(ONE, "general-2", 0), it.discord.add(TWO, "Voice", 2)].map(({ id }) => id);
+  it.discord.add(ONE, "🔴 survival: offline", 2);
+  it.discord.refuse = ({ method }) => (method === "POST" ? { status: 403, code: 50013 } : undefined);
+  for (const id of ids) {
+    it.stored.clear();
+    it.stored.set(id, { guild: ONE, server: "survival", kind: "status", application: APP });
+    it.send();
+    await it.settled();
+  }
+  expect(renamed(it)).toEqual([]);
+});
+
+test("one that is not wanted is left alone and forgotten, and compared again when it is back", async () => {
+  const it = await named(playing(1));
+  const id = it.idOf("status");
+  await it.news(playing(2));
+  await it.news(playing(3));
+  it.discord.refuse = ({ method }) => (method === "DELETE" ? { status: 403, code: 50013 } : undefined);
+  await it.news(only({ status: false }), 11 * MINUTE);
+  expect(it.names()).toEqual(["🟢 survival: 2/20"]);
+  await it.heard(() => it.discord.send("CHANNEL_UPDATE", { ...Object.assign(it.discord.channelsOf(ONE).at(-1)!, { name: "Party" }), guild_id: ONE }));
+  await it.news(playing(2));
+  expect([it.names().slice(1), it.nameThere(id)]).toEqual([["🟢 survival: 2/20"], "🟢 survival: 2/20"]);
+});
+
+test("slow answers never send two at once or an old name last", async () => {
+  const it = await named();
+  it.discord.slowAnswer = 30_000;
+  await it.news(playing(1), 5000);
+  await it.news(OFFLINE, 5000);
+  await it.news(playing(7), 5000);
+  await it.news(playing(9), 5000);
+  expect(it.names()).toHaveLength(1);
+  await it.drift(11 * MINUTE, 5000);
+  expect(it.names()).toEqual(["🟢 survival: 1/20", "🟢 survival: 9/20"]);
 });

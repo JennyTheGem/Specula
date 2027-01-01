@@ -1,26 +1,20 @@
 import { ChannelType, DiscordAPIError, OverwriteType, PermissionFlagsBits as Right, RateLimitError, RESTJSONErrorCodes as Code, type Client, type Guild, type GuildChannelCreateOptions } from "discord.js";
-import { BOT_LIMITS, samePlace, type OwnPlace, type OwnReport, type Wanted } from "../../shared/bot.ts";
+import { BOT_LIMITS, samePlace, type OwnPlace, type OwnReport, type ShownState, type Wanted } from "../../shared/bot.ts";
 import { plain } from "../../shared/text.ts";
 import { wordsOf, writeError } from "./log.ts";
+import { statusName, waitOf } from "./names.ts";
 
 /** What the backend said to an OwnReport. lost: nobody knows, the bot has to tell it again. */
 export type Kept = "kept" | "refused" | "lost";
 type Needed = Wanted["channels"][number];
 /** One look at Discord. now is what is wanted at that moment, null once this login does not count any more or has no connection. */
-type Look = { client: Client; tokenSetAt: number; now: () => Wanted | null };
+export type Look = { client: Client; tokenSetAt: number; now: () => Wanted | null };
 
-// In seconds. How soon it asks again after a limit of Discord, whatever Discord says.
-const SHORTEST_WAIT = 1;
-const LONGEST_WAIT = 3600;
-
-const DOTS = { online: "🟢", offline: "🔴" };
-/** What the status channel of a server is called. */
-export const statusName = (name: string, state: keyof typeof DOTS) => `${DOTS[state]} ${plain(name, BOT_LIMITS.name - 11)}: ${state}`;
 /** Discord would write it like that itself. */
 const logName = (name: string) => `${plain(name, BOT_LIMITS.name - 4).toLowerCase().replace(/\s+/g, "-")}-log`;
 
 /** Everything about a new channel, its rights too: later the bot could not set them. Discord takes only rights that the bot has itself, so none but those of its invite can be in here. */
-function optionsOf({ kind, name }: Needed, guild: Guild, parent?: string): GuildChannelCreateOptions {
+function optionsOf({ kind, name, server }: Needed, guild: Guild, states: ShownState[], parent?: string): GuildChannelCreateOptions {
   const rights = (everyone: { allow?: bigint[]; deny: bigint[] }, bot: bigint[]) => [
     { id: guild.id, type: OverwriteType.Role, ...everyone },
     { id: guild.client.user.id, type: OverwriteType.Member, allow: bot },
@@ -28,7 +22,7 @@ function optionsOf({ kind, name }: Needed, guild: Guild, parent?: string): Guild
   if (kind === "category") return { name: "Minecraft", type: ChannelType.GuildCategory };
   if (kind === "log") return { name: logName(name ?? ""), type: ChannelType.GuildText, parent, permissionOverwrites: rights({ deny: [Right.ViewChannel] }, [Right.ViewChannel, Right.SendMessages]) };
   // Without Connect it could not rename it.
-  return { name: statusName(name ?? "", "offline"), type: ChannelType.GuildVoice, parent, permissionOverwrites: rights({ allow: [Right.ViewChannel], deny: [Right.Connect] }, [Right.ViewChannel, Right.Connect]) };
+  return { name: statusName(name ?? "", states.find((one) => one.server === server)), type: ChannelType.GuildVoice, parent, permissionOverwrites: rights({ allow: [Right.ViewChannel], deny: [Right.Connect] }, [Right.ViewChannel, Right.Connect]) };
 }
 
 export type Channels = {
@@ -78,8 +72,7 @@ export function createChannels(keep: (report: OwnReport) => Promise<Kept>, secon
     };
     const failed = (error: unknown, guild: string) => {
       if (error instanceof RateLimitError) {
-        const wait = Math.min(Math.max(error.retryAfter || 0, SHORTEST_WAIT * second), LONGEST_WAIT * second);
-        limits.set(limitOf(guild), performance.now() + wait);
+        limits.set(limitOf(guild), performance.now() + waitOf(error, second));
         return void isLimited(guild);
       }
       const words = wordsOf(error);
@@ -107,7 +100,7 @@ export function createChannels(keep: (report: OwnReport) => Promise<Kept>, secon
       const { server, kind } = one;
       const place = { guild: guild.id, server, kind };
       making = { guild: guild.id, before: new Set(guild.channels.cache.keys()) };
-      const { id } = await guild.channels.create(optionsOf(one, guild, parent)).finally(() => (making = null));
+      const { id } = await guild.channels.create(optionsOf(one, guild, now()?.states ?? [], parent)).finally(() => (making = null));
       fresh = [...fresh.filter((other) => other !== madeOf(place)), { ...place, id, application: application! }];
       return (await tell(id, place)) ? id : null;
     }

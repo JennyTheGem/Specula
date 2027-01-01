@@ -102,6 +102,8 @@ export async function testDiscord(port = 0) {
     hidesPublic: 0 as number | "cut",
     /** Every call that makes, changes or deletes something. */
     calls: [] as Call[],
+    /** In ms: a channel can be renamed twice in it. */
+    renameWindow: 600_000,
     /** So long the answer to such a call takes, in ms. What it asks for happens before. */
     slowAnswer: 0,
     /** Gives the error that such a call gets, or cut for no answer at all. */
@@ -162,8 +164,10 @@ export async function testDiscord(port = 0) {
   };
   const sockets = new Set<Duplex>();
   let made = 0;
+  /** When each channel was renamed. */
+  const renames = new Map<string, number[]>();
   const guildOf = (id: string) => [...it.bots.values()].flat().find((guild) => guild.id === id);
-  /** What Discord's docs say about Create Guild Channel and Delete Channel, as far as the bot can run into it. */
+  /** What Discord's docs say about Create Guild Channel, Modify Channel and Delete Channel, as far as the bot can run into it. The limit of renames is not in them, see names.ts. */
   function change(token: string, { method, path, body }: Call): Refusal | (RawChannel & { guild_id: string }) | null {
     const guilds = it.bots.get(token)!;
     const [, id, channel] = /^\/guilds\/(\d+)\/channels$|^\/channels\/(\d+)$/.exec(path) ?? [];
@@ -171,6 +175,22 @@ export async function testDiscord(port = 0) {
       if (!guilds.some((guild) => (guild.channels as RawChannel[]).some((one) => one.id === channel))) return { status: 404, code: 10003 };
       it.remove(channel);
       return null;
+    }
+    if (method === "PATCH" && channel) {
+      const guild = guilds.find((guild) => (guild.channels as RawChannel[]).some((one) => one.id === channel));
+      if (!guild) return { status: 404, code: 10003 };
+      const own = it.channelsOf(guild.id).find((one) => one.id === channel)!;
+      const { name = "" } = body!;
+      if (name.length < 1 || [...name].length > 100) return { status: 400, code: 50035 };
+      const now = Date.now();
+      const times = (renames.get(channel) ?? []).filter((at) => at > now - it.renameWindow);
+      // The same name again costs nothing.
+      if (name !== own.name) {
+        if (times.length > 1) return { status: 429, code: 20028, retryAfter: (times[0] + it.renameWindow - now) / 1000 };
+        renames.set(channel, [...times, now]);
+        it.send("CHANNEL_UPDATE", { ...Object.assign(own, { name }), guild_id: guild.id });
+      }
+      return { ...own, guild_id: guild.id };
     }
     const guild = guilds.find((one) => one.id === id);
     if (method !== "POST" || !guild) return { status: 404, code: 0 };
