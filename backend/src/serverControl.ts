@@ -17,7 +17,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, live, log, bot }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log" | "bot">,
+  { config, db, clock, sessions, live, log, logs, bot }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log" | "logs" | "bot">,
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries }: ControlOptions = {},
 ) {
   const row = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -116,6 +116,8 @@ export function createServerControl(
           sessions.change(() => {
             // The password last, so that nobody types it for nothing.
             const me = ask({ confirmed: true });
+            // Before the pages hear it, so no line comes after. A removal that fails keeps them.
+            sessions.after(() => logs.forget(id));
             live.removed(id);
             log.add(me, { kind: "serverRemoved" }, id);
             forgetServer(db, id, clock());

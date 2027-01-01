@@ -2,13 +2,14 @@ import type { ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import type { Account } from "../../shared/contract.ts";
-import type { ServerEvent } from "../../shared/server.ts";
+import type { LogLine, ServerEvent } from "../../shared/server.ts";
 import { eventFor } from "../../shared/visible.ts";
 import { accountOf } from "./auth/gate.ts";
 import type { Sessions } from "./auth/sessions.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Parts } from "./parts.ts";
+import { countOf, leftOut, type ServerLogs } from "./serverLog.ts";
 import { allServers } from "./servers.ts";
 
 /** How often session, account and main owner of every open stream are read again. */
@@ -19,11 +20,15 @@ export const BEATS = 4;
 export const MAX_STREAMS = 50;
 /** A stream with more bytes waiting is cut. */
 export const MAX_WAITING = 1024 * 1024;
+/** With so many waiting it gets no lines of a log any more, only the rest. */
+export const MAX_WAITING_FOR_LOG = 256 * 1024;
+/** What a page that opens gets of each log, and of all together, so that many servers do not cut it off. */
+export const FIRST_LOG = { each: 50 * 1024, all: 512 * 1024 };
 /** How long an ended stream may take to send what is left. */
 const LAST = 1000;
 
-/** One open page. response is what it is sent on. */
-type Stream = { out: Readable; response: ServerResponse; session: string; account: string; token: string };
+/** One open page. response is what it is sent on, missed how many lines of each log it was too slow for. */
+type Stream = { out: Readable; response: ServerResponse; session: string; account: string; token: string; missed: Map<string, number> };
 /** Who opens one. session is the public id, token what its cookie says. */
 type Opening = Pick<Stream, "session" | "account" | "token" | "response">;
 
@@ -55,7 +60,7 @@ export function finish({ out, response }: Pick<Stream, "out" | "response">) {
 const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
-export function createLive({ db, config, sessions }: { db: Db; config: Config; sessions: Sessions }): Live {
+export function createLive({ db, config, sessions, logs }: { db: Db; config: Config; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail"> }): Live {
   const streams = new Set<Stream>();
   const listeners: (() => void)[] = [];
   let timer: NodeJS.Timeout | undefined;
@@ -98,13 +103,23 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
     return null;
   };
   const give = (stream: Stream, event: ServerEvent) => {
+    if (event.type === "removed") stream.missed.delete(event.serverId);
     write(stream, event);
     if (stream.out.readableLength > MAX_WAITING && forget(stream)) stream.response.destroy();
+  };
+  /** Lines go first when a page reads too slowly. Once it keeps up it is told how many. */
+  const writeLog = (stream: Stream, serverId: string, lines: LogLine[]) => {
+    const missed = stream.missed.get(serverId) ?? 0;
+    if (stream.out.readableLength > MAX_WAITING_FOR_LOG) return void stream.missed.set(serverId, missed + countOf(lines));
+    stream.missed.delete(serverId);
+    write(stream, { type: "log", serverId, lines: missed ? [leftOut(missed), ...lines] : lines });
   };
   const deliver = (stream: Stream, event: ServerEvent) => {
     const account = listener(stream);
     const visible = account && eventFor(account, event);
-    if (visible) give(stream, visible);
+    if (!visible) return;
+    if (visible.type === "log") writeLog(stream, visible.serverId, visible.lines);
+    else give(stream, visible);
   };
   const toAll = (event: ServerEvent) => {
     if (event.type === "owner") owner = event.id;
@@ -117,6 +132,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
         if (isLost(stream)) forget(stream);
         else if (sameBrowser(stream)) sessions.use(stream.session);
       }
+      for (const stream of [...streams]) for (const serverId of stream.missed.keys()) deliver(stream, { type: "log", serverId, lines: [] });
       const before = { version, owner };
       version = versionNow();
       owner = ownerNow();
@@ -166,15 +182,20 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
       // As a stream it takes four times the memory while a stranger does not read it.
       if (!who) return textOf({ type: "ended" });
       const out = new Readable({ read() {} });
-      const stream = { ...who, out };
+      const stream = { ...who, out, missed: new Map() };
+      // The others get what waits, this one finds it in the whole log.
+      logs.flush();
       if (!timer) start();
       // First, so that an end from now on is heard. The gate has looked a moment ago.
       streams.add(stream);
       out.once("close", () => forget(stream));
       const account = sameBrowser(stream);
       if (!account) return out;
+      const servers = allServers(db, config);
+      const each = Math.min(FIRST_LOG.each, FIRST_LOG.all / servers.length);
       const all: ServerEvent[] = [
-        ...allServers(db, config).map((server) => ({ type: "server" as const, server })),
+        ...servers.map((server) => ({ type: "server" as const, server })),
+        ...servers.map(({ id }) => ({ type: "log" as const, serverId: id, lines: logs.tail(id, each) })).filter(({ lines }) => lines.length),
         { type: "owner", id: ownerNow()! },
         { type: "password", own: true },
         { type: "minecraftName", name: account.minecraftName ?? null },
@@ -198,7 +219,7 @@ export function createLive({ db, config, sessions }: { db: Db; config: Config; s
 }
 
 /** The one stream of everything live. */
-export function events(app: FastifyInstance, { live, cookies }: Parts) {
+export function events(app: FastifyInstance, { live, logs, cookies }: Parts) {
   // Without HEAD: nobody would read it, and it would stay open. The log has no line for each page that is closed.
   app.get("/api/events", { config: { access: "stream" }, exposeHeadRoute: false, logLevel: "warn" }, async (request, reply) => {
     const token = cookies.read(request, "session");
@@ -206,5 +227,8 @@ export function events(app: FastifyInstance, { live, cookies }: Parts) {
     reply.headers({ "content-type": "text/event-stream", "x-accel-buffering": "no" });
     return reply.send(live.open(me && token !== null ? { session: me.session.id, account: me.account.id, token, response: reply.raw } : null));
   });
-  app.addHook("preClose", async () => live.close());
+  app.addHook("preClose", async () => {
+    live.close();
+    logs.close();
+  });
 }

@@ -12,6 +12,7 @@ import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
+import { createServerLogs, type ServerLogs } from "./serverLog.ts";
 
 /** Now, in ms. */
 export type Clock = () => number;
@@ -30,6 +31,8 @@ export type Parts = {
   sessions: Sessions;
   secrets: SecretBox;
   log: ActivityLog;
+  /** What the Minecraft servers write. */
+  logs: ServerLogs;
   /** The open pages and what they hear. */
   live: Live;
   /** The Discord bot and what it has to do. */
@@ -46,7 +49,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
   const sessions = given.sessions ?? createSessions(db, clock);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
-  const live = given.live ?? createLive({ db, config, sessions });
+  const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
+  const live: Live = given.live ?? createLive({ db, config, sessions, logs });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const bot = given.bot ?? createBot({ db, sessions, secrets, clock });
   return {
@@ -60,10 +64,11 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     sessions,
     secrets,
     log,
+    logs,
     live,
     bot,
     outside,
     mojang: given.mojang ?? createMojang(outside, steady),
-    control: given.control ?? createServerControl({ config, db, clock, sessions, live, log, bot }, docker),
+    control: given.control ?? createServerControl({ config, db, clock, sessions, live, log, logs, bot }, docker),
   };
 }
