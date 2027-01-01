@@ -73,6 +73,11 @@ export function createSampleDiscord(now: number, changed: () => void) {
     allowRoles() {
       if (bot) put({ ...bot, guilds: bot.guilds.map((guild) => ({ ...guild, mayGiveRoles: !bot!.guilds[0].mayGiveRoles })) });
     },
+    /** Everyone can add the bot, or nobody else again. Without one that was online there is one first. */
+    togglePublic() {
+      const is = bot?.applicationId ? bot : first();
+      put({ ...is, isPublic: !is.isPublic });
+    },
     /** What happens to the picked role in Discord: it is too high, gets power, is deleted, is back. A server without one gets one first. */
     stepRole(id: string) {
       if (!bot) return;

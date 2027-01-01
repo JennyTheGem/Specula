@@ -44,6 +44,10 @@
   margin-block-start: 0;
 }
 
+.discordPart .beyAlert .plainList {
+  margin-block-end: var(--padding-sm);
+}
+
 .tokenForm .beyInput {
   max-inline-size: 30rem;
 }

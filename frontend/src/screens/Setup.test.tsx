@@ -199,3 +199,15 @@ test("the dev tools open the setup before and after its code", async () => {
   await screen.findByRole("textbox", { name: "Setup code" });
   expect(screen.queryByRole("timer")).toBeNull();
 });
+
+test("the bot is made private before its token is pasted", async () => {
+  dev!.setup("open");
+  render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+  fireEvent.change(await screen.findByLabelText("User name"), { target: { value: "admin" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Next" })));
+  const first = await screen.findByText("Under Installation, set Install Link to None and save.");
+  const second = screen.getByText("Under Bot, switch Public Bot off and save.");
+  const inOrder = [screen.getByRole("link", { name: /^Discord Developer Portal/ }), first, second, screen.getByLabelText("Bot token")];
+  for (const [i, one] of inOrder.slice(1).entries()) expect(inOrder[i].compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

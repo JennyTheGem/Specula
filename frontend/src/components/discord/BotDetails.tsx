@@ -13,6 +13,7 @@ import Alert from "../beyond/primitives/alert";
 import Button from "../beyond/primitives/button";
 import { backTo } from "./backTo";
 import BotPermissions from "./BotPermissions";
+import { PortalLink, PrivateSteps } from "./Portal";
 import TokenForm, { TOKEN } from "./TokenForm";
 
 /** One that is gone already, such as removed in another tab, counts as removed. */
@@ -68,7 +69,7 @@ function SavedToken({ when }: { when: string }) {
 }
 
 /** The bot once it has a token: how it is, its token and its invite. */
-export default function BotDetails({ bot: { tokenSetAt, state, name, applicationId } }: { bot: DiscordBot }) {
+export default function BotDetails({ bot: { tokenSetAt, state, name, applicationId, isPublic } }: { bot: DiscordBot }) {
   const { t, i18n } = useTranslation();
   const mainOwner = useAccount()?.owner === true;
   const when = new Date(tokenSetAt).toLocaleString(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
@@ -89,6 +90,14 @@ export default function BotDetails({ bot: { tokenSetAt, state, name, application
       </dl>
       {state === "refused" && <Alert tone="danger">{t(mainOwner ? "discord.refusedHint" : "discord.refusedAsk")}</Alert>}
       {state === "offline" && <Alert tone="warning">{t("discord.offlineHint")}</Alert>}
+      {/* With open, a focus on its link moves on when it goes. */}
+      <Alert tone="warning" open={isPublic === true} title={t("discord.publicTitle")}>
+        {t("discord.publicHint")} <PortalLink />
+        <ol className="plainList">
+          <PrivateSteps />
+        </ol>
+        <p>{t("discord.publicEnds")}</p>
+      </Alert>
       {mainOwner ? (
         <SavedToken when={when} />
       ) : (

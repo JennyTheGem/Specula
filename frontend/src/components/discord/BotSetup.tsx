@@ -1,9 +1,7 @@
 import { useTranslation } from "react-i18next";
 
-import Button from "../beyond/primitives/button";
+import { PortalLink, PrivateSteps } from "./Portal";
 import TokenForm from "./TokenForm";
-
-const PORTAL = "https://discord.com/developers/applications";
 
 /** Before there is a token: what the bot does and the way to one. */
 export default function BotSetup() {
@@ -15,11 +13,9 @@ export default function BotSetup() {
         <p>{t("setup.discordHint")}</p>
         <ol className="plainList botSteps">
           <li>
-            {t("discord.stepApp")}{" "}
-            <Button tone="link" className="roomyLink" href={PORTAL} external newTabLabel={t("statusPage.newTab")}>
-              Discord Developer Portal
-            </Button>
+            {t("discord.stepApp")} <PortalLink />
           </li>
+          <PrivateSteps why />
           <li>{t("discord.stepReset")}</li>
           <li>{t("discord.stepPaste")}</li>
         </ol>

@@ -276,3 +276,11 @@ test("without a bot the line in their settings says who can set one up and leads
   expect(line.textContent).toContain("The main owner can set one up.");
   expect(within(line).queryByRole("link")).toBeNull();
 });
+
+test("who manages only some servers never hears that anyone can add the bot", async () => {
+  dev!.botPublic();
+  open();
+  await screen.findByText("Mossfox & Friends");
+  expect((await api.discord())!.isPublic).toBeNull();
+  expect(page().queryByText(/Anyone can add/)).toBeNull();
+});

@@ -1391,6 +1391,13 @@ html:has(.saveBar) {
   white-space: nowrap;
 }
 
+/* Keeps its icon beside the last word. Very big letters on a phone need the break. */
+@media (min-width: 18rem) {
+  .roomyLink.portalLink .beyBtn__label {
+    white-space: nowrap;
+  }
+}
+
 /* A link in a line of text, with room for a finger around it. */
 .roomyLink::after {
   position: absolute;

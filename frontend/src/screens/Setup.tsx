@@ -13,6 +13,7 @@ import RadioGroup from "../components/beyond/primitives/radioGroup";
 import { Wizard } from "../components/beyond/primitives/stepper";
 import CopyText from "../components/beyond/text/copyText";
 import BotPermissions from "../components/discord/BotPermissions";
+import { PortalLink, PrivateSteps } from "../components/discord/Portal";
 import TokenField from "../components/discord/TokenField";
 import Failed from "../components/Failed";
 import Gate from "../components/Gate";
@@ -122,6 +123,14 @@ function Steps({ info, typed, onType, onForbidden }: StepsProps) {
             <div className="stack">
               <p>{t("setup.discordHint")}</p>
               <BotPermissions />
+              <div>
+                <p>
+                  {t("setup.keepPrivate")} <PortalLink />
+                </p>
+                <ol className="plainList">
+                  <PrivateSteps />
+                </ol>
+              </div>
               <TokenField value={token} onChange={(token) => onType({ token })} checked={Boolean(checked.discord)} missing={t("setup.tokenMissing")} hint={t("setup.tokenHint")} />
               <p>{t("setup.discordLater")}</p>
             </div>

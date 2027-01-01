@@ -234,3 +234,14 @@ test("the setup starts the bot with its token, and a skipped one leaves none", a
     expect((await api.settings("survival")).discord.guild).toBeNull();
   }
 });
+
+test("the dev button makes the bot public and back, also when there is none yet", async () => {
+  const { api, hands } = setup();
+  for (const kind of ["online", "none", "refused"] as const) {
+    hands.showBot(kind);
+    hands.toggleBotPublic();
+    expect(await api.discord()).toMatchObject({ isPublic: true, state: kind === "none" ? "online" : kind });
+    hands.toggleBotPublic();
+    expect((await api.discord())!.isPublic).toBe(false);
+  }
+});

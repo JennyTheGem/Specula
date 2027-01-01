@@ -307,6 +307,7 @@ export function createSampleDev() {
       return `/status/${server}`;
     },
     bot: (kind: BotKind) => sample.hands.showBot(kind),
+    botPublic: () => sample.hands.toggleBotPublic(),
     triggers,
     answers: () => answers,
     setAnswers(patch: Partial<typeof answers>) {

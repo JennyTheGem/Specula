@@ -697,3 +697,46 @@ test("a token that is saved is out of the field, also while no live data comes",
   press("Save token");
   await vi.waitFor(() => expect(token().value).toBe(""));
 });
+
+const PUBLIC = "Anyone can add this bot to their own Discord server";
+const portal = (around: HTMLElement) => within(around).getByRole("link", { name: /^Discord Developer Portal/ });
+
+test.each(["owner", "finja", "admin"])("while anyone can add the bot %s reads how to change that, and it goes by itself", async (name) => {
+  signIn(name);
+  open();
+  await screen.findByText("Name in Discord");
+  expect(screen.queryByText(PUBLIC)).toBeNull();
+  act(() => dev!.botPublic());
+  const alert = (await screen.findByText(PUBLIC)).closest<HTMLElement>("[role=alert]")!;
+  // Discord refuses the other order.
+  expect(within(alert).getAllByRole("listitem").map((step) => step.textContent!.trim())).toEqual(["Under Installation, set Install Link to None and save.", "Under Bot, switch Public Bot off and save."]);
+  expect(portal(alert).getAttribute("href")).toBe("https://discord.com/developers/applications");
+  // Back from the portal the focus is still on its link.
+  portal(alert).focus();
+  act(() => dev!.botPublic());
+  await vi.waitFor(() => expect(screen.queryByText(PUBLIC)).toBeNull());
+  expect(document.activeElement?.textContent).toMatch(name === "owner" ? /^Replace token/ : /^Add to Discord/);
+});
+
+test.each(["offline", "refused"] as const)("while the bot is %s the warning promises only what comes once it is online", async (kind) => {
+  dev!.bot(kind);
+  dev!.botPublic();
+  open();
+  const alert = (await screen.findByText(PUBLIC)).closest<HTMLElement>("[role=alert]")!;
+  within(alert).getByText(/The bot checks this every minute while it is online/);
+});
+
+test("no warning while Discord did not say whether anyone can add the bot", async () => {
+  const bot = (await api.discord())!;
+  vi.spyOn(api, "discord").mockResolvedValue({ ...bot, isPublic: null });
+  open();
+  await screen.findByText("Name in Discord");
+  expect(screen.queryByText(PUBLIC)).toBeNull();
+});
+
+test("the way to a token makes the bot private before the token is copied", async () => {
+  dev!.bot("none");
+  open();
+  const steps = within(await screen.findByRole("region", { name: "Set up the bot" })).getAllByRole("listitem");
+  expect(steps.map((step) => step.textContent!.trim().split(" ").slice(0, 3).join(" "))).toEqual(["Create an application", "Under Installation, set", "Under Bot, switch", "On the same", "Copy the token"]);
+});

@@ -1895,6 +1895,7 @@ export function createSample(changed = () => {}) {
       change(id, { joinNote: page.note });
     },
     showBot: discord.show,
+    toggleBotPublic: discord.togglePublic,
     allowReports: discord.allowReports,
     allowDiscordBans: discord.allowBans,
     allowRoles: discord.allowRoles,

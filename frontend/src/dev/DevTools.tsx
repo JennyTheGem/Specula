@@ -287,6 +287,7 @@ function SampleTools() {
                 {t(`dev.bot.${kind}`)}
               </Press>
             ))}
+            <Press onClick={dev.botPublic}>{t("dev.botPublic")}</Press>
           </Group>
           <Group icon={user} title={t("dev.group.account")}>
             <Press disabled={!on || passwordNeeded()} onClick={() => setSession(dev.expirePassword())}>
