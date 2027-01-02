@@ -20,8 +20,8 @@ Both ways to `/join/<token>` and what happens to a request. `src/` is `frontend/
   - `serverNow` has the requests, every change of them sends the event `server`. The Discord id and the UUID never leave the backend.
   - POST `/api/servers/:server/requests/:request` (`backend/src/joinAnswers.ts`) accepts or declines. Accepting goes through `whitelist.change`: the right and the ban are asked before anything is written and again once the game has the player. Only then the requests for that UUID close, the Discord person is kept in `discordNames` and the log gets its entry. Someone who was on the whitelist already keeps their name there and the Discord person kept for them. Declining waits its turn in `whitelist.between`, so nobody is declined while they are being put on the list.
   - `declines` has when someone was last declined. `waitHours` as it is saved now counts, also for someone declined before, and a link made before the decline answers `expired`. The rows go after 168 hours.
-  - `closeRequests` in `joinRequests.ts` closes requests when a player comes onto the whitelist or is banned, by Specula or in the game. A ban closes those of the Discord person behind the player too. In the same change the answer page of a link of the team gets its answer: accepted for the whitelist, declined for a ban.
-  - Still missing: the bot's message after an answer.
+  - `closeRequests` in `joinRequests.ts` closes requests when a player comes onto the whitelist or is banned, by Specula or in the game. A ban closes those of the Discord person behind the player too. In the same change the answer page of a link of the team gets its answer: accepted for the whitelist, declined for a ban. Whoever asked in Discord hears from the bot that they are in, and of a ban nothing.
+  - The language of the person's Discord (`LinkWish.language`) goes with the link to the request, for the bot's message after the answer ([bot.md](bot.md)). No page gets it. The message names the player, the server and when they can ask again, never a reason or who decided.
   - Note and names are written by strangers: always render them as text.
 
 ## Invite links
