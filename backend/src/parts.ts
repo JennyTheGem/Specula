@@ -96,7 +96,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const mojang = given.mojang ?? createMojang(outside, steady);
   const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
   const operators = given.operators ?? createOperators({ config, db, clock, steady, sessions, live, skins, mojang }, (id) => control.ownLine(id), docker);
-  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, joined: (id) => maintenance.joined(id) }, docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined: (id) => maintenance.joined(id) }, docker);
   const kicks = given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker);
   const maintenance: Maintenance = given.maintenance ?? createMaintenance({ db, config, clock, steady, live, log, whitelist, kicks });
   const ownCopies: OwnCopies = given.ownCopies ?? createOwnCopies({ db, config, clock, sessions, live, log });

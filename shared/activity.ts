@@ -36,13 +36,13 @@ export const accountAdded = (account: string, access: Access): Deed => ({ kind: 
 /** A password alone says nothing about the role. */
 export const accountChanged = (account: string, parts: AccountPart[], now: Now): Deed => ({ kind: "accountChanged", account, parts, ...(parts.some((part) => part !== "password") && { role: roleNow(now) }) });
 
-/** What happened and what its sentence needs, never a password, token, code or link. containerRemoved: Specula started and found one in Docker for a server that is not there. staysDown: it crashed, and the last new try did not help either. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. everyoneSignedOut: by npm run end-sessions. ownCopyPutBack: by npm run restore-own. */
+/** What happened and what its sentence needs, never a password, token, code or link. containerRemoved: Specula started and found one in Docker for a server that is not there. staysDown: it crashed, and the last new try did not help either. diskKeptOff: it should have started, but the disk had no room, so it stays off. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. everyoneSignedOut: by npm run end-sessions. ownCopyPutBack: by npm run restore-own. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "everyoneSignedOut" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "ownCopyFailed" | "ownCopyPutBack" | "started" | "startFailed" | "restarted" | "crashed" | "staysDown" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "everyoneSignedOut" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "ownCopyFailed" | "ownCopyPutBack" | "started" | "startFailed" | "restarted" | "crashed" | "staysDown" | "diskKeptOff" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
-  /** unclean: it did not end with exit code 0, so its last minutes may be missing. */
-  | { kind: "stopped"; unclean?: true }
+  /** unclean: it did not end with exit code 0, so its last minutes may be missing. diskStopped: Specula did it, because the disk was nearly full. */
+  | { kind: "stopped" | "diskStopped"; unclean?: true }
   | { kind: "sessionEnded"; browser: string | null; system: string | null }
   | { kind: "accountRemoved" | "twoFactorReset"; account: string }
   /** handedOver: the main owner made them the main owner. The next two are about another owner, and with ownerGivenUp it is who did it. */
@@ -118,6 +118,8 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   restarted: "server",
   crashed: "server",
   staysDown: "server",
+  diskStopped: "server",
+  diskKeptOff: "server",
   countdownPlanned: "server",
   countdownCancelled: "server",
   command: "server",

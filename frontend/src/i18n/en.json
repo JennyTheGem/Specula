@@ -1836,6 +1836,8 @@
       "restarted": "Restarted the server",
       "crashed": "The server crashed",
       "staysDown": "The server kept crashing and stays down",
+      "diskStopped": "Stopped the server because the disk is nearly full",
+      "diskKeptOff": "The server stays off because the disk is nearly full",
       "maintenanceOn": "Turned on maintenance",
       "maintenanceChanged": "Changed maintenance",
       "maintenanceOff": "Turned off maintenance",

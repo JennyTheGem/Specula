@@ -13,7 +13,7 @@ const GB = 1024 ** 3;
 function madeUp(free: number | null = 4 * GB, level: DiskChange["level"] = "low") {
   const state = { free, level };
   const listeners: ((change: DiskChange) => void)[] = [];
-  const disk: Disk = { level: () => state.level, free: () => state.free, fits: () => ({ fits: true }), onChange: (listener) => void listeners.push(listener), failed() {}, begin() {}, close() {} };
+  const disk: Disk = { level: () => state.level, isShort: () => false, beforeFull() {}, looked: async () => {}, free: () => state.free, fits: () => ({ fits: true }), onChange: (listener) => void listeners.push(listener), failed() {}, begin() {}, close() {} };
   const turn = (level: DiskChange["level"], free: number, before: DiskChange["before"] = state.level) => {
     Object.assign(state, { level, free });
     for (const listener of listeners) listener({ level, before });

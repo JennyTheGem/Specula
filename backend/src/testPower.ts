@@ -3,13 +3,14 @@ import { join } from "node:path";
 import { expect, onTestFinished, vi } from "vitest";
 import { RULE_KEYS, RULES } from "../../shared/gameRules.ts";
 import type { Server } from "../../shared/server.ts";
+import type { Disk } from "./disk.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { filledApp } from "./testAccounts.ts";
 import { pretend } from "./testHelper.ts";
 import { fakeRcon, rconPacket } from "./testRcon.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
-export const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, watch: { soon: 5, look: 20, players: 60_000, rules: 20, longest: 40 } };
+export const QUICK = { comeBack: { look: 5, most: 200, gap: 20 }, again: { first: 5, longest: 20 }, longestLook: 200, room: { answer: 200, read: 5 }, watch: { soon: 5, look: 20, players: 60_000, rules: 20, longest: 40 } };
 /** For what is about the wait of begin() for each server: a slow computer must not use it up. */
 export const PATIENT = { comeBack: { ...QUICK.comeBack, most: 60_000 } };
 export const POWER = (action: string, id = "survival") => ["POST", `/api/servers/${id}/${action}`] as const;
@@ -18,7 +19,7 @@ export const FULL = "CREATE TRIGGER isFull BEFORE UPDATE ON servers BEGIN SELECT
 type Docker = ReturnType<typeof pretend>;
 
 /** The filled app with a pretended Docker, whose server answers over a real line with the password of its own file. stuck: world rules that keep their value, mute: it does not answer. */
-export async function powered({ containers = {}, silent = false, docker: more = {} }: { containers?: Record<string, boolean>; silent?: boolean; docker?: object } = {}) {
+export async function powered({ containers = {}, silent = false, disk, docker: more = {} }: { containers?: Record<string, boolean>; silent?: boolean; disk?: Disk; docker?: object } = {}) {
   const dataDir = testFolder();
   const file = (name: string, id = "survival") => readFileSync(join(dataDir, "servers", id, name), "utf8");
   const rules = new Map(RULE_KEYS.map((key) => [RULES[key].renamed, "x"]));
@@ -45,7 +46,7 @@ export async function powered({ containers = {}, silent = false, docker: more = 
   const said: string[] = [];
   const follow = vi.fn();
   const logs = { follow, write() {}, stop: vi.fn(), forget: vi.fn(), flush() {}, tail: () => [], close() {} };
-  const given = { config: { dataDir }, logs, docker: { ...QUICK, pause: 5, tries: 1, helper: docker.helper, rconPort: game.port, say: (line: string) => void said.push(line), ...more } };
+  const given = { config: { dataDir }, logs, disk, docker: { ...QUICK, pause: 5, tries: 1, helper: docker.helper, rconPort: game.port, say: (line: string) => void said.push(line), ...more } };
   const all = await filledApp(given);
   const { parts } = all;
   parts.db.exec("UPDATE servers SET port = 25570, loader = '0.20.1', installer = '2.0.1' WHERE id = 'survival'; UPDATE servers SET port = 25571, loader = '0.20.1', installer = '2.0.1' WHERE id = 'creative'; INSERT INTO eula VALUES (1, 'x', 'olivia', 0)");
@@ -58,9 +59,9 @@ export async function powered({ containers = {}, silent = false, docker: more = 
   };
   const now = (id = "survival") => parts.db.prepare<[string], [string, number, string | null]>("SELECT state, shouldRun, trouble FROM servers WHERE id = ?").raw().get(id)!;
   /** Specula starts again with the same database and data. */
-  const again = async () => {
+  const again = async (more: { disk?: Disk } = {}) => {
     parts.control.close();
-    const next = testParts({ ...given, db: parts.db });
+    const next = testParts({ ...given, db: parts.db, ...more });
     onTestFinished(() => next.control.close());
     docker.asked.length = 0;
     return next;

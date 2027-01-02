@@ -122,10 +122,10 @@ test("a stop that was not clean, a start that failed and a server that stays dow
   vi.spyOn(api, "activity").mockImplementation(async (...args) => {
     const page = await real(...args);
     const own = { at: Date.now(), by: { id: "a4", name: "admin" }, server: { id: "survival", name: "Survival" } };
-    return { ...page, entries: [{ ...own, kind: "startFailed", id: "999" }, { ...own, kind: "stopped", unclean: true, id: "998" }, { ...own, kind: "stopped", id: "997" }, { ...own, by: "server", kind: "staysDown", id: "996" }, ...page.entries] };
+    return { ...page, entries: [{ ...own, kind: "startFailed", id: "999" }, { ...own, kind: "stopped", unclean: true, id: "998" }, { ...own, kind: "stopped", id: "997" }, { ...own, by: "server", kind: "staysDown", id: "996" }, { ...own, by: "server", kind: "diskStopped", unclean: true, id: "995" }, { ...own, by: "server", kind: "diskKeptOff", id: "994" }, ...page.entries] };
   });
   const { texts } = await open();
-  expect(texts().slice(0, 4)).toEqual([expect.stringContaining("Starting the server failed"), expect.stringMatching(/Stopped the server.*it did not end cleanly/), expect.not.stringContaining("cleanly"), expect.stringContaining("The server kept crashing and stays down")]);
+  expect(texts().slice(0, 6)).toEqual([expect.stringContaining("Starting the server failed"), expect.stringMatching(/Stopped the server.*it did not end cleanly/), expect.not.stringContaining("cleanly"), expect.stringContaining("The server kept crashing and stays down"), expect.stringMatching(/Stopped the server because the disk is nearly full.*it did not end cleanly/), expect.stringContaining("The server stays off because the disk is nearly full")]);
 });
 
 test("a new entry comes in on top, a filter keeps out what does not match", async () => {

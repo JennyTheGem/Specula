@@ -26,7 +26,7 @@ afterEach(() => void vi.restoreAllMocks());
 function small(free: number, options: DiskOptions = {}) {
   const folder = testFolder();
   const state = { free, looks: 0 };
-  const disk = createDisk(folder, { every: 5, size: 3 * MB, look: async () => (state.looks++, says(state.free)), ...options });
+  const disk = createDisk(folder, { every: 5, size: 3 * MB, look: async () => (state.looks++, says(state.free)), lookNow: () => says(state.free), ...options });
   onTestFinished(disk.close);
   const heard: string[] = [];
   disk.onChange(({ level, before }) => heard.push(`${before} ${level}`));
@@ -204,15 +204,17 @@ test("a folder or a link in its place is neither followed nor deleted", async ()
 
 test("a write without room counts as full at once, other errors do not, and no reserve comes for a while", async () => {
   let now = 0;
-  const { disk, heard, size, looked } = small(3 * GB, { steady: () => now });
+  const { disk, state, heard, size, looked } = small(3 * GB, { steady: () => now });
   disk.begin();
   await expect.poll(size).toBe(3 * MB);
   for (const error of [full("SQLITE_BUSY"), full("EACCES"), new Error("ENOSPC"), null, undefined]) disk.failed(error);
   expect([disk.level(), size()]).toEqual(["low", 3 * MB]);
   for (const code of ["ENOSPC", "SQLITE_FULL"]) {
+    state.free = 2 * GB - 4096;
     disk.failed(full(code));
     // In the same step: the next call can already need it.
     expect([disk.level(), disk.fits(0), size()]).toEqual(["full", { fits: false, missing: 0 }, undefined]);
+    state.free = 3 * GB;
     await expect.poll(disk.level).toBe("low");
     await looked();
     expect(size()).toBeUndefined();
@@ -220,6 +222,91 @@ test("a write without room counts as full at once, other errors do not, and no r
     await expect.poll(size).toBe(3 * MB);
   }
   expect(heard).toEqual(["null low", "low full", "full low", "low full", "full low"]);
+});
+
+test("a write without room while 2 GB and enough files are free stops nothing, else it does, also when nobody can tell", async () => {
+  const lost = () => { throw full("EIO"); };
+  for (const [now, level] of [[() => says(2 * GB), "low"], [() => says(2 * GB - 4096), "full"], [() => says(9 * GB, 5e6, 200_000), "low"], [() => says(9 * GB, 5e6, 199_999), "full"], [() => ({ ...says(9 * GB), blocks: 0 }), "full"], [lost, "full"]] as const) {
+    const { disk, size, looked } = small(3 * GB, { lookNow: now });
+    const stopAll = vi.fn(() => null);
+    disk.beforeFull(stopAll);
+    disk.begin();
+    await expect.poll(size).toBe(3 * MB);
+    said = [];
+    for (let i = 0; i < 2; i++) disk.failed(full());
+    expect([disk.level(), stopAll.mock.calls.length, size(), said.length]).toEqual(level === "full" ? ["full", 1, undefined, 1] : ["low", 0, 3 * MB, 1]);
+    await looked();
+    expect(disk.level()).toBe("low");
+  }
+});
+
+test("the reserve waits until the servers stand still, but not for ever, and not when there is room again", async () => {
+  const { disk, state, size, looked } = small(3 * GB, { longest: 300 });
+  let calls = 0;
+  let stand = () => {};
+  disk.beforeFull(() => (calls++, new Promise<void>((resolve) => (stand = resolve))));
+  disk.begin();
+  const fillUp = async () => {
+    state.free = MB;
+    await expect.poll(disk.level).toBe("full");
+    await looked();
+    // Asked once, not with every look, and not again by a write that fails meanwhile.
+    disk.failed(full("EACCES"));
+    expect(size()).toBe(3 * MB);
+  };
+  const room = async () => {
+    state.free = 3 * GB;
+    await expect.poll(size).toBe(3 * MB);
+    await looked();
+  };
+  await room();
+  await fillUp();
+  stand();
+  await expect.poll(size).toBeUndefined();
+  await room();
+  await fillUp();
+  // The limit.
+  await expect.poll(size).toBeUndefined();
+  await room();
+  await fillUp();
+  await room();
+  stand();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect([calls, size()]).toEqual([3, 3 * MB]);
+  // Closed in the middle: the next start gives it back.
+  await fillUp();
+  disk.close();
+  stand();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(size()).toBe(3 * MB);
+});
+
+test("full again while the servers of before still stop: it waits for the new ones", async () => {
+  const { disk, state, size, looked } = small(3 * GB);
+  const stands: (() => void)[] = [];
+  disk.beforeFull(() => new Promise<void>((resolve) => stands.push(resolve)));
+  disk.begin();
+  await expect.poll(size).toBe(3 * MB);
+  for (const free of [MB, 3 * GB, MB]) {
+    state.free = free;
+    await looked();
+  }
+  stands[0]();
+  await looked();
+  expect([stands.length, size()]).toEqual([2, 3 * MB]);
+  stands[1]();
+  await expect.poll(size).toBeUndefined();
+});
+
+test("servers that cannot be stopped do not keep the reserve", async () => {
+  for (const wrong of [() => { throw new Error("no"); }, () => Promise.reject(new Error("no")), () => null]) {
+    const { disk, state, size } = small(3 * GB);
+    disk.beforeFull(wrong);
+    disk.begin();
+    await expect.poll(size).toBe(3 * MB);
+    state.free = MB;
+    await expect.poll(size).toBeUndefined();
+  }
 });
 
 test("a look from before the failed write does not end it", async () => {

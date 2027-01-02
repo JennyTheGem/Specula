@@ -1836,6 +1836,8 @@
       "restarted": "Server neu gestartet",
       "crashed": "Server abgestürzt",
       "staysDown": "Server immer wieder abgestürzt, er bleibt aus",
+      "diskStopped": "Server gestoppt, weil die Festplatte fast voll ist",
+      "diskKeptOff": "Server bleibt aus, weil die Festplatte fast voll ist",
       "maintenanceOn": "Wartung eingeschaltet",
       "maintenanceChanged": "Wartung geändert",
       "maintenanceOff": "Wartung ausgeschaltet",

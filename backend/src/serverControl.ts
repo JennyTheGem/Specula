@@ -1,12 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { By, Deed } from "../../shared/activity.ts";
 import { asTyped, lineProblem, tidyCommand } from "../../shared/command.ts";
+import { tellAll } from "../../shared/commandText.ts";
 import type { Account, ServerType } from "../../shared/contract.ts";
 import { readGame } from "../../shared/game.ts";
 import type { ServerState as State, Trouble } from "../../shared/server.ts";
 import { isSetUp } from "./auth/gate.ts";
 import type { ServerList, ServerState } from "./docker/helper.ts";
 import type { Wanted } from "./docker/template.ts";
+import { needRoom } from "./disk.ts";
 import { DockerError, openDockerHelper, type DockerHelper, type DockerProblem } from "./dockerHelper.ts";
 import { forgetServer } from "./forgetServer.ts";
 import type { LISTS } from "./gameLists.ts";
@@ -31,18 +33,24 @@ type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: W
 const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 /** In ms. waits: how long after a crash each new try comes, there is no other one after the last. calm: online for so long, it starts from the first one again. */
 const CRASH = { waits: [10_000, 30_000, 60_000], calm: 10 * 60_000 };
+/** In ms, when the disk has no room: how long the server may take to put the message into its chat, and how long the players have to read it. */
+const ROOM = { answer: 3000, read: 5000 };
+/** In the game's chat, for everyone. */
+const NO_ROOM = ["This server stops now because its disk is nearly full.", "Dieser Server stoppt jetzt, weil seine Festplatte fast voll ist."].map(tellAll);
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
-export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; crash?: typeof CRASH; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
+export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; crash?: typeof CRASH; room?: typeof ROOM; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
 
 /** How often a start goes out while nobody knows what became of it. */
 const STARTS = 3;
 
-type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; cpu: number | null; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null };
+type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; cpu: number | null; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null; trouble: Trouble | null };
 export type PowerAction = "start" | "stop" | "restart";
 
 /** Nobody knows whether it was done. */
 const UNKNOWN = new Set<DockerProblem>(["noHelper", "late", "answer", "docker"]);
 const isUnknown = (error: unknown) => error instanceof DockerError && UNKNOWN.has(error.problem);
+/** The disk got too full before it started. */
+class NoRoom extends Error {}
 /** Specula ends. What it was about goes on at the next start. */
 class Closed extends Error {}
 const isMoving = (state: State) => state === "starting" || state === "stopping";
@@ -97,10 +105,10 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators"> & { joined(id: string): void },
-  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, rconPort = 25575, watch: times }: ControlOptions = {},
+  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators" | "disk"> & { joined(id: string): void },
+  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, room = ROOM, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
-  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, cpu, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt FROM servers WHERE id = ? AND removedAt IS NULL");
+  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, cpu, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt, trouble FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
 
   const closed = new AbortController();
@@ -158,6 +166,8 @@ export function createServerControl(
     if (writeRanOut.run({ id, ranOut: Number(ranOut) }).changes) live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
+  /** Whose end is being written. None of their containers begins to run meanwhile. */
+  const writing = new Set<string>();
   /** For how something ended, inside alone. A full disk would leave it on its way for good, so it tries until it is written. */
   async function written(id: string, work: () => void) {
     for (let pause = again.first, told = false; ; pause = Math.min(2 * pause, again.longest), told = true) {
@@ -167,7 +177,9 @@ export function createServerControl(
       } catch (error) {
         if (!told) say(`Write the state of the server ${id}: ${String(error)}. Specula tries again.`);
       }
+      writing.add(id);
       await nap(pause);
+      writing.delete(id);
     }
   }
 
@@ -232,9 +244,10 @@ export function createServerControl(
     watched.set(id, watching);
   }
 
-  function hasStopped(id: string, by: By, trouble: ReturnType<typeof endOf>) {
-    put(id, "offline", { trouble });
-    log.add(by, { kind: "stopped", ...(trouble && { unclean: true }) }, id);
+  function hasStopped(id: string, by: By, trouble: ReturnType<typeof endOf>, kind: "stopped" | "diskStopped" = "stopped") {
+    // Once more: with a full disk nobody could write it before.
+    put(id, "offline", { trouble, shouldRun: false });
+    log.add(by, { kind, ...(trouble && { unclean: true }) }, id);
   }
 
   /** One for each server: the wait for the next try, or for the end of the count while it is online. What is saved decides once it is over, so one that is out of date does nothing. */
@@ -329,6 +342,9 @@ export function createServerControl(
     }
   }
 
+  function checkRoom() {
+    if (disk.isShort()) throw new NoRoom("The disk is nearly full.");
+  }
   /** Inside alone, after put said starting. Comes back once Docker has started it, watch tells the rest. One that runs already is only followed. */
   async function run(id: string, by: By, deed: Deed | null, trouble: Trouble | null = null) {
     try {
@@ -340,7 +356,10 @@ export function createServerControl(
       if (!ran) {
         // It ended while Specula was off. Before prepare, which knows whether it has more now.
         if (by === "server" && deed?.kind === "started" && ranOut(now)) putRanOut(id, true);
+        checkRoom();
         await prepare(id, now);
+        // That can take minutes.
+        checkRoom();
         begun = clock();
         for (let left = STARTS; ; left--) {
           let failed: unknown;
@@ -367,12 +386,20 @@ export function createServerControl(
       // Also of one that ended at once: its log says why.
       logs.follow(helper, id, now?.running && now.since !== null ? now.since : begun);
       watch(id, by, deed, trouble, ran ? (now!.since ?? undefined) : undefined);
+      // It got too full meanwhile, or this one ran before Specula did.
+      if (disk.isShort()) stopForRoom();
     } catch (error) {
       if (error instanceof Closed || closed.signal.aborted) return;
+      disk.failed(error);
       say(`Start the server ${id}: ${String(error)}`);
       const why = troubleOf(error);
       await written(id, () => {
         const kept = keptOf(id);
+        if (error instanceof NoRoom) {
+          // Someone starts it again, it does not come back by itself. How it ended before stays.
+          put(id, kept.crashTries ? "crashed" : "offline", { trouble: kept.trouble, shouldRun: false });
+          return log.add("server", { kind: "diskKeptOff" }, id);
+        }
         // A new try after a crash, or one that Specula's own start made in the middle of them.
         if (by === "server" && kept.crashTries) return hasCrashed(id, kept, by, "crashed", why);
         // Started by itself and nobody could ask Docker: the next start of Specula tries again.
@@ -401,17 +428,18 @@ export function createServerControl(
       keptOf(id);
     }
   }
-  async function stop(id: string, by: By, wasUp: boolean, restart = false) {
+  /** stands: for a stop that makes room on the disk, called once it stands still and before that is written. */
+  async function stop(id: string, by: By, wasUp: boolean, restart = false, stands?: () => void) {
     let ended: ReturnType<typeof endOf>;
     try {
-      ended = await halt(id, wasUp);
+      ended = await halt(id, wasUp).finally(stands);
     } catch (error) {
       if (error instanceof Closed || closed.signal.aborted) return;
       say(`Stop the server ${id}: ${String(error)}`);
       await written(id, () => put(id, wasUp ? "online" : "starting", { trouble: "notStopped" }));
       return watch(id, by, null, "notStopped");
     }
-    if (!restart) return written(id, () => hasStopped(id, by, ended));
+    if (!restart) return written(id, () => hasStopped(id, by, ended, stands && "diskStopped"));
     await written(id, () => {
       // Now: nobody knows yet whether it comes up again.
       if (ended) log.add(by, { kind: "stopped", unclean: true }, id);
@@ -420,6 +448,54 @@ export function createServerControl(
     // That it ran out of memory stays by itself, until it has more.
     await run(id, by, { kind: "restarted" }, ended === "outOfMemory" ? null : ended);
   }
+
+  /** Those that stop because the disk has no room, and when each stands still. */
+  const leaving = new Map<string, Promise<void>>();
+  const isUp = (state: State) => state === "online" || state === "starting";
+  const hasToStop = ({ state }: Pick<Kept, "state">) => disk.isShort() && isUp(state);
+  /** Stops all that have to, side by side, as if someone had pressed Stop. Needs no write before Docker is asked. Null when none runs. */
+  function stopForRoom() {
+    // When it is full, the one that is being stopped counts too.
+    const ids = all().flatMap((kept) => (hasToStop(kept) || (disk.level() === "full" && kept.state === "stopping") ? [kept.id] : []));
+    return ids.length ? Promise.all(ids.map((id) => leaving.get(id) ?? makeRoom(id))) : null;
+  }
+  function makeRoom(id: string) {
+    const still = new Promise<void>((stands) => {
+      const work = async () => {
+        // The write that failed is over by then.
+        await null;
+        while (busy.has(id) && !writing.has(id) && !closed.signal.aborted) await nap(again.first);
+        if (busy.has(id) || !hasToStop(keptOf(id))) return;
+        await alone(id, async () => {
+          if (keptOf(id).state === "online") await tellPlayers(id);
+          // The switch can be off by now.
+          const kept = keptOf(id);
+          if (!hasToStop(kept)) return;
+          const { state } = kept;
+          await note(id, "stopping", { shouldRun: false });
+          await stop(id, "server", state === "online", false, stands);
+        });
+      };
+      void attempt(id, "Make room on the disk, stop the server", work).finally(() => {
+        leaving.delete(id);
+        stands();
+      });
+    });
+    leaving.set(id, still);
+    return still;
+  }
+  async function tellPlayers(id: string) {
+    const line = watched.get(id)?.ownLine();
+    if (!line) return;
+    // One that does not answer stops too.
+    await Promise.all(NO_ROOM.map((text) => line.send(text, room.answer))).catch(() => {});
+    if (disk.level() !== "full") await nap(room.read);
+  }
+  disk.beforeFull(stopForRoom);
+  disk.onChange(() => {
+    // Also while it is full: Docker can have refused one.
+    if (disk.isShort()) stopForRoom();
+  });
 
   /** Container and network of a removed server. False: there was nothing any more. Throws a DockerError. */
   async function takeAway(id: string) {
@@ -535,6 +611,7 @@ export function createServerControl(
         else if (state === "stopping") await attempt(id, "Write the state of the server", async () => (forgetPlayers.run(id), live.send({ type: "server", server: serverNow({ db, config, clock }, id) })));
       }
       if (!helper) return;
+      await disk.looked();
       let said = "";
       for (let first = true; !closed.signal.aborted; first = false) {
         const { line, found } = await greetHelper(helper, first ? { tries } : { tries: 1 });
@@ -561,6 +638,11 @@ export function createServerControl(
         const { state, shouldRun } = keptOf(id);
         if (busy.has(id) || (isMoving(state) && action !== "stop")) throw new Refusal("busy");
         if (action === "start" && state === "online") return { state };
+        if (action !== "stop" && disk.isShort()) {
+          // What is missing tells how much is free on the whole disk.
+          if (!by.admin) throw new Refusal("noRoom");
+          needRoom(disk, 0);
+        }
         if (action === "stop") {
           if (state === "offline" || state === "crashed") {
             // How it ended stays. Only one that would come back changes, also one that waits for a new try.
