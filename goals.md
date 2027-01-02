@@ -68,6 +68,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `enter-goes-on-in-every-step-of-the-setup` Enter goes on in every step of the setup (next)
 - `a-name-typed-after-whitelist-is-already-in-the` A name typed after /whitelist is already in the form (now, working on)
 - `the-discord-bot-starts-with-docker-by-default` The Discord bot starts with Docker by default (now, working on)
+- `docker-desktop-try-the-whitelist-command-on` Docker Desktop: try the whitelist command on your own computer (now)
+- `windows-vps-specula-runs-in-ubuntu-inside` Windows VPS: Specula runs in Ubuntu inside Windows, tested and described (next)
 
 ## 2. Phase 2: Hosting panel expansion
 

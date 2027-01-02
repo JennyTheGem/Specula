@@ -3254,6 +3254,76 @@
       "updated": "2027-01-02"
     },
     {
+      "id": "docker-desktop-try-the-whitelist-command-on",
+      "section": 1,
+      "title": "Docker Desktop: try the whitelist command on your own computer",
+      "body": "Decided by the owner on 2027-01-02. The whitelist command needs PUBLIC_URL for its link, and npm run docker refuses every PUBLIC_URL with Docker Desktop, because a mod could claim any address there and get past the limit on password tries. So nobody can try it in Docker on a Windows or Mac computer.",
+      "phase": "now",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "files": [
+          "scripts/docker.mjs",
+          "backend/src/config.ts",
+          "backend/src/http/shield.ts",
+          "docs/docker.md"
+        ],
+        "how": [
+          "With Docker Desktop a PUBLIC_URL of this computer only is allowed, such as http://localhost:8080. Every other one is still refused, and the message says what is allowed.",
+          "With such an address the backend never believes a forwarded address (X-Forwarded-For), so a mod gains nothing by sending one. That holds on every system, also for docker compose up by hand.",
+          "The links open on this computer only, docs/docker.md says so.",
+          "Touches the limit on password tries: security review before it lands."
+        ],
+        "check": [
+          "Docker Desktop with PUBLIC_URL=http://localhost:8080: Specula starts, the whitelist command gives a link, and it opens on this computer.",
+          "Wrong passwords with a new X-Forwarded-For each time, from a container: the limit still holds.",
+          "Docker Desktop with a public https address, or one that only looks like localhost: refused.",
+          "Linux with a real address and a proxy: the forwarded address counts as before."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "windows-vps-specula-runs-in-ubuntu-inside",
+      "section": 1,
+      "title": "Windows VPS: Specula runs in Ubuntu inside Windows, tested and described",
+      "body": "Decided by the owner on 2027-01-02. With Docker Desktop Specula cannot have a public address, so on a Windows VPS nobody else reaches it. Linux is what we recommend for a VPS. For Windows the way is WSL with the normal Docker for Linux in it, which nobody has tested yet.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "docs"
+      ],
+      "pointers": {
+        "files": [
+          "docs/docker.md",
+          "README.md"
+        ],
+        "depends": [
+          "dockerized-setup-docker-compose-bundles",
+          "specula-runs-on-linux-and-windows"
+        ],
+        "how": [
+          "README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer.",
+          "Steps for a Windows VPS: WSL with Ubuntu, Docker Engine in it and not Docker Desktop, how the ports get in from outside, and that it starts again after a reboot without anyone signing in.",
+          "Says up front that the VPS has to support virtualization, and how to check that before installing.",
+          "Check first what WSL does to the address of visitors: when all look like one, the limits for strangers and on password tries count them as one. Then solve it or say so.",
+          "A public address with Docker Desktop itself, by a secret key between the proxy and Specula, only when people ask for it."
+        ],
+        "check": [
+          "On a real Windows server: install by the steps, open Specula by https from another device, and use the whitelist command.",
+          "Reboot without signing in: Specula and the Minecraft servers are back.",
+          "Two visitors from different addresses are seen as two."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
