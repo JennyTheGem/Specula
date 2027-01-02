@@ -75,8 +75,10 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `tests-that-change-a-server-only-in-the-page-can` Tests that change a server only in the page can be red on a slow computer (later)
 - `eight-more-tests-of-the-bot-s-channels-look-too` Eight more tests of the bot's channels look too early on a busy computer (later)
 - `the-sign-up-page-says-when-the-server-is-under` The sign-up page says when the server is under maintenance to someone who is on the whitelist already (later)
-- `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (next)
-- `the-console-completes-commands-and-player-names` The console completes player names (now)
+- `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (next, working on)
+- `the-console-completes-commands-and-player-names` The console completes player names (now, working on)
+- `bedrock-players-can-be-picked-for-maintenance` Bedrock players can be picked for maintenance (later)
+- `the-tests-are-as-fast-as-they-can-be-and-check` The tests are as fast as they can be, and check as much as before (now)
 - Plus 2 maybe: `upgo list --section 1 --phase maybe`
 
 ## 2. Phase 2: Hosting panel expansion

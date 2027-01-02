@@ -489,7 +489,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-31"
+      "updated": "2027-01-02",
+      "note": "First half live in 0.31.10 (2027-01-02): backups that lie in the backups folder are in the list of their server, deleting and downloading work on the real backend. The warning about passwords in a download comes with the password question, not at every download. Left: making a backup (stop, copy, start), planned ones, how many are kept, the room check, and a look at the folder from inside a real container."
     },
     {
       "id": "player-list-kick-ban-teleport-gamemode-toggle",
@@ -1973,7 +1974,8 @@
           "Before it asks for yes it checks the copy, refuses one of a newer version, prints all admins, and says that removed people and old passwords of that day count again. The present file is kept beside it, and the activity log gets an entry.",
           "npm run end-sessions ends all sessions, known browsers and open links of everyone. For a whole VPS that was put back, and after a break-in.",
           "One docs page, When something went wrong. Copy data/own-backups to another machine and keep .env in another place, together they open the bot token and the RCON passwords.",
-          "The same page for after a break-in, in this order: take Specula off the net, end-sessions, new password for the owner, remove unknown accounts and operators in the game, new bot token at Discord, new keys (delete the lines SECRET_KEY and BOT_SECRET, run the install line, forget-secrets), worlds from before that day. If someone has a copy of the disk: also a new password for everyone, and everyone sets up two-factor again. If the machine itself was taken over, only a new one is safe."
+          "The same page for after a break-in, in this order: take Specula off the net, end-sessions, new password for the owner, remove unknown accounts and operators in the game, new bot token at Discord, new keys (delete the lines SECRET_KEY and BOT_SECRET, run the install line, forget-secrets), worlds from before that day. If someone has a copy of the disk: also a new password for everyone, and everyone sets up two-factor again. If the machine itself was taken over, only a new one is safe.",
+          "For restore-own (found 2027-01-02): a copy keeps servers.shouldRun and nextTryAt, so a server that was stopped after the copy would start again: put back means off. A backup file newer than the copy gets a row without inDoubt (backups.ts begin), and a backup number can be given twice."
         ],
         "check": [
           "A copy made right after a change has that change in it. A plain file copy fails this test.",
@@ -3697,6 +3699,7 @@
       "body": "Asked for sooner by the owner on 2027-01-02. The dashboard has memory and CPU already, but on a real install both always say 0: serverOf in backend/src/servers.ts sends fixed zeros. How smoothly the game runs (TPS) is shown nowhere.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T16:00:50.411Z",
       "size": "M",
       "scope": [
         "backend",
@@ -3734,6 +3737,7 @@
       "body": "Asked for by the owner on 2027-01-02. Typing kick Al offers Alex. Only player names: no commands, no choices such as creative, no items.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-02T16:17:48.505Z",
       "size": "S",
       "scope": [
         "frontend"
@@ -3755,6 +3759,49 @@
           "Enter while the list is open sends what was typed and not the suggestion.",
           "A name nobody knows is sent as typed. A helper has no console and gets no list.",
           "A dangerous command still asks first, also with a completed name."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "bedrock-players-can-be-picked-for-maintenance",
+      "section": 1,
+      "title": "Bedrock players can be picked for maintenance",
+      "body": "A name with a dot, such as .Steve of someone who joins from Bedrock through Geyser, cannot be picked as a guest: the form and the backend take only names Mojang can know. They get in only as operators, and kick them now throws them out.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "shared/maintenance.ts"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-tests-are-as-fast-as-they-can-be-and-check",
+      "section": 1,
+      "title": "The tests are as fast as they can be, and check as much as before",
+      "body": "Asked for by the owner on 2027-01-02: 100 times as fast, without making the tests worse or breaking anything. It goes on until it is proven that nothing more is possible.",
+      "phase": "now",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend",
+        "bot"
+      ],
+      "pointers": {
+        "how": [
+          "Round after round: measure where the time goes, change the causes, then prove it.",
+          "No test deleted or softened, no retry that hides a red one, no new package without a yes."
+        ],
+        "check": [
+          "Code broken on purpose in at least 20 places: old and new tests are red in the same places.",
+          "The same list of tests as before, green in random order, on Windows and Linux.",
+          "The end is reached once someone who tries to prove the opposite finds nothing that brings 3% or more."
         ]
       },
       "created": "2027-01-02",
