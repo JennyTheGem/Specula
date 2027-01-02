@@ -82,7 +82,8 @@ test("servers from before get the loader of their version, and one without a lin
 
 test("links from before still ask, and only one of the team can let in at once", () => {
   const db = empty();
-  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN direct"))));
+  const at = migrations.findIndex((sql) => sql.includes("ADD COLUMN direct"));
+  migrate(db, migrations.slice(0, at));
   addAccount(db, "a", "mira");
   db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0)");
   db.exec("INSERT INTO joinLinks (tokenHash, server, createdAt, until, id, name, uses, used, note, maker) VALUES (randomblob(32), 'survival', 1, 9, 'team', 'Forum', 5, 2, 'required', 'a')");
@@ -95,8 +96,8 @@ test("links from before still ask, and only one of the team can let in at once",
   const rows = () => Object.fromEntries(["joinLinks", "bans", "banTries", "joinRequests", "playerMessages"].map((table) => [table, db.prepare<[], object>(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
   const before = rows();
   // The one right before.
-  expect(version(db)).toBe(migrations.length - 1);
-  migrate(db, migrations);
+  expect(version(db)).toBe(at);
+  migrate(db, migrations.slice(0, at + 1));
   expect(rows()).toEqual({ ...before, joinLinks: before.joinLinks.map((row) => ({ ...row, direct: 0 })) });
   for (const wrong of ["direct = 1 WHERE id IS NULL", "direct = 2", "direct = NULL"]) expect(() => db.exec(`UPDATE joinLinks SET ${wrong}`), wrong).toThrow(/constraint/i);
   db.exec("UPDATE joinLinks SET direct = 1 WHERE id = 'team'");
