@@ -841,6 +841,7 @@
       "title": "Servereinstellungen",
       "loading": "Servereinstellungen werden geladen",
       "general": "Allgemein",
+      "generalRest": "Name, Adresse und Version",
       "addressHint": "Das geben Spieler in Minecraft ein, um beizutreten",
       "addressError": "Nimm einen Namen wie play.example.org, bei Bedarf mit Port",
       "versionWarning": "Lief eine Welt einmal in einer neueren Version, kann sie nicht zurück in eine ältere.",

@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { availableParallelism } from "node:os";
 import type { FastifyInstance } from "fastify";
 import { isUserName } from "../../shared/access.ts";
 import type { SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../shared/contract.ts";
@@ -8,7 +7,7 @@ import { isBotToken } from "../../shared/text.ts";
 import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
 import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
-import { checkNewServer, hostMemory, NEW_SERVER, serverMemory, withFolder, writeServer } from "./newServer.ts";
+import { checkNewServer, hostCores, hostMemory, NEW_SERVER, serverMemory, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, makeCode } from "./setupCode.ts";
 
@@ -73,7 +72,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
   app.get("/api/setup/info", { config: { access: "setupOrManager" } }, async (): Promise<SetupInfo> => ({
     hostMemory: hostMemory(),
     serverMemory: serverMemory(),
-    hostCores: availableParallelism(),
+    hostCores: hostCores(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     types: SERVER_TYPES,
     versions: offeredVersions(),

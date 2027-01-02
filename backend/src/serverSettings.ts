@@ -1,4 +1,3 @@
-import { availableParallelism } from "node:os";
 import type { FastifyInstance } from "fastify";
 import { maySave } from "../../shared/access.ts";
 import { mayBanThere, mayTie } from "../../shared/visible.ts";
@@ -8,7 +7,7 @@ import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
 import { endDiscordLinks } from "./joinLinks.ts";
 import { planOf, rulesChanged } from "./maintenance.ts";
-import { hostMemory, NEW_SERVER } from "./newServer.ts";
+import { hostCores, hostMemory, NEW_SERVER } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow, type Limits } from "./servers.ts";
 import { isObject, readSettings, saveSettings, SECTIONS, type Settings, type SettingsChanges } from "./settings.ts";
@@ -41,11 +40,13 @@ type Asked = { Params: { server: string }; Body: SettingsChanges & { general?: P
 
 const limitsOf = (db: Db, server: string) => db.prepare<[string], Limits>("SELECT memory, cpu FROM servers WHERE id = ?").get(server)!;
 const readAll = (db: Db, server: string): WithLimits => ({ general: limitsOf(db, server), ...readSettings(db, server) });
-/** They lie with the server, since its container is made from them. Only inside sessions.change. Returns whether there were any. */
+/** They lie with the server, since its container is made from them. Only inside sessions.change. Returns whether one is another now. */
 function saveLimits(db: Db, server: string, changes: Partial<Limits> = {}) {
-  if (Object.keys(changes).length === 0) return false;
-  if ((changes.memory ?? 0) > hostMemory() || (changes.cpu ?? 0) > availableParallelism()) throw new Refusal("invalid");
-  db.prepare("UPDATE servers SET memory = @memory, cpu = @cpu WHERE id = @server").run({ ...limitsOf(db, server), ...changes, server });
+  if ((changes.memory ?? 0) > hostMemory() || (changes.cpu ?? 0) > hostCores()) throw new Refusal("invalid");
+  const before = limitsOf(db, server);
+  const next = { ...before, ...changes };
+  if (next.memory === before.memory && next.cpu === before.cpu) return false;
+  db.prepare("UPDATE servers SET memory = @memory, cpu = @cpu WHERE id = @server").run({ ...next, server });
   return true;
 }
 

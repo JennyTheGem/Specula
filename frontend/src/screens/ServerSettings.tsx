@@ -199,7 +199,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
       );
     return gone.map((section) => (
       <section key={section} className="settings" aria-labelledby={`settings-${section}`}>
-        <h2 id={`settings-${section}`}>{t(TITLES[section as keyof typeof TITLES])}</h2>
+        <h2 id={`settings-${section}`}>{t(section === "general" && onlyLimits ? "settings.server.generalRest" : TITLES[section as keyof typeof TITLES])}</h2>
         <Failed trying={false} />
       </section>
     ));

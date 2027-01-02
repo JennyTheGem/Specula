@@ -104,7 +104,8 @@ test("with only memory and CPU of the general settings there, both can be saved 
   vi.spyOn(api, "discord").mockResolvedValue(null);
   open("/servers/creative/settings");
   fireEvent.keyDown(await screen.findByRole("slider", { name: "Memory limit" }), { key: "ArrowRight" });
-  for (const name of ["General", "Maintenance"]) expect(screen.getByRole("region", { name }).textContent).toBe(name + YET);
+  for (const name of ["Name, address and version", "Maintenance"]) expect(screen.getByRole("region", { name }).textContent).toBe(name + YET);
+  expect(screen.queryByRole("region", { name: "General" })).toBeNull();
   expect([screen.queryByLabelText("Name"), screen.getByText("CPU limit").textContent]).toEqual([null, "CPU limit"]);
   expect(screen.getAllByRole("link", { name: "Set up Discord" })).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Save" }));

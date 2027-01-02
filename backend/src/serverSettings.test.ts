@@ -8,7 +8,7 @@ import { address, MAGIC, part, pngParts, testIcon } from "../../shared/testIcon.
 import { isObject } from "./settings.ts";
 import { filledApp } from "./testAccounts.ts";
 
-vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 15.6 * 2 ** 30, availableParallelism: () => 4 }));
+vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 15.6 * 2 ** 30, cpus: () => Array(4), availableParallelism: () => 1 }));
 
 const AT = "/api/servers/survival/settings";
 const id = (n: number) => String(n).padStart(18, "1");
@@ -67,7 +67,7 @@ test("a change is saved, answered whole, and everything else stays", async () =>
 const WRONG: [name: string, changes: object | string][] = [
   ["no object", "[]"],
   ["an unknown section", { backups: { keep: 3 } }],
-  // The machine has 15 whole GB and 4 cores.
+  // The machine has 15 whole GB and 4 cores, of which Specula's container may use one.
   ...[1, 0, -4, 2.5, 16, 1e9, "4", null, [4], true].map((memory): [string, object] => [`the memory ${JSON.stringify(memory)}`, { general: { memory } }]),
   ...[0, -1, 1.5, 5, 1e9, "2", [2], true].map((cpu): [string, object] => [`the cpu ${JSON.stringify(cpu)}`, { general: { cpu } }]),
   ...["name", "type", "version", "address", "accent", "restartAfterCrash", "port", "constructor"].map((field): [string, object] => [`${field} in general`, { general: { memory: 3, [field]: "Paper" } }]),
@@ -122,7 +122,7 @@ test("memory and cpu are saved each alone, up to what the machine has, and told 
     expect([status, saved]).toMatchObject([200, { general }]);
   }
   expect(await read()).toMatchObject({ general: { memory: 15, cpu: null }, join: DEFAULT_JOIN_PAGE });
-  await save({ general: {} });
+  for (const general of [{}, { memory: 15 }, { memory: 15, cpu: null }]) expect((await save({ general }))[0]).toBe(200);
   expect(entries()).toEqual(Array(4).fill({ name: "adam", server: "survival", details: '{"tabs":["general"]}' }));
   const limits = () => live.heard().flatMap((event) => (event.type === "server" ? [[event.server.memory.limit, event.server.restartNeeded]] : []));
   await vi.waitFor(() => expect(limits()).toEqual([[4, false], [2, false], [15, false]]));

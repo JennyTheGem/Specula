@@ -1,4 +1,4 @@
-import { totalmem } from "node:os";
+import { cpus, totalmem } from "node:os";
 import type { NewServer } from "../../shared/contract.ts";
 import { versionRow, type VersionRow } from "../../shared/minecraftVersions.ts";
 import { LEAST_MEMORY, newServerId, OWN_MEMORY } from "../../shared/newServer.ts";
@@ -19,6 +19,9 @@ export const NEW_SERVER = {
 
 /** Whole GB, rounded down: a limit has to fit into what is really there. Never less than a server needs, or a small machine could not finish the setup. */
 export const hostMemory = () => Math.max(LEAST_MEMORY, Math.floor(totalmem() / 2 ** 30));
+
+/** All of the machine, also where Specula's own container may use fewer. */
+export const hostCores = () => cpus().length;
 
 /** What is left of it for all servers. From the exact number: from hostMemory() the warning would come up to 1 GB too early. */
 export const serverMemory = () => Math.floor(totalmem() / 2 ** 30 - OWN_MEMORY);

@@ -4,7 +4,7 @@ import type { Role } from "../../shared/contract.ts";
 import type { ServerDiscord } from "../../shared/serverDiscord.ts";
 import { filledApp } from "./testAccounts.ts";
 
-vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 16 * 2 ** 30, availableParallelism: () => 4 }));
+vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 16 * 2 ** 30, cpus: () => Array(4) }));
 
 const AT = "/api/servers/survival/settings";
 const id = (n: number) => String(n).padStart(18, "1");

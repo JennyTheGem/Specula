@@ -841,6 +841,7 @@
       "title": "Server settings",
       "loading": "Loading the server's settings",
       "general": "General",
+      "generalRest": "Name, address and version",
       "addressHint": "What players type in Minecraft to join",
       "addressError": "Use a name like play.example.org, with a port if needed",
       "versionWarning": "Once a world has run in a newer version, it cannot go back to an older one.",
