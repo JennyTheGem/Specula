@@ -25,10 +25,30 @@ export type SectionProps<Section extends keyof ServerSettings> = {
   onChange: (patch: Partial<ServerSettings[Section]>) => void;
 };
 
-export default function GeneralSettings({ server, host, saved, values, errors, onChange }: SectionProps<"general">) {
+/** Memory and CPU. Only overall admins change them. */
+export function LimitFields({ server, host, saved, values, onChange }: SectionProps<"general">) {
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
   const overall = useCan()("manage");
+  const cores = Array.from({ length: host.hostCores }, (_, i) => i + 1);
+  if (!overall) return <p className="settings__row settings__more">{saved.cpu === null ? t("settings.server.limitsAllCores", { memory: saved.memory }) : t("settings.server.limits", { memory: saved.memory, count: saved.cpu })}</p>;
+  return (
+    <>
+      <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
+      <Field label={t("settings.server.cpu")} layout="inline">
+        <Select
+          value={String(values.cpu)}
+          options={[{ value: "null", label: t("settings.server.cpuAll") }, ...cores.map((count) => ({ value: String(count), label: t("settings.server.cores", { count }) }))]}
+          onValueChange={(cpu) => onChange({ cpu: cpu === "null" ? null : Number(cpu) })}
+        />
+      </Field>
+    </>
+  );
+}
+
+export default function GeneralSettings(props: SectionProps<"general">) {
+  const { server, host, saved, values, errors, onChange } = props;
+  const { t } = useTranslation();
   const { hasBot } = useDiscord();
   const { follow, forget, note } = useVersionPick(values);
   const listed = (type: ServerType) => versionsOf(host, type, saved, server);
@@ -37,7 +57,6 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
   const { world } = server;
   const ran = world === "unknown" ? null : world;
   const changed = values.type !== saved.type || values.version !== saved.version;
-  const cores = Array.from({ length: host.hostCores }, (_, i) => i + 1);
 
   return (
     <section className="settings" aria-labelledby="settings-general">
@@ -86,20 +105,7 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
           .filter(Boolean)
           .join(" ")}
       </Alert>
-      {overall ? (
-        <>
-          <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
-          <Field label={t("settings.server.cpu")} layout="inline">
-            <Select
-              value={String(values.cpu)}
-              options={[{ value: "null", label: t("settings.server.cpuAll") }, ...cores.map((count) => ({ value: String(count), label: t("settings.server.cores", { count }) }))]}
-              onValueChange={(cpu) => onChange({ cpu: cpu === "null" ? null : Number(cpu) })}
-            />
-          </Field>
-        </>
-      ) : (
-        <p className="settings__row settings__more">{saved.cpu === null ? t("settings.server.limitsAllCores", { memory: saved.memory }) : t("settings.server.limits", { memory: saved.memory, count: saved.cpu })}</p>
-      )}
+      <LimitFields {...props} />
       <Field label={t("overview.autoRestart")} hint={t("overview.autoRestartHint")} layout="inline">
         <Switch checked={values.restartAfterCrash} onCheckedChange={(restartAfterCrash) => onChange({ restartAfterCrash })} />
       </Field>

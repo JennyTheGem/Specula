@@ -35,7 +35,7 @@ export type ControlOptions = { helper?: Helper | null; say?: (line: string) => v
 /** How often a start goes out while nobody knows what became of it. */
 const STARTS = 3;
 
-type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null };
+type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; cpu: number | null; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null };
 export type PowerAction = "start" | "stop" | "restart";
 
 /** Nobody knows whether it was done. */
@@ -95,7 +95,7 @@ export function createServerControl(
   { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators"> & { joined(id: string): void },
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
-  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt FROM servers WHERE id = ? AND removedAt IS NULL");
+  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, cpu, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
 
   const closed = new AbortController();
@@ -281,9 +281,9 @@ export function createServerControl(
   }
   /** Only for one that stands still: its container as it is saved now, with the files it reads when it starts. */
   async function prepare(id: string, now: ServerState | null) {
-    const { type, version, loader, installer, memory, port } = keptOf(id);
+    const { type, version, loader, installer, memory, cpu, port } = keptOf(id);
     if (port === null) throw new DockerError("refused", "port");
-    const wanted = { id, type, version, loader, installer, map: false, memory, cpu: null, port };
+    const wanted = { id, type, version, loader, installer, map: false, memory, cpu, port };
     const fits = now !== null && isMadeFrom(now, wanted);
     if (now && !fits) {
       await helper!.remove(id);
@@ -297,7 +297,7 @@ export function createServerControl(
     keptOf(id);
     const saved = savedStart(db, id);
     await prepareStart({ config, db, secrets }, id, saved);
-    db.prepare("UPDATE servers SET ranWith = ? WHERE id = ? AND removedAt IS NULL").run(JSON.stringify({ game: readGame(saved.game), version }), id);
+    db.prepare("UPDATE servers SET ranWith = ? WHERE id = ? AND removedAt IS NULL").run(JSON.stringify({ game: readGame(saved.game), version, memory, cpu }), id);
     await writeLogSettings(serverFiles(config.dataDir, id), { type, version });
     keptOf(id);
   }

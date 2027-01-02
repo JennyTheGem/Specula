@@ -171,7 +171,7 @@ export type Api = {
   /** What is left out stays as it was saved. kick throws out whoever is online and may not join, they read the message. When it is on already it only changes that. Fails with noSuchPlayer, player says who, and with wait or mojangDown: then nothing is saved. Both fail with busy, noLine or notTaken: then all is as before. */
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
-  /** A section the backend does not have yet is missing. ServerSettings.tsx says so in its place. */
+  /** A section the backend does not have yet is missing, and general has only memory and cpu so far. ServerSettings.tsx says so in their place. */
   settings(id: string): Promise<ServerSettings>;
   /** Checks every field again, saves all of them or none, and returns what is saved now. Fails with `taken` when another server has the name, also one this account does not see. Type and version have to be a pair of SetupInfo, and the version never older than the one the world ran on (versionChange in shared/minecraftVersions.ts). Memory and cpu are for overall admins, maySave in shared/access.ts refuses the whole save. So are another Discord server and switching on bans in it (discord.ban), see mayTie and mayBanThere in shared/visible.ts. Another Discord server, or none, switches bans off when the changes do not switch them on for it. Asks when it keeps fewer backups than before, or has a planned backup that is new or runs at other times. */
   saveSettings(id: string, changes: SettingsChanges): Promise<ServerSettings>;

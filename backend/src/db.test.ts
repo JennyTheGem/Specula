@@ -129,6 +129,17 @@ test("a server from before starts again after a crash, and waits for no try", ()
   for (const wrong of ["restartAfterCrash = 2", "restartAfterCrash = NULL", "crashTries = -1"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`)).toThrow(/constraint/);
 });
 
+test("a server from before has no CPU limit, and one that runs meanwhile waits for no restart", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN cpu"))));
+  const add = db.prepare("INSERT INTO servers (id, name, type, version, memory, createdAt, ranWith) VALUES (?, 'One', 'Vanilla', '1.21.11', ?, 7, ?)");
+  add.run("off", 2, null);
+  add.run("on", 5, '{"game":{"pvp":true},"version":"1.21.11"}');
+  migrate(db, migrations);
+  expect(db.prepare("SELECT memory, cpu, ranWith FROM servers ORDER BY id").raw().all()).toEqual([[2, null, null], [5, null, '{"game":{"pvp":true},"version":"1.21.11","memory":5,"cpu":null}']]);
+  for (const wrong of ["cpu = 0", "cpu = -1", "cpu = 1.5", "cpu = 'x'"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`), wrong).toThrow(/constraint|cannot store/);
+});
+
 test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {
   const db = empty();
   const at = migrations.findIndex((sql) => sql.includes("newRoles"));

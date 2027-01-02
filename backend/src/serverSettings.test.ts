@@ -8,6 +8,8 @@ import { address, MAGIC, part, pngParts, testIcon } from "../../shared/testIcon.
 import { isObject } from "./settings.ts";
 import { filledApp } from "./testAccounts.ts";
 
+vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 15.6 * 2 ** 30, availableParallelism: () => 4 }));
+
 const AT = "/api/servers/survival/settings";
 const id = (n: number) => String(n).padStart(18, "1");
 const guild = (n: number): BotGuild => ({
@@ -53,7 +55,7 @@ const INVALID = [400, { error: "invalid" }];
 test("a change is saved, answered whole, and everything else stays", async () => {
   const { read, save, parts } = await filled();
   const first = await read();
-  expect(first).toEqual({ join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES, maintenance: { operators: true, admins: true } });
+  expect(first).toEqual({ general: { memory: 4, cpu: null }, join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES, maintenance: { operators: true, admins: true } });
   const discord = { ...DEFAULT_SERVER_DISCORD, guild: id(10), channel: id(11), role: id(12), whitelist: false, events: { ...EVENTS, backup: false } };
   const [status, saved] = await save({ discord: { guild: id(10), channel: id(11), role: id(12), whitelist: false, events: discord.events }, ...withText({ heading: "Hello" }) });
   expect([status, saved.discord]).toEqual([200, discord]);
@@ -64,7 +66,11 @@ test("a change is saved, answered whole, and everything else stays", async () =>
 
 const WRONG: [name: string, changes: object | string][] = [
   ["no object", "[]"],
-  ["an unknown section", { general: { name: "New" } }],
+  ["an unknown section", { backups: { keep: 3 } }],
+  // The machine has 15 whole GB and 4 cores.
+  ...[1, 0, -4, 2.5, 16, 1e9, "4", null, [4], true].map((memory): [string, object] => [`the memory ${JSON.stringify(memory)}`, { general: { memory } }]),
+  ...[0, -1, 1.5, 5, 1e9, "2", [2], true].map((cpu): [string, object] => [`the cpu ${JSON.stringify(cpu)}`, { general: { cpu } }]),
+  ...["name", "type", "version", "address", "accent", "restartAfterCrash", "port", "constructor"].map((field): [string, object] => [`${field} in general`, { general: { memory: 3, [field]: "Paper" } }]),
   ["an unknown field", { join: { askNote: true } }],
   ["an unknown field further in", { discord: { events: { ...EVENTS, joined: true } } }],
   ["a missing field further in", { discord: { events: { started: true } } }],
@@ -108,6 +114,22 @@ const WRONG: [name: string, changes: object | string][] = [
   ["only one language", { join: { texts: { en: TEXTS.en } } }],
 ];
 
+test("memory and cpu are saved each alone, up to what the machine has, and told to everyone who sees the server", async () => {
+  const { as, read, save, entries } = await filled();
+  const live = await (await as("jonas")).listen();
+  for (const general of [{ memory: 2 }, { cpu: 1 }, { memory: 15, cpu: 4 }, { cpu: null }]) {
+    const [status, saved] = await save({ general });
+    expect([status, saved]).toMatchObject([200, { general }]);
+  }
+  expect(await read()).toMatchObject({ general: { memory: 15, cpu: null }, join: DEFAULT_JOIN_PAGE });
+  await save({ general: {} });
+  expect(entries()).toEqual(Array(4).fill({ name: "adam", server: "survival", details: '{"tabs":["general"]}' }));
+  const limits = () => live.heard().flatMap((event) => (event.type === "server" ? [[event.server.memory.limit, event.server.restartNeeded]] : []));
+  await vi.waitFor(() => expect(limits()).toEqual([[4, false], [2, false], [15, false]]));
+  await save({ general: { memory: 3 }, join: { note: "required" } });
+  expect(entries().at(-1)).toMatchObject({ details: '{"tabs":["general","pages"]}' });
+});
+
 test("a wrong value is refused, and nothing of the same call is saved, told or logged", async () => {
   const { page, save, read, entries } = await filled();
   await save({ join: { note: "off" } });
@@ -118,7 +140,7 @@ test("a wrong value is refused, and nothing of the same call is saved, told or l
     // The same beside something that is right, in both orders of the sections.
     if (typeof changes === "string" || !Object.values(changes).every(isObject)) continue;
     const wrong = changes as Record<string, object | undefined>;
-    const all = { join: { links: false, ...wrong.join }, discord: { status: false, ...wrong.discord }, game: { pvp: false, ...wrong.game }, rules: { weather: false, ...wrong.rules } };
+    const all = { general: { memory: 3, ...wrong.general }, join: { links: false, ...wrong.join }, discord: { status: false, ...wrong.discord }, game: { pvp: false, ...wrong.game }, rules: { weather: false, ...wrong.rules } };
     expect([name, ...(await save({ ...changes, ...all }))]).toEqual([name, ...INVALID]);
   }
   expect(await read()).toEqual(before);

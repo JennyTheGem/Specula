@@ -15,14 +15,16 @@ import type { Banned } from "./playerLists.ts";
 import { readSettings, type Settings } from "./settings.ts";
 import { shownPlaying } from "./whoPlays.ts";
 
-type Ran = { game: GameSettings; version: string };
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; ranWith: string | null; online: string | null; maintenance: number | null };
+/** memory in GB, cpu in cores or null for no limit. */
+export type Limits = { memory: number; cpu: number | null };
+type Ran = Limits & { game: GameSettings; version: string };
+type Row = Limits & { id: string; name: string; type: ServerType; version: string; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; ranWith: string | null; online: string | null; maintenance: number | null };
 
 /** Whether something that is saved only counts from the next start on. */
-function waits(ran: Ran, game: GameSettings, version: string) {
+function waits(ran: Ran, { game, version, memory, cpu }: Ran) {
   const isNow = (key: string) => (UNTIL_RULES as readonly string[]).includes(key) && ruleTime(key as RuleKey, ran.version, version) === "now";
   const keys = Object.keys(game) as (keyof GameSettings)[];
-  return ran.version !== version || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
+  return ran.version !== version || ran.memory !== memory || ran.cpu !== cpu || keys.some((key) => game[key] !== ran.game[key] && !isNow(key));
 }
 
 function playersOf(row: Pick<Row, "state" | "online">): { online: Online[]; onlineKnown: boolean } {
@@ -110,7 +112,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, maintenance }: Row, { join, game, maintenance: always }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, maintenance }: Row, { join, game, maintenance: always }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -124,9 +126,9 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   trouble,
   restartAfterCrash: restartAfterCrash === 1,
   nextTryAt,
-  restartNeeded: ran !== null && waits(ran, game, version),
+  restartNeeded: ran !== null && waits(ran, { game, version, memory, cpu }),
   maxPlayers: (ran?.game ?? game).maxPlayers,
-  memory: { used: 0, limit: memory },
+  memory: { used: 0, limit: (ran ?? { memory }).memory },
   cpu: 0,
   ...playersOf({ state, online }),
   whitelist: shownPlayers(whitelist).map(({ shown }) => shown),
@@ -150,7 +152,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   mods: null,
 });
 
-const THERE = `SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, ${SINCE} FROM servers WHERE removedAt IS NULL`;
+const THERE = `SELECT id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, ${SINCE} FROM servers WHERE removedAt IS NULL`;
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);

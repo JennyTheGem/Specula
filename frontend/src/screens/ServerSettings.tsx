@@ -15,7 +15,7 @@ import Skeleton from "../components/beyond/primitives/skeleton";
 import DiscordLine from "../components/discord/DiscordLine";
 import { useDiscord } from "../components/discord/useDiscord";
 import Failed from "../components/Failed";
-import GeneralSettings from "../components/GeneralSettings";
+import GeneralSettings, { LimitFields } from "../components/GeneralSettings";
 import Loading, { LoadingFields } from "../components/Loading";
 import RestartNotice from "../components/RestartNotice";
 import SaveBar from "../components/SaveBar";
@@ -95,6 +95,8 @@ function Form({ server, host, saved, onSaved }: FormProps) {
 
   const { name, address } = changes.general ?? {};
   const next = valuesOf("general");
+  // The backend has only its memory and CPU so far.
+  const onlyLimits = saved.general && saved.general.name === undefined;
   const moves = changes.general?.type !== undefined || changes.general?.version !== undefined;
   const wrongName = name === undefined ? undefined : isTaken ? "servers.nameTaken" : nameProblem(name, servers.filter((s) => s.id !== id));
   const now = useRef({ tab, name, leaves });
@@ -186,9 +188,10 @@ function Form({ server, host, saved, onSaved }: FormProps) {
   const at = (path: Tab["path"]) => ({ hidden: tab.path !== path });
   // The backend gets its sections one by one, and leaves out those it does not have.
   const missing = (...sections: (keyof Settings)[]) => {
-    const gone = sections.filter((section) => !saved[section]);
+    const gone = sections.filter((section) => !saved[section] || (section === "general" && onlyLimits));
     if (gone.length === 0) return null;
-    if (gone.length === sections.length)
+    // Below its memory and CPU it has to say what is missing.
+    if (gone.length === sections.length && !(sections.includes("general") && onlyLimits))
       return (
         <div className="settingsNotice">
           <Failed trying={false} />
@@ -206,7 +209,12 @@ function Form({ server, host, saved, onSaved }: FormProps) {
     <form ref={form} className="settingsForm" onSubmit={save} noValidate>
       <SettingsTabs label={t("settings.server.tabs")} current={to(tab.path)} tabs={TABS.map((one) => ({ to: to(one.path), label: t(`settings.server.${one.label}`), changed: one.sections.some((section) => changes[section]), wrong: checked.includes(one) && isWrong(one) }))} />
       <div {...at("")}>
-        {saved.general && (
+        {onlyLimits && (
+          <div className="settings">
+            <LimitFields {...part("general")} />
+          </div>
+        )}
+        {saved.general && !onlyLimits && (
           <GeneralSettings
             {...part("general")}
             onChange={(patch) => {
@@ -216,7 +224,7 @@ function Form({ server, host, saved, onSaved }: FormProps) {
           />
         )}
         {missing("general", "maintenance")}
-        {!saved.general && !hasBot && (
+        {(!saved.general || onlyLimits) && !hasBot && (
           <div className="settings">
             <DiscordLine serverId={id} />
           </div>

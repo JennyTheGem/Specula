@@ -96,6 +96,22 @@ test("with the general settings there, what is missing of their tab says so belo
   missing("Maintenance", await screen.findByLabelText("Restart after a crash"));
 });
 
+test("with only memory and CPU of the general settings there, both can be saved and the rest says that it is missing", async () => {
+  const { settings, saveSettings } = api;
+  const only = (all: ServerSettings) => ({ ...some(all), general: { memory: all.general.memory, cpu: all.general.cpu } }) as ServerSettings;
+  vi.spyOn(api, "settings").mockImplementation(async (id) => only(await settings(id)));
+  const save = vi.spyOn(api, "saveSettings").mockImplementation(async (id, changes) => only(await saveSettings(id, changes)));
+  vi.spyOn(api, "discord").mockResolvedValue(null);
+  open("/servers/creative/settings");
+  fireEvent.keyDown(await screen.findByRole("slider", { name: "Memory limit" }), { key: "ArrowRight" });
+  for (const name of ["General", "Maintenance"]) expect(screen.getByRole("region", { name }).textContent).toBe(name + YET);
+  expect([screen.queryByLabelText("Name"), screen.getByText("CPU limit").textContent]).toEqual([null, "CPU limit"]);
+  expect(screen.getAllByRole("link", { name: "Set up Discord" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(save.mock.calls).toEqual([["creative", { general: { memory: 4 } }]]));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+});
+
 test("with Minecraft's settings there and the general ones not, they show for the server's own version", async () => {
   withOne("game");
   open("/servers/modded/settings/minecraft");

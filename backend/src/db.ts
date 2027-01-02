@@ -450,6 +450,11 @@ export const migrations = [
     holds INTEGER NOT NULL CHECK (holds = 1 OR (holds = 0 AND since IS NULL))
   ) STRICT;
   `,
+  // cpu: whole cores, null for no limit. What runs by now was made with the memory that is saved and without a limit.
+  `
+  ALTER TABLE servers ADD COLUMN cpu INTEGER CHECK (cpu > 0);
+  UPDATE servers SET ranWith = json_set(ranWith, '$.memory', memory, '$.cpu', cpu) WHERE ranWith IS NOT NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

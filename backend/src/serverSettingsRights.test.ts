@@ -4,12 +4,7 @@ import type { Role } from "../../shared/contract.ts";
 import type { ServerDiscord } from "../../shared/serverDiscord.ts";
 import { filledApp } from "./testAccounts.ts";
 
-// The general section is not built yet, but what only overall admins may change in it is decided. It is let through here and not saved.
-vi.mock("./settings.ts", async (original) => {
-  const real = await original<typeof import("./settings.ts")>();
-  Object.assign(real.SECTIONS, { general: { first: { name: "", memory: 1, cpu: null }, check: (next: object) => next, tab: "general" } });
-  return real;
-});
+vi.mock("node:os", async (original) => ({ ...(await original<typeof import("node:os")>()), totalmem: () => 16 * 2 ** 30, availableParallelism: () => 4 }));
 
 const AT = "/api/servers/survival/settings";
 const id = (n: number) => String(n).padStart(18, "1");
@@ -32,7 +27,7 @@ async function filled() {
   };
   const adam = await as("adam");
   expect((await adam.save({ discord: { guild: id(10) } }))[0]).toBe(200);
-  const kept = () => parts.db.prepare("SELECT (SELECT json_group_array(value) FROM settings) AS settings, (SELECT count(*) FROM activity) AS entries").get();
+  const kept = () => parts.db.prepare("SELECT (SELECT json_group_array(memory || coalesce(cpu, '')) FROM servers) AS limits, (SELECT json_group_array(value) FROM settings) AS settings, (SELECT count(*) FROM activity) AS entries").get();
   const { change } = parts.sessions;
   /** Runs right between the gate and the change. */
   const between = (work: () => void) => vi.spyOn(parts.sessions, "change").mockImplementationOnce((then) => (work(), change(then)));
@@ -45,7 +40,6 @@ test("an admin of the server saves everything in the Discord server that is tied
   const mine = { channel: id(11), role: id(12), whitelist: false, giveRole: true, status: false };
   expect(await save({ join: { note: "off" }, discord: mine })).toMatchObject([200, { join: { note: "off" }, discord: { ...mine, guild: id(10) } }]);
   expect(await save({ discord: { guild: id(10), report: false } })).toMatchObject([200, { discord: { ...mine, guild: id(10), report: false } }]);
-  expect(await save({ general: { name: "New" } })).toMatchObject([200, {}]);
   expect(await save({ discord: { guild: null } })).toMatchObject([200, { discord: { guild: null, channel: null, role: null } }]);
   expect(await save({ discord: { guild: null } })).toMatchObject([200, { discord: { guild: null } }]);
 });
@@ -69,7 +63,7 @@ test("what only overall admins may is refused whole: nothing is saved, told or l
   // The bot is in 20 and not in 30: the answer does not tell.
   const others = [{ discord: { guild: id(20) } }, { discord: { guild: id(30) } }, { discord: { guild: id(20), channel: id(21) } }];
   const ban = { discord: { ban: true } };
-  await refused(...others, ban, { discord: { guild: null, ban: true } }, { general: { memory: 8 } }, { general: { cpu: 2 } }, { general: { name: "New", memory: 1 } });
+  await refused(...others, ban, { discord: { guild: null, ban: true } }, { general: { memory: 8 } }, { general: { cpu: 2 } }, { general: { cpu: null } }, { general: { memory: 4, cpu: null } });
   expect((await nora.save({ discord: { guild: null } }))[0]).toBe(200);
   // Not even the one from before.
   await refused(...others, { discord: { guild: id(10) } }, ban);
@@ -125,7 +119,7 @@ test("overall admins and both kinds of owners may all of it", async () => {
   const { as } = await filled();
   for (const name of ["adam", "cora", "olivia"]) {
     const { save } = await as(name);
-    expect([name, ...(await save({ general: { memory: 8, cpu: 2 }, discord: { guild: id(20), ban: true } }))]).toMatchObject([name, 200, { discord: { guild: id(20), ban: true } }]);
+    expect([name, ...(await save({ general: { memory: 8, cpu: 2 }, discord: { guild: id(20), ban: true } }))]).toMatchObject([name, 200, { general: { memory: 8, cpu: 2 }, discord: { guild: id(20), ban: true } }]);
     expect([name, ...(await save({ discord: { guild: id(10), ban: false } }))]).toMatchObject([name, 200, { discord: { guild: id(10), ban: false } }]);
   }
 });

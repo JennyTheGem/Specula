@@ -76,6 +76,57 @@ test("a container from other values or an older template is made new, also when 
   expect(await again()).toEqual(["create", "remove", "create", "start", "stop"]);
 });
 
+test("new limits of a server that runs wait for its next start, those of one that is off count at once", async () => {
+  const { as, docker, until, parts } = await powered();
+  const page = await as("adam");
+  const save = async (general: object) => expect((await page.call("PATCH", "/api/servers/survival/settings", { general }))[0]).toBe(200);
+  const shown = () => {
+    const { memory, restartNeeded } = serverNow(parts, "survival");
+    return [memory.limit, restartNeeded];
+  };
+  await save({ memory: 3, cpu: 1 });
+  expect(shown()).toEqual([3, false]);
+  await page.call(...POWER("start"));
+  await until("online");
+  expect(docker.made.get("survival")).toMatchObject({ memory: 3, cpu: 1 });
+  for (const general of [{ memory: 2 }, { cpu: null }]) {
+    await save(general);
+    expect(shown()).toEqual([3, true]);
+    // Back at what runs is nothing to wait for.
+    await save({ memory: 3, cpu: 1 });
+    expect(shown()).toEqual([3, false]);
+  }
+  docker.asked.length = 0;
+  await save({ memory: 2, cpu: null });
+  expect(docker.asked).toEqual([]);
+  await page.call(...POWER("restart"));
+  await expect.poll(() => changes(docker)).toEqual(["stop survival", "remove survival", "create survival", "start survival"]);
+  await until("online");
+  expect([docker.made.get("survival"), shown()]).toMatchObject([{ memory: 2, cpu: null }, [2, false]]);
+
+  // Saved while the container is being made: it runs with the old ones and says so.
+  await page.call(...POWER("stop"));
+  await until("offline");
+  await save({ memory: 3 });
+  const go = docker.hold("create");
+  await page.call(...POWER("start"));
+  await expect.poll(() => docker.asked.at(-1)).toBe("create survival");
+  await save({ memory: 2 });
+  go();
+  await until("online");
+  expect([docker.made.get("survival")!.memory, shown()]).toEqual([3, [3, true]]);
+  parts.live.close();
+});
+
+test("a container from before there were CPU limits is not made new", async () => {
+  const { as, docker, until, parts } = await powered({ containers: { survival: false } });
+  docker.made.set("survival", { id: "survival", type: "Fabric", version: "1.21.11", loader: "0.20.1", installer: "2.0.1", map: false, memory: 4, cpu: null, port: 25570 });
+  await (await as("adam")).call(...POWER("start"));
+  await until("online");
+  expect(changes(docker)).toEqual(["start survival"]);
+  parts.live.close();
+});
+
 test.each(["remove", "create"])("a helper that is silent in %s for its whole time leaves the server off, and the next start goes on from there", async (call) => {
   const { as, docker, until, now, log, parts } = await powered({ containers: call === "remove" ? { survival: false } : {} });
   const page = await as("adam");
