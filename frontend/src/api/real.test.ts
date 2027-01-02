@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
+  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -86,6 +86,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["deop", () => api.deop("a/b", ".Steve"), "DELETE", "/api/servers/a%2Fb/operators/.Steve"],
   ["answerRequest", () => api.answerRequest("one", "r/1", true), "POST", "/api/servers/one/requests/r%2F1", { accept: true }],
   ["answerRequest", () => api.answerRequest("one", "r1", false), "POST", "/api/servers/one/requests/r1", { accept: false }],
+  ["deleteBackup", () => api.deleteBackup("one", "a/b"), "DELETE", "/api/servers/one/backups/a%2Fb"],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],

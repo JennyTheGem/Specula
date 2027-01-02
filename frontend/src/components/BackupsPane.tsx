@@ -16,6 +16,7 @@ import Button from "./beyond/primitives/button";
 import ContextMenu from "./beyond/primitives/contextMenu";
 import ListRow from "./beyond/primitives/listRow";
 import RelativeTime from "./beyond/primitives/relativeTime";
+import KeepFocus from "./KeepFocus";
 import Pane from "./Pane";
 
 export default function BackupsPane({ server }: { server: Server }) {
@@ -132,6 +133,7 @@ export default function BackupsPane({ server }: { server: Server }) {
                       actionsLabel={when(backup.at)}
                       actions={
                         <>
+                          <KeepFocus />
                           <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={history} dashed={restoreOff} />} label={t("backups.restoreName", { when: when(backup.at) })} status={isIt ? "loading" : "idle"} disabled={restoreOff} focusableWhenDisabled aria-describedby={why && whyId} onClick={(event) => void restore(event.currentTarget, backup)} />
                           <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={download} dashed={button("download").disabled} />} label={t("backups.download", { when: when(backup.at) })} {...button("download")} onClick={() => void save(backup)} />
                           <Button shape="square" size="sm" tone="ghost" icon={<DrawnIcon icon={trash} dashed={restoring !== null || button("delete").disabled} />} label={t("backups.deleteName", { when: when(backup.at) })} {...button("delete")} disabled={restoring !== null || button("delete").disabled} aria-describedby={restoring ? whyId : undefined} onClick={(event) => void remove(event.currentTarget, backup)} />

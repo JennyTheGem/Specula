@@ -75,7 +75,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
   const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
-  const backups = given.backups ?? createBackups({ config, db, clock, sessions, live });
+  const backups = given.backups ?? createBackups({ config, db, clock, sessions, live, log });
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
   const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);

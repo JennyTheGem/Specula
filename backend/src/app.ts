@@ -6,6 +6,7 @@ import { gate } from "./auth/gate.ts";
 import { ownTwoFactor } from "./auth/ownTwoFactor.ts";
 import { signIn } from "./auth/signIn.ts";
 import { signInCode } from "./auth/signInCode.ts";
+import { backupRoutes } from "./backupRoutes.ts";
 import { bans } from "./bans.ts";
 import { calls } from "./calls.ts";
 import { discord } from "./discord.ts";
@@ -59,6 +60,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   calls(app, parts);
   faces(app, parts);
   serverRoutes(app, parts);
+  backupRoutes(app, parts);
   savedCommands(app, parts);
   joinLinks(app, parts);
   inviteLinks(app, parts);

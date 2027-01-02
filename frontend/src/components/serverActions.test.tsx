@@ -330,6 +330,33 @@ test("delete and download a backup: the pressed button spins, the other one wait
   expect(said()).toContain("Backup deleted");
 });
 
+test("a backup deleted elsewhere takes the focus to the title, also while it is downloaded or its menu is open", async () => {
+  onlyTell();
+  open("/servers/survival");
+  const title = await screen.findByRole("heading", { name: "Backups" });
+  const gone = () => tell("survival", { backups: real("survival").backups.slice(1) });
+  const first = () => screen.getAllByRole("button", { name: /^Download the backup from/ })[0];
+  first().focus();
+  gone();
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  const link = hold("backupLink");
+  first().focus();
+  fireEvent.click(first());
+  gone();
+  await link.waiting[0].no();
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  first().focus();
+  fireEvent.contextMenu(first());
+  await waitFor(() => expect(screen.getByRole("menu").contains(document.activeElement)).toBe(true));
+  gone();
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  // Nobody's focus was in the list: it stays where it is.
+  title.blur();
+  gone();
+  await later(50);
+  expect(document.activeElement).toBe(document.body);
+});
+
 test("maintenance: off spins on the switch, and so does the undo", async () => {
   dev!.triggers.maintenance.run(dev!.servers().find((s) => s.id === "survival")!);
   open("/servers/survival");

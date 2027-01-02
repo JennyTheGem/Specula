@@ -2,6 +2,7 @@ import { lstatSync, readdirSync, unlinkSync } from "node:fs";
 import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isServerId } from "../../shared/newServer.ts";
+import type { Account } from "../../shared/contract.ts";
 import type { Backup } from "../../shared/server.ts";
 import { packServer } from "./backupFile.ts";
 import { Refusal } from "./http/errors.ts";
@@ -13,6 +14,8 @@ import { serverNow } from "./servers.ts";
 const FILE = /^([1-9]\d{0,14})\.(tar\.gz|part)$/;
 /** A file with a higher number that someone put there is not taken in: the next ones would run out of digits. */
 const HIGHEST_FOUND = 999_999_999;
+/** 0, which no backup has, for anything that is no number of one. */
+const numberOf = (id: string) => (/^[1-9]\d{0,14}$/.test(id) ? Number(id) : 0);
 
 /** most: how many bytes the files may have together, as they were counted before. check: runs once all of it is on the disk and before it counts. When it throws the backup is thrown away, else it says whether the backup is in doubt. */
 export type NewBackup = { automatic: boolean; ran: Backup["ran"]; most?: number; signal?: AbortSignal; check?: (made: { bytes: number; leftOut: number }) => Promise<boolean> };
@@ -31,7 +34,7 @@ async function syncFolder(folder: string) {
 export type Backups = ReturnType<typeof createBackups>;
 
 /** The backups of all servers. No container gets their folder, so only Specula and whoever has the machine writes in there. */
-export function createBackups({ config, db, clock, sessions, live }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live">, { say = console.error }: { say?: (line: string) => void } = {}) {
+export function createBackups({ config, db, clock, sessions, live, log }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log">, { say = console.error }: { say?: (line: string) => void } = {}) {
   const isThere = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
 
   function folderOf(server: string) {
@@ -49,6 +52,8 @@ export function createBackups({ config, db, clock, sessions, live }: Pick<Parts,
   }
   /** Only the plain files. A link or a folder is left alone. */
   const filesOf = (server: string) => namesOf(server).filter(({ isFile }) => isFile);
+  /** When it was made, undefined when this server has none with this id. */
+  const madeAt = (server: string, id: string) => db.prepare<[string, number], number>("SELECT at FROM backups WHERE server = ? AND number = ?").pluck().get(server, numberOf(id));
 
   /** What changes the backups of a server runs alone, a second one is refused. */
   const busy = new Set<string>();
@@ -141,5 +146,25 @@ export function createBackups({ config, db, clock, sessions, live }: Pick<Parts,
           throw error;
         }
       }),
+
+    /** The file first, then its row. ask says who wants it and throws when they may not, it is called inside the change. One that is gone already is no mistake. */
+    async remove(server: string, id: string, ask: (how?: { confirmed: true }) => Account) {
+      const wanted = sessions.change(() => {
+        ask();
+        const at = madeAt(server, id);
+        // The password last, so that nobody types it for nothing.
+        return at === undefined ? null : { at, by: ask({ confirmed: true }) };
+      });
+      if (!wanted) return;
+      await alone(server, async () => {
+        const file = filesOf(server).find(({ number, isPart }) => number === numberOf(id) && !isPart);
+        if (file) await unlink(file.path);
+        sessions.change(() => {
+          db.prepare("DELETE FROM backups WHERE server = ? AND number = ?").run(server, numberOf(id));
+          tell(server);
+          log.add(wanted.by, { kind: "backupDeleted", of: wanted.at }, server);
+        });
+      });
+    },
   };
 }
