@@ -22,6 +22,7 @@ import { createOwnCopies, type OwnCopies } from "./ownCopies.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
 import { createSkins, type Skins } from "./skins.ts";
 import { createServerLogs, type ServerLogs } from "./serverLog.ts";
+import { createUsage } from "./usage.ts";
 import { createWhitelist, type Whitelist } from "./whitelist.ts";
 
 /** Now, in ms. */
@@ -86,7 +87,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const sessions = given.sessions ?? createSessions(db, clock, disk.failed);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
-  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem(), space: () => space.now() });
+  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem(), space: () => space.now(), usage: createUsage({ config, db, steady }, (event) => live.send(event), docker?.helper) });
   const space: Space = given.space ?? createSpace({ db, config, disk, send: live.send });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const backups = given.backups ?? createBackups({ config, db, clock, sessions, live, log });

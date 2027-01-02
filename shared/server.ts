@@ -118,6 +118,8 @@ export type ServerEvent =
   | { type: "server"; server: Server }
   | { type: "log"; serverId: string; lines: LogLine[] }
   | { type: "removed"; serverId: string }
+  /** What a running server uses right now: Server.memory.used and Server.cpu, every few seconds when they changed. */
+  | { type: "usage"; serverId: string; memory: number; cpu: number }
   /** Its settings changed, load them again. Only for who manages it. */
   | { type: "settings"; serverId: string }
   /** Where this account is signed in changed, load it again. */

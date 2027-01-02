@@ -129,6 +129,7 @@ const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state
   stopOnLowDisk: stopOnLowDisk === 1,
   restartNeeded: ran !== null && waits(ran, { game, version, memory, cpu }),
   maxPlayers: (ran?.game ?? game).maxPlayers,
+  // What it uses is added in usage.ts.
   memory: { used: 0, limit: (ran ?? { memory }).memory, saved: memory },
   cpu: 0,
   ...playersOf({ state, online }),

@@ -9,7 +9,7 @@ import { isServerId } from "../../shared/newServer.ts";
 /** In bytes. */
 const MOST = 1024 * 1024;
 /** In ms. The helper gives up a little earlier, so its own answer comes first. */
-const LIMITS = { look: 70_000, change: 5 * 60_000, create: 40 * 60_000 };
+const LIMITS = { look: 70_000, stats: 10_000, change: 5 * 60_000, create: 40 * 60_000 };
 
 /** noHelper: it does not answer. late: not in time, and nobody knows whether it was done. answer: it sent something that makes no sense. */
 export type DockerProblem = Problem | "noHelper" | "late" | "answer";
@@ -122,7 +122,7 @@ export function openDockerHelper(socketPath: string, limits = LIMITS) {
         throw error;
       }
     },
-    stats: (id: string) => ask("stats", { id }, isStats, limits.look),
+    stats: (id: string) => ask("stats", { id }, isStats, limits.stats),
     list: () => ask("list", {}, isList, limits.look),
     /** The raw bytes of the log, each line with Docker's time in front. Strangers wrote them: readLines makes them safe before anyone sees them. Destroy it to end it. It fails when the log breaks off. */
     async logs(id: string, from: { tail: number } | { since: number }, follow: boolean): Promise<Readable> {

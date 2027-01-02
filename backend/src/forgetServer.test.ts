@@ -51,7 +51,16 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT server, number FROM backups").raw().all()).toEqual([["one", 3]]);
 });
 
-test("only serverControl.ts calls the Docker helper", () => {
+test("only serverControl.ts controls servers through the Docker helper, usage.ts only reads stats", () => {
+  const read = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
   const files = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
-  expect(files.filter((file) => readFileSync(join(import.meta.dirname, file), "utf8").includes("openDockerHelper(")).sort()).toEqual(["dockerHelper.ts", "serverControl.ts"]);
+  expect(files.filter((file) => read(file).includes("openDockerHelper(")).sort()).toEqual(["dockerHelper.ts", "serverControl.ts", "usage.ts"]);
+  // What is left of usage.ts without these may not name the helper, so no other call and no second name for it.
+  const rest = [
+    'import { DockerError, openDockerHelper, type DockerHelper } from "./dockerHelper.ts";',
+    'helper: Pick<DockerHelper, "stats"> | null = config.helperSocket === null ? null : openDockerHelper(config.helperSocket)',
+    "if (!helper) return;",
+    "await helper!.stats(id)",
+  ].reduce((text, allowed) => text.replace(allowed, ""), read("usage.ts").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ""));
+  expect(rest.match(/.*(\bhelper\b|dockerHelper).*/gi)).toBeNull();
 });

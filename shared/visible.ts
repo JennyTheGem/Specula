@@ -62,6 +62,7 @@ const EVENTS: Record<ServerEvent["type"], "all" | "managers" | Right> = {
   server: "answer",
   log: "manage",
   removed: "answer",
+  usage: "answer",
   settings: "manage",
   sessions: "all",
   activity: "manage",

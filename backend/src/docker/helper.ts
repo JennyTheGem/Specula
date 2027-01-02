@@ -16,6 +16,8 @@ const MOST_LINES = 10_000;
 const STOP = 190;
 /** In ms. */
 const PULL = 30 * 60_000;
+/** For both calls of a measuring together. The backend asks again soon, and it gives up after 10 seconds. */
+const MEASURE = 8000;
 const COMPOSE = "com.docker.compose.";
 
 /** outdated: today's template would make another container, or nobody can tell. wanted: what it was made with, null when nobody can tell. */
@@ -35,9 +37,9 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
   let openLogs = 0;
   let toldOld = false;
 
-  async function look(id: string) {
+  async function look(id: string, longest?: number) {
     const name = nameOf(project, id);
-    const answer = await docker.find("look for the container", `/containers/${encodeURIComponent(name)}/json`);
+    const answer = await docker.find("look for the container", `/containers/${encodeURIComponent(name)}/json`, longest);
     if (!answer) return null;
     const container = fields(answer);
     const labels = maybe(fields(container.Config).Labels);
@@ -45,8 +47,8 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
     return isOurs(found, labels, project, id) ? { key: idOf(container.Id), container, labels, runs: runsOf(container, name) } : "foreign";
   }
   /** Ours with name and both labels. The key is Docker's own id, everything after goes on with that one. */
-  async function own(id: string) {
-    const found = await look(id);
+  async function own(id: string, longest?: number) {
+    const found = await look(id, longest);
     if (!found || found === "foreign") throw new HelperProblem("missing", "no such server");
     return found;
   }
@@ -171,9 +173,11 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
     return { ...runs, template: hash, outdated: outdated || (!runs.running && !(await ownNetwork(id))), wanted };
   }
   async function stats(id: string): Promise<Stats> {
-    const { key, container } = await own(id);
+    const begun = performance.now();
+    const { key, container } = await own(id, MEASURE);
+    const left = Math.max(1, Math.ceil(MEASURE - (performance.now() - begun)));
     const cores = numberOf(fields(container.HostConfig).NanoCpus ?? 0) / 1e9;
-    return statsOf(fields(await docker.ask("measure", "GET", `/containers/${key}/stats?stream=false`)), cores);
+    return statsOf(fields(await docker.ask("measure", "GET", `/containers/${key}/stats?stream=false`, { longest: left })), cores);
   }
   async function version() {
     const found = versionOf(await docker.version());
@@ -260,11 +264,13 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
     ["/logs", logs],
   ]);
 
-  let last = "";
-  /** The same trouble comes with every look, once is enough. */
-  const logOnce = (line: string) => {
-    if (line !== last) log(line);
-    last = line;
+  const told = new Map<string, string>();
+  /** The same trouble comes with every look, once for each call and server is enough. */
+  const logOnce = (what: string, line: string) => {
+    if (told.get(what) === line) return;
+    if (told.size >= 1000) told.clear();
+    told.set(what, line);
+    log(line);
   };
 
   const used = new WeakSet<object>();
@@ -287,10 +293,11 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
       const about = (body as { id?: unknown } | null)?.id;
       if (isServerId(about)) id = ` ${about}`;
       const given = await call(body, res);
+      told.delete(req.url! + id);
       if (given) answer(200, given);
     } catch (error) {
       const { problem, field } = error instanceof HelperProblem ? error : { problem: "failed" as const, field: null };
-      if (problem !== "missing") logOnce(`${req.url!.slice(1)}${id}: ${problem}${field ? ` (${field})` : ""}, ${whyOf(error)}`);
+      if (problem !== "missing") logOnce(req.url! + id, `${req.url!.slice(1)}${id}: ${problem}${field ? ` (${field})` : ""}, ${whyOf(error)}`);
       answer(PROBLEMS[problem], { problem, ...(field && { field }) });
     }
   });

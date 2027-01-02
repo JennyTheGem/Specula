@@ -19,7 +19,7 @@ export const FULL = "CREATE TRIGGER isFull BEFORE UPDATE ON servers BEGIN SELECT
 type Docker = ReturnType<typeof pretend>;
 
 /** The filled app with a pretended Docker, whose server answers over a real line with the password of its own file. stuck: world rules that keep their value, mute: it does not answer. */
-export async function powered({ containers = {}, silent = false, disk, docker: more = {} }: { containers?: Record<string, boolean>; silent?: boolean; disk?: Disk; docker?: object } = {}) {
+export async function powered({ containers = {}, silent = false, disk, docker: more = {}, steady = () => performance.now() }: { containers?: Record<string, boolean>; silent?: boolean; disk?: Disk; docker?: object; steady?: () => number } = {}) {
   const dataDir = testFolder();
   const file = (name: string, id = "survival") => readFileSync(join(dataDir, "servers", id, name), "utf8");
   const rules = new Map(RULE_KEYS.map((key) => [RULES[key].renamed, "x"]));
@@ -46,7 +46,7 @@ export async function powered({ containers = {}, silent = false, disk, docker: m
   const said: string[] = [];
   const follow = vi.fn();
   const logs = { follow, write() {}, stop: vi.fn(), forget: vi.fn(), flush() {}, tail: () => [], close() {} };
-  const given = { config: { dataDir }, logs, disk, docker: { ...QUICK, pause: 5, tries: 1, helper: docker.helper, rconPort: game.port, say: (line: string) => void said.push(line), ...more } };
+  const given = { config: { dataDir }, steady, logs, disk, docker: { ...QUICK, pause: 5, tries: 1, helper: docker.helper, rconPort: game.port, say: (line: string) => void said.push(line), ...more } };
   const all = await filledApp(given);
   const { parts } = all;
   parts.db.exec("UPDATE servers SET port = 25570, loader = '0.20.1', installer = '2.0.1' WHERE id = 'survival'; UPDATE servers SET port = 25571, loader = '0.20.1', installer = '2.0.1' WHERE id = 'creative'; INSERT INTO eula VALUES (1, 'x', 'olivia', 0)");

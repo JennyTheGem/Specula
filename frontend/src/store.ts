@@ -111,6 +111,7 @@ export function applyEvent(event: ServerEvent) {
       const { [event.serverId]: _gone, ...logs } = s.logs;
       return { ...shown(s.real.filter((old) => old.id !== event.serverId), s.waiting), logs };
     }
+    if (event.type === "usage") return shown(s.real.map((old) => (old.id === event.serverId ? { ...old, memory: { ...old.memory, used: event.memory }, cpu: event.cpu } : old)), s.waiting);
     const { server } = event;
     return shown(s.real.some((old) => old.id === server.id) ? s.real.map((old) => (old.id === server.id ? server : old)) : [...s.real, server], s.waiting);
   });

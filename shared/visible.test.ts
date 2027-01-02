@@ -84,6 +84,8 @@ test("each event reaches only who may hear it, and an unknown one nobody", () =>
   const events: [ServerEvent, string][] = [
     [{ type: "server", server: SERVER }, "helper moderator serverAdmin admin"],
     [{ type: "removed", ...about }, "helper moderator serverAdmin admin"],
+    [{ type: "usage", ...about, memory: 1, cpu: 1 }, "helper moderator serverAdmin admin"],
+    [{ type: "usage", serverId: "creative", memory: 1, cpu: 1 }, "stranger serverAdmin admin"],
     [{ type: "log", ...about, lines: [] }, "serverAdmin admin"],
     [{ type: "settings", ...about }, "serverAdmin admin"],
     [{ type: "server", server: { ...SERVER, id: "creative" } }, "stranger serverAdmin admin"],

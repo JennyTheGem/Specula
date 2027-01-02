@@ -29,7 +29,7 @@ import { savedStart } from "./settings.ts";
 import { notePlayers } from "./whoPlays.ts";
 
 /** What this file asks of the Docker helper. */
-type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
+type Helper = Pick<DockerHelper, "list" | "state" | "logs" | "stats"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
 /** In ms. When Specula starts, the next server waits until this one is up or failed, but not longer than most, and then a little more: a small machine cannot start all at once. */
 const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 /** In ms. waits: how long after a crash each new try comes, there is no other one after the last. calm: online for so long, it starts from the first one again. */
@@ -105,7 +105,7 @@ function answerLines(text: string, command: string): string {
 
 export type ServerControl = ReturnType<typeof createServerControl>;
 
-/** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
+/** Everything that happens to a server's container goes through here, nobody else calls the Docker helper, only usage.ts asks it for numbers. A server without a container is normal: its first start makes it. */
 export function createServerControl(
   { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators" | "disk"> & { joined(id: string): void },
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, room = ROOM, rconPort = 25575, watch: times }: ControlOptions = {},

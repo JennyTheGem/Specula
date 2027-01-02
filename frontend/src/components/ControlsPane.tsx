@@ -56,6 +56,8 @@ export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
   const { id, name, state, trouble, memory, cpu, nextJob } = server;
   const running = state === "online";
+  // Nothing uses 0 GB while it runs.
+  const measured = memory.used > 0;
   // About how it ended, not why it is off: everyone reads it, and it can run again.
   const ended = trouble === "unclean" || trouble === "outOfMemory";
   const manage = useCan(id)("manage");
@@ -116,11 +118,10 @@ export default function ControlsPane({ server }: { server: Server }) {
 
       {manage && <RestartNotice server={server} />}
 
-      {/* Nothing uses 0 GB while it runs: nobody measured it. */}
-      {running && memory.used > 0 && (
+      {running && (
         <>
-          <Meter {...zones} label={t("overview.memory")} value={memory.used} max={memory.limit} high={memory.limit * 0.85} valueText={t("overview.memoryValue", { used: gb(memory.used), limit: gb(memory.limit) })} />
-          <Meter {...zones} label={t("overview.cpu")} value={cpu} max={100} high={80} valueText={(cpu / 100).toLocaleString(i18n.resolvedLanguage, { style: "percent" })} />
+          <Meter {...zones} label={t("overview.memory")} value={memory.used} max={memory.limit} high={memory.limit * 0.85} valueText={measured ? t("overview.memoryValue", { used: gb(memory.used), limit: gb(memory.limit) }) : t("overview.notMeasured")} />
+          <Meter {...zones} label={t("overview.cpu")} value={cpu} max={100} high={80} valueText={measured ? (cpu / 100).toLocaleString(i18n.resolvedLanguage, { style: "percent" }) : t("overview.notMeasured")} />
         </>
       )}
 

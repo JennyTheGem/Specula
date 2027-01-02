@@ -42,7 +42,8 @@ test("each message is one event, and what is none is left out", () => {
   source.say({ type: "owner", id: "a1" });
   source.say({ type: "password", own: true });
   source.say({ type: "ready" });
-  expect(seen).toEqual([{ type: "owner", id: "a1" }, { type: "password", own: true }, { type: "ready" }]);
+  source.say({ type: "usage", serverId: "survival", memory: 1, cpu: 2 });
+  expect(seen).toEqual([{ type: "owner", id: "a1" }, { type: "password", own: true }, { type: "ready" }, { type: "usage", serverId: "survival", memory: 1, cpu: 2 }]);
   expect(source.closed).toBe(false);
 });
 

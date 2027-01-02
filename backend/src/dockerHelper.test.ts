@@ -108,12 +108,14 @@ test("one that dies in the middle, also in the middle of a log", async () => {
 });
 
 test("one that never answers, or never ends its answer, is late", async () => {
-  const limits = { look: 150, change: 150, create: 150 };
+  const limits = { look: 150, stats: 150, change: 150, create: 150 };
   for (const answer of [() => {}, (res: ServerResponse) => res.writeHead(200).write("{")]) {
     const slow = await other(answer, limits);
     expect(await Promise.all([slow.list(), slow.start("a"), slow.create(wanted)].map(problem))).toEqual(["late", "late", "late"]);
   }
   expect(await problem((await other(() => {}, limits)).logs("a", { tail: 1 }, true))).toBe("late");
+  // A measuring has its own end, a short one.
+  expect(await problem((await other(() => {}, { look: 60_000, stats: 100, change: 60_000, create: 60_000 })).stats("a"))).toBe("late");
   // Once a log began it may go on for as long as it is read.
   let end = () => {};
   const log = await (await other((res) => (res.writeHead(200).write("a"), (end = () => res.end("b"))), limits)).logs("a", { tail: 1 }, true);

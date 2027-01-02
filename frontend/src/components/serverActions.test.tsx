@@ -152,12 +152,13 @@ test("one that hangs while it starts can be stopped from the dashboard and the m
   expect([screen.getByRole("button", { name: "Restart" }) === early, said()]).toEqual([true, []]);
 });
 
-test("without a measured memory a running server shows no meters", async () => {
+test("without a measured number a running server keeps its meters, and they say so", async () => {
   open("/servers/survival");
   await power("Survival");
-  expect(screen.queryAllByRole("meter")).toHaveLength(2);
+  const read = () => ["Memory", "CPU"].map((name) => screen.getByRole("meter", { name }).getAttribute("aria-valuetext"));
+  expect(read()).not.toContain("Not measured");
   tell("survival", { memory: { used: 0, limit: 2, saved: 2 }, cpu: 0 });
-  expect(screen.queryAllByRole("meter")).toEqual([]);
+  expect(read()).toEqual(["Not measured", "Not measured"]);
 });
 
 test("a server that is busy with something else says so", async () => {

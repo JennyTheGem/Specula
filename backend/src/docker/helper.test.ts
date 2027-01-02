@@ -257,15 +257,55 @@ test("one from before the range got smaller takes no place from the others", asy
   expect(await call("list", {})).toEqual([200, expect.objectContaining({ servers: [{ id: "hub", running: false }, { id: "survival", running: false }] })]);
 });
 
-test("every call to Docker has a time limit, only a pull and a stop have a long one", async () => {
+test("every call to Docker has a time limit, only a pull and a stop have a long one, and a measuring a short one", async () => {
   const limits = vi.spyOn(AbortSignal, "timeout");
   onTestFinished(() => limits.mockRestore());
-  const { call, fake } = await start({ image: false });
-  for (const [name, body] of [["create", good], ["join", { id: "survival" }], ["start", { id: "survival" }], ["stop", { id: "survival" }], ["remove", { id: "survival" }], ["list", {}]] as const) expect((await call(name, body))[0], name).toBe(200);
+  const { call, fake } = await start({ image: false, on: ({ path }) => (path.endsWith("/stats") ? [200, { memory_stats: {} }] : undefined) });
+  for (const [name, body] of [["create", good], ["join", { id: "survival" }], ["start", { id: "survival" }], ["stats", { id: "survival" }], ["stop", { id: "survival" }], ["remove", { id: "survival" }], ["list", {}]] as const) expect((await call(name, body))[0], name).toBe(200);
   expect(limits.mock.calls).toHaveLength(fake.asked.length);
   const long = fake.asked.map(({ path }, n) => [path.split("/").at(-1), limits.mock.calls[n][0]]).filter(([, limit]) => limit !== 30_000);
   // A stop takes up to 190 seconds.
-  expect(long).toEqual([["create", 30 * 60_000], ["stop", 220_000]]);
+  expect(long).toEqual([["create", 30 * 60_000], ["json", 8000], ["stats", expect.any(Number)], ["stop", 220_000]]);
+});
+
+test("a measuring has one end for both of its calls: a look at the container that hangs ends it, a slow one leaves less for the rest", async () => {
+  const real = AbortSignal.timeout;
+  // A hundred times as fast.
+  const limits = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => real.call(AbortSignal, ms / 100));
+  onTestFinished(() => limits.mockRestore());
+  let pause: number | null = null;
+  const { call, boxes, fake } = await start({
+    on({ path }, res) {
+      if (path.endsWith("/stats")) return [200, { memory_stats: {} }];
+      if (pause !== null) setTimeout(() => res.end(JSON.stringify(boxes[0])), pause);
+      return "taken";
+    },
+  });
+  boxes.push(box());
+  expect(await call("stats", { id: "survival" })).toEqual([503, { problem: "docker" }]);
+  expect([fake.asked.length, limits.mock.calls]).toEqual([1, [[8000]]]);
+  limits.mockImplementation((ms) => real.call(AbortSignal, ms));
+  pause = 200;
+  expect((await call("stats", { id: "survival" }))[0]).toBe(200);
+  const [, first, rest] = limits.mock.calls.map(([ms]) => ms);
+  expect([first, rest > 0 && rest <= 7810, limits.mock.calls.length]).toEqual([8000, true, 3]);
+});
+
+test("the same trouble is in the log once for each call and server, and again after it was gone", async () => {
+  let broken = true;
+  const { call, boxes, lines } = await start({ on: ({ path }) => (broken && /\/json$|\/stats$/.test(path) ? [500, { message: SECRET }] : path.endsWith("/stats") ? [200, { memory_stats: {} }] : undefined) });
+  boxes.push(box());
+  const round = async () => {
+    for (const name of ["state", "stats"]) for (const id of ["survival", "creative"]) await call(name, { id });
+  };
+  await round();
+  await round();
+  expect(lines.map((line) => line.split(":")[0])).toEqual(["state survival", "state creative", "stats survival", "stats creative"]);
+  broken = false;
+  await call("stats", { id: "survival" });
+  broken = true;
+  await round();
+  expect(lines.slice(4).map((line) => line.split(":")[0])).toEqual(["stats survival"]);
 });
 
 test("a taken name is an error and stays as it is", async () => {

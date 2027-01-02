@@ -14,6 +14,9 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
   const asked: string[] = [];
   /** Each Java whose image is loaded. */
   const images = new Set<Java>([8, 17, 21, 25]);
+  /** Who was measured, and with what. */
+  const measured: string[] = [];
+  const uses = { memory: 1.26 * 2 ** 30, cpu: 12.4 };
   const failing = new Map<string, DockerError>();
   const held = new Map<string, Promise<void>>();
   const call = async (name: string, id = "") => {
@@ -34,6 +37,8 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
     stops,
     asked,
     images,
+    measured,
+    uses,
     fail: (what: string, problem: DockerProblem | null, field?: string) => void (problem ? failing.set(what, new DockerError(problem, field)) : failing.delete(what)),
     hold(name: string) {
       let go = () => {};
@@ -67,6 +72,14 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
         await call("stop", id);
         if (!there.has(id)) throw new DockerError("missing");
         if (there.get(id)) turn(id, false, stops.get(id) ?? 0, says.get(id)?.outOfMemory);
+      },
+      async stats(id: string) {
+        measured.push(id);
+        const { memory: used, cpu } = uses;
+        await held.get("stats");
+        const error = failing.get(`stats ${id}`) ?? failing.get("stats");
+        if (error) throw error;
+        return { memory: { used, limit: 4 * 2 ** 30 }, cpu };
       },
       join: (id: string) => call("join", id),
       logs: () => Promise.reject(new DockerError("missing")),

@@ -1,6 +1,7 @@
 import type { ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
+import { can } from "../../shared/access.ts";
 import type { Account } from "../../shared/contract.ts";
 import type { CopyProblem, DiskSpace, LogLine, ServerEvent } from "../../shared/server.ts";
 import { eventFor } from "../../shared/visible.ts";
@@ -12,6 +13,7 @@ import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 import { countOf, leftOut, type ServerLogs } from "./serverLog.ts";
 import { allServers } from "./servers.ts";
+import type { Usage } from "./usage.ts";
 
 /** How often session, account and main owner of every open stream are read again. */
 export const LOOK = 5000;
@@ -61,7 +63,7 @@ export function finish({ out, response }: Pick<Stream, "out" | "response">) {
 const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
-export function createLive({ db, config, clock, sessions, logs, ownCopy, space }: { db: Db; config: Config; clock: Clock; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail">; ownCopy: () => CopyProblem | null; space: () => DiskSpace | null }): Live {
+export function createLive({ db, config, clock, sessions, logs, ownCopy, space, usage }: { db: Db; config: Config; clock: Clock; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail">; ownCopy: () => CopyProblem | null; space: () => DiskSpace | null; usage: Usage }): Live {
   const streams = new Set<Stream>();
   const listeners: (() => void)[] = [];
   let timer: NodeJS.Timeout | undefined;
@@ -124,7 +126,14 @@ export function createLive({ db, config, clock, sessions, logs, ownCopy, space }
   };
   const toAll = (event: ServerEvent) => {
     if (event.type === "owner") owner = event.id;
+    if (event.type === "server") event = { type: "server", server: usage.fill(event.server) };
     for (const stream of [...streams]) deliver(stream, event);
+  };
+
+  /** Those of these servers that an account with an open page can see. */
+  const seen = (ids: string[]) => {
+    const accounts = [...streams].flatMap((stream) => listener(stream) ?? []);
+    return ids.filter((id) => accounts.some((account) => can(account, id, "answer")));
   };
 
   const look = () => {
@@ -143,6 +152,7 @@ export function createLive({ db, config, clock, sessions, logs, ownCopy, space }
         for (const type of ["accounts", "activity"] as const) toAll({ type });
         for (const server of allServers({ db, config, clock })) toAll({ type: "server", server });
       }
+      usage.measure(seen);
       for (const listener of listeners) listener();
     } catch (error) {
       // Such as a disk that fails. Nothing is sent without such a look, so nobody hears too much.
@@ -195,7 +205,7 @@ export function createLive({ db, config, clock, sessions, logs, ownCopy, space }
       out.once("close", () => forget(stream));
       const account = sameBrowser(stream);
       if (!account) return out;
-      const servers = allServers({ db, config, clock });
+      const servers = allServers({ db, config, clock }).map(usage.fill);
       const each = Math.min(FIRST_LOG.each, FIRST_LOG.all / servers.length);
       const problem = ownCopy();
       const disk = space();
@@ -216,6 +226,7 @@ export function createLive({ db, config, clock, sessions, logs, ownCopy, space }
       }
       const theirs = [...streams].filter((other) => other.account === stream.account);
       if (theirs.length > MAX_STREAMS) end(theirs[0]);
+      usage.measure(seen);
       return out;
     },
     look,

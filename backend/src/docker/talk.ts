@@ -90,9 +90,9 @@ export function openDocker(socketPath: string, { normal } = LIMITS) {
   return {
     ask,
     /** The same, but null when Docker does not know it. */
-    async find(what: string, path: string): Promise<unknown> {
+    async find(what: string, path: string, longest = normal): Promise<unknown> {
       try {
-        const answer = await ask(what, "GET", path);
+        const answer = await ask(what, "GET", path, { longest });
         if (answer === null) throw new DockerProblem("failed", `${what}: Docker's answer is empty`);
         return answer;
       } catch (error) {

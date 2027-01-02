@@ -109,6 +109,20 @@ test("a helper sees requests, but no power switch, console or whitelist", async 
   expect(screen.getByText("Mossfox").closest("[data-bey-context]")).toBeNull();
 });
 
+test("what a running server uses moves only its own meters, which keep their place and say so before it was measured", async () => {
+  render(<MemoryRouter initialEntries={["/servers/survival"]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Survival" });
+  const [survival] = useStore.getState().servers;
+  act(() => applyEvent({ type: "server", server: { ...survival, state: "online", memory: { used: 0, limit: 4, saved: 4 }, cpu: 0 } }));
+  const meters = screen.getAllByRole("meter");
+  expect(meters.map((meter) => meter.getAttribute("aria-valuetext"))).toEqual(["Not measured", "Not measured"]);
+  const others = useStore.getState().servers.slice(1);
+  act(() => applyEvent({ type: "usage", serverId: "survival", memory: 4.1, cpu: 0 }));
+  expect(screen.getAllByRole("meter").map((meter) => [meter.getAttribute("aria-valuenow"), meter.getAttribute("aria-valuetext")])).toEqual([["4", expect.stringContaining("4.1")], ["0", expect.stringContaining("0%")]]);
+  expect(screen.getAllByRole("meter")).toEqual(meters);
+  expect(useStore.getState().servers.slice(1)).toEqual(others);
+});
+
 test("another account gets its own live data", async () => {
   render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
   await screen.findByRole("link", { name: "Modded" });

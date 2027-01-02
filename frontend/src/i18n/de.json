@@ -205,6 +205,7 @@
     "version": "Version",
     "memory": "Arbeitsspeicher",
     "memoryValue": "{{used}} von {{limit}} GB",
+    "notMeasured": "Nicht gemessen",
     "cpu": "CPU",
     "high": "hoch",
     "critical": "sehr hoch",
