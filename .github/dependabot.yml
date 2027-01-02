@@ -1,4 +1,4 @@
-# Once a week, one pull request for each group, nothing younger than a week. Security updates wait for neither.
+# Once a week, one pull request for each group and one for each new major version, nothing younger than a week. Security updates wait for neither.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,11 +6,13 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     commit-message: { prefix: chore }
+    # Open majors must not hold back the group.
+    open-pull-requests-limit: 10
     # Stays with the oldest Node in "engines".
     ignore:
       - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
     groups:
-      packages: { patterns: ["*"] }
+      packages: { patterns: ["*"], update-types: ["minor", "patch"] }
 
   - package-ecosystem: github-actions
     directory: /
@@ -18,7 +20,7 @@ updates:
     cooldown: { default-days: 7 }
     commit-message: { prefix: chore }
     groups:
-      actions: { patterns: ["*"] }
+      actions: { patterns: ["*"], update-types: ["minor", "patch"] }
 
   # The Dockerfile, the next one is compose.yaml.
   - package-ecosystem: docker
@@ -30,7 +32,7 @@ updates:
     ignore:
       - { dependency-name: node, update-types: ["version-update:semver-major"] }
     groups:
-      image: { patterns: ["*"] }
+      image: { patterns: ["*"], update-types: ["minor", "patch"] }
 
   - package-ecosystem: docker-compose
     directory: /
@@ -38,4 +40,4 @@ updates:
     cooldown: { default-days: 7 }
     commit-message: { prefix: chore }
     groups:
-      compose: { patterns: ["*"] }
+      compose: { patterns: ["*"], update-types: ["minor", "patch"] }
