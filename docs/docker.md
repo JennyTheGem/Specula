@@ -42,6 +42,22 @@ DISCORD_BOT=0
 
 Use a token for one bot at a time. If you start one with `npm run dev:bot`, turn this one off or give that one another token, or both answer.
 
+## Try /whitelist on your own computer
+
+With Docker Desktop you can try the command before you have a VPS. The bot needs its token for it, and a server in Specula has to be tied to your Discord server with /whitelist on. You set both on its Discord page.
+
+1. Write this in `.env`. If you changed `PORT`, use that number:
+
+   ```bash
+   PUBLIC_URL=http://localhost:8080
+   ```
+
+2. Run `npm run docker`.
+3. Open Specula at exactly this address. `http://127.0.0.1:8080` is refused then.
+4. Type /whitelist in Discord, and open the link in a browser on this computer.
+
+The links only open on this computer. A phone or a friend cannot use them.
+
 ## Stop, update, look
 
 | What | Command |
@@ -85,7 +101,7 @@ ssh -L 8080:127.0.0.1:8080 you@example.org
 
 As long as it is open, http://localhost:8080 on your computer is the Specula on the VPS.
 
-If you already have a proxy with HTTPS on that machine, point it at `127.0.0.1:8080` and set `PUBLIC_URL` to its https address. It has to pass on `Host` and set `X-Forwarded-For` itself. Leave `TRUSTED_PROXY` empty, compose.yaml sets it. This is not for Docker Desktop: there `npm run docker` refuses `PUBLIC_URL`.
+If you already have a proxy with HTTPS on that machine, point it at `127.0.0.1:8080` and set `PUBLIC_URL` to its https address. It has to pass on `Host` and set `X-Forwarded-For` itself. Leave `TRUSTED_PROXY` empty, compose.yaml sets it. This is not for Docker Desktop: there `npm run docker` only takes a `PUBLIC_URL` of your own computer.
 
 ## What a mod can reach
 
@@ -98,7 +114,7 @@ Mods and plugins are code from strangers. Each Minecraft server has its own netw
 With Docker Desktop every container can also call the computer it runs on, so a mod reaches more there:
 
 - every program on your computer, even one that listens on 127.0.0.1 only, such as a database or a dev server. Give those a password or turn them off
-- the sign-in page of Specula. It still needs a password, but Specula cannot tell the mod's calls from yours. By typing wrong passwords a mod can make you wait up to 5 minutes, again and again, in a browser you have not signed in with before. With `PUBLIC_URL` set it could also claim to call from any address, so `npm run docker` refuses `PUBLIC_URL` there (`docker compose up` by hand does not check)
+- the sign-in page of Specula. It still needs a password, but Specula cannot tell the mod's calls from yours. By typing wrong passwords a mod can make you wait up to 5 minutes, again and again, in a browser you have not signed in with before. With a `PUBLIC_URL` for others it could also claim to call from any address, so `npm run docker` refuses such a one there (`docker compose up` by hand does not check). With one of your own computer, such as `http://localhost:8080`, Specula believes no such claim
 
 Many VPS providers hand out data about the machine, sometimes with passwords, at an address every program can ask. Close it for containers, as root on the VPS:
 
