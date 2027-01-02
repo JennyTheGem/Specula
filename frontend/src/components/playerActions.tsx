@@ -47,7 +47,7 @@ export const onlyOnce = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
-type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline" | "serverOff" | "twoOnline" | "badName" | "noRight" | "notSeen" | "noServer"}` | "servers.removeBusy" | "account.mojangDown";
+type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline" | "serverOff" | "twoOnline" | "badName" | "noRight" | "notSeen" | "noServer"}` | "operators.notTaken" | "operators.whenOff" | "operators.onlyId" | "servers.removeBusy" | "account.mojangDown";
 /** Why the backend did not do it, and what helps. */
 const PROBLEMS = new Map<unknown, Problem>([
   ["wait", "players.problem.wait"],
@@ -72,6 +72,14 @@ const FOR_KICK = new Map<unknown, Problem>([
   ["invalid", "players.problem.badName"],
   ["unknown", "players.problem.noServer"],
 ]);
+const FOR_DEOP = new Map<unknown, Problem>([
+  ["notTaken", "operators.notTaken"],
+  ["unknown", "players.problem.noServer"],
+]);
+/** Who is shown by an id has a name that the server's commands cannot take. */
+const FOR_DEOP_BY_ID = new Map(FOR_DEOP).set("notTaken", "operators.onlyId");
+/** Another operator is shown by an id and can have the same name: /deop could hit that one. */
+const FOR_DEOP_OF_TWO = new Map(FOR_DEOP).set("notTaken", "operators.whenOff");
 /** text: what did not happen. own: what a reason means there. */
 const refused = (text: string, name: string, server = "", own?: Map<unknown, Problem>) => (error: unknown) => {
   const code = error instanceof ApiError && error.code;
@@ -139,15 +147,20 @@ export function usePlayer(server: Server) {
     await send(from);
   };
 
-  /** What a ban or unban says when it is refused. While the server is off nobody has to confirm it: then its list cannot be read. work: each try looks anew. */
-  const banRefused = (text: string, name: string, work: () => Promise<void>) => {
+  /** While the server is off nobody has to confirm a change: one that is not taken then means that its list cannot be read. Each try looks anew. */
+  const watchOff = (work: () => Promise<void>) => {
     const isOff = () => useStore.getState().real.some((one) => one.id === id && isStopped(one));
     let wasOff = false;
     const send = () => {
       wasOff = isOff();
       return work();
     };
-    const unread = (error: unknown) => wasOff && isOff() && error instanceof ApiError && error.code === "notTaken";
+    return { send, unread: (error: unknown) => wasOff && isOff() && error instanceof ApiError && error.code === "notTaken" };
+  };
+
+  /** What a ban or unban says when it is refused. */
+  const banRefused = (text: string, name: string, work: () => Promise<void>) => {
+    const { send, unread } = watchOff(work);
     const say = refused(text, name, server.name, FOR_BANS);
     return { send, failed: (error: unknown) => (unread(error) ? `${text}. ${i18n.t("players.problem.bansUnread", { name: server.name })}` : say(error)), hopeless: (error: unknown) => unread(error) || hopeless(error) };
   };
@@ -221,9 +234,10 @@ export function usePlayer(server: Server) {
   const deop = async (from: Element, name: string): Promise<void> => {
     const key = `${id}/${playerKey(name)}`;
     const now = () => useStore.getState().real.find((one) => one.id === id);
-    const failed = () => {
-      const server = now();
-      return (server && deopLock(server)) ?? t("operators.failed", { name });
+    const still = t("operators.failed", { name });
+    const lock = () => {
+      const there = now();
+      return there ? deopLock(there) : null;
     };
     let out = false;
     if (maintenance?.always.operators) {
@@ -233,7 +247,7 @@ export function usePlayer(server: Server) {
         const server = now();
         out = Boolean(server?.maintenance && onlyAsOperator(rules, server.banned, name));
       };
-      if (!(await run(key, "deop", read, { failed, again: () => deop(from, name) }))) return;
+      if (!(await run(key, "deop", read, { failed: () => lock() ?? still, again: () => deop(from, name) }))) return;
       // It asks only where it was pressed.
       if (accountId() !== by || location.pathname !== page) return;
     }
@@ -244,16 +258,26 @@ export function usePlayer(server: Server) {
       cancelLabel: t("power.cancel"),
     });
     if (!sure) return;
-    const work = async () => {
+    let before: string[] = [];
+    const { send: once, unread } = watchOff(async () => {
+      before = now()?.operators ?? [];
       try {
         await api.deop(id, name);
       } catch (error) {
-        // It is so anyway: only the answer got lost, or someone else did it.
+        // It is so anyway: only the answer got lost, or someone else did it. A new name there can be theirs, so far shown by an id.
         const server = now();
-        if (!server || !can(accountNow(), id, "manage") || operatorOn([server], name).length) throw error;
+        if (!server || !can(accountNow(), id, "manage") || operatorOn([server], name).length || server.operators.some((one) => !before.includes(one))) throw error;
       }
+    });
+    const ofTwo = () => isServerName(name) && before.some((one) => !isServerName(one));
+    const failed = (error: unknown) => {
+      if (unread(error)) return `${still}. ${t("operators.unread", { name: server.name })}`;
+      const say = refused(still, name, server.name, ofTwo() ? FOR_DEOP_OF_TWO : isServerName(name) ? FOR_DEOP : FOR_DEOP_BY_ID);
+      return (hopeless(error) ? null : lock()) ?? say(error);
     };
-    const send = (row?: Element): Promise<boolean> => run(key, "deop", work, { done: t("operators.done", { name }), failed, again: () => send() }, row);
+    // Once they are gone the other one is shown by this name, and a second try would hit that one.
+    const noUse = (error: unknown) => unread(error) || ofTwo() || hopeless(error);
+    const send = (row?: Element): Promise<boolean> => run(key, "deop", once, { done: t("operators.done", { name }), failed, hopeless: noUse, again: () => send() }, row);
     await send(from);
   };
 

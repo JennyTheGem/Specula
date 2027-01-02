@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { eventFor } from "../../../shared/visible.ts";
-import { api, dev, type Account } from "../api";
+import { api, ApiError, dev, type Account } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, startSession, useStore } from "../store";
@@ -37,7 +37,11 @@ const open = (as: string, path = "/players") => {
 const section = async (title = "Operators") => (await screen.findByRole("heading", { name: title })).closest("section")!;
 const names = (box: HTMLElement) => [...box.querySelectorAll(".playerLink")].map((link) => link.textContent);
 const survival = () => dev!.servers()[0];
-const change = (patch: object) => act(() => applyEvent({ type: "server", server: { ...useStore.getState().real[0], ...patch } }));
+/** What the backend tells. The sample has to know it too: every 2.5 seconds it tells what it has, which would take it back. */
+const change = (patch: object) => {
+  Object.assign(survival(), patch);
+  return act(() => applyEvent({ type: "server", server: { ...useStore.getState().real[0], ...patch } }));
+};
 const said = () => getToasts().map(({ message }) => message);
 const take = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Take operator away/ });
 const question = () => screen.findByRole("alertdialog");
@@ -202,6 +206,57 @@ test("a failure keeps the row, says so and offers to try again", async () => {
   dev!.setAnswers({ fail: false });
   await act(async () => getToasts()[0].action!());
   await within(pane).findByText("Nobody is an operator.");
+});
+
+test("each refusal says what helps, and Try again is there only when it can", async () => {
+  open("admin");
+  await section();
+  const deop = vi.spyOn(api, "deop");
+  const refuse = async (code: ConstructorParameters<typeof ApiError>[0], name = "Mossfox", meanwhile: object = {}) => {
+    toast.clear();
+    deop.mockImplementationOnce(async () => (change(meanwhile), Promise.reject(new ApiError(code))));
+    fireEvent.click(screen.getByRole("button", { name: `Take operator away from ${name}` }));
+    await confirm();
+    await waitFor(() => expect(said().length).toBe(1));
+    return [said()[0], getToasts()[0].actionLabel];
+  };
+  const still = "Mossfox is still an operator.";
+  const AGAIN = "Try again";
+  expect(await refuse("notTaken")).toEqual([`${still} Survival did not confirm it. You can also try it with /deop in the console.`, AGAIN]);
+  expect(await refuse("busy")).toEqual([`${still} Something else is happening to Survival right now. Try again in a moment.`, AGAIN]);
+  expect(await refuse("noLine")).toEqual([`${still} Specula has no connection to Survival right now. Try again in a moment.`, AGAIN]);
+  expect(await refuse("late")).toEqual(["No answer about Mossfox. Check whether it worked.", AGAIN]);
+  expect(await refuse("forbidden")).toEqual([`${still} Your role does not allow that any more.`, undefined]);
+  expect(await refuse("unknown")).toEqual([`${still} Survival is gone, or you have no role there any more.`, undefined]);
+  expect(await refuse("busy", "Mossfox", { state: "stopping" })).toEqual(["Survival is stopping. You can take operator away once it is stopped.", AGAIN]);
+  change({ state: "online" });
+  // It stopped while that was on its way, so nobody said that the list cannot be read.
+  expect(await refuse("notTaken", "Mossfox", { state: "offline" })).toEqual([`${still} Survival did not confirm it. You can also try it with /deop in the console.`, AGAIN]);
+  expect(await refuse("notTaken")).toEqual([`${still} Specula cannot read ops.json of Survival, so everything is as before.`, undefined]);
+  const id = "00000000-0000-4000-8000-000000000001";
+  change({ state: "online", operators: [id] });
+  expect(await refuse("notTaken", id)).toEqual([`${id} is still an operator. Only an id is known here, and Survival needs the name. It works while the server is off.`, AGAIN]);
+});
+
+test("with another operator shown by an id nothing points to /deop, and nobody tries again by the name", async () => {
+  open("admin");
+  await section();
+  const id = "00000000-0000-4000-8000-000000000001";
+  const deop = vi.spyOn(api, "deop");
+  const refuse = async (code: ConstructorParameters<typeof ApiError>[0], name: string, operators: string[]) => {
+    toast.clear();
+    change({ operators: ["Mossfox", id] });
+    deop.mockImplementationOnce(async () => (change({ operators }), Promise.reject(new ApiError(code))));
+    fireEvent.click(screen.getByRole("button", { name: `Take operator away from ${name}` }));
+    await confirm();
+    await waitFor(() => expect(said().length).toBe(1));
+    return [said()[0], getToasts()[0].actionLabel];
+  };
+  expect(await refuse("notTaken", "Mossfox", ["Mossfox", id])).toEqual(["Mossfox is still an operator. Survival did not confirm it. It works while the server is off.", undefined]);
+  // It worked: who is called Mossfox now is the other one.
+  expect(await refuse("late", "Mossfox", ["mossfox"])).toEqual(["No answer about Mossfox. Check whether it worked.", undefined]);
+  // Someone else took it away from Mossfox, and now the name stands there instead of the id.
+  expect(await refuse("notTaken", id, ["mossfox"])).toEqual([`${id} is still an operator. Only an id is known here, and Survival needs the name. It works while the server is off.`, "Try again"]);
 });
 
 test("gone already when it is sent counts as done", async () => {

@@ -362,6 +362,10 @@
     "submit": "Rechte entziehen",
     "done": "{{name}} ist kein Operator mehr",
     "failed": "{{name}} ist noch Operator",
+    "notTaken": "{{name}} hat es nicht bestätigt. Du kannst es auch mit /deop in der Konsole versuchen.",
+    "whenOff": "{{name}} hat es nicht bestätigt. Es geht, während der Server aus ist.",
+    "onlyId": "Hier ist nur eine ID bekannt, und {{name}} braucht den Namen. Es geht, während der Server aus ist.",
+    "unread": "Specula kann ops.json von {{name}} nicht lesen, darum ist alles wie vorher.",
     "is": "Operator im Spiel",
     "yes": "Ja",
     "locked": {

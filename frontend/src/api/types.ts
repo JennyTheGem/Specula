@@ -196,7 +196,7 @@ export type Api = {
   allow(id: string, player: string, back?: boolean): Promise<void>;
   /** player as in Server.whitelist. */
   disallow(id: string, player: string): Promise<void>;
-  /** Takes operator in the game away, also from the last one. Needs the right to manage. Someone who is none changes nothing. Fails while the server starts, stops or gets a backup back. Nothing here makes someone an operator, that is /op in the console. */
+  /** Takes operator in the game away, also from the last one. Needs the right to manage. Someone who is none changes nothing. Fails with busy while the server starts, stops or gets a backup back, with noLine, and with notTaken when the server did not do it or its ops.json cannot be read. Nothing here makes someone an operator, that is /op in the console. */
   deop(id: string, player: string): Promise<void>;
   /** Asks. The page sends nothing that shared/mods.ts refuses, the backend asks it again and counts the bytes itself. replace: false fails when a file with this name is there, ignoring case, true takes its place and keeps it switched off. onProgress from 0 to 1. Can go in parts: account, right, server, type and name count again with each, and nothing lies in the folder before the last. */
   uploadMod(id: string, file: File, how: { replace: boolean; onProgress: (share: number) => void; signal: AbortSignal }): Promise<void>;

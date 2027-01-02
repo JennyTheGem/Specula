@@ -362,6 +362,10 @@
     "submit": "Take away",
     "done": "{{name}} is no longer an operator",
     "failed": "{{name}} is still an operator",
+    "notTaken": "{{name}} did not confirm it. You can also try it with /deop in the console.",
+    "whenOff": "{{name}} did not confirm it. It works while the server is off.",
+    "onlyId": "Only an id is known here, and {{name}} needs the name. It works while the server is off.",
+    "unread": "Specula cannot read ops.json of {{name}}, so everything is as before.",
     "is": "Operator in the game",
     "yes": "Yes",
     "locked": {

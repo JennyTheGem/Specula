@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
+  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -83,6 +83,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   // Forever, and not in Discord.
   ["ban", () => api.ban("one", ".Steve", "Griefing"), "PUT", "/api/servers/one/bans/.Steve", { reason: "Griefing", lasts: null, inDiscord: null }],
   ["unban", () => api.unban("one", ".Steve"), "DELETE", "/api/servers/one/bans/.Steve"],
+  ["deop", () => api.deop("a/b", ".Steve"), "DELETE", "/api/servers/a%2Fb/operators/.Steve"],
   ["answerRequest", () => api.answerRequest("one", "r/1", true), "POST", "/api/servers/one/requests/r%2F1", { accept: true }],
   ["answerRequest", () => api.answerRequest("one", "r1", false), "POST", "/api/servers/one/requests/r1", { accept: false }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
@@ -102,7 +103,7 @@ test.each(calls)("%s goes to its address", async (_, work, method, address, body
 });
 
 test("a strange name of a player stays one part of the address, and one that leads elsewhere is never sent", async () => {
-  const all = (name: string) => [() => api.kick("one", name, ""), () => api.ban("one", name, ""), () => api.unban("one", name), () => api.answerRequest("one", name, true)];
+  const all = (name: string) => [() => api.kick("one", name, ""), () => api.ban("one", name, ""), () => api.unban("one", name), () => api.deop("one", name), () => api.answerRequest("one", name, true)];
   for (const name of ["a/b", "a%2Fb", "../two", "a?b#c", "@a"]) {
     for (const work of all(name)) {
       await work();
