@@ -27,7 +27,7 @@ export default defineConfig([
   // Files in there come from strangers, so only this one opens them.
   {
     files: ["backend/src/**/*.ts"],
-    ignores: ["**/*.test.ts", "backend/src/serverFiles.ts"],
+    ignores: ["**/*.test.ts", "backend/src/testPower.ts", "backend/src/serverFiles.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [bothSides, { regex: "/openSafely(\\.ts)?$", message: belowServers }] }],
       "no-restricted-syntax": [
