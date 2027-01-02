@@ -12,7 +12,7 @@ import { closeRequests } from "./joinRequests.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { bansHash, bansMark, gameReadsBans, keepBroken, readBans, writeBans, type Banned, type PlayerList } from "./playerLists.ts";
-import type { Rcon } from "./rcon.ts";
+import { RconError, type Rcon } from "./rcon.ts";
 import { MAX_ENTRIES, serverFiles } from "./serverFiles.ts";
 import { BAN_ROWS, bansOf, NO_REASON, serverNow, shownPlayers, whitelistOf, type BanRow } from "./servers.ts";
 import { shownPlaying } from "./whoPlays.ts";
@@ -35,10 +35,13 @@ const SPECULA = "Specula";
 const sameReason = (file: string | null, typed: string) => (file ?? NO_REASON) === (safeText(typed) || NO_REASON);
 const SAME = ["name", "reason", "source", "created", "expires"] as const;
 
+/** A ban that can be the one Specula asked for. Not with another reason, unless one that was asked for before can still come. */
+const isMine = (entry: Banned, reason: string, first?: boolean) => entry.source === RCON && (!first || sameReason(entry.reason, reason));
+
 type Seen = { state: PlayerList<Banned>["state"]; counts: boolean; mark: string; all: Map<string, Banned> };
 type Try = { uuid: string; reason: string };
-/** saved: the last known name first, so that the many a server lets free do not use up the lookups. only: created of the one ban that may be lifted. by: when it has to be over, by steady. Without it nobody waits: a name the game does not know has to wait for the next look, or a few of them hold up everyone else. late: a command for the same went out before, and can have run only now. first: none did before this change either. end: this is another try with the same name, over by then. */
-type How = { saved?: boolean; only?: number | null; by?: number; late?: boolean; first?: boolean; end?: number };
+/** saved: the last known name first, so that the many a server lets free do not use up the lookups. only: created of the one ban that may be lifted. by: when it has to be over, by steady. Without it nobody waits: a name the game does not know has to wait for the next look, or a few of them hold up everyone else. late: a command for the same went out before, and can have run only now. first: none did before this change either. earlier: the reason of the one that did. end: this is another try with the same name, over by then. */
+type How = { saved?: boolean; only?: number | null; by?: number; late?: boolean; first?: boolean; earlier?: string; end?: number };
 
 export type Bans = ReturnType<typeof createBans>;
 
@@ -141,8 +144,10 @@ export function createBans(
   }
 
   const remember = (id: string, uuid: string, reason: string) => sessions.change(() => void (isThere(id) && startTry.run(id, uuid, reason)));
-  /** Bans this name with a reason, or lifts its ban with null. True once the file says so for the id, null when the ban in there is someone else's, "nobody" when nothing ran since the game does not know the name. */
-  async function send(id: string, open: Rcon, uuid: string, name: string, reason: string | null, { only, by = Infinity, late, first, end }: How): Promise<boolean | null | "nobody"> {
+  /** The ban of this change never went out, so only the one before it can still come. */
+  const onlyEarlier = (id: string, uuid: string, reason?: string) => reason !== undefined && remember(id, uuid, reason);
+  /** Bans this name with a reason, or lifts its ban with null. True once the file says so for the id, null when the ban in there is someone else's, "nobody" when nothing ran since the game does not know the name, "ran" when the game answered but the file does not say so yet. */
+  async function send(id: string, open: Rcon, uuid: string, name: string, reason: string | null, { only, by = Infinity, late, first, end }: How): Promise<boolean | null | "nobody" | "ran"> {
     const command = (why: string | null) => (why === null ? playerCommand("pardon", name, "server") : playerCommand("ban", name, "server", why));
     const most = () => Math.max(times.often, Math.min(times.most, by - steady()));
     // Someone was faster, also in the console of Specula, which is Rcon too.
@@ -151,7 +156,7 @@ export function createBans(
       return null;
     };
     const there = await entriesOf(id);
-    if (reason !== null && there?.has(uuid)) return late ? there.get(uuid)!.source === RCON || null : theirs();
+    if (reason !== null && there?.has(uuid)) return late ? isMine(there.get(uuid)!, reason, first) || null : theirs();
     if (only !== undefined) {
       if (!there) return false;
       if (!there.has(uuid)) return true;
@@ -160,7 +165,15 @@ export function createBans(
     const before = there ?? new Map<string, Banned>(bansOf(db, id).map((row) => [row.uuid, row]));
     if (end !== undefined && end - steady() <= 2 * times.often) return "nobody";
     const until = end ?? steady() + most();
-    const answer = await ask(open, command(reason), until - steady());
+    const left = until - steady();
+    let sent = true;
+    const work = open.send(command(reason), left).catch((error: unknown) => {
+      sent = !(error instanceof RconError) || error.mayHaveRun;
+      throw error;
+    });
+    const answer = await within(left, work);
+    // It waited behind another command until its time was up.
+    if (!sent) return "nobody";
     if (answer !== null && NOBODY.test(answer)) {
       if (by === Infinity) return "nobody";
       await sleep(times.often, undefined, { ref: false });
@@ -168,7 +181,7 @@ export function createBans(
     }
     const nothing = answer !== null && /^Nothing changed/.test(answer);
     // A plugin that bans in place of the game notes another source.
-    const isOurs = (one: Banned) => (nothing ? one.source === RCON && !(first && !late) : one.source === RCON || (answer !== null && sameReason(one.reason, reason!)));
+    const isOurs = (one: Banned) => (nothing ? isMine(one, reason!, first) && !(first && !late) : isMine(one, reason!, first) || (answer !== null && (one.source === RCON || sameReason(one.reason, reason!))));
     // The game writes the file before it answers.
     for (let look = 0; look < 3; look++) {
       if (look) await sleep(times.often, undefined, { ref: false });
@@ -189,12 +202,11 @@ export function createBans(
         if (!other) continue;
         const why = typedText(other.reason ?? "");
         remember(id, other.uuid, why);
-        await ask(open, command(why), most());
-        await again(id, other.uuid);
+        if ((await send(id, open, other.uuid, name, why, { by, first: true })) === true) await again(id, other.uuid);
         return false;
       }
     }
-    return false;
+    return answer === null || nothing ? false : "ran";
   }
   /** The ban that was there before is in the file anew: what Specula knows of it stays. */
   async function again(id: string, uuid: string) {
@@ -213,18 +225,22 @@ export function createBans(
     const names = [() => within(Math.min(times.most, by - steady()), mojang.nameOf(uuid, account)), async () => name];
     const tried = new Set<string>();
     let late = false;
+    let ran = false;
     for (const next of fresh ? names.slice(1) : saved ? names.reverse() : names) {
       const called = hasTime() ? await next() : null;
       if (called === null || !isServerName(called) || tried.has(called.toLowerCase()) || !hasTime()) continue;
       tried.add(called.toLowerCase());
       const done = await send(id, open, uuid, called, reason, { ...how, late });
       if (done === "nobody") continue;
-      if (done !== false) return done === true;
+      if (done === null && reason !== null && !late) onlyEarlier(id, uuid, how.earlier);
+      if (done === true || done === null) return done === true;
       late = true;
+      if (done === "ran") ran = true;
     }
     if (!late) {
       // Nothing is still to come, so a ban from now on is someone else's. One that was lifted for this one comes back by its try.
-      if (how.first && !rowOf.get(id, uuid)) sessions.change(() => endTry.run(id, uuid));
+      if (how.first && (reason === null || !rowOf.get(id, uuid))) sessions.change(() => endTry.run(id, uuid));
+      if (reason !== null) onlyEarlier(id, uuid, how.earlier);
       return false;
     }
     // Another game can write it later than it answers.
@@ -233,7 +249,7 @@ export function createBans(
       await sleep(times.often, undefined, { ref: false });
       const now = await entriesOf(id);
       const entry = now?.get(uuid);
-      if (now && (reason === null ? !entry : entry)) return !entry || entry.source === RCON;
+      if (now && (reason === null ? !entry : entry)) return !entry || isMine(entry, reason!, how.first && !ran);
     }
     return false;
   }
@@ -294,7 +310,10 @@ export function createBans(
         const row = rowOf.get(id, uuid);
         if (entry && isStray({ uuid, reason }, row, entry) && !(await byName(id, open, entry, null, { only: entry.created }))) continue;
         if (row && !(await entriesOf(id))?.has(uuid)) {
-          if (!(await byName(id, open, row, typedText(row.reason ?? "")))) continue;
+          // It can run without an answer, and then this says whose it is.
+          const why = typedText(row.reason ?? "");
+          remember(id, uuid, why);
+          if (!(await byName(id, open, row, why, { first: true }))) continue;
           await again(id, uuid);
         }
         sessions.change(() => endTry.run(id, uuid));
@@ -338,12 +357,19 @@ export function createBans(
     }).catch((error: unknown) => once(id, error));
 
   /** The change itself while the server runs. there: there is a ban already. only: created of that one, where the file said it: one made since stays. Gives the entry the game made. */
-  async function inGame(id: string, open: Rcon, edit: BanEdit, there: boolean, only: number | null | undefined, first: boolean, by: number): Promise<Banned | null> {
+  async function inGame(id: string, open: Rcon, edit: BanEdit, there: boolean, only: number | null | undefined, earlier: string | undefined, by: number): Promise<Banned | null> {
     const { uuid, ban } = edit;
+    const first = earlier === undefined;
     // The game refuses to ban someone again.
-    if ((!ban || there) && !(await byName(id, open, edit, null, { by, first, only }))) throw new Refusal("notTaken");
+    if ((!ban || there) && !(await byName(id, open, edit, null, { by, first, only }))) {
+      // No ban of Specula went out yet, so another one in there is someone else's.
+      const now = first && only !== undefined ? (await entriesOf(id))?.get(uuid) : undefined;
+      if (now && now.created !== only) sessions.change(() => endTry.run(id, uuid));
+      onlyEarlier(id, uuid, earlier);
+      throw new Refusal("notTaken");
+    }
     if (!ban) return null;
-    const entry = (await byName(id, open, edit, ban.reason, { by, first })) ? (await entriesOf(id))?.get(uuid) : undefined;
+    const entry = (await byName(id, open, edit, ban.reason, { by, first, earlier })) ? (await entriesOf(id))?.get(uuid) : undefined;
     if (!entry) throw new Refusal("notTaken");
     return entry;
   }
@@ -440,21 +466,21 @@ export function createBans(
             // Only the end is another one, and the game knows none.
             const stays = ban && row && row.expires === null && sameReason(row.reason, ban.reason);
             if (onlyGame && !open && !stays) throw new Refusal("notTaken");
-            const first = !triesOf.all(id).some(({ uuid }) => uuid === edit.uuid);
+            const earlier = triesOf.all(id).find(({ uuid }) => uuid === edit.uuid)?.reason;
             if (ban && !stays) startTry.run(id, edit.uuid, ban.reason);
-            return { edit, open, row, stays, first };
+            return { edit, open, row, stays, earlier };
           });
           if (!begun) return;
-          const { edit, open, row, stays, first } = begun;
+          const { edit, open, row, stays, earlier } = begun;
           const { uuid, name, ban } = edit;
           try {
             let entry: Banned | null = stays ? row! : null;
-            if (open && !stays) entry = await inGame(id, open, edit, row !== undefined || seen.all.has(uuid), seen.all.get(uuid)?.created, first, by);
+            if (open && !stays) entry = await inGame(id, open, edit, row !== undefined || seen.all.has(uuid), seen.all.get(uuid)?.created, earlier, by);
             else if (!stays) {
               if (ban) entry = { uuid, name, created: Math.floor(clock() / 1000) * 1000, source: SPECULA, expires: null, reason: safeText(ban.reason) || null };
               await write(id, [...(entry ? [entry] : []), ...bansOf(db, id).filter((one) => one.uuid !== uuid)], seen).catch((error: unknown) => {
                 // Nothing of it is in the file.
-                if (first) sessions.change(() => endTry.run(id, uuid));
+                if (earlier === undefined) sessions.change(() => endTry.run(id, uuid));
                 throw error;
               });
             }

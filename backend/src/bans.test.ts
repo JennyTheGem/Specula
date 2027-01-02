@@ -258,11 +258,15 @@ test("a command that runs without an answer counts by the file, and a refused on
   await start();
   const mira = await as("mira");
   game.how = "mute";
-  expect([await mira.ban("Mossfox", { lasts: HOUR }), rows(), log().length]).toEqual([DONE, ["Mossfox"], 1]);
+  expect([await mira.ban("Mossfox", { lasts: HOUR, reason: " <b>\u00fc\n@a \u{1f600}" }), rows(), log().length]).toEqual([DONE, ["Mossfox"], 1]);
   rcon.cut();
-  game.how = "dead";
-  await expect.poll(async () => (await mira.ban("TinkerTom", { reason: "late" }))[1], { timeout: 5000 }).toEqual({ error: "notTaken" });
-  expect([rows(), tries()]).toEqual([["Mossfox"], 1]);
+  game.how = "fine";
+  // Not sooner: nothing goes out behind a question without an answer.
+  game.before = () => void (game.how = "dead");
+  let answer: unknown;
+  await expect.poll(async () => ((answer = await mira.ban("TinkerTom", { reason: "late" })), game.how), { timeout: 5000 }).toBe("dead");
+  game.before = null;
+  expect([answer, rows(), tries()]).toEqual([refused(503, "notTaken"), ["Mossfox"], 1]);
   game.run("ban TinkerTom late");
   expect(file().length).toBe(2);
   rcon.cut();
@@ -661,6 +665,203 @@ test("what an operator does while the game does not know the name stays, also th
   game.lost = [];
   await forEver(game.ran.length);
   expect(log().filter((line) => line.startsWith("banned"))).toEqual([]);
+});
+
+const another = [{ player: "TinkerTom", until: null, reason: "by hand" }];
+test.each([
+  ["before the command ran", 0, "TinkerTom"],
+  ["while Specula still waits", 6, "TinkerTom"],
+  ["before the next name", 6, "OldTom"],
+])("an operator's ban with another reason stays theirs when the answer of the game is lost, %s", async (_, atRead, name) => {
+  const { as, start, put, game, rcon, file, tries, parts, log } = await filled();
+  put([{ uuid: TOM, name }], "whitelist.json");
+  await start();
+  const mira = await as("mira");
+  const real = vi.mocked(readBans).getMockImplementation()!;
+  onTestFinished(() => void vi.mocked(readBans).mockImplementation(real));
+  const ban = () => ((game.before = null), game.run("ban TinkerTom by hand"));
+  game.how = atRead ? "dead" : "mute";
+  if (!atRead) game.before = ban;
+  let reads = 0;
+  // One before the change, one before the command and three after it.
+  vi.mocked(readBans).mockImplementation((...files) => (++reads === atRead && ban(), real(...files)));
+  expect(await mira.ban(name, { lasts: HOUR, reason: "x" })).toEqual(refused(503, "notTaken"));
+  game.how = "fine";
+  rcon.cut();
+  await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  expect([file().length, mira.seen().banned, log()]).toEqual([1, another, []]);
+});
+
+test("an operator's ban with another reason stays theirs when it comes right before the command with the next name", async () => {
+  const { as, start, put, game, tries, parts, log } = await filled({ lists: PATIENT });
+  put([{ uuid: TOM, name: "OldTom" }], "whitelist.json");
+  await start();
+  const mira = await as("mira");
+  game.cache.set("oldtom", tom);
+  game.how = "deaf";
+  game.before = () => {
+    if (game.ran.at(-1) !== "ban OldTom x") return;
+    game.how = "fine";
+    game.run("ban TinkerTom by hand");
+  };
+  expect([await mira.ban("OldTom", { lasts: HOUR, reason: "x" }), game.ran]).toEqual([refused(503, "notTaken"), ["ban TinkerTom x", "ban OldTom x"]]);
+  await parts.bans.look("survival");
+  expect([mira.seen().banned, tries(), log()]).toEqual([another, 0, []]);
+});
+
+test("a ban that never went out, behind a slow command of the console, does not take the one from there for its own", async () => {
+  const { as, start, game, rcon, file, tries, parts, log } = await filled();
+  await start();
+  const [mira, adam] = [await as("mira"), await as("adam")];
+  game.how = "dead";
+  const typed = adam.call("POST", "/api/servers/survival/command", { command: "ban Mossfox" });
+  await expect.poll(() => game.ran.length).toBe(1);
+  const real = vi.mocked(readBans).getMockImplementation()!;
+  onTestFinished(() => void vi.mocked(readBans).mockImplementation(real));
+  let reads = 0;
+  vi.mocked(readBans).mockImplementation(async (...files) => {
+    const list = await real(...files);
+    // The one right before the command of Specula.
+    if (++reads === 2) game.run("ban Mossfox");
+    return list;
+  });
+  expect(await mira.ban("Mossfox", { lasts: HOUR })).toEqual(refused(503, "notTaken"));
+  await parts.bans.look("survival");
+  expect([game.ran.length, file().length, mira.seen().banned, tries(), log()]).toEqual([1, 1, [{ player: "Mossfox", until: null, reason: "" }], 0, []]);
+  rcon.cut();
+  await typed;
+});
+
+test.each([["for good", "Rcon"], ["keep", "Server"]])("someone else gets back what they had, but not when an operator banned them anew meanwhile: %s from %s", async (reason, source) => {
+  const { as, start, game, file, parts, tries } = await filled({ lists: PATIENT });
+  await start();
+  const mira = await as("mira");
+  await mira.ban("Mossfox");
+  await mira.ban("TinkerTom", { lasts: HOUR, reason: "keep" });
+  game.cache.set("mossfox", tom);
+  game.before = () => game.ran.at(-1) === "ban Mossfox keep" && ((game.before = null), game.run(`ban TinkerTom ${reason}`, source));
+  game.ran.length = 0;
+  expect([await mira.unban("Mossfox"), game.ran]).toEqual([refused(503, "notTaken"), ["pardon Mossfox", "ban Mossfox keep"]]);
+  await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  expect([file().length, mira.seen().banned.find((one) => one.player === "TinkerTom")]).toEqual([2, { player: "TinkerTom", until: null, reason }]);
+});
+
+test("whoever gets their ban back keeps its end also with a plugin that changes the reasons", async () => {
+  const { as, start, game, file, parts, tries, db } = await filled({ lists: { ...LISTS, most: 1000 } });
+  const run = game.run;
+  game.run = (text, source) => run(text.replace(/^(ban \S+) /, "$1 [team] "), source);
+  await start();
+  const mira = await as("mira");
+  await mira.ban("Mossfox");
+  await mira.ban("TinkerTom", { lasts: HOUR, reason: "keep" });
+  const until = () => db.prepare("SELECT until FROM bans WHERE uuid = ?").pluck().get(TOM);
+  const before = until();
+  game.cache.set("mossfox", tom);
+  expect(await mira.unban("Mossfox")).toEqual(refused(503, "notTaken"));
+  await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  expect([file().length, until()]).toEqual([2, before]);
+  // Specula died between its two commands. Then once more, and an operator is faster than it.
+  const died = async () => {
+    db.prepare("INSERT INTO banTries VALUES ('survival', ?, 'new')").run(TOM);
+    game.run("pardon TinkerTom");
+    await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  };
+  await died();
+  expect([file().length, until()]).toEqual([2, before]);
+  game.before = () => ((game.before = null), game.run("ban TinkerTom for good"));
+  await died();
+  await parts.bans.look("survival");
+  expect([file().length, until(), before]).toEqual([2, null, expect.any(Number)]);
+}, 20_000);
+
+test.each([["nobody was banned", []], ["another ban was there", ["old"]]])("a first try that runs late is taken back, also when a second one with another reason never went out: %s", async (_, had) => {
+  const { as, start, game, rcon, file, tries, parts, db } = await filled();
+  await start();
+  const mira = await as("mira");
+  for (const reason of had) await mira.ban("TinkerTom", { lasts: HOUR, reason });
+  const ends = () => db.prepare("SELECT until FROM bans").pluck().all();
+  const before = ends();
+  game.before = () => game.ran.at(-1) === "ban TinkerTom a" && void (game.how = "dead");
+  for (const reason of ["a", "b"]) expect(await mira.ban("TinkerTom", { lasts: HOUR, reason })).toEqual(refused(503, "notTaken"));
+  expect([game.ran.at(-1), tries()]).toEqual(["ban TinkerTom a", 1]);
+  game.run("ban TinkerTom a");
+  [game.how, game.before] = ["fine", null];
+  rcon.cut();
+  await expect.poll(async () => (await parts.bans.look("survival"), tries()), { timeout: 5000 }).toBe(0);
+  expect([file().map(({ reason }) => reason), ends()]).toEqual([had, before]);
+});
+
+test.each(["the answer is lost", "the game never knew the name"])("a ban made while Specula only lifts the old one is an operator's, also with the same reason: %s", async (how) => {
+  const isLost = how === "the answer is lost";
+  const { as, start, game, rcon, file, tries, parts, log, time } = await filled({ lists: isLost ? LISTS : PATIENT });
+  await start();
+  const mira = await as("mira");
+  await mira.ban("Mossfox", { lasts: HOUR, reason: "old" });
+  const before = log();
+  const anew = () => ((game.before = game.listing = null), game.run("pardon Mossfox"), void game.run("ban Mossfox new"));
+  if (isLost) [game.how, game.lost, game.before] = ["mute", ["late"], anew];
+  else [game.lost, game.listing, game.before] = [Array(1000).fill(NOBODY), anew, () => void (time.passed += 4000)];
+  expect(await mira.ban("Mossfox", { lasts: HOUR, reason: "new" })).toEqual(refused(503, "notTaken"));
+  [game.how, game.lost] = ["fine", []];
+  if (isLost) rcon.cut();
+  await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  game.listing?.();
+  await parts.bans.look("survival");
+  expect([file().map(({ reason }) => reason), mira.seen().banned, log()]).toEqual([["new"], [{ player: "Mossfox", until: null, reason: "new" }], before]);
+});
+
+test("a first try that runs while the second one still asks for the name is taken back", async () => {
+  const { as, start, put, game, rcon, nameOf, file, tries, parts, rows } = await filled();
+  put([tom], "whitelist.json");
+  await start();
+  const mira = await as("mira");
+  game.before = () => void (game.how = "dead");
+  expect(await mira.ban("TinkerTom", { lasts: HOUR, reason: "a" })).toEqual(refused(503, "notTaken"));
+  nameOf.mockImplementationOnce(async () => (game.run("ban TinkerTom a"), "TinkerTom"));
+  expect([await mira.ban("TinkerTom", { lasts: HOUR, reason: "b" }), game.ran]).toEqual([refused(503, "notTaken"), ["ban TinkerTom a"]]);
+  [game.how, game.before] = ["fine", null];
+  rcon.cut();
+  await expect.poll(async () => (await parts.bans.look("survival"), tries())).toBe(0);
+  expect([file(), rows()]).toEqual([[], []]);
+});
+
+test.each(["the game is slow", "Specula ends"])("whoever a look gives their ban back keeps its end when nobody hears that it ran: %s", async (how) => {
+  const { as, start, game, rcon, file, tries, parts, db, again } = await filled();
+  await start();
+  const mira = await as("mira");
+  await mira.ban("Mossfox");
+  await mira.ban("TinkerTom", { lasts: HOUR, reason: "keep" });
+  const until = () => db.prepare("SELECT until FROM bans WHERE uuid = ?").pluck().get(TOM);
+  const before = until();
+  // Another reason broke off between its two commands.
+  db.prepare("INSERT INTO banTries VALUES ('survival', ?, 'new')").run(TOM);
+  game.run("pardon TinkerTom");
+  const real = vi.mocked(readBans).getMockImplementation()!;
+  onTestFinished(() => void vi.mocked(readBans).mockImplementation(real));
+  game.before = () => void (how === "Specula ends" ? vi.mocked(readBans).mockRejectedValue(new Error("it ended")) : (game.how = "dead"));
+  await parts.bans.look("survival");
+  expect([game.ran.at(-1), tries()]).toEqual(["ban TinkerTom keep", 1]);
+  vi.mocked(readBans).mockImplementation(real);
+  game.before = null;
+  let now = parts.bans;
+  if (how === "Specula ends") now = again().bans;
+  else {
+    game.run("ban TinkerTom keep");
+    game.how = "fine";
+    rcon.cut();
+  }
+  expect(file().length).toBe(2);
+  await expect.poll(async () => (await now.look("survival"), tries()), { timeout: 5000 }).toBe(0);
+  expect([file().length, until(), before]).toEqual([2, before, expect.any(Number)]);
+});
+
+test("a ban that the game writes after its answer keeps its end, also with a plugin that changes the reason", async () => {
+  const { as, start, game, db } = await filled();
+  await start();
+  game.lost = ["Banned Mossfox: x"];
+  game.before = () => void setTimeout(() => game.run("ban Mossfox [team] x"), 120);
+  expect(await (await as("mira")).ban("Mossfox", { lasts: HOUR, reason: "x" })).toEqual(DONE);
+  expect(db.prepare("SELECT reason, until FROM bans").all()).toEqual([{ reason: "[team] x", until: expect.any(Number) }]);
 });
 
 test("an operator's ban between two names the game does not know stays theirs", async () => {
