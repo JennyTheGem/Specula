@@ -1083,14 +1083,16 @@
           "5. A world backup and a copy of Specula's own database are put back on a second, empty machine.",
           "6. Update from -rc.1 to -rc.2, then back.",
           "7. Kill the backend during a backup and while it makes a server: it starts again and nothing is lost.",
-          "8. npm audit --omit=dev shows nothing high, SECURITY.md is there and private reporting is on."
+          "8. npm audit --omit=dev shows nothing high, SECURITY.md is there and private reporting is on.",
+          "Decided by the owner on 2027-01-02: where it runs. First on GitHub's own fresh Linux machines, for free and again with every release: lines 3 to 8, and of line 2 the install by the docs only. Line 5 takes a second machine, so a job of its own.",
+          "Then on a VPS rented by the hour for one afternoon, what GitHub cannot show because nobody reaches its machines from outside: the port scan over IPv4 and IPv6, real HTTPS with a domain, the metadata address of a VPS provider, and that all is back after a reboot. All is prepared before it is rented. Never on a server that is in use. It is deleted afterwards, a stopped one still costs money."
         ],
         "check": [
           "docs/security.md has a date and what was seen for each of the eight lines. One line failed or empty: no tag without -rc."
         ]
       },
       "created": "2026-12-27",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "note": "Decided 2027-01-01: the map and the own server jar come after the first version. Their lines here are done before the release that brings them."
     },
     {
