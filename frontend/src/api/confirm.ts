@@ -50,14 +50,16 @@ const REFUSALS = ["invalid", "tooCommon", "signedOut", "expired", "otherAccount"
 /** Why a call failed. unreachable: no connection. late: no answer in time. broken: an answer that is not from Specula. failed: Specula had an error itself, or gave a reason this page does not know. expired: the code of a sign in came too late, the password is needed again. otherAccount: the form was opened for someone else than who is signed in now, and nothing was changed. The rest is what the backend refuses. */
 export type ApiErrorCode = (typeof REFUSALS)[number] | "unreachable" | "late" | "broken" | "failed";
 
-/** Every failed call that has no error of its own above. waitFor: how many ms until the next try counts, only with `wait`. */
+/** Every failed call that has no error of its own above. waitFor: how many ms until the next try counts, only with `wait`. player: whom it is about, when the call named several. */
 export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly waitFor: number;
-  constructor(code: ApiErrorCode, waitFor = 0) {
+  readonly player?: string;
+  constructor(code: ApiErrorCode, waitFor = 0, player?: string) {
     super(code);
     this.code = code;
     this.waitFor = waitFor;
+    this.player = player;
   }
 }
 
@@ -71,8 +73,8 @@ const OWN = new Map<unknown, () => Error>([
 
 /** The error for what the backend answered. */
 export function errorOf(answer: unknown): Error {
-  const { error, waitFor } = Object(answer) as { error?: unknown; waitFor?: unknown };
+  const { error, waitFor, player } = Object(answer) as { error?: unknown; waitFor?: unknown; player?: unknown };
   const own = OWN.get(error);
   if (own) return own();
-  return new ApiError(REFUSALS.find((code) => code === error) ?? "failed", error === "wait" && typeof waitFor === "number" && waitFor > 0 ? waitFor : 0);
+  return new ApiError(REFUSALS.find((code) => code === error) ?? "failed", error === "wait" && typeof waitFor === "number" && waitFor > 0 ? waitFor : 0, typeof player === "string" ? player : undefined);
 }

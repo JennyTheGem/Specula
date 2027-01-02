@@ -6,8 +6,8 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "cancelPlan", "closeReport", "createBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
-  "report", "restoreBackup", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
+  "announce", "cancelPlan", "closeReport", "createBackup", "forgetPlayer", "plan", "playHours", "player", "removeMod",
+  "report", "restoreBackup", "switchMod", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -65,6 +65,11 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
   ["setRestartAfterCrash", () => api.setRestartAfterCrash("a/b", false), "PUT", "/api/servers/a%2Fb/restartAfterCrash", { on: false }],
+  ["maintenance", () => api.maintenance("a/b"), "GET", "/api/servers/a%2Fb/maintenance"],
+  ["startMaintenance", () => api.startMaintenance("one", { players: ["Mossfox"], message: "Back soon" }, true), "PUT", "/api/servers/one/maintenance", { players: ["Mossfox"], message: "Back soon", kick: true }],
+  // The undo of turning it off.
+  ["startMaintenance", () => api.startMaintenance("one", {}, false), "PUT", "/api/servers/one/maintenance", { kick: false }],
+  ["endMaintenance", () => api.endMaintenance("one"), "DELETE", "/api/servers/one/maintenance"],
   ["command", () => api.command("a/b", "list"), "POST", "/api/servers/a%2Fb/command", { command: "list" }],
   // One of a mod keeps its slash.
   ["command", () => api.command("one", "/wand"), "POST", "/api/servers/one/command", { command: "//wand" }],

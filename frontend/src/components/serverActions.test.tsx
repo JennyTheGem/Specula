@@ -390,7 +390,7 @@ test("the maintenance form: loads, tries again, stays open with what was typed w
   fireEvent.click(again);
   expect(isBusy(again)).toBe(true);
   await ask.waiting[1].yes();
-  const message = dialog.getByLabelText<HTMLInputElement>(/What everyone else reads/);
+  const message = dialog.getByLabelText<HTMLInputElement>(/What kicked players read/);
   expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
 
   fireEvent.change(message, { target: { value: "Back at 8" } });

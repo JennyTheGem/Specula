@@ -166,9 +166,9 @@ export type Api = {
   /** For the preview of a countdown. */
   announce(id: string): Promise<Announce>;
   setRestartAfterCrash(id: string, on: boolean): Promise<void>;
-  /** Who can join during maintenance and what everyone else reads, also while it is off. */
+  /** Who can join during maintenance and what kicked players read, also while it is off. */
   maintenance(id: string): Promise<Maintenance>;
-  /** What is left out stays as it was saved. kick throws out whoever is online and may not join, they read the message. When it is on already it only changes that. */
+  /** What is left out stays as it was saved. kick throws out whoever is online and may not join, they read the message. When it is on already it only changes that. Fails with noSuchPlayer, player says who, and with wait or mojangDown: then nothing is saved. Both fail with busy, noLine or notTaken: then all is as before. */
   startMaintenance(id: string, changes: Partial<MaintenancePlan>, kick: boolean): Promise<void>;
   endMaintenance(id: string): Promise<void>;
   /** A section the backend does not have yet is missing. ServerSettings.tsx says so in its place. */

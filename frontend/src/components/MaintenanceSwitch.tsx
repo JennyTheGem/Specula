@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 
 import { run } from "../actions";
 import { api, type Server } from "../api";
+import { maintenanceProblem } from "../problem";
 import { useRunning } from "../store";
 import Button, { Switch } from "./beyond/primitives/button";
 import Dialog from "./beyond/primitives/dialog";
@@ -43,8 +44,8 @@ export default function MaintenanceSwitch({ server, hint }: { server: Server; hi
     };
   }, [on]);
 
-  const undo = () => run(key, "start", () => api.startMaintenance(id, {}, false), { done: t("maintenance.started", { name }), failed: t("maintenance.startFailed") });
-  const end = () => run(key, "end", () => api.endMaintenance(id), { done: t("maintenance.ended", { name }), failed: t("maintenance.endFailed"), undo });
+  const undo = () => run(key, "start", () => api.startMaintenance(id, {}, false), { done: t("maintenance.started", { name }), failed: maintenanceProblem(t("maintenance.startFailed"), name) });
+  const end = () => run(key, "end", () => api.endMaintenance(id), { done: t("maintenance.ended", { name }), failed: maintenanceProblem(t("maintenance.endFailed"), name), undo });
 
   return (
     <>

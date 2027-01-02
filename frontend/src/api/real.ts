@@ -75,6 +75,10 @@ export const createRealApi = (): Api => ({
   settings: async (id) => call("GET", path`/api/servers/${id}/settings`),
   saveSettings: async (id, changes) => call("PATCH", path`/api/servers/${id}/settings`, changes),
 
+  maintenance: async (id) => call("GET", path`/api/servers/${id}/maintenance`),
+  startMaintenance: async (id, changes, kick) => call("PUT", path`/api/servers/${id}/maintenance`, { ...changes, kick }),
+  endMaintenance: async (id) => call("DELETE", path`/api/servers/${id}/maintenance`),
+
   allow: async (id, player, back) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : "")),
   disallow: async (id, player) => call("DELETE", path`/api/servers/${id}/whitelist/${player}`),
   kick: async (id, player, reason) => call("POST", path`/api/servers/${id}/players/${player}/kick`, { reason }),
@@ -103,9 +107,6 @@ export const createRealApi = (): Api => ({
   plan: notBuilt,
   cancelPlan: notBuilt,
   announce: notBuilt,
-  maintenance: notBuilt,
-  startMaintenance: notBuilt,
-  endMaintenance: notBuilt,
   player: notBuilt,
   forgetPlayer: notBuilt,
   playHours: notBuilt,

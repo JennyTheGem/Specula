@@ -1488,6 +1488,7 @@ export function createSample(changed = () => {}) {
     async startMaintenance(id, changes, kick) {
       const by = need("manage", id);
       const first = !get(id).maintenance;
+      if (changes.players?.includes("Nobody")) throw new ApiError("noSuchPlayer", 0, "Nobody");
       const changed = maintenances.save(id, changes);
       if (first) change(id, { maintenance: { since: Date.now(), always: maintenances.of(id).always } });
       const out = kick ? maintenances.strangers(get(id)) : [];

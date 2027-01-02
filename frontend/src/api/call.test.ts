@@ -57,6 +57,10 @@ test("a refusal becomes the error the pages know", async () => {
   }
   answer(429, { error: "wait", waitFor: 4000 });
   expect(await failure(call("POST", "/api/session"))).toMatchObject({ code: "wait", waitFor: 4000 });
+  for (const [player, shown] of [["Nobody99", "Nobody99"], [{}, undefined]]) {
+    answer(404, { error: "noSuchPlayer", player });
+    expect(((await failure(call("PUT", "/api/servers/one/maintenance"))) as ApiError).player).toBe(shown);
+  }
 });
 
 test("a refusal nobody knows is a failure, and a wait that is no time is none", async () => {

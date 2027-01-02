@@ -4,7 +4,7 @@ import { isPlayerName, MAX_REASON, samePlayer } from "./playerName.ts";
 import type { AlwaysJoin } from "./server.ts";
 import { ownLine } from "./text.ts";
 
-/** Who can join during maintenance, and what everyone else reads. An empty message means the standard one. */
+/** Who can join during maintenance, and what kicked players read. An empty message means the standard one. */
 export type MaintenancePlan = { players: string[]; message: string };
 /** operators and admins are all there are, also while they do not get in. The language is the one the game's chat uses. */
 export type Maintenance = MaintenancePlan & { always: AlwaysJoin; operators: string[]; admins: string[]; language: Language };

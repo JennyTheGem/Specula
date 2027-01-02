@@ -7,6 +7,7 @@ import { run } from "../actions";
 import { api, type Server } from "../api";
 import { guests, MAX_PLAYERS, mayJoin, once, standardMessage, type MaintenancePlan } from "../maintenance";
 import { isPlayerName, MAX_REASON, samePlayer } from "../playerName";
+import { maintenanceProblem } from "../problem";
 import { useAccount, useCan, useStore } from "../store";
 import { useLive } from "../useLive";
 import Button from "./beyond/primitives/button";
@@ -22,10 +23,10 @@ const SHOWN = 5;
 
 type Props = { server: Server; change: boolean; busy: boolean; onClose: () => void };
 
-/** Who can join, what everyone else reads, and what happens to those who are online. */
+/** Who can join, what kicked players read, and what happens to those who are online. */
 export default function MaintenanceForm({ server, change, busy, onClose }: Props) {
   const { t, i18n } = useTranslation();
-  const { id, name, type, state, online, whitelist, banned } = server;
+  const { id, name, state, online, whitelist, banned } = server;
   const { data, failed, again, trying } = useLive(useCallback(() => api.maintenance(id), [id]), String(useStore((s) => s.settingsChanged)), null);
   const { pathname } = useLocation();
   const own = useAccount()?.minecraftName;
@@ -97,7 +98,7 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
     // A name that is no player's is still in the field.
     const wrong = event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]");
     if (wrong) return wrong.focus();
-    const worked = await run(`${id}/maintenance`, change ? "change" : "start", () => api.startMaintenance(id, { players, message }, kick && strangers.length > 0), { done: t(change ? "maintenance.changed" : "maintenance.started", { name }), failed: t(change ? "accounts.changeFailed" : "maintenance.startFailed") });
+    const worked = await run(`${id}/maintenance`, change ? "change" : "start", () => api.startMaintenance(id, { players, message }, kick && strangers.length > 0), { done: t(change ? "maintenance.changed" : "maintenance.started", { name }), failed: maintenanceProblem(t(change ? "maintenance.changeFailed" : "maintenance.startFailed"), name) });
     if (worked) onClose();
   };
 
@@ -138,7 +139,7 @@ export default function MaintenanceForm({ server, change, busy, onClose }: Props
               resultsLabel={(count) => t("maintenance.found", { count })}
             />
           </Field>
-          <Field label={t("maintenance.message")} hint={t(type === "Vanilla" ? "maintenance.vanillaHint" : "maintenance.messageHint")}>
+          <Field label={t("maintenance.message")} hint={t("maintenance.messageHint")}>
             <Input value={message} placeholder={standardMessage(language)} lang={language} maxLength={MAX_REASON} counter autoComplete="off" onChange={(e) => setEdited({ ...edited, message: e.target.value })} remainingLabel={(count) => t("join.remaining", { count })} />
           </Field>
           {strangers.length > 0 && (
