@@ -77,7 +77,7 @@ After a restart of the machine Specula starts by itself, unless you stopped it b
 
 ## Where your worlds are
 
-All data is in one Docker volume, `specula_data`: the database, `servers/` with one folder per Minecraft server, and `backups/`.
+All data is in one Docker volume, `specula_data`: the database, `servers/` with one folder per Minecraft server, `backups/`, and `own-backups/` with the copies Specula makes of its own database.
 
 **Docker Desktop:** leave `DATA_FOLDER` empty. The volume stays inside Docker, and Docker Desktop shows its files under Volumes. `docker compose down -v` deletes it with all worlds, backups and accounts.
 

@@ -1,0 +1,301 @@
+// Specula's copies of its own database, see "Own database" in docs/agents/servers.md.
+import { randomUUID } from "node:crypto";
+import { chmodSync, closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { Worker } from "node:worker_threads";
+import Database from "better-sqlite3";
+import { StartError, type Config } from "./config.ts";
+import type { Db } from "./db.ts";
+import type { Clock } from "./parts.ts";
+
+export const COPY_FOLDER = "own-backups";
+export const BEFORE_UPDATE = "specula-before-update.db";
+const MOST = 7;
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/** What becomes of each table in a copy. A new table needs its line, a test looks for it. empty: what opens a door, and what would be sent or done a second time once the copy is put back. */
+export const IN_COPY: Record<string, "keep" | "empty"> = {
+  accounts: "keep",
+  owner: "keep",
+  servers: "keep",
+  roles: "keep",
+  settings: "keep",
+  commands: "keep",
+  callsOff: "keep",
+  eula: "keep",
+  activity: "keep",
+  bot: "keep",
+  // Without it the bot would never delete a channel it made.
+  botChannels: "keep",
+  skins: "keep",
+  whitelist: "keep",
+  operators: "keep",
+  bans: "keep",
+  seenPlayers: "keep",
+  discordNames: "keep",
+  // They keep people out.
+  declines: "keep",
+  // Locked with the key in .env. Those of a two-factor setup go with its row.
+  secrets: "keep",
+  // Without them everyone could sign in with the password alone.
+  twoFactor: "keep",
+  recoveryCodes: "keep",
+  // Nothing happens with one until someone of the team decides.
+  joinRequests: "keep",
+  // Only its rows know which backup may be broken and which ones Specula made itself. The next start fits them to the files.
+  backups: "keep",
+
+  sessions: "empty",
+  knownBrowsers: "empty",
+  tickets: "empty",
+  twoFactorSetups: "empty",
+  setupCode: "empty",
+  setupBrowsers: "empty",
+  joinLinks: "empty",
+  // Each has the token of its page.
+  joinAnswers: "empty",
+  // They went out meanwhile, and would again.
+  playerMessages: "empty",
+  // What is in here is taken back at the next start, and by then that ban counts.
+  banTries: "empty",
+};
+
+/** full: no room on the disk. folder: Specula may not write there. broken: the database itself is damaged. */
+export type CopyProblem = "full" | "folder" | "broken" | "unknown";
+export class CopyError extends Error {
+  problem: CopyProblem;
+  constructor(problem: CopyProblem, cause?: unknown) {
+    super(cause instanceof Error ? cause.message : problem, { cause });
+    this.problem = problem;
+  }
+}
+const PROBLEMS: [CopyProblem, RegExp][] = [
+  ["full", /^(ENOSPC|EDQUOT|SQLITE_FULL)/],
+  ["folder", /^(EACCES|EPERM|EROFS|ENOENT|ENOTDIR|EEXIST|EISDIR|SQLITE_CANTOPEN|SQLITE_READONLY|SQLITE_PERM)/],
+  ["broken", /^(SQLITE_CORRUPT|SQLITE_NOTADB)/],
+];
+const problemOf = (error: unknown) => {
+  const { code = "" } = error as { code?: string };
+  return PROBLEMS.find(([, codes]) => codes.test(code))?.[0] ?? "unknown";
+};
+
+const tablesOf = (db: Db) => new Set(db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all());
+/** Before there is one a copy is worth nothing, and would push out a good one. */
+const hasOwner = (db: Db) => tablesOf(db).has("owner") && db.prepare("SELECT 1 FROM owner").get() !== undefined;
+
+/** Throws a CopyError when it cannot be put back. Its version is left to who asks. */
+export function checkCopy(copy: Db) {
+  let good: boolean;
+  try {
+    good = copy.pragma("integrity_check", { simple: true }) === "ok" && hasOwner(copy);
+  } catch (error) {
+    throw new CopyError(problemOf(error), error);
+  }
+  if (!good) throw new CopyError("broken");
+}
+
+/** So that it is still there after a power cut. */
+function toDisk(path: string, flags: string) {
+  const file = openSync(path, flags);
+  try {
+    fsyncSync(file);
+  } finally {
+    closeSync(file);
+  }
+}
+
+// The process that writes it is in the name.
+const PART = /^\.specula-copy-(\d+)-[\da-f-]{36}(-journal|-wal|-shm)?$/;
+const remove = (path: string) => {
+  try {
+    rmSync(path, { force: true });
+  } catch (error) {
+    // Windows, while someone has it open. The next look tries again.
+    process.emitWarning(error as Error);
+  }
+};
+
+/** Writes one copy, or throws a CopyError and leaves everything as it was. The name is there only once the copy is good. version: false and no copy when the database has another one by now. It blocks until it is done. */
+export function writeCopy(source: Db, folder: string, name: string, at: number, version?: number): boolean {
+  const part = join(folder, `.specula-copy-${process.pid}-${randomUUID()}`);
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    if (statSync(folder).mode & 0o077) chmodSync(folder, 0o700);
+    closeSync(openSync(part, "wx", 0o600));
+    // Counts for the new file too, or it keeps traces of rows that were moved in it.
+    source.pragma("secure_delete = ON");
+    source.prepare("VACUUM INTO ?").run(part);
+    const copy = new Database(part, { fileMustExist: true });
+    try {
+      if (version !== undefined && copy.pragma("user_version", { simple: true }) !== version) return false;
+      // No second file, it would hold what is deleted here.
+      copy.pragma("journal_mode = MEMORY");
+      copy.pragma("foreign_keys = ON");
+      copy.pragma("secure_delete = ON");
+      const there = tablesOf(copy);
+      for (const [table, what] of Object.entries(IN_COPY)) if (what === "empty" && there.has(table)) copy.exec(`DELETE FROM ${table}`);
+      checkCopy(copy);
+    } finally {
+      copy.close();
+    }
+    toDisk(part, "r+");
+    utimesSync(part, at / 1000, at / 1000);
+    renameSync(part, join(folder, name));
+    // Windows opens no folder.
+    if (process.platform !== "win32") toDisk(folder, "r");
+    return true;
+  } catch (error) {
+    throw error instanceof CopyError ? error : new CopyError(problemOf(error), error);
+  } finally {
+    for (const end of ["", "-journal", "-wal", "-shm"]) remove(part + end);
+  }
+}
+
+function isRunning(pid: number) {
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+/** Another program can have the number of a killed one by now, and no copy is without a write for an hour. */
+function isOld(path: string) {
+  const made = lstatSync(path, { throwIfNoEntry: false });
+  return made !== undefined && Math.abs(Date.now() - made.mtimeMs) > HOUR;
+}
+/** Deletes what a killed process left. Call it only while this one writes none: in Docker the last one had the same number. */
+function tidy(folder: string) {
+  for (const name of readdirSync(folder)) {
+    const pid = Number(PART.exec(name)?.[1]);
+    if (pid && (pid === process.pid || !isRunning(pid) || isOld(join(folder, name)))) remove(join(folder, name));
+  }
+}
+
+const IN_WORDS: Record<Exclude<CopyProblem, "unknown">, string> = {
+  full: "the disk is full: make room",
+  folder: "it may not write there: give it the right to write into that folder",
+  broken: "the database is damaged: put a good copy in its place",
+};
+/** Before an update of the database: no copy, no update. Throws a StartError. */
+export function copyBeforeUpdate(db: Db, version: number) {
+  if (!hasOwner(db)) return;
+  const folder = join(dirname(db.name), COPY_FOLDER);
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    tidy(folder);
+    writeCopy(db, folder, BEFORE_UPDATE, Date.now(), version);
+  } catch (error) {
+    const problem = error instanceof CopyError ? error.problem : problemOf(error);
+    throw new StartError(`Specula could not copy its database into ${folder} before the update, so nothing was changed, and ${problem === "unknown" ? `the error was "${(error as Error).message}": see what it is about` : IN_WORDS[problem]}, then start Specula again.`, { cause: error });
+  }
+}
+
+const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+const nameOf = (day: string) => `specula-${day}.db`;
+const isDay = (day: string) => !Number.isNaN(Date.parse(day)) && dayOf(Date.parse(day)) === day;
+/** The days there is a copy of, the oldest first. */
+const daysIn = (folder: string) =>
+  readdirSync(folder, { withFileTypes: true })
+    .flatMap((entry) => (entry.isFile() ? (/^specula-(\d{4}-\d\d-\d\d)\.db$/.exec(entry.name)?.[1] ?? []) : []))
+    .filter(isDay)
+    .sort();
+
+/** Only once the one of today is good. */
+function dropOld(folder: string, now: number) {
+  const days = daysIn(folder);
+  // One of a later day is from a clock that was wrong. Only as many as are too many go, since the clock can be wrong now.
+  // None while today is the oldest: then the clock is behind, and the later ones are right.
+  while (days.length > MOST && days[0] !== dayOf(now)) remove(join(folder, nameOf((days.at(-1)! > dayOf(now) ? days.pop() : days.shift())!)));
+  const update = join(folder, BEFORE_UPDATE);
+  const made = lstatSync(update, { throwIfNoEntry: false });
+  if (!made?.isFile()) return;
+  // The clock can be wrong now, so the copy of an earlier day has to agree.
+  const earlier = days.filter((day) => day < dayOf(now)).map((day) => Date.parse(day));
+  // From a clock that was ahead: its 30 days begin now. With a later day there it can be behind now.
+  if (made.mtimeMs > now && earlier.length && days.at(-1) === dayOf(now)) utimesSync(update, now / 1000, now / 1000);
+  // 28: the one of yesterday always agrees.
+  if (now - made.mtimeMs > 30 * DAY && earlier.some((at) => at - made.mtimeMs > 28 * DAY)) remove(update);
+}
+
+export type CopyJob = { file: string; folder: string; name: string; at: number };
+/** Starts a copy and returns its end and the way to stop it. */
+type Writer = (job: CopyJob) => { done: Promise<void>; stop(): Promise<unknown> };
+/** In a thread of its own, since a large database takes seconds on a small machine, and nobody would get an answer meanwhile. */
+const inThread: Writer = (job) => {
+  // Without the flags of this process: some of them fit no thread.
+  const worker = new Worker(new URL("./ownCopyWorker.ts", import.meta.url), { workerData: job, execArgv: [] });
+  const done = new Promise<void>((resolve, reject) => {
+    worker.once("message", (failed: { problem: CopyProblem; message: string } | null) => (failed ? reject(new CopyError(failed.problem, new Error(failed.message))) : resolve()));
+    worker.once("error", reject);
+    worker.once("exit", () => reject(new Error("The copy ended early.")));
+  });
+  return { done, stop: () => worker.terminate() };
+};
+
+export type OwnCopies = {
+  /** Why the last try failed, null once one worked. */
+  problem(): CopyProblem | null;
+  /** Makes the copy of today when there is none yet. Asked meanwhile, it is the same one. */
+  look(): Promise<void>;
+  begin(): void;
+  /** Ends one that is under way, and no other begins. */
+  close(): Promise<void>;
+};
+
+/** One copy a day. It looks again and again: a timer for a whole day is wrong after the machine slept, and the copy of a day when Specula was off comes at the start. */
+export function createOwnCopies({ db, config, clock }: { db: Db; config: Config; clock: Clock }, { every = 15 * MINUTE, write = inThread }: { every?: number; write?: Writer } = {}): OwnCopies {
+  const folder = join(config.dataDir, COPY_FOLDER);
+  let problem: CopyProblem | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  let looking: Promise<void> | undefined;
+  let job: ReturnType<Writer> | undefined;
+  let closed = false;
+
+  async function make() {
+    const now = clock();
+    const name = nameOf(dayOf(now));
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    tidy(folder);
+    const made = lstatSync(join(folder, name), { throwIfNoEntry: false });
+    // One from later today was made while the clock was wrong.
+    if (!made?.isFile() || made.mtimeMs > now + MINUTE) {
+      // Whether the disk has room for it is asked here: throw new CopyError("full").
+      job = write({ file: db.name, folder, name, at: now });
+      await job.done;
+    }
+    if (!closed) dropOld(folder, now);
+  }
+  async function look() {
+    let now: CopyProblem | null = null;
+    try {
+      if (closed || !hasOwner(db)) return;
+      await make();
+    } catch (error) {
+      if (closed) return;
+      now = error instanceof CopyError ? error.problem : problemOf(error);
+      if (now !== problem) process.emitWarning(`Specula could not copy its own database: ${(error as Error).message}`);
+    } finally {
+      job = undefined;
+    }
+    problem = now;
+  }
+
+  return {
+    problem: () => problem,
+    look: () => (looking ??= look().finally(() => (looking = undefined))),
+    begin() {
+      timer = setInterval(this.look, every).unref();
+      void this.look();
+    },
+    async close() {
+      closed = true;
+      clearInterval(timer);
+      if (!job) return;
+      await job.stop();
+      await looking;
+      tidy(folder);
+    },
+  };
+}

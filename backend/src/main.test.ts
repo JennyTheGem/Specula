@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,6 +140,29 @@ test.concurrent("each start says one new code in a line of its own, a failed one
   const fourth = await run(it, {}, first.folder);
   await it.expect.poll(hash, LONG).toBeUndefined();
   expect(fourth.output()).not.toContain("Setup code");
+}, 60_000);
+
+test.concurrent("killed in the middle of a copy of its database, the next start tidies up and makes one", async (it) => {
+  const first = await run(it);
+  const db = new Database(join(first.folder, "specula.db"));
+  db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a'); WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60000) INSERT INTO activity (at, kind, name, details) SELECT unixepoch() * 1000, 'setUp', 'olivia', hex(randomblob(60)) FROM n");
+  db.close();
+  first.child.send("SIGTERM");
+  await first.ended;
+  const copies = join(first.folder, "own-backups");
+  const halves = () => readdirSync(copies).filter((name) => name.startsWith("."));
+  expect(readdirSync(copies)).toEqual([]);
+  const second = await run(it, {}, first.folder);
+  await it.expect.poll(halves, { ...LONG, interval: 5 }).toHaveLength(1);
+  second.child.kill("SIGKILL");
+  await second.ended;
+  // On a fast computer it could have been done by then.
+  writeFileSync(join(copies, `.specula-copy-${second.child.pid}-00000000-0000-4000-8000-000000000000`), "half");
+  const third = await run(it, {}, first.folder);
+  await it.expect.poll(() => readdirSync(copies), LONG).toEqual([expect.stringMatching(/^specula-\d{4}-\d\d-\d\d\.db$/)]);
+  third.child.send("SIGTERM");
+  expect(await third.ended, third.output()).toBe(0);
+  expect(existsSync(join(first.folder, "specula.db-wal"))).toBe(false);
 }, 60_000);
 
 /** A private address that no machine has. Whole ones are refused in this public repo. */

@@ -15,6 +15,7 @@ import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOperators, type Operators } from "./operators.ts";
 import { createOutside, type Outside } from "./outside.ts";
+import { createOwnCopies, type OwnCopies } from "./ownCopies.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
 import { createSkins, type Skins } from "./skins.ts";
 import { createServerLogs, type ServerLogs } from "./serverLog.ts";
@@ -65,6 +66,8 @@ export type Parts = {
   control: ServerControl;
   /** Throws players out. */
   kicks: Kicks;
+  /** The copies of Specula's own database. */
+  ownCopies: OwnCopies;
 };
 
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings, a Docker helper or a whole part. Production gives only config and db. */
@@ -109,5 +112,6 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     operators,
     control,
     kicks: given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker),
+    ownCopies: given.ownCopies ?? createOwnCopies({ db, config, clock }),
   };
 }

@@ -2,6 +2,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import { StartError } from "./config.ts";
+import { copyBeforeUpdate } from "./ownCopies.ts";
 
 export type Db = Database.Database;
 
@@ -447,11 +448,14 @@ function lockFile(file: string) {
   for (const each of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(each)) chmodSync(each, 0o600);
 }
 
-export function openDb(file: string): Db {
+/** Before an update it makes a copy, and without one it throws a StartError and changes nothing. Tests give other steps. */
+export function openDb(file: string, steps = migrations): Db {
   if (file !== ":memory:") lockFile(file);
   return ready(new Database(file), (db) => {
     configure(db);
-    migrate(db, migrations);
+    const version = db.pragma("user_version", { simple: true }) as number;
+    if (file !== ":memory:" && version < steps.length) copyBeforeUpdate(db, version);
+    migrate(db, steps);
   });
 }
 

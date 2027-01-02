@@ -21,8 +21,8 @@ const user = 54321;
 test("worlds, backups and the rest lie beside each other, for nobody else, and nothing of the trial stays", () => {
   const top = join(folder(), "data");
   for (let start = 0; start < 2; start++) openDataFolder(top);
-  expect(readdirSync(top).sort()).toEqual(["backups", "faces", "servers"]);
-  if (onLinux) for (const each of [top, join(top, "servers"), join(top, "backups"), join(top, "faces")]) expect(statSync(each).mode & 0o777).toBe(0o700);
+  expect(readdirSync(top).sort()).toEqual(["backups", "faces", "own-backups", "servers"]);
+  if (onLinux) for (const each of [top, join(top, "servers"), join(top, "backups"), join(top, "faces"), join(top, "own-backups")]) expect(statSync(each).mode & 0o777).toBe(0o700);
 });
 
 test("one that belongs to someone else stops it, also when it could write there, and nothing is changed", () => {

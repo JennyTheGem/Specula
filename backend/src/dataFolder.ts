@@ -1,9 +1,10 @@
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isInDocker, StartError } from "./config.ts";
+import { COPY_FOLDER } from "./ownCopies.ts";
 
 /** Beside the database, never in each other: a server's container gets only its own part of servers/. */
-const FOLDERS = ["servers", "backups", "faces"];
+const FOLDERS = ["servers", "backups", "faces", COPY_FOLDER];
 const DATABASE = "specula.db";
 /** A new disk has it. */
 const OF_THE_DISK = "lost+found";

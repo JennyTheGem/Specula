@@ -60,6 +60,7 @@ try {
   void parts.operators.begin();
   parts.control.begin().catch((error: unknown) => console.error("Bring the servers back:", error));
   parts.skins.begin();
+  parts.ownCopies.begin();
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);
 } catch (error) {
   if (!(error instanceof StartError)) throw error;

@@ -76,6 +76,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
 
   // Not onClose: that waits for open calls, and a server that ends meanwhile with the machine has not crashed.
   app.addHook("preClose", async () => parts.control.close());
+  app.addHook("preClose", () => parts.ownCopies.close());
   notFound(app);
   errors(app);
   return app;
