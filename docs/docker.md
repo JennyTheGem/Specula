@@ -30,6 +30,8 @@ docker compose logs backend
 
 The last code counts. Every start makes a new one until the setup is done.
 
+Specula takes the time zone of the computer it runs on, and `npm run docker` says which one that is. A rented server is often set to UTC. To have another zone, write it into `.env`, such as `TZ=Europe/Berlin`, and run `npm run docker` again. Without `TZ` in `.env` the zone comes from `npm run docker`: a `docker compose up` by hand goes back to UTC.
+
 Port 8080 is taken? Set `PORT` in `.env` and run `npm run docker` again. The other settings are in `.env.example`. Copy the lines you want to change.
 
 The Discord bot starts too. Without a token it only waits. With the one you type during the setup it signs in, makes its channels and, once `PUBLIC_URL` is set, answers /whitelist. The main owner can set or change the token later on the Discord page of a server.

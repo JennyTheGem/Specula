@@ -11,6 +11,7 @@ import { makeKeys } from "./make-key.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const NOT_INSTALLED = "Docker is not installed, see docs/docker.md.";
+const NOT_READ = "Docker cannot read Specula's settings, the lines above say why.";
 
 /** Docker's answer to a call that changes nothing. Its own errors are shown. */
 function ask(problem, ...args) {
@@ -21,7 +22,7 @@ function ask(problem, ...args) {
 }
 
 /** The services and networks as Compose reads them, also from compose.override.yaml. */
-const settingsNow = () => JSON.parse(ask("Docker cannot read Specula's settings, the lines above say why.", "compose", "config", "--format", "json"));
+const settingsNow = () => JSON.parse(ask(NOT_READ, "compose", "config", "--format", "json"));
 
 /** The PUBLIC_URL the backend will get. With Docker Desktop, which there is for Linux too, every call of a container looks like one of this computer: a mod could claim any address and get past the limit on password tries. Only with an address of this computer the backend believes none. */
 async function publicAddress({ backend, entrance }) {
@@ -36,6 +37,38 @@ async function publicAddress({ backend, entrance }) {
       throw new Error(`With Docker Desktop PUBLIC_URL can only be an address of this computer with the port of Specula: write PUBLIC_URL=http://localhost:${ports[0]} in .env (or compose.override.yaml), or leave it empty.`);
   }
   return address;
+}
+
+/** The same rule as in backend/src/docker/settings.ts, where the Docker helper ends with any other. */
+function isName(value) {
+  if (!/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Intl also takes europe/berlin, but as TZ Node counts it as UTC. For GMT it has no name, and UTC is right. */
+function isTimeZone(value) {
+  const before = process.env.TZ;
+  process.env.TZ = value;
+  const { timeZone = "" } = Intl.DateTimeFormat().resolvedOptions();
+  if (before === undefined) delete process.env.TZ;
+  else process.env.TZ = before;
+  return isName(value) && (isName(timeZone) || /^(GMT|UTC)$/i.test(value));
+}
+
+/** Without a TZ in .env or the environment, Compose gets the one of this computer, or UTC, set here so that every later call of it sees the same. */
+function takeTimeZone() {
+  // An empty one would count for Compose instead of the one in .env.
+  if (!process.env.TZ?.trim()) delete process.env.TZ;
+  // Compose says itself what it reads, Node reads some lines of .env otherwise.
+  if (/^TZ=.*\S/im.test(ask(NOT_READ, "compose", "config", "--environment"))) return;
+  // Node may have no name at all, or one such as Etc/Unknown or +01:00.
+  const { timeZone = "" } = Intl.DateTimeFormat().resolvedOptions();
+  process.env.TZ = isTimeZone(timeZone) ? timeZone : "UTC";
 }
 
 /** What Docker answers, nothing when it fails. */
@@ -68,7 +101,11 @@ async function run() {
   const { DATA_FOLDER, PORT, DISCORD_BOT } = { ...parseEnv(readFileSync(file, "utf8")), ...process.env };
   if (DATA_FOLDER && process.platform !== "linux") throw new Error("DATA_FOLDER is only for Linux. Leave it empty in .env, then Docker Desktop keeps the data.");
   if (!/^[01]?$/.test(DISCORD_BOT ?? "")) throw new Error("DISCORD_BOT in .env can only be 0 or 1: write DISCORD_BOT=0 to turn the Discord bot off, or leave it empty to have it.");
+  const zoneOfShell = process.env.TZ?.trim() && process.env.TZ;
+  takeTimeZone();
   const { services, networks } = settingsNow();
+  for (const { environment } of [services.backend, services["docker-helper"] ?? {}])
+    if (environment?.TZ && !isTimeZone(environment.TZ)) throw new Error(`TZ in ${environment.TZ === zoneOfShell ? "the environment of this shell" : ".env (or compose.override.yaml)"} has to be the exact name of a time zone, with its capital letters, such as Europe/Berlin.`);
   const address = await publicAddress(services);
   // Docker gives a folder that is still empty to the user Specula runs as.
   if (DATA_FOLDER) mkdirSync(resolve(ROOT, DATA_FOLDER.replace(/^~(?=\/|$)/, () => homedir())), { recursive: true, mode: 0o700 });
@@ -87,7 +124,8 @@ async function run() {
   // With DISCORD_BOT=0 this takes away one that runs.
   const botIsUp = !services.bot || up("--no-deps", "bot");
   const isOff = services.bot?.scale === 0;
-  console.log(`\nSpecula runs on ${address || `http://localhost:${PORT || 8080}`}\nThe first time it asks for a setup code. This shows it: docker compose logs backend`);
+  const zone = services.backend.environment?.TZ || "UTC";
+  console.log(`\nSpecula runs on ${address || `http://localhost:${PORT || 8080}`}\nIts time zone is ${zone}. For another one ${zone === zoneOfShell ? "change TZ in the environment of this shell, it counts before .env," : "set TZ in .env"} and run npm run docker again.\nThe first time it asks for a setup code. This shows it: docker compose logs backend`);
   if (!botIsUp && isOff) console.log("\nThe Discord bot could not be turned off. The lines above say why.");
   else if (!botIsUp || (services.bot && !isOff && !(await botRuns()))) console.log('\nThe Discord bot does not run. The lines above say why, or "docker compose logs bot".');
 }
