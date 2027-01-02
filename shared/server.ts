@@ -102,6 +102,9 @@ export type Server = {
 
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
 
+/** Why Specula could not copy its own database. full: no room on the disk. folder: it may not write there. broken: the database is damaged. */
+export type CopyProblem = "full" | "folder" | "broken" | "unknown";
+
 export type ServerEvent =
   | { type: "server"; server: Server }
   | { type: "log"; serverId: string; lines: LogLine[] }
@@ -120,6 +123,8 @@ export type ServerEvent =
   | { type: "discord" }
   /** This account is the main owner now, the last one became another owner. Sessions go on. Also sent at the start, so a reconnect never misses it. Overall admins only. */
   | { type: "owner"; id: string }
+  /** Specula could not copy its own database, null once a copy worked. Sent at the start while there is a problem. Overall admins only. */
+  | { type: "ownCopy"; problem: CopyProblem | null }
   /** An account was added, changed or removed, load them again. Overall admins only. */
   | { type: "accounts" }
   /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */

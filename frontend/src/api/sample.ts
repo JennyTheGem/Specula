@@ -43,7 +43,7 @@ import { createSampleSessions } from "./sampleSessions";
 import { createSampleSetup } from "./sampleSetup";
 import { stored } from "./sampleStore";
 import { createSampleTwoFactor } from "./sampleTwoFactor";
-import type { Access, Account, Api, Backup, Ban, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn, Typed } from "./types";
+import type { Access, Account, Api, Backup, Ban, CopyProblem, Invite, JoinNote, LinkPlan, LogLine, NewServer, Role, Server, ServerEvent, ServerSettings, ServerType, Session, SettingsChanges, SetupInfo, SignedIn, Typed } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -320,6 +320,8 @@ export function createSample(changed = () => {}) {
   const coOwners = new Set([CO_OWNER]);
   let nextAccount = accounts.length + 1;
   const removedNames = new Set<string>();
+  const COPY_PROBLEMS: CopyProblem[] = ["full", "folder", "broken", "unknown"];
+  let ownCopy: CopyProblem | null = null;
   const streams = new Set<{ account: string; onEvent: (event: ServerEvent) => void }>();
   let lastCommand = 3;
   let lastRequest = 3;
@@ -1408,6 +1410,7 @@ export function createSample(changed = () => {}) {
       }
       tell(stream, { type: "owner", id: owner });
       tell(stream, { type: "skins", on: allowed.skins });
+      if (ownCopy) tell(stream, { type: "ownCopy", problem: ownCopy });
       tell(stream, { type: "password", own: account.ownPassword });
       tell(stream, { type: "minecraftName", name: account.minecraftName ?? null });
       tell(stream, { type: "ready" });
@@ -1865,6 +1868,12 @@ export function createSample(changed = () => {}) {
   if (last) accounts = accounts.map((a) => (same(last)(a.name) ? { ...a, ownPassword } : a));
 
   const hands = {
+    /** Each time another reason, then it works again. */
+    failCopy() {
+      if (!ownCopy) activity.add("server", { kind: "ownCopyFailed" });
+      ownCopy = COPY_PROBLEMS[ownCopy ? COPY_PROBLEMS.indexOf(ownCopy) + 1 : 0] ?? null;
+      send({ type: "ownCopy", problem: ownCopy });
+    },
     servers: () => servers,
     session: readSession,
     saveSession,

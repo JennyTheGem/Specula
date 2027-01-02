@@ -184,7 +184,13 @@
     "reports_one": "{{count}} report",
     "reports_other": "{{count}} reports",
     "waiting_one": "{{count}} waiting",
-    "waiting_other": "{{count}} waiting"
+    "waiting_other": "{{count}} waiting",
+    "ownCopy": {
+      "full": "Specula could not copy its own database, so make some room on the disk.",
+      "folder": "Specula could not copy its own database, so check that it may write into its data folder.",
+      "broken": "Specula could not copy its own database because it is damaged, so keep the older copies.",
+      "unknown": "Specula could not copy its own database, and its log says why."
+    }
   },
   "overview": {
     "online": "{{name}} is running",
@@ -970,6 +976,7 @@
       "countdownCancel": "Cancel countdown",
       "backup": "Backup starts",
       "restoreFails": "Restore fails",
+      "copyFails": "DB copy fails",
       "job": "Job in 20 seconds",
       "jobMissed": "Job is missed",
       "lag": "Lag warning",
@@ -1853,6 +1860,7 @@
       "accepted": "Accepted the join request from {{player}}",
       "declined": "Declined the join request from {{player}}",
       "backupMade": "Made a backup",
+      "ownCopyFailed": "Copying Specula's own database failed",
       "backupDeleted": "Deleted the backup from {{when}}",
       "backupDownloaded": "Downloaded the backup from {{when}}",
       "backupRestored": "Restored the backup from {{when}}",

@@ -76,7 +76,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const sessions = given.sessions ?? createSessions(db, clock);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
-  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs });
+  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem() });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const backups = given.backups ?? createBackups({ config, db, clock, sessions, live, log });
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
@@ -86,6 +86,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
   const operators = given.operators ?? createOperators({ config, db, clock, steady, sessions, live, skins, mojang }, (id) => control.ownLine(id), docker);
   const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }, docker);
+  const ownCopies: OwnCopies = given.ownCopies ?? createOwnCopies({ db, config, clock, sessions, live, log });
   return {
     clock,
     steady,
@@ -112,6 +113,6 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     operators,
     control,
     kicks: given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker),
-    ownCopies: given.ownCopies ?? createOwnCopies({ db, config, clock }),
+    ownCopies,
   };
 }

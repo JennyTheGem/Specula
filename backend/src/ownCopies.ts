@@ -4,8 +4,12 @@ import { chmodSync, closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdi
 import { dirname, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import Database from "better-sqlite3";
+import type { CopyProblem } from "../../shared/server.ts";
+import type { ActivityLog } from "./activity.ts";
+import type { Sessions } from "./auth/sessions.ts";
 import { StartError, type Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import type { Live } from "./live.ts";
 import type { Clock } from "./parts.ts";
 
 export const COPY_FOLDER = "own-backups";
@@ -62,8 +66,6 @@ export const IN_COPY: Record<string, "keep" | "empty"> = {
   banTries: "empty",
 };
 
-/** full: no room on the disk. folder: Specula may not write there. broken: the database itself is damaged. */
-export type CopyProblem = "full" | "folder" | "broken" | "unknown";
 export class CopyError extends Error {
   problem: CopyProblem;
   constructor(problem: CopyProblem, cause?: unknown) {
@@ -185,7 +187,8 @@ export function copyBeforeUpdate(db: Db, version: number) {
   try {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     tidy(folder);
-    writeCopy(db, folder, BEFORE_UPDATE, Date.now(), version);
+    // The clock can be years behind at a start. Dated so, this one would go at once.
+    writeCopy(db, folder, BEFORE_UPDATE, Math.max(Date.now(), lastGood(folder)), version);
   } catch (error) {
     const problem = error instanceof CopyError ? error.problem : problemOf(error);
     throw new StartError(`Specula could not copy its database into ${folder} before the update, so nothing was changed, and ${problem === "unknown" ? `the error was "${(error as Error).message}": see what it is about` : IN_WORDS[problem]}, then start Specula again.`, { cause: error });
@@ -201,6 +204,15 @@ const daysIn = (folder: string) =>
     .flatMap((entry) => (entry.isFile() ? (/^specula-(\d{4}-\d\d-\d\d)\.db$/.exec(entry.name)?.[1] ?? []) : []))
     .filter(isDay)
     .sort();
+
+/** When the newest one was made, 0 while nobody can look. None after now counts. */
+function lastGood(folder: string, now = Infinity) {
+  try {
+    return Math.max(0, ...daysIn(folder).map((day) => statSync(join(folder, nameOf(day))).mtimeMs).filter((at) => at <= now));
+  } catch {
+    return 0;
+  }
+}
 
 /** Only once the one of today is good. */
 function dropOld(folder: string, now: number) {
@@ -245,13 +257,42 @@ export type OwnCopies = {
 };
 
 /** One copy a day. It looks again and again: a timer for a whole day is wrong after the machine slept, and the copy of a day when Specula was off comes at the start. */
-export function createOwnCopies({ db, config, clock }: { db: Db; config: Config; clock: Clock }, { every = 15 * MINUTE, write = inThread }: { every?: number; write?: Writer } = {}): OwnCopies {
+export function createOwnCopies({ db, config, clock, sessions, live, log }: { db: Db; config: Config; clock: Clock; sessions: Sessions; live: Pick<Live, "send">; log: ActivityLog }, { every = 15 * MINUTE, write = inThread }: { every?: number; write?: Writer } = {}): OwnCopies {
   const folder = join(config.dataDir, COPY_FOLDER);
   let problem: CopyProblem | null = null;
+  /** What the open pages heard last, undefined when that is not sure. */
+  let told: CopyProblem | null | undefined = null;
+  /** One worked since the last entry in the log. */
+  let worked = false;
   let timer: NodeJS.Timeout | undefined;
   let looking: Promise<void> | undefined;
   let job: ReturnType<Writer> | undefined;
   let closed = false;
+
+  /** The first failure since the last good copy, also when Specula started again in between. */
+  function note() {
+    const last = db.prepare<[], number | null>("SELECT max(at) FROM activity WHERE kind = 'ownCopyFailed'").pluck().get() ?? null;
+    if (worked || last === null || last <= lastGood(folder, clock())) sessions.change(() => log.add("server", { kind: "ownCopyFailed" }));
+    worked = false;
+  }
+  function send() {
+    if (problem === told) return;
+    told = undefined;
+    live.send({ type: "ownCopy", problem });
+    told = problem;
+  }
+  function tell(now: CopyProblem | null) {
+    problem = now;
+    if (!now) worked = true;
+    for (const step of now ? [send, note] : [send]) {
+      try {
+        step();
+      } catch (error) {
+        // A full disk or a damaged database fails here too. The next look tries again.
+        process.emitWarning(error as Error);
+      }
+    }
+  }
 
   async function make() {
     const now = clock();
@@ -279,7 +320,7 @@ export function createOwnCopies({ db, config, clock }: { db: Db; config: Config;
     } finally {
       job = undefined;
     }
-    problem = now;
+    if (!closed) tell(now);
   }
 
   return {

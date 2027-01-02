@@ -3,10 +3,12 @@ import { copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSyn
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { buildApp } from "./app.ts";
+import { createSessions } from "./auth/sessions.ts";
 import { StartError } from "./config.ts";
 import { migrate, migrations, openDb, type Db } from "./db.ts";
+import type { Live } from "./live.ts";
 import { BEFORE_UPDATE, checkCopy, COPY_FOLDER, CopyError, createOwnCopies, IN_COPY, writeCopy } from "./ownCopies.ts";
 import { browser, filledApp } from "./testAccounts.ts";
 import { testFolder, testParts } from "./testParts.ts";
@@ -39,9 +41,11 @@ function damage(path: string, from: number, size: number) {
 }
 const MANY = "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO activity (at, kind, name, details) SELECT i, 'setUp', 'olivia', '{}' FROM n";
 /** The daily copies with a clock to move. */
-function daily(on: ReturnType<typeof onDisk>, options: Parameters<typeof createOwnCopies>[1] = {}) {
+function daily({ db, top }: Pick<ReturnType<typeof onDisk>, "db" | "top">, options: Parameters<typeof createOwnCopies>[1] = {}, live: Pick<Live, "send"> = { send() {} }) {
   const time = { now: MAY };
-  const all = createOwnCopies({ db: on.db, config: testParts({ config: { dataDir: on.top } }).config, clock: () => time.now }, options);
+  // An older database fits no other part.
+  const others = { sessions: createSessions(openDb(":memory:"), Date.now), live, log: { add() {} } };
+  const all = createOwnCopies({ ...others, db, config: testParts({ config: { dataDir: top } }).config, clock: () => time.now }, options);
   onTestFinished(() => all.close());
   return { ...all, time };
 }
@@ -239,6 +243,100 @@ test("when one fails the good ones are all still there, no half file is left, an
   expect([on.names(), copies.problem()]).toEqual([[...good.slice(1), day(copies.time.now)], null]);
 }, 60_000);
 
+test("only who manages all servers hears that one failed, until one works, and the log has it once", async () => {
+  const on = onDisk({ owner: false });
+  const time = { now: MAY };
+  const given = { db: on.db, config: { dataDir: on.top }, clock: () => time.now };
+  const { app, parts, fill, open } = await filledApp(given);
+  onTestFinished(() => app.close());
+  await fill.account("nora", { roles: { survival: "admin" } });
+  const hear = async (name: string) => {
+    const page = open();
+    await page.signIn(name);
+    return page.listen();
+  };
+  const told = ({ heard }: Awaited<ReturnType<typeof hear>>) => heard().flatMap((event) => (event.type === "ownCopy" ? [event.problem] : []));
+  const entries = () => on.db.prepare("SELECT name, server, details FROM activity WHERE kind = 'ownCopyFailed'").raw().all();
+  await parts.ownCopies.look();
+  const pages = await Promise.all(["olivia", "adam", "nora", "mira", "jonas"].map(hear));
+  const all = () => pages.map(told);
+  expect(all()).toEqual([[], [], [], [], []]);
+
+  time.now += DAY;
+  const inTheWay = join(on.copies, day(time.now));
+  mkdirSync(join(inTheWay, "x"), { recursive: true });
+  for (let i = 0; i < 3; i++) {
+    time.now += 1000;
+    await parts.ownCopies.look();
+  }
+  await expect.poll(all).toEqual([["folder"], ["folder"], [], [], []]);
+  for (const page of pages.slice(2)) expect(page.text()).not.toContain("ownCopy");
+  // Who comes later hears it at the start, by the same rule.
+  expect([told(await hear("adam")), told(await hear("nora")), told(await hear("mira"))]).toEqual([["folder"], [], []]);
+  expect(entries()).toEqual([["server", null, "{}"]]);
+  // After a start of Specula too, and it is still no news for the log.
+  const again = testParts(given).ownCopies;
+  await again.look();
+  expect([again.problem(), entries().length]).toEqual(["folder", 1]);
+
+  rmSync(inTheWay, { recursive: true });
+  await parts.ownCopies.look();
+  await expect.poll(all).toEqual([["folder", null], ["folder", null], [], [], []]);
+  expect(told(await hear("adam"))).toEqual([]);
+  time.now += DAY;
+  mkdirSync(join(on.copies, day(time.now), "x"), { recursive: true });
+  await parts.ownCopies.look();
+  expect(entries()).toHaveLength(2);
+});
+
+test("a second failure gets its entry also when nobody can look into the folder", async () => {
+  const on = onDisk({ owner: false });
+  const time = { now: MAY };
+  const { app, parts } = await filledApp({ db: on.db, config: { dataDir: on.top }, clock: () => time.now });
+  onTestFinished(() => app.close());
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    rmSync(on.copies, { recursive: true, force: true });
+    writeFileSync(on.copies, "");
+    for (let again = 0; again < 2; again++) await parts.ownCopies.look();
+    seen.push([parts.ownCopies.problem(), on.db.prepare("SELECT count(*) FROM activity WHERE kind = 'ownCopyFailed'").pluck().get()]);
+    rmSync(on.copies);
+    time.now += DAY;
+    await parts.ownCopies.look();
+    time.now += DAY;
+  }
+  expect(seen).toEqual([["folder", 1], ["folder", 2]]);
+});
+
+test("a damaged database with a page open ends nothing", async () => {
+  const on = onDisk({ owner: false });
+  const time = { now: MAY };
+  const { app, parts, open } = await filledApp({ db: on.db, config: { dataDir: on.top }, clock: () => time.now });
+  onTestFinished(() => app.close());
+  const page = open();
+  await page.signIn("olivia");
+  await page.listen();
+  await parts.ownCopies.look();
+  on.db.pragma("wal_checkpoint(TRUNCATE)");
+  damage(on.file, 4096, statSync(on.file).size - 4096);
+  on.db.pragma("shrink_memory");
+  time.now += DAY;
+  await parts.ownCopies.look();
+  expect(parts.ownCopies.problem()).toBe("broken");
+});
+
+test("pages that could not hear it hear it with the next look", async () => {
+  const heard: unknown[] = [];
+  let deaf = true;
+  const on = onDisk();
+  const live = { send: (event: unknown) => (deaf ? raise("SQLITE_IOERR") : heard.push(event)) };
+  const copies = daily(on, { write: () => ({ done: Promise.reject(new CopyError("full")), stop: async () => {} }) }, live);
+  await copies.look();
+  deaf = false;
+  for (let i = 0; i < 2; i++) await copies.look();
+  expect(heard).toEqual([{ type: "ownCopy", problem: "full" }]);
+});
+
 test("a folder it cannot use and a damaged database are told apart, and the good ones stay", async () => {
   const on = onDisk();
   const copies = daily(on);
@@ -365,6 +463,19 @@ test("one look with a wrong clock never costs the copy from before an update", a
   expect(statSync(join(on.copies, BEFORE_UPDATE)).mtimeMs).toBe(MAY);
 });
 
+test("an update while the clock is years behind leaves a copy that stays", async () => {
+  const on = onDisk();
+  const copies = daily(on);
+  for (copies.time.now of [MAY - DAY, MAY]) await copies.look();
+  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
+  onTestFinished(() => void vi.useRealTimers());
+  on.open([...migrations, "UPDATE accounts SET name = 'after'"]);
+  vi.useRealTimers();
+  copies.time.now = MAY + 1000;
+  await copies.look();
+  expect(on.names()).toContain(BEFORE_UPDATE);
+});
+
 const PART = (pid: number) => `.specula-copy-${pid}-00000000-0000-4000-8000-000000000000`;
 
 test("what a killed process left goes, what another one writes right now stays", async () => {
@@ -435,7 +546,7 @@ test("two processes at once on one folder lose nothing that is good", async () =
   const url = (name: string) => JSON.stringify(new URL(name, import.meta.url).href);
   const code = `import { openDb } from ${url("db.ts")}; import { createOwnCopies } from ${url("ownCopies.ts")};
     const db = openDb(${JSON.stringify(on.file)}); let now = ${MAY};
-    const copies = createOwnCopies({ db, config: { dataDir: ${JSON.stringify(on.top)} }, clock: () => now });
+    const copies = createOwnCopies({ db, config: { dataDir: ${JSON.stringify(on.top)} }, clock: () => now, sessions: { change: (work) => work() }, live: { send() {} }, log: { add() {} } });
     for (let i = 0; i < 12; i++, now += ${DAY}) await copies.look();
     await copies.close(); db.close();`;
   const ends = [0, 1].map(() => {

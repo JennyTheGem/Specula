@@ -7,7 +7,7 @@ type Event = keyof NonNullable<typeof dev>["triggers"];
 export const EVENTS = [
   { title: "players", icon: "users", events: ["join", "leave", "chat", "banEnds", "request", "requestNote", "requestLink", "requestBanned", "faster", "linkEnds", "linksFull", "linksOff", "report", "reportTwo", "reportLong", "reportPage", "reportsOff", "forgotten", "operator", "discordBanFails", "discordBansOff"] },
   { title: "server", icon: "server", events: ["crash", "staysDown", "online", "restartNeeded", "maintenance", "load", "accent", "channelGone", "roleStep", "rolesOff", "modsMany", "uploadBreaks"] },
-  { title: "time", icon: "clock", events: ["countdown", "countdownLong", "countdownCancel", "backup", "restoreFails", "job", "jobMissed"] },
+  { title: "time", icon: "clock", events: ["countdown", "countdownLong", "countdownCancel", "backup", "restoreFails", "copyFails", "job", "jobMissed"] },
   { title: "console", icon: "terminal", events: ["lag", "error", "lines"] },
 ] as const satisfies { title: string; icon: string; events: Event[] }[];
 

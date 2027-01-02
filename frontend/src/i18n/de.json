@@ -184,7 +184,13 @@
     "reports_one": "{{count}} Meldung",
     "reports_other": "{{count}} Meldungen",
     "waiting_one": "{{count}} offen",
-    "waiting_other": "{{count}} offen"
+    "waiting_other": "{{count}} offen",
+    "ownCopy": {
+      "full": "Specula konnte seine eigene Datenbank nicht kopieren. Mach Platz auf der Festplatte.",
+      "folder": "Specula konnte seine eigene Datenbank nicht kopieren. Prüf, ob es in seinen Datenordner schreiben darf.",
+      "broken": "Specula konnte seine eigene Datenbank nicht kopieren, weil sie beschädigt ist. Behalte also die älteren Kopien.",
+      "unknown": "Specula konnte seine eigene Datenbank nicht kopieren. Der Grund steht im Log von Specula."
+    }
   },
   "overview": {
     "online": "{{name}} läuft",
@@ -970,6 +976,7 @@
       "countdownCancel": "Countdown stoppen",
       "backup": "Backup startet",
       "restoreFails": "Backup defekt",
+      "copyFails": "DB-Kopie scheitert",
       "job": "Job in 20 Sek.",
       "jobMissed": "Job fällt aus",
       "lag": "Lag-Warnung",
@@ -1853,6 +1860,7 @@
       "accepted": "Beitrittsanfrage von {{player}} angenommen",
       "declined": "Beitrittsanfrage von {{player}} abgelehnt",
       "backupMade": "Backup erstellt",
+      "ownCopyFailed": "Specula konnte seine eigene Datenbank nicht kopieren",
       "backupDeleted": "Backup vom {{when}} gelöscht",
       "backupDownloaded": "Backup vom {{when}} heruntergeladen",
       "backupRestored": "Backup vom {{when}} wiederhergestellt",

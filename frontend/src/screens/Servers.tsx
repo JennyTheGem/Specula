@@ -7,6 +7,7 @@ import AddServer from "../components/AddServer";
 import DrawnIcon from "../components/beyond/icons/DrawnIcon";
 import { server as serverIcon, trash } from "../components/beyond/icons/plain";
 import Button from "../components/beyond/primitives/button";
+import Alert from "../components/beyond/primitives/alert";
 import EmptyState from "../components/beyond/primitives/emptyState";
 import ListRow from "../components/beyond/primitives/listRow";
 import Skeleton from "../components/beyond/primitives/skeleton";
@@ -88,6 +89,7 @@ export default function Servers() {
   const loaded = useStore((s) => s.loaded);
   const lost = useStore((s) => s.lost && !s.loaded);
   const connecting = useStore((s) => s.connecting);
+  const ownCopy = useStore((s) => s.ownCopy);
   const loading = !loaded && !lost && servers.length === 0;
   const manage = useCan()("manage");
   useTitle(t("servers.title"));
@@ -106,6 +108,9 @@ export default function Servers() {
         </div>
         {manage && <AddServer />}
       </header>
+      <Alert tone="warning" className="serversNotice" open={ownCopy !== null}>
+        {ownCopy && t(`servers.ownCopy.${ownCopy}`)}
+      </Alert>
       {lost && <Failed className="loadingPage" again={reconnect} trying={connecting} />}
       {loading && (
         <Loading label={t("servers.loading")}>

@@ -38,7 +38,7 @@ export const accountChanged = (account: string, parts: AccountPart[], now: Now):
 
 /** What happened and what its sentence needs, never a password, token, code or link. containerRemoved: Specula started and found one in Docker for a server that is not there. staysDown: it crashed, and the last new try did not help either. passwordWrong: in a question of an open session, also when only the code was wrong. codeMissing: the right password at a sign in that never got its code, so someone may know the password. twoFactorAgain: a new secret took the place of the old one. triedTooOften: the last wrong one, which ended the session. */
 export type Deed =
-  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "started" | "startFailed" | "restarted" | "crashed" | "staysDown" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
+  | { kind: "setUp" | "signIn" | "signOut" | "triedTooOften" | "otherSessionsEnded" | "passwordChanged" | "minecraftNameRemoved" | "playerForgotten" | "twoFactorOn" | "twoFactorAgain" | "twoFactorOff" | "recoveryCodesMade" | "recoveryCodeUsed" | "serverAdded" | "serverRemoved" | "containerRemoved" | "ownCopyFailed" | "started" | "startFailed" | "restarted" | "crashed" | "staysDown" | "maintenanceOff" | "backupMade" | "discordTokenSet" | "discordTokenReplaced" | "discordTokenRemoved" }
   /** count: the wrong tries in the ten minutes from this entry on. The log counts, an entry from before it did has none. */
   | { kind: "signInFailed" | "passwordWrong" | "codeMissing"; count?: number }
   /** unclean: it did not end with exit code 0, so its last minutes may be missing. */
@@ -138,6 +138,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   linkEnded: "players",
   joinedByLink: "players",
   backupMade: "backups",
+  ownCopyFailed: "backups",
   backupDeleted: "backups",
   backupDownloaded: "backups",
   backupRestored: "backups",

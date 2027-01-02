@@ -96,6 +96,7 @@ test("each event reaches only who may hear it, and an unknown one nobody", () =>
     [{ type: "skins", on: false }, "stranger helper moderator serverAdmin admin"],
     [{ type: "discord" }, "serverAdmin admin"],
     [{ type: "owner", id: "a" }, "admin"],
+    [{ type: "ownCopy", problem: "full" }, "admin"],
     [{ type: "accounts" }, "admin"],
     [{ type: "minecraftName", name: null }, "admin"],
     [{ type: "sessions" }, "stranger helper moderator serverAdmin admin"],

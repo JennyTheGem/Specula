@@ -1117,6 +1117,11 @@ dt {
   overflow-wrap: anywhere;
 }
 
+.beyAlert.serversNotice {
+  width: auto;
+  margin: 0 var(--padding-xl) var(--padding-lg);
+}
+
 .serverList.beyListRowGroup {
   gap: 0;
   border-block-start: 1px solid var(--surface-border);
@@ -1909,6 +1914,10 @@ span.serverEntry__icon {
 
   .pageHead {
     padding: var(--padding-lg);
+  }
+
+  .beyAlert.serversNotice {
+    margin-inline: var(--padding-lg);
   }
 
   .tabHead,

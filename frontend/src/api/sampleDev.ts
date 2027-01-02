@@ -213,6 +213,7 @@ export function createSampleDev() {
       when: ({ state, backups, backingUp, restoring }: Server) => (state === "offline" || state === "crashed") && backups.length > 0 && !backingUp && !restoring,
       run: ({ id }: Server) => sample.hands.failRestore(id),
     },
+    copyFails: { when: () => true, run: () => sample.hands.failCopy() },
     accent: { when: () => true, run: ({ id, accent }: Server) => sample.hands.change(id, { accent: ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length] }) },
     crash: { when: running, run: crash },
     /** As if the third new try failed too. */

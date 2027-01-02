@@ -22,7 +22,7 @@ export type { Call, Calls } from "../../../shared/calls.ts";
 export type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession, Role, ServerType, Session, SetupAccess, SetupInfo, SetupValues, SignedIn } from "../../../shared/contract.ts";
 export type { LinkPlan, MadeInvite } from "../../../shared/joinLinks.ts";
 export type { JoinAnswer } from "../../../shared/joinPage.ts";
-export type { Backup, Ban, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
+export type { Backup, Ban, CopyProblem, DiscordBan, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
 export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
