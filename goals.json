@@ -497,7 +497,7 @@
       "title": "Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove",
       "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
       "phase": "now",
-      "status": "partial",
+      "status": "done",
       "size": "L",
       "pointers": {
         "depends": [
@@ -528,7 +528,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Teleport and game mode get no buttons (owner, 2027-01-02), the console does both."
+      "note": "Kick, ban, unban and the whitelist since 0.30.0, taking operator away since 0.31.4. Teleport and game mode dropped, the console does both. Its two checks about maintenance moved to backend-maintenance-also-while-the-server-is-off."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -2445,8 +2445,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01",
-      "note": "On main since 2026-12-29 (0.16.75): the table, writing for everything the backend can do so far, reading with filters, 90 days, counts for wrong sign ins and for wrong passwords in an open session, people by id, the role in the entry. Left: rules for commands and reasons, kinds for two-factor and the script that names an owner, and the live event, also when only a count goes up."
+      "updated": "2027-01-02",
+      "note": "Live: the table, writing for everything the backend does so far, commands before they are sent, reading with filters, 90 days, counts for wrong sign ins and wrong passwords in an open session, people by id, the role in the entry, the script that names an owner, and the live event, also when a count goes up. Left: a test that a command is not sent when the log cannot be written. The kinds for two-factor come with optional-two-factor-sign-in."
     },
     {
       "id": "github-settings-that-are-still-open",
@@ -3032,7 +3032,7 @@
       "title": "Backend: operators from Minecraft's own list",
       "body": "The page shows Server.operators and can take operator away. The real backend always sends an empty list and has no call for it yet.",
       "phase": "later",
-      "status": "planned",
+      "status": "done",
       "size": "M",
       "pointers": {
         "how": [
@@ -3049,7 +3049,7 @@
       },
       "created": "2026-12-31",
       "updated": "2027-01-02",
-      "note": "0.28.6: who is operator comes from ops.json every 10 seconds, after each command and at start and stop, with faces, only for whoever manages that server. The backend takes operator away by id, with the server on or off. Tried on Vanilla 1.12.2, 1.20.1 and newest, Paper 1.20.1 and newest. Left: the button on the page."
+      "note": "0.28.6 reads and takes operator away on the real backend, 0.31.4 has the button. Tried on Vanilla 1.12.2, 1.20.1 and newest, Paper 1.20.1 and newest."
     },
     {
       "id": "the-server-s-icon-shows-on-its-public-pages-too",
@@ -3439,8 +3439,8 @@
           "The rest as in the section Maintenance of docs/agents/server-pages.md."
         ],
         "check": [
-          "On a real server: turn it on while the server is off, start it, and only the picked players and those who can always join get in. Turn it off while it is off, start it, and the old whitelist is back.",
-          "Turn it on and off while the server runs, and once with Specula restarted in between."
+          "Remove someone in the game, turn maintenance on and off: still removed.",
+          "Kill the backend after each step of starting and ending maintenance: the real whitelist is complete every time."
         ]
       },
       "created": "2027-01-02",
@@ -3691,6 +3691,43 @@
       "updated": "2027-01-02"
     },
     {
+      "id": "performance-monitoring-tps-ram-cpu",
+      "section": 1,
+      "title": "Performance monitoring (TPS/RAM/CPU)",
+      "body": "Asked for sooner by the owner on 2027-01-02. The dashboard has memory and CPU already, but on a real install both always say 0: serverOf in backend/src/servers.ts sends fixed zeros. How smoothly the game runs (TPS) is shown nowhere.",
+      "phase": "next",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "backend/src/servers.ts",
+          "backend/src/docker/helper.ts",
+          "backend/src/dockerHelper.ts",
+          "frontend/src/components/ControlsPane.tsx"
+        ],
+        "depends": [
+          "per-server-resource-limits-memory-cpu-caps-so"
+        ],
+        "how": [
+          "Part 1: real memory and CPU. The Docker helper can measure both already (stats). Asked every few seconds only while the server runs and somebody looks, sent as live events.",
+          "Part 2: TPS and the time for each tick. Vanilla, Fabric and the others: tick query, there since 1.20.3. Paper and Purpur: tps. Look up first what each type and version answers. Where there is no answer the page says so and shows no number.",
+          "Part 3, a proposal: a chart of the last 24 hours for all three, to see when it was slow. Few points, kept short, deleted with the server.",
+          "Commands that only measure never go into the activity log and do not fill the console."
+        ],
+        "check": [
+          "A real Paper and a real Fabric server: the numbers on the page fit docker stats and what the game answers, with the server off they are gone.",
+          "A server under load: TPS goes down on the page. An old version without an answer: no number, and a text that says why.",
+          "Nobody looks at the page: nothing is asked."
+        ]
+      },
+      "created": "2026-12-26",
+      "updated": "2027-01-02"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
@@ -3750,15 +3787,6 @@
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "note": "0.10.0: Schedule tab, countdown in the game, next job on the dashboard."
-    },
-    {
-      "id": "performance-monitoring-tps-ram-cpu",
-      "section": 2,
-      "title": "Performance monitoring (TPS/RAM/CPU)",
-      "phase": "later",
-      "status": "planned",
-      "created": "2026-12-26",
-      "updated": "2026-12-26"
     },
     {
       "id": "customizable-dashboard-layout-widgets-rearrange",
@@ -5098,10 +5126,10 @@
       "id": "player-inventory-viewer-editor",
       "section": 3,
       "title": "Player inventory viewer/editor",
-      "phase": "wayLater",
+      "phase": "maybe",
       "status": "planned",
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2027-01-02"
     },
     {
       "id": "sleep-when-empty",

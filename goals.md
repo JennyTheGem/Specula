@@ -21,7 +21,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (now, partial)
 - `discord-status-notifications-crash-backup-start` Discord messages about crash, backup, start and stop, closed for members at first (later)
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
-- `player-list-kick-ban-teleport-gamemode-toggle` Player list: kick/ban/teleport/gamemode-toggle/whitelist-remove (now, partial)
 - `live-minimap-via-bluemap-replaces-dynmap` Live map with BlueMap as a mod, Specula only reads its files (later)
 - `per-server-feature-toggles-e-g-disable` Per-server feature toggles (e.g. disable whitelist flow or live map for servers that don't need them) (later)
 - `connect-frontend-to-backend` Connect the frontend to the real backend (next)
@@ -57,7 +56,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (later)
 - `backend-server-icon` Backend: a server's icon has its own address (later)
-- `backend-operators` Backend: operators from Minecraft's own list (later)
 - `saving-the-minecraft-name-and-ending-sessions` Saving the Minecraft name and ending sessions also say which account they are for (later)
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
 - `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
@@ -77,13 +75,13 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `tests-that-change-a-server-only-in-the-page-can` Tests that change a server only in the page can be red on a slow computer (later)
 - `eight-more-tests-of-the-bot-s-channels-look-too` Eight more tests of the bot's channels look too early on a busy computer (later)
 - `the-sign-up-page-says-when-the-server-is-under` The sign-up page says when the server is under maintenance to someone who is on the whitelist already (later)
+- `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (next)
 - Plus 2 maybe: `upgo list --section 1 --phase maybe`
 
 ## 2. Phase 2: Hosting panel expansion
 
 - `server-properties-editor` server.properties editor (later)
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
-- `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
 - `world-import` World import: bring your own world (later)
 - `modpacks` Modpacks: pick one and the server installs it (later)
 - `scheduled-commands` Scheduled commands (later)
@@ -116,4 +114,4 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 
 ## 3. Phase 3: Stretch
 
-- Plus 5 way later, 5 maybe: `upgo list --section 3 --phase wayLater,maybe`
+- Plus 4 way later, 6 maybe: `upgo list --section 3 --phase wayLater,maybe`
