@@ -7,7 +7,7 @@ import type { ServerState } from "../../shared/server.ts";
 import { plain } from "../../shared/text.ts";
 import { askAgain } from "./auth/gate.ts";
 import { object } from "./bot/state.ts";
-import { createGameLists, within, type ListOptions } from "./gameLists.ts";
+import { createGameLists, type ListOptions } from "./gameLists.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
 import { readPlayerList, type Listed } from "./playerList.ts";
@@ -22,7 +22,7 @@ export type Kicks = ReturnType<typeof createKicks>;
 
 /** Throws players out of the game. Its command takes a name, so who that is comes from the game right before, and whether they left is asked by id. */
 export function createKicks({ db, steady, sessions, log, control }: Pick<Parts, "db" | "steady" | "sessions" | "log" | "control">, options?: ListOptions) {
-  const { times, stateOf, openLine, inTurn, isClosed, close } = createGameLists({ db }, control.line, "Kicks", options);
+  const { times, stateOf, openLine, inTurn, ask, isClosed, close } = createGameLists({ db }, control.ownLine, "Kicks", options);
   const saved = db.prepare<[string], { state: ServerState; online: string | null }>("SELECT state, online FROM servers WHERE id = ?");
 
   const running = new Map<string, number>();
@@ -44,20 +44,20 @@ export function createKicks({ db, steady, sessions, log, control }: Pick<Parts, 
 
   return {
     close,
-    /** Comes back once they are out. ask runs inside sessions.change, after every wait: it says who wants it and throws when they may not. came: when the request did, by steady. */
-    change(id: string, typed: string, reason: string, ask: () => Account, came = steady()): Promise<void> {
+    /** Comes back once they are out. by runs inside sessions.change, after every wait: it says who wants it and throws when they may not. came: when the request did, by steady. */
+    change(id: string, typed: string, reason: string, by: () => Account, came = steady()): Promise<void> {
       // The page gives up after 30 seconds.
       const last = came + times.waits + 2.5 * times.most;
       const send = (command: string, end = last) => {
-        const most = Math.max(times.often, Math.min(times.most, end - steady()));
-        return within(most, control.send(id, command, most));
+        const open = openLine(id);
+        return open && ask(open, command, Math.max(times.often, Math.min(times.most, end - steady())));
       };
       const begin = () => {
-        const account = ask();
+        const account = by();
         const state = stateOf(id);
         if (state === "starting" || state === "stopping") throw new Refusal("busy");
         if (state !== "online") throw new Refusal("offline");
-        if (!openLine(id)) throw new Refusal(control.line(id)?.blocked === "full" ? "busy" : "noLine");
+        if (!openLine(id)) throw new Refusal(control.ownLine(id)?.blocked === "full" ? "busy" : "noLine");
         return account;
       };
 

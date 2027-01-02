@@ -535,10 +535,8 @@ export function createServerControl(
       }
     },
 
-    /** The way to its console, null before it was opened. */
-    line: (id: string) => watched.get(id)?.line() ?? null,
-    /** A command of Specula itself, which no plugin takes over. Fails as the send of the line does. */
-    send: (id: string, command: string, longest: number): Promise<string> => watched.get(id)?.send(command, longest) ?? Promise.reject(new RconError("offline")),
+    /** The way to its console for commands of Specula itself, null before it was opened. No plugin takes them over. */
+    ownLine: (id: string) => watched.get(id)?.ownLine() ?? null,
     plays,
 
     /** Some were saved: a server that runs gets them at once, any other one when it is up. */

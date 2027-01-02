@@ -39,8 +39,8 @@ async function filled({ lists = LISTS } = {}) {
     list: new Map<string, Entry>(), listed: [] as string[], cache: new Map<string, { uuid: string; name: string }>(), ran: [] as string[], left: [] as string[], broke: false,
     /** deaf: does nothing. mute: does it, never answers. dead: neither. */
     how: "fine" as "fine" | "deaf" | "mute" | "dead", deafTo: null as RegExp | null,
-    /** What the game notes for a command of Specula, and what happens right before one. */
-    source: "Rcon", before: null as (() => void) | null,
+    /** What the game notes for a command of Specula, whether a plugin takes over what has no minecraft: in front, and what happens right before one. */
+    source: "Rcon", plugins: false, before: null as (() => void) | null,
     /** What it says to the next ones in place of doing them, and what happens right before a list. */
     lost: [] as string[], listing: null as (() => void) | null,
     load() {
@@ -72,14 +72,16 @@ async function filled({ lists = LISTS } = {}) {
   const rcon = await fakeRcon({
     instead(socket, { id, type, text }) {
       if (type === 3) return void socket.write(rconPacket(id, 2, "")), true;
-      if (/^(ban|pardon)/.test(text)) {
+      const own = game.plugins ? text.replace(/^minecraft:/, "") : text;
+      if (game.plugins && own === text) return void socket.write(rconPacket(id, 0, "The plugin did it")), true;
+      if (/^(ban|pardon)/.test(own)) {
         game.ran.push(text);
         game.before?.();
       }
-      if (text === "list") game.listing?.();
-      const lost = /^(ban|pardon) /.test(text) ? game.lost.shift() : undefined;
-      const deaf = game.how === "deaf" || game.how === "dead" || game.deafTo?.test(text);
-      const answer = deaf && /^(ban|pardon|whitelist) /.test(text) ? "No" : (lost ?? game.run(text));
+      if (own === "list") game.listing?.();
+      const lost = /^(ban|pardon) /.test(own) ? game.lost.shift() : undefined;
+      const deaf = game.how === "deaf" || game.how === "dead" || game.deafTo?.test(own);
+      const answer = deaf && /^(ban|pardon|whitelist) /.test(own) ? "No" : (lost ?? game.run(own));
       if (game.how === "fine" || game.how === "deaf") socket.write(rconPacket(id, 0, answer));
       return true;
     },
@@ -772,6 +774,22 @@ test("a plugin that notes another source than the game does not make a ban of Sp
   game.source = "Console";
   const mira = await as("mira");
   expect([await mira.ban("Mossfox", { lasts: HOUR }), mira.seen().banned]).toEqual([DONE, [{ player: "Mossfox", until: expect.any(Number), reason: "" }]]);
+});
+
+test("a plugin with a ban command of its own is not asked, for the lists neither", async () => {
+  const { as, start, game, put, rows, parts } = await filled();
+  game.plugins = true;
+  put([fox], "whitelist.json");
+  await start();
+  const mira = await as("mira");
+  expect([await mira.ban("Mossfox", { reason: "a" }), mira.banned(), mira.seen().whitelist, game.listed]).toEqual([DONE, ["Mossfox"], [], []]);
+  expect([await mira.unban("Mossfox"), mira.banned(), game.ran]).toEqual([DONE, [], ["minecraft:ban Mossfox a", "minecraft:pardon Mossfox"]]);
+  // An empty file counts only because the game says so too.
+  await mira.ban("TinkerTom");
+  game.list.clear();
+  put([]);
+  await parts.bans.look("survival");
+  expect(rows()).toEqual([]);
 });
 
 test("what operators do in the game is taken over without the log, and Specula never lifts a ban of theirs", async () => {

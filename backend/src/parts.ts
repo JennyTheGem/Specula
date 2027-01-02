@@ -71,9 +71,9 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
-  const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.line(id), docker);
+  const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);
   const mojang = given.mojang ?? createMojang(outside, steady);
-  const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.line(id), docker);
+  const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
   const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans }, docker);
   return {
     clock,

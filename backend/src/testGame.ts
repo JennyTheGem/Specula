@@ -25,7 +25,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const game = { names: [] as string[], deaf: false, mute: false, old: false, team: "", ran: [] as string[],
     /** Who plays. */
     online: [] as Player[],
-    /** Paper: it knows minecraft: before a command. */
+    /** Paper: it knows minecraft: before a command, and a plugin takes over the whitelist without it. */
     plugins: false,
     /** What list uuids says instead, and null for no answer. */
     says: undefined as string | null | undefined,
@@ -56,14 +56,14 @@ export async function filled({ lists = QUICK.lists } = {}) {
         await game.after();
         return void (game.mute || socket.write(rconPacket(id, 0, answer))), true;
       }
-      if (!text.startsWith("whitelist")) return void socket.write(rconPacket(id, 0, "No")), true;
+      if (!own.startsWith("whitelist") || (game.plugins && own === text)) return void socket.write(rconPacket(id, 0, "No")), true;
       game.ran.push(text);
       if (game.mute) return true;
-      if (text === "whitelist reload" && !game.deaf) game.names = list().map(({ name }) => name);
+      if (own === "whitelist reload" && !game.deaf) game.names = list().map(({ name }) => name);
       const { length } = game.names;
       // Minecraft 1.12 says it in other words.
       const old = `There are ${length} (out of 3 seen) whitelisted players:${game.names.join(", ").replace(/, ([^,]*)$/, " and $1")}`;
-      const answer = text === "whitelist reload" ? "Reloaded the whitelist" : game.old ? old : length ? `There are ${length} whitelisted player(s): ${game.names.join(", ")}` : "There are no whitelisted players";
+      const answer = own === "whitelist reload" ? "Reloaded the whitelist" : game.old ? old : length ? `There are ${length} whitelisted player(s): ${game.names.join(", ")}` : "There are no whitelisted players";
       return void socket.write(rconPacket(id, 0, answer)), true;
     },
   });

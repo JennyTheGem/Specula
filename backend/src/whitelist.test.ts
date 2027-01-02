@@ -42,6 +42,15 @@ test("a player comes onto the list and off it: saved by id, in the file, read by
   expect(new Set(game.ran)).toEqual(new Set(["whitelist reload", "whitelist list"]));
 });
 
+test("a plugin with a whitelist command of its own is not asked", async () => {
+  const { as, start, game, file } = await filled();
+  game.plugins = true;
+  await start();
+  const mira = await as("mira");
+  expect([await mira.call("PUT", "/api/servers/survival/whitelist/Mossfox"), file().map(({ name }) => name), game.names]).toEqual([[204, ""], ["Mossfox"], ["Mossfox"]]);
+  expect([await mira.call("DELETE", "/api/servers/survival/whitelist/Mossfox"), game.names]).toEqual([[204, ""], []]);
+});
+
 test("a server that is off only gets the file, one that starts reads it once it answers, one that stops refuses", async () => {
   const { as, start, stop, file, game, db, docker, parts, stateIs, rows } = await filled();
   const page = await as("mira");
