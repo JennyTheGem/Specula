@@ -2622,7 +2622,7 @@
       "title": "Backend: invite links, with hashed tokens and limits for strangers",
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
       "phase": "now",
-      "status": "planned",
+      "status": "partial",
       "working": "2027-01-01T22:04:13.896Z",
       "size": "L",
       "scope": [
@@ -2648,7 +2648,7 @@
         "specula:whitelist-flow"
       ],
       "created": "2026-12-29",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02"
     },
     {
       "id": "choose-the-message-channel",
@@ -3186,8 +3186,7 @@
       "title": "A name typed after /whitelist is already in the form",
       "body": "Asked for by the owner on 2027-01-02. Someone types /whitelist and right away their Minecraft name, and the sign-up page opens with that name already in the field. It replaces the line 'no arguments' in docs/agents/join.md.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T23:28:44.635Z",
+      "status": "done",
       "size": "S",
       "scope": [
         "backend",
@@ -3215,7 +3214,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "0.27.1: /whitelist takes a Minecraft name, and the form opens with it in the field. A name that cannot be one gives an empty field, never an error. Shown with a made up Discord and in the browser, how the field looks in the real Discord was not checked."
     },
     {
       "id": "the-discord-bot-starts-with-docker-by-default",
