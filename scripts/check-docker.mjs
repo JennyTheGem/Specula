@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const [port = "8099", project = "specula-check"] = process.argv.slice(2);
 const image = `${project}:local`;
 // Not those of a Specula that runs here already.
-const [front, bot] = ["172.30.87", "172.30.88"];
+const [front, bot, otherBot] = ["172.30.87", "172.30.88", "172.30.89"];
 const linux = process.platform === "linux";
 
 // At the end all data of the project goes, so it has to be its own.
@@ -23,7 +23,7 @@ if (there.some((args) => execFileSync("docker", [...args, "--quiet"], { encoding
 }
 
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "specula-docker-")));
-const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(COMPOSE_.*|DATA_FOLDER|PORT|TZ|PUBLIC_URL|ALLOW_PLAIN_HTTP|FRONT_NET|BOT_NET|SERVER_PORTS|SECRET_KEY|BOT_SECRET)$/.test(name)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(COMPOSE_.*|DATA_FOLDER|PORT|TZ|PUBLIC_URL|ALLOW_PLAIN_HTTP|FRONT_NET|BOT_NET|SERVER_PORTS|SECRET_KEY|BOT_SECRET|DISCORD_BOT)$/.test(name)));
 
 /** Runs it to its end and gives back what it wrote. */
 function run(file, args, { input, may = false, show = false, more = {} } = {}) {
@@ -63,7 +63,9 @@ const heard = (network, address) =>
   });
 
 function rules() {
-  const { services, volumes } = JSON.parse(compose("--profile", "bot", "config", "--format", "json"));
+  const { services, volumes } = JSON.parse(compose("config", "--format", "json"));
+  assert.deepEqual(Object.keys(services).sort(), ["backend", "bot", "docker-helper", "entrance"]);
+  assert.deepEqual([services.bot.scale, Object.keys(services.bot.environment).sort(), Object.keys(services.bot.networks), services.bot.volumes], [1, ["BACKEND_URL", "BOT_SECRET"], ["bot"], undefined]);
   for (const [name, one] of Object.entries(services)) {
     const root = name === "docker-helper";
     assert.deepEqual([one.read_only, one.cap_drop, one.security_opt, one.cap_add, one.privileged], [true, ["ALL"], ["no-new-privileges:true"], undefined, undefined], name);
@@ -88,7 +90,8 @@ async function check() {
   }
   const settings = [`COMPOSE_PROJECT_NAME=${project}`, `PORT=${port}`, `FRONT_NET=${front}`, `BOT_NET=${bot}`, ...(linux ? ["DATA_FOLDER=./data"] : [])];
   writeFileSync(join(folder, ".env"), `${settings.join("\n")}\n`);
-  writeFileSync(join(folder, "compose.override.yaml"), `services:\n${["backend", "entrance", "docker-helper", "bot"].map((name) => `  ${name}: { image: "${image}" }\n`).join("")}`);
+  const override = `services:\n${["backend", "entrance", "docker-helper", "bot"].map((name) => `  ${name}: { image: "${image}" }\n`).join("")}`;
+  writeFileSync(join(folder, "compose.override.yaml"), override);
   const url = `http://127.0.0.1:${port}`;
   const answers = async (path) => (await fetch(url + path).catch(() => null))?.status;
 
@@ -100,11 +103,17 @@ async function check() {
   await until("the backend says how it stands with the helper", () => /^Docker helper: /m.test(log()));
   assert.match(log(), /^Docker helper: reached, with Docker \d/m);
   say("the backend reaches the Docker helper");
+  await until("the bot waits for its token", () => /^The bot waits for its token: /m.test(compose("logs", "--no-log-prefix", "bot")));
+  say("the bot comes along, reaches the backend and waits for a token");
 
   const keys = readFileSync(join(folder, ".env"), "utf8");
   if (linux) assert.equal(statSync(join(folder, ".env")).mode & 0o777, 0o600);
   const before = docker("inspect", "--format", "{{.Id}}", `${project}-backend-1`);
+  const bots = (...more) => docker("ps", "--quiet", "--no-trunc", "--filter", `label=com.docker.compose.project=${project}`, "--filter", "label=com.docker.compose.service=bot", ...more);
+  const firstBot = bots();
+  assert.match(firstBot, /^\w+$/);
   start();
+  assert.equal(bots("--all"), firstBot);
   assert.equal(readFileSync(join(folder, ".env"), "utf8"), keys);
   assert.equal(docker("inspect", "--format", "{{.Id}}", `${project}-backend-1`), before);
   say("starting again changes no key, and leaves what runs alone");
@@ -116,16 +125,39 @@ async function check() {
 
   rules();
   say("compose.yaml as Docker reads it");
-  for (const service of ["backend", "entrance", "docker-helper"]) {
+  for (const service of ["backend", "entrance", "docker-helper", "bot"]) {
     const { processes, usr, docker, data, secrets } = inside(service, ME);
     const root = service === "docker-helper";
     for (const one of processes) assert.deepEqual(one, { user: root ? "0" : "10001", can: "0000000000000000", more: "1" }, service);
     assert.deepEqual([usr, docker], ["EROFS", root ? 0 : "ENOENT"], service);
-    assert.deepEqual(secrets, service === "backend" ? ["BOT_SECRET", "SECRET_KEY"] : [], service);
+    assert.deepEqual(secrets, { backend: ["BOT_SECRET", "SECRET_KEY"], bot: ["BOT_SECRET"] }[service] ?? [], service);
     if (service === "backend") assert.deepEqual(data, ["700", 10001]);
   }
+  assert.deepEqual(inside("bot", 'import { readdirSync, writeFileSync } from "node:fs"; let wrote = "yes"; try { writeFileSync("/data/x", ""); } catch (error) { wrote = error.code; } console.log(JSON.stringify([readdirSync("/data"), wrote]));'), [[], "EROFS"]);
   if (linux) assert.deepEqual([statSync(join(folder, "data")).uid, statSync(join(folder, "data")).mode & 0o777], [10001, 0o700]);
   say("only the helper is root, nobody has rights beyond that, and the data belongs to 10001");
+
+  /** A start with this in .env, all it wrote. Specula has to be the same and run on. */
+  const startWith = async (line) => {
+    writeFileSync(join(folder, ".env"), `${keys}${line}`);
+    const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/docker.mjs"], { cwd: folder, env, encoding: "utf8" });
+    assert.equal(status, 0, stdout + stderr);
+    assert.match(stdout, /^Specula runs on /m);
+    assert.equal(docker("inspect", "--format", "{{.Id}} {{.State.Running}}", `${project}-backend-1`), `${before} true`);
+    assert.equal(await answers("/api/health"), 200);
+    return stdout + stderr;
+  };
+  assert.doesNotMatch(await startWith("DISCORD_BOT=0\n"), /^The Discord bot /m);
+  assert.equal(bots("--all"), "");
+  say("DISCORD_BOT=0 takes the running bot away and leaves the rest alone");
+  assert.doesNotMatch(await startWith("COMPOSE_PROFILES=bot\n"), /^The Discord bot |level=warn|COMPOSE_PROFILES|orphan/im);
+  assert.match(bots("--all"), /^\w+$/);
+  assert.equal(bots(), bots("--all"));
+  say("an old COMPOSE_PROFILES=bot gives one bot and no warning");
+  writeFileSync(join(folder, "compose.override.yaml"), override.replace(/(bot: .*) }/, '$1, command: ["node", "-e", "process.exit(1)"] }'));
+  assert.match(await startWith(""), /^The Discord bot does not run\. /m);
+  writeFileSync(join(folder, "compose.override.yaml"), override);
+  say("a broken bot does not keep Specula from starting");
 
   assert.equal(heard(`${project}_front`, `${front}.3:8080`), "403");
   assert.equal(heard(`${project}_front`, `${front}.4:8080`), "nothing");
@@ -152,10 +184,21 @@ async function check() {
   }
   say("data it cannot write or of someone else stops it, and the command it says repairs it");
 
+  const lastBot = bots();
+  assert.match(lastBot, /^\w+$/);
+  writeFileSync(join(folder, ".env"), keys.replace(`BOT_NET=${bot}`, `BOT_NET=${otherBot}`));
+  start();
+  assert.equal(docker("network", "inspect", "--format", "{{(index .IPAM.Config 0).Subnet}}", `${project}_bot`), `${otherBot}.0/24`);
+  await until("the page answers in the new network", async () => (await answers("/api/health")) === 200);
+  assert.match(bots("--all"), /^\w+$/);
+  assert.notEqual(bots("--all"), lastBot);
+  say("another BOT_NET makes the network new, with the bot in it");
+
+  await until("the bot is connected again", () => /^The bot waits for its token: /m.test(compose("logs", "--no-log-prefix", "bot")));
   const began = performance.now();
   compose("stop");
   assert.ok(performance.now() - began < 9000, "Docker had to kill something");
-  for (const service of ["entrance", "backend", "docker-helper"]) assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", `${project}-${service}-1`), "0", service);
+  for (const service of ["entrance", "backend", "docker-helper", "bot"]) assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", `${project}-${service}-1`), "0", service);
   say("everything ends cleanly");
 
   if (linux) {
@@ -166,7 +209,7 @@ async function check() {
 }
 
 function cleanUp() {
-  run("docker", ["compose", "--profile", "bot", "down", "--volumes", "--timeout", "5"], { may: true });
+  run("docker", ["compose", "down", "--volumes", "--timeout", "5"], { may: true });
   // Else only root could delete it.
   if (linux && existsSync(join(folder, "data"))) run("docker", ["run", "--rm", "--network", "none", "--user", "0", "--volume", `${join(folder, "data")}:/data`, image, "chown", "-R", String(process.getuid()), "/data"], { may: true });
   run("docker", ["image", "rm", image], { may: true });

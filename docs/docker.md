@@ -32,7 +32,15 @@ The last code counts. Every start makes a new one until the setup is done.
 
 Port 8080 is taken? Set `PORT` in `.env` and run `npm run docker` again. The other settings are in `.env.example`. Copy the lines you want to change.
 
-If you set `COMPOSE_PROFILES=bot` in `.env`, the Discord bot starts too. It signs in with the Discord token you type during the setup, makes its channels and, once `PUBLIC_URL` is set, answers /whitelist. Without a token it only waits. The main owner can set or change the token later on the Discord page of a server.
+The Discord bot starts too. Without a token it only waits. With the one you type during the setup it signs in, makes its channels and, once `PUBLIC_URL` is set, answers /whitelist. The main owner can set or change the token later on the Discord page of a server.
+
+You don't want the bot? Set this in `.env` and run `npm run docker` again:
+
+```bash
+DISCORD_BOT=0
+```
+
+Use a token for one bot at a time. If you start one with `npm run dev:bot`, turn this one off or give that one another token, or both answer.
 
 ## Stop, update, look
 
@@ -43,6 +51,7 @@ If you set `COMPOSE_PROFILES=bot` in `.env`, the Discord bot starts too. It sign
 | Update | `git pull`, then `npm run docker` |
 | See what runs | `docker compose ps` |
 | Read the log | `docker compose logs backend` |
+| Read the bot's log | `docker compose logs bot` |
 | New password for an account | `docker compose exec backend npm run reset-password <name>` |
 | Go on without the old `SECRET_KEY` | `docker compose stop backend`, then `docker compose run --rm backend npm run forget-secrets`, then `npm run docker` |
 

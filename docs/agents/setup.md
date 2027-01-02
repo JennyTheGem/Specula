@@ -6,7 +6,7 @@ The Docker stack, the proxy, `.env` and the setup wizard. The Minecraft containe
 
 Goal: self-hosted equivalent of a paid MC server provider, not just a dashboard. Setup on a new VPS should be "stand up the Docker stack, done." No manual MC server install/config.
 
-- `docker-compose` brings up the whole stack: dashboard (frontend+backend) and bot. The backend creates the MC servers, the first one from the setup wizard.
+- `docker-compose` brings up the whole stack: dashboard (frontend+backend) and bot. The bot comes along by default, `DISCORD_BOT=0` in `.env` turns it off (decided 2027-01-02). One that is off or broken never keeps Specula from starting: `scripts/docker.mjs` starts it after the rest and does not wait for it. The backend creates the MC servers, the first one from the setup wizard.
 - This Docker story is a dependency for the rest of Phase 1, not a separate phase. Server start/stop/RCON/console all assume the MC server is the Docker-managed one.
 - Target host: VPS, not home/behind-router. No port-forwarding problem to design around.
 - Reverse proxy/HTTPS is opt-in, not forced. The core compose file exposes Specula on a plain internal port (e.g. `127.0.0.1:8080`). A Caddy service for automatic HTTPS is included as an optional Compose profile, activated by setting `COMPOSE_PROFILES=proxy` plus a `DOMAIN` value in `.env` (no CLI flags to remember). `DOMAIN` is the only address anyone types: `PUBLIC_URL` and `TRUSTED_PROXY` follow from it. With an own proxy `PUBLIC_URL` is set instead. Users who already run their own reverse proxy on the VPS (Caddy, nginx, Traefik, common on a shared box) leave that profile unset and instead point their existing proxy at Specula's internal port; docs ship tested examples for Caddy and nginx.

@@ -96,7 +96,8 @@ services:
 
   bot:
     <<: *locked
-    profiles: [bot]
+    # DISCORD_BOT=0 in .env turns it off. Two bots with one token would both do everything.
+    scale: ${DISCORD_BOT:-1}
     command: ["node", "bot/src/main.ts"]
     user: "10001:10001"
     mem_limit: 256m

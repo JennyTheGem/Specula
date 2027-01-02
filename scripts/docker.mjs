@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { makeKeys } from "./make-key.mjs";
@@ -19,43 +20,73 @@ function ask(problem, ...args) {
   return stdout;
 }
 
-/** The PUBLIC_URL the backend will get, also one from compose.override.yaml. With Docker Desktop, which there is for Linux too, every call of a container looks like one of this computer: a mod could claim any address and get past the limit on password tries. */
-function publicAddress() {
-  const { services } = JSON.parse(ask("Docker cannot read Specula's settings, the lines above say why.", "compose", "config", "--format", "json"));
+/** The services and networks as Compose reads them, also from compose.override.yaml. */
+const settingsNow = () => JSON.parse(ask("Docker cannot read Specula's settings, the lines above say why.", "compose", "config", "--format", "json"));
+
+/** The PUBLIC_URL the backend will get. With Docker Desktop, which there is for Linux too, every call of a container looks like one of this computer: a mod could claim any address and get past the limit on password tries. */
+function publicAddress(services) {
   const address = services.backend.environment?.PUBLIC_URL;
   if (address && ask("Docker does not answer: start it, or see the lines above, then try again.", "info", "--format", "{{.OperatingSystem}}").includes("Docker Desktop"))
     throw new Error("PUBLIC_URL does not work with Docker Desktop: leave it empty in .env (or compose.override.yaml), then Specula works on this computer.");
   return address;
 }
 
-function run() {
-  const file = join(ROOT, ".env");
-  const added = makeKeys(file);
-  if (added.length) console.log(`Added a new ${added.join(" and a new ")} to .env. Keep a copy of the file.`);
+/** What Docker answers, nothing when it fails. */
+const quiet = (...args) => spawnSync("docker", args, { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
 
-  const { DATA_FOLDER, PORT } = { ...parseEnv(readFileSync(file, "utf8")), ...process.env };
-  if (DATA_FOLDER && process.platform !== "linux") throw new Error("DATA_FOLDER is only for Linux. Leave it empty in .env, then Docker Desktop keeps the data.");
-  const address = publicAddress();
-  // Docker gives a folder that is still empty to the user Specula runs as.
-  if (DATA_FOLDER) mkdirSync(resolve(ROOT, DATA_FOLDER.replace(/^~(?=\/|$)/, () => homedir())), { recursive: true, mode: 0o700 });
-
-  // One that failed is tried again later and later, and counts as broken meanwhile. A fresh start is seen as one.
-  const compose = (...args) => spawnSync("docker", ["compose", ...args], { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
-  if (/^(restarting|running) (?!healthy)/m.test(compose("ps", "--all", "--format", "{{.State}} {{.Health}}", "backend"))) compose("stop", "backend");
-
-  const { error, status } = spawnSync("docker", ["compose", "up", "--build", "--detach", "--wait"], {
+function up(...args) {
+  const { error, status } = spawnSync("docker", ["compose", "up", "--detach", ...args], {
     cwd: ROOT,
     stdio: "inherit",
     // They have the time in them, so the same image would count as a new one and everything would start again.
     env: { ...process.env, BUILDX_NO_DEFAULT_ATTESTATIONS: "1" },
   });
   if (error) throw new Error(error.code === "ENOENT" ? NOT_INSTALLED : `Docker could not be started: ${error.message}`);
-  if (status !== 0) throw new Error('Specula did not start. The lines above say why, or "docker compose logs backend".');
+  return status === 0;
+}
+
+/** Docker starts a broken bot again and again, so for a moment it looks as if it runs: it has to be the same start 5 seconds later. */
+async function botRuns() {
+  const look = () => quiet("inspect", "--format", "{{.State.Status}} {{.State.StartedAt}}", quiet("compose", "ps", "--all", "--quiet", "bot").trim());
+  const before = look();
+  await sleep(5000);
+  return before.startsWith("running ") && look() === before;
+}
+
+async function run() {
+  const file = join(ROOT, ".env");
+  const added = makeKeys(file);
+  if (added.length) console.log(`Added a new ${added.join(" and a new ")} to .env. Keep a copy of the file.`);
+
+  const { DATA_FOLDER, PORT, DISCORD_BOT } = { ...parseEnv(readFileSync(file, "utf8")), ...process.env };
+  if (DATA_FOLDER && process.platform !== "linux") throw new Error("DATA_FOLDER is only for Linux. Leave it empty in .env, then Docker Desktop keeps the data.");
+  if (!/^[01]?$/.test(DISCORD_BOT ?? "")) throw new Error("DISCORD_BOT in .env can only be 0 or 1: write DISCORD_BOT=0 to turn the Discord bot off, or leave it empty to have it.");
+  const { services, networks } = settingsNow();
+  const address = publicAddress(services);
+  // Docker gives a folder that is still empty to the user Specula runs as.
+  if (DATA_FOLDER) mkdirSync(resolve(ROOT, DATA_FOLDER.replace(/^~(?=\/|$)/, () => homedir())), { recursive: true, mode: 0o700 });
+
+  // One that failed is tried again later and later, and counts as broken meanwhile. A fresh start is seen as one.
+  if (/^(restarting|running) (?!healthy)/m.test(quiet("compose", "ps", "--all", "--format", "{{.State}} {{.Health}}", "backend"))) quiet("compose", "stop", "backend");
+
+  // Docker cannot make the bot's network new, as after another BOT_NET, while the bot is still in it.
+  // One of the admin's own, from compose.override.yaml, may have no addresses here: Compose leaves it alone.
+  const wants = networks?.bot?.ipam?.config?.[0]?.subnet;
+  const has = wants && quiet("network", "inspect", "--format", "{{(index .IPAM.Config 0).Subnet}}", networks.bot.name).trim();
+  if (has && has !== wants) quiet("compose", "rm", "--stop", "--force", "bot");
+
+  // The bot comes after the rest and nobody waits for it, or a broken one would keep Specula from starting.
+  if (!up("--build", "--wait", ...Object.keys(services).filter((name) => name !== "bot"))) throw new Error('Specula did not start. The lines above say why, or "docker compose logs backend".');
+  // With DISCORD_BOT=0 this takes away one that runs.
+  const botIsUp = !services.bot || up("--no-deps", "bot");
+  const isOff = services.bot?.scale === 0;
   console.log(`\nSpecula runs on ${address || `http://localhost:${PORT || 8080}`}\nThe first time it asks for a setup code. This shows it: docker compose logs backend`);
+  if (!botIsUp && isOff) console.log("\nThe Discord bot could not be turned off. The lines above say why.");
+  else if (!botIsUp || (services.bot && !isOff && !(await botRuns()))) console.log('\nThe Discord bot does not run. The lines above say why, or "docker compose logs bot".');
 }
 
 try {
-  run();
+  await run();
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

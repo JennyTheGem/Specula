@@ -33,6 +33,12 @@ test("only the helper runs as root and has Docker's socket, and it has no networ
   expect(services.get("backend")).toContain("- helper:/run/specula:ro\n");
 });
 
+test("the bot comes along without a profile, and DISCORD_BOT says how many of it", () => {
+  expect(text).not.toMatch(/profiles:|COMPOSE_PROFILES/);
+  expect(having(/^ {4}(scale|deploy):/m)).toEqual(["bot"]);
+  expect(services.get("bot")).toContain("    scale: ${DISCORD_BOT:-1}\n");
+});
+
 test("secrets go only where they are used", () => {
   expect(having(/SECRET_KEY/)).toEqual(["backend"]);
   expect(having(/BOT_SECRET/)).toEqual(["backend", "bot"]);
