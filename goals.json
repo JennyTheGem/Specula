@@ -1959,7 +1959,7 @@
       "body": "Only worlds get backups. When the database file breaks or an update changes the wrong rows, all accounts, roles, whitelists, bans and settings are gone, and a copy made by hand while Specula runs misses the newest changes. An old copy that is put back can also bring back stolen sessions, old passwords and admins who were removed.",
       "phase": "next",
       "status": "planned",
-      "working": "2027-01-02T14:50:20.756Z",
+      "working": "2027-01-02T17:43:35.336Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -2081,6 +2081,7 @@
       "body": "One bad version of a package deep inside the backend is enough to take the whole VPS, and bad versions are mostly found within days. Nothing says when packages are updated, and nobody hears of a known hole.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T17:44:50.638Z",
       "size": "S",
       "pointers": {
         "how": [
@@ -2098,7 +2099,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02"
     },
     {
       "id": "where-worlds-lie-and-who-owns-them",
@@ -3396,7 +3397,7 @@
       "title": "Maintenance form says on every type who reads the text",
       "body": "Specula gets no mod of its own (decided 2027-01-02), so on Fabric, Quilt, NeoForge and Forge people who try to join always see Minecraft's own whitelist text, as on Vanilla. The form still promises them the maintenance text.",
       "phase": "later",
-      "status": "planned",
+      "status": "done",
       "size": "S",
       "scope": [
         "frontend"
@@ -3416,7 +3417,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Came with maintenance: the form says for every type that kicked players read the own text and everyone else Minecraft's own. The Paper text is not built, so there is no exception."
     },
     {
       "id": "backend-maintenance-also-while-the-server-is-off",
@@ -3744,8 +3746,7 @@
       "title": "The console completes player names",
       "body": "Asked for by the owner on 2027-01-02. Typing kick Al offers Alex. Only player names: no commands, no choices such as creative, no items.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-02T16:17:48.505Z",
+      "status": "done",
       "size": "S",
       "scope": [
         "frontend"
@@ -3770,7 +3771,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live in 0.32.5: the console completes player names, Tab takes one, Enter sends what was typed. Not checked: a real phone, a real screen reader."
     },
     {
       "id": "bedrock-players-can-be-picked-for-maintenance",
@@ -3810,6 +3812,32 @@
           "Code broken on purpose in at least 20 places: old and new tests are red in the same places.",
           "The same list of tests as before, green in random order, on Windows and Linux.",
           "The end is reached once someone who tries to prove the opposite finds nothing that brings 3% or more."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "docker-the-time-zone-of-the-computer-counts",
+      "section": 1,
+      "title": "Docker: the time zone of the computer counts without typing it",
+      "body": "In a container the time is UTC when TZ is not in .env, so the chart of when people play, its quietest time and later the schedule are one or two hours off in Germany. Nobody would know why.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "files": [
+          "scripts/docker.mjs",
+          "compose.yaml"
+        ],
+        "how": [
+          "npm run docker takes the time zone of the computer when .env has none, and says which one it took. One in .env always wins. The same belongs into the one line that installs Specula."
+        ],
+        "check": [
+          "No TZ in .env on a computer in Europe/Berlin: the chart has the hours of the clock on the wall. With one in .env that one counts. On Linux and Windows."
         ]
       },
       "created": "2027-01-02",

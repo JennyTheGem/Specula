@@ -42,7 +42,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next, working on)
 - `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next)
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
-- `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (next)
+- `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (next, working on)
 - `where-worlds-lie-and-who-owns-them` Where worlds lie and who owns them (next)
 - `put-a-backup-back` Backend: put a backup back (next)
 - `backgrounds-are-uploaded-safely` Backgrounds can be uploaded, without the place they were taken (later)
@@ -64,7 +64,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-check-before-a-commit-notices-conflict` The check before a commit notices conflict markers (later)
 - `the-page-says-why-a-server-stays-off-with-a` The page says why a server stays off with a broken ban list (later)
 - `specula-ends-while-the-game-is-asked-the-player` Specula ends while the game is asked: the player is in, but nothing says so (later)
-- `maintenance-form-says-who-reads-the-text` Maintenance form says on every type who reads the text (later)
 - `two-operators-with-the-same-name-taking-one` Two operators with the same name: taking one away after a lost answer can hit the other (later)
 - `while-a-whole-group-joins-by-one-link-the-team` While a whole group joins by one link, the team can still look up players (later)
 - `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next, working on)
@@ -73,9 +72,9 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `eight-more-tests-of-the-bot-s-channels-look-too` Eight more tests of the bot's channels look too early on a busy computer (later)
 - `the-sign-up-page-says-when-the-server-is-under` The sign-up page says when the server is under maintenance to someone who is on the whitelist already (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (next, working on)
-- `the-console-completes-commands-and-player-names` The console completes player names (now, working on)
 - `bedrock-players-can-be-picked-for-maintenance` Bedrock players can be picked for maintenance (later)
 - `the-tests-are-as-fast-as-they-can-be-and-check` The tests are as fast as they can be, and check as much as before (now)
+- `docker-the-time-zone-of-the-computer-counts` Docker: the time zone of the computer counts without typing it (next)
 - Plus 2 maybe: `upgo list --section 1 --phase maybe`
 
 ## 2. Phase 2: Hosting panel expansion
