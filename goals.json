@@ -528,7 +528,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Left: teleport and gamemode."
+      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Left: teleport and game mode, now a goal of their own (teleport-and-game-mode)."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -3613,6 +3613,39 @@
         ],
         "check": [
           "With a wait of 2.6 seconds between the change and the click each of them is green."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "teleport-and-game-mode",
+      "section": 1,
+      "title": "Teleport a player to another one, and change their game mode",
+      "body": "Left from the player list. Both are commands that take a name, for players who are online. Only admins get them: they can type the same in the console already, so nobody gets anything new.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2027-01-02T15:13:37.397Z",
+      "size": "M",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle"
+        ],
+        "how": [
+          "Right manage on that server, not players: a moderator could give themselves creative otherwise.",
+          "Teleport brings one player who is online to another one who is online, no coordinates.",
+          "Game mode: survival, creative, adventure, spectator. It lasts until the game or someone else changes it, and a server that resets the game mode on every join says so.",
+          "The same way as kick: who the name is comes from list uuids right before, it is asked whether it worked, and only then the log has it.",
+          "The page: two entries beside kick in the actions of a player who is online, same look."
+        ],
+        "check": [
+          "Vanilla 1.20.1 and the newest Vanilla and Paper: both work, and a name that is not online is refused.",
+          "A moderator and a helper get 403 and do not see the entries.",
+          "Teleport to themselves or to someone who just left: refused, nothing in the log."
         ]
       },
       "created": "2027-01-02",

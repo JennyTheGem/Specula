@@ -77,6 +77,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `paper-and-purpur-show-the-text-of-maintenance` Paper and Purpur show the text of maintenance to everyone who tries to join (next)
 - `two-bans-in-a-row-that-the-game-never-answered` Two bans in a row that the game never answered: both are taken back (later)
 - `tests-that-change-a-server-only-in-the-page-can` Tests that change a server only in the page can be red on a slow computer (later)
+- `teleport-and-game-mode` Teleport a player to another one, and change their game mode (now, working on)
 
 ## 2. Phase 2: Hosting panel expansion
 
