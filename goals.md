@@ -66,9 +66,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
 - `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
 - `enter-goes-on-in-every-step-of-the-setup` Enter goes on in every step of the setup (next)
-- `the-discord-bot-starts-with-docker-by-default` The Discord bot starts with Docker by default (now, working on)
 - `docker-desktop-try-the-whitelist-command-on` Docker Desktop: try the whitelist command on your own computer (now)
-- `windows-vps-specula-runs-in-ubuntu-inside` Windows VPS: Specula runs in Ubuntu inside Windows, tested and described (next)
+- `windows-vps-specula-runs-in-ubuntu-inside` Windows VPS: Specula runs in Ubuntu inside Windows, tested and described (later)
 - `the-check-before-a-commit-notices-conflict` The check before a commit notices conflict markers (later)
 - `the-page-says-why-a-server-stays-off-with-a` The page says why a server stays off with a broken ban list (later)
 

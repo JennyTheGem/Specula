@@ -119,7 +119,8 @@
           "First part is in 0.19.61: npm run docker starts it from a clone, one image, compose.yaml, docs/docker.md, scripts/check-docker.mjs and a GitHub job. The published port belongs to a small service of its own, entrance, because Docker Desktop sends it into any network of a container: the backend takes calls only from there. With Docker Desktop npm run docker refuses PUBLIC_URL, the install line has to as well. Open: the install line with ready images, Caddy and DOMAIN, IPv6, tested nginx and Caddy examples, a real VPS.",
           "Decided 2027-01-02: on Linux a new install keeps its data in the folder by default, so the worlds are in data/servers/. The line writes DATA_FOLDER=./data into .env, but only when it makes that .env itself: an install that is already there keeps what it has, or it would start with an empty folder and its worlds would seem gone.",
           "With Docker Desktop, which there is for Linux too, DATA_FOLDER stays empty. Docker itself says which one it is, as in scripts/docker.mjs.",
-          "At its end the line says where the worlds are, and that the folder needs sudo because the accounts lie in it too."
+          "At its end the line says where the worlds are, and that the folder needs sudo because the accounts lie in it too.",
+          "README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer: with it nobody else reaches Specula (decided 2027-01-02)."
         ],
         "check": [
           "In CI on Linux: an empty folder, the line, docker compose up. /api/health answers, .env has mode 600 and the folder's owner, data/ has mode 700, no process is root (later only the Docker helper). Running the line again changes no key.",
@@ -3224,8 +3225,7 @@
       "title": "The Discord bot starts with Docker by default",
       "body": "Asked for by the owner on 2027-01-02: the bot is opt out, not opt in. Today it needs COMPOSE_PROFILES=bot in .env, nothing says so, and whoever types a token in the setup waits for a bot that never comes.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-02T00:24:03.420Z",
+      "status": "done",
       "size": "S",
       "scope": [
         "bot"
@@ -3252,7 +3252,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "0.27.5: npm run docker starts the bot with the rest, without a token it waits. DISCORD_BOT=0 in .env turns it off and takes a running one away, a broken bot never keeps Specula from starting. Shown with real containers in GitHub's Docker job on Linux, not with Docker Desktop."
     },
     {
       "id": "docker-desktop-try-the-whitelist-command-on",
@@ -3293,7 +3294,7 @@
       "section": 1,
       "title": "Windows VPS: Specula runs in Ubuntu inside Windows, tested and described",
       "body": "Decided by the owner on 2027-01-02. With Docker Desktop Specula cannot have a public address, so on a Windows VPS nobody else reaches it. Linux is what we recommend for a VPS. For Windows the way is WSL with the normal Docker for Linux in it, which nobody has tested yet.",
-      "phase": "next",
+      "phase": "later",
       "status": "planned",
       "size": "M",
       "scope": [
@@ -3309,7 +3310,7 @@
           "specula-runs-on-linux-and-windows"
         ],
         "how": [
-          "README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer.",
+          "Moved to the end by the owner on 2027-01-02: after everything for the first release. README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer. That sentence comes with the first release already.",
           "Steps for a Windows VPS: WSL with Ubuntu, Docker Engine in it and not Docker Desktop, how the ports get in from outside, and that it starts again after a reboot without anyone signing in.",
           "Says up front that the VPS has to support virtualization, and how to check that before installing.",
           "Check first what WSL does to the address of visitors: when all look like one, the limits for strangers and on password tries count them as one. Then solve it or say so.",
