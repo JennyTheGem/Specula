@@ -3728,6 +3728,39 @@
       "updated": "2027-01-02"
     },
     {
+      "id": "the-console-completes-commands-and-player-names",
+      "section": 1,
+      "title": "The console completes player names",
+      "body": "Asked for by the owner on 2027-01-02. Typing kick Al offers Alex. Only player names: no commands, no choices such as creative, no items.",
+      "phase": "now",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "frontend/src/components/CommandLine.tsx",
+          "frontend/src/screens/Console.tsx"
+        ],
+        "how": [
+          "Decided by the owner on 2027-01-02: only player names, commands are not completed. A small list opens while typing, Tab takes the name, Enter always sends exactly what was typed.",
+          "Only the page, it knows all names already: first who is online, then the whitelist, banned ones after pardon.",
+          "It starts after the command word, from the second word on and with at least one letter typed.",
+          "Arrow keys keep what they do today while the list is closed. Escape closes it. It works with a screen reader and by touch.",
+          "Look first what BeyondUI has for it (combobox). Something missing there becomes a goal in that repo."
+        ],
+        "check": [
+          "Type kick, a space, two letters of a player, Tab, Enter: the right command goes out once.",
+          "Enter while the list is open sends what was typed and not the suggestion.",
+          "A name nobody knows is sent as typed. A helper has no console and gets no list.",
+          "A dangerous command still asks first, also with a completed name."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
       "id": "server-properties-editor",
       "section": 2,
       "title": "server.properties editor",
