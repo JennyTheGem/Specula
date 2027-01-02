@@ -29,8 +29,8 @@ export type Wanted = {
   /** A few of those that wait, the oldest first. */
   messages: PlayerMessage[];
 };
-/** What became of a request, for the person in Discord who asked. Each goes out once. server and player are names. askAgain: when someone who was declined may ask again, null for at once. */
-export type PlayerMessage = { id: number; discordId: string; server: string; player: string; accepted: boolean; language: Language; askAgain: number | null };
+/** What became of a request, for the person in Discord who asked. Each goes out once. server and player are names. askAgain: when someone who was declined may ask again, null for at once. maintenance: they are accepted, and cannot join before it is over. */
+export type PlayerMessage = { id: number; discordId: string; server: string; player: string; accepted: boolean; language: Language; askAgain: number | null; maintenance: boolean };
 /** One channel the bot has made, or deleted when place is null. */
 export type OwnReport = { tokenSetAt: number; id: string; place: OwnPlace | null };
 

@@ -4,11 +4,12 @@ import { DEFAULT_JOIN_PAGE } from "../../../shared/joinPage.ts";
 import { DEFAULT_SERVER_DISCORD } from "../../../shared/serverDiscord.ts";
 import { forgetServer } from "../forgetServer.ts";
 import { CLEAR, LINK_LASTS } from "../joinLinks.ts";
-import { filled as withGame, FOX, fox, lena, tom } from "../testGame.ts";
+import { filled as withGame, FOX, fox, lena, TOM, tom, uuid } from "../testGame.ts";
 import { BOT_SECRET } from "../testParts.ts";
 import type { Bot } from "./bot.ts";
+import { planOf, savePlan, type Plan } from "../maintenance.ts";
 import { buildDoor } from "./door.ts";
-import { A_FEW, MESSAGE_LASTS, messagesNow } from "./messages.ts";
+import { A_FEW, keepAccepted, MESSAGE_LASTS, messagesNow } from "./messages.ts";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -32,7 +33,7 @@ async function filled() {
   tie("creative");
   const messages = () => messagesNow(db, Date.now());
   return {
-    ...all, door, tie, messages,
+    ...all, door, set, tie, messages,
     wait: (waitHours: number) => set("survival", "join", { ...DEFAULT_JOIN_PAGE, waitHours }),
     /** An open request. Without a person it is from a link of the team. */
     ask: ({ uuid, name }: typeof fox, person: number | null, language = "en", server = "survival") =>
@@ -58,7 +59,7 @@ test("accepting one tells everyone in Discord who asked for that player, in thei
   ask(tom, 3);
   ask(fox, 4, "en", "creative");
   expect(await answer("jonas", first, true)).toEqual(DONE);
-  const common = { server: "survival", player: "Mossfox", accepted: true, askAgain: null };
+  const common = { server: "survival", player: "Mossfox", accepted: true, askAgain: null, maintenance: false };
   // The rows come in the order of the requests.
   expect(messages()).toEqual([{ ...common, id: 1, discordId: id(1), language: "de" }, { ...common, id: 2, discordId: id(2), language: "en" }]);
 });
@@ -71,7 +72,7 @@ test("declining tells only that person, with the end of the wait as it was then,
   expect(await answer("jonas", first, false)).toEqual(DONE);
   wait(0);
   expect([await answer("jonas", second, false), await answer("jonas", third, false)]).toEqual([DONE, DONE]);
-  const common = { server: "Sur_vi_val", player: "Mossfox", accepted: false };
+  const common = { server: "Sur_vi_val", player: "Mossfox", accepted: false, maintenance: false };
   expect(messages()).toEqual([{ ...common, id: 1, discordId: id(1), language: "de", askAgain: NOW + 3 * HOUR }, { ...common, id: 2, discordId: id(2), language: "en", askAgain: null }]);
 });
 
@@ -95,6 +96,42 @@ test("whoever comes onto the whitelist by hand, in the game or while being decli
   game.deaf = true;
   expect((await answer("jonas", request, true))[0]).toBe(503);
   expect(short()).toHaveLength(3);
+});
+
+test("who is accepted during maintenance hears that it comes first, as it is when the message goes out, unless they may join already", async () => {
+  const { ask, answer, messages, set, db } = await filled();
+  const plan = (changes: Partial<Plan>, server = "survival") => savePlan(db, server, { ...planOf(db, server), ...changes });
+  const waits = () => messages().map(({ player, server, maintenance }) => `${player} ${server} ${maintenance}`);
+  plan({ since: 4242, message: "A secret text", players: [{ uuid: TOM, name: "AnotherName" }], holds: true });
+  for (const [n, player] of [fox, tom, lena].entries()) expect(await answer("jonas", ask(player, n + 1), true)).toEqual(DONE);
+  await answer("adam", ask(fox, 4, "en", "creative"), true, "creative");
+  await answer("jonas", ask({ uuid: uuid(7), name: "Waldkauz" }, 5), false);
+  const others = ["Mossfox creative false", "Waldkauz survival false"];
+  expect(waits()).toEqual(["Mossfox survival true", "TinkerTom survival false", "lena_baut survival true", ...others]);
+  expect(JSON.stringify(messages())).not.toMatch(/secret|4242|AnotherName/);
+  // An operator and an admin, and then the server lets neither in.
+  db.prepare("INSERT INTO operators VALUES ('survival', ?, 'Mossfox')").run(FOX);
+  db.prepare("UPDATE accounts SET minecraftName = 'lena_baut', minecraftUuid = ? WHERE name = 'adam'").run(lena.uuid);
+  expect(waits().slice(0, 3)).toEqual(["Mossfox survival false", "TinkerTom survival false", "lena_baut survival false"]);
+  set("survival", "maintenance", { operators: false, admins: false });
+  expect(waits().slice(0, 3)).toEqual(["Mossfox survival true", "TinkerTom survival false", "lena_baut survival true"]);
+  // Over, and its whitelist is not back in the file yet.
+  plan({ since: null, players: [] });
+  expect(waits().every((one) => one.endsWith("false"))).toBe(true);
+  plan({ since: 4243 });
+  expect(waits()).toEqual(["Mossfox survival true", "TinkerTom survival true", "lena_baut survival true", ...others]);
+});
+
+test("during maintenance many messages of one server read its lists once", async () => {
+  const { ask, db, messages, set } = await filled();
+  savePlan(db, "survival", { since: 1, message: "", players: [], holds: true });
+  set("survival", "maintenance", { operators: true, admins: true });
+  db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES ('survival', ?, 'Mossfox')").run(FOX);
+  for (let person = 1000; person < 1050; person++) ask(fox, person);
+  keepAccepted(db, "survival", [FOX], Date.now());
+  const asked = vi.spyOn(db, "prepare");
+  expect(messages().filter(({ maintenance }) => maintenance)).toHaveLength(50);
+  expect(asked.mock.calls.filter(([text]) => /FROM operators/.test(text))).toHaveLength(1);
 });
 
 test("only what is true goes out, once for a person and server", async () => {
@@ -193,7 +230,6 @@ test("the bot gets a few at once, the oldest first, the next as soon as it told,
   let last = "";
   out.on("data", (text) => (last = String(text)));
   const ids = () => (JSON.parse(last) as Wanted).messages.map((one) => one.id);
-  const { keepAccepted } = await import("./messages.ts");
   sessions.change(() => {
     db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES ('survival', ?, 'Mossfox')").run(FOX);
     keepAccepted(db, "survival", [FOX], Date.now());

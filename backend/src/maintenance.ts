@@ -45,7 +45,7 @@ export function guestsOf(db: Db, server: string): Player[] {
 }
 
 /** The shared rule, asked by id: names change. */
-function whoMayJoin(db: Db, server: string) {
+export function whoMayJoin(db: Db, server: string) {
   const ids = (players: Player[]) => players.map(({ uuid }) => uuid);
   const rules = { players: ids(planOf(db, server).players), always: readSettings(db, server).maintenance, operators: ids(operatorsOf(db, server)), admins: ids(adminsOf(db)) };
   const banned = bansOf(db, server).map(({ uuid }) => ({ player: uuid }));

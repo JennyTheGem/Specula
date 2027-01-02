@@ -511,7 +511,7 @@ test("who joins and leaves or hears of their request never makes it try again wh
     await it.pass(LOOK);
   }
   for (const id of [1, 2]) {
-    it.messages = [{ id, discordId: testId(900 + id), server: "survival", player: "Mossfox", accepted: true, language: "en", askAgain: null }];
+    it.messages = [{ id, discordId: testId(900 + id), server: "survival", player: "Mossfox", accepted: true, language: "en", askAgain: null, maintenance: false }];
     it.send(false);
     await it.pass(LOOK);
   }

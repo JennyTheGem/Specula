@@ -10,7 +10,7 @@ import { stopTime } from "./testTime.ts";
 const [TOKEN, OTHER] = ["one", "two"].map((name) => `made-up-${name}.of-the.bot-token`);
 const NOW = 1_800_000_000_000;
 const person = (n: number) => testId(10_000 * n);
-const message = (n: number, more: Partial<PlayerMessage> = {}): PlayerMessage => ({ id: n, discordId: person(n), server: "Survival", player: "Mossfox", accepted: true, language: "en", askAgain: null, ...more });
+const message = (n: number, more: Partial<PlayerMessage> = {}): PlayerMessage => ({ id: n, discordId: person(n), server: "Survival", player: "Mossfox", accepted: true, language: "en", askAgain: null, maintenance: false, ...more });
 
 /** The real discord.js at a made up Discord, and a backend with messages that go once the bot told. */
 async function started(messages: PlayerMessage[] = []) {
@@ -83,6 +83,8 @@ test("each player gets one message in their language, one after the other, and n
     message(6, { accepted: false, language: "de" }),
     // The bot was away for so long.
     message(7, { accepted: false, askAgain: NOW - 1 }),
+    message(8, { maintenance: true }),
+    message(9, { maintenance: true, language: "de" }),
   ]);
   await seconds(10);
   expect(times.slice(1).every((time, n) => time - times[n] >= 1000)).toBe(true);
@@ -94,9 +96,11 @@ test("each player gets one message in their language, one after the other, and n
     [5, "Your request for **Survival** was declined. You can ask again with /whitelist."],
     [6, "Deine Anfrage bei **Survival** wurde abgelehnt. Du kannst mit /whitelist wieder anfragen."],
     [7, "Your request for **Survival** was declined. You can ask again with /whitelist."],
+    [8, "**Mossfox** is on the whitelist of **Survival** now. The server is under maintenance, so you can join once that is over."],
+    [9, "**Mossfox** steht jetzt auf der Whitelist von **Survival**. Der Server wird gerade noch gewartet, danach kannst du mitspielen."],
   ]);
   expect(new Set(discord.direct.map(({ allowed_mentions, flags }) => JSON.stringify([allowed_mentions, flags])))).toEqual(new Set(['[{"parse":[]},4]']));
-  expect([it.told, discord.directCalls.length]).toEqual([[1, 2, 3, 4, 5, 6, 7], 14]);
+  expect([it.told, discord.directCalls.length]).toEqual([[1, 2, 3, 4, 5, 6, 7, 8, 9], 18]);
   expect(log).toHaveLength(1);
 });
 
@@ -224,6 +228,14 @@ test("what is not true any more once the way to them is open does not go out", a
   want([message(1), message(2)]);
   await seconds(10);
   expect([who(), it.told, discord.directCalls]).toEqual([[2], [2], [`open ${person(1)}`, `open ${person(2)}`, `send ${person(2)}`]]);
+});
+
+test("maintenance that ends or begins while the way to them opens: the text says what is true then", async () => {
+  const { discord, got, want, becomes } = await started();
+  const news = [[message(1), message(2)], [message(2, { maintenance: true })]];
+  discord.refuseDirect = (_, what) => void (what === "open" && want(news.shift()));
+  want([message(1, { maintenance: true })]);
+  await becomes(() => got().map(([n, text]) => [n, /maintenance/.test(String(text))]), [[1, false], [2, true]], 10_000);
 });
 
 test("logged out nothing goes out, and the next login sends what is open, also as another application", async () => {

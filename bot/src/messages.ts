@@ -28,10 +28,10 @@ const NOBODY: readonly unknown[] = [
 /** now is what is wanted at that moment, null once this login does not count any more or has no connection. */
 type Look = { client: Client; token: string; now: () => Wanted | null };
 
-function textFor({ server, player, accepted, language, askAgain }: PlayerMessage) {
+function textFor({ server, player, accepted, language, askAgain, maintenance }: PlayerMessage) {
   const waits = askAgain !== null && askAgain > Date.now();
   const when = waits ? time(Math.ceil(askAgain / 1000), TimestampStyles.LongDateShortTime) : "";
-  return textOf(accepted ? "isIn" : waits ? "isDeclined" : "isDeclinedForNow", language, { server: asTyped(server), player: asTyped(player), when });
+  return textOf(accepted ? (maintenance ? "isInLater" : "isIn") : waits ? "isDeclined" : "isDeclinedForNow", language, { server: asTyped(server), player: asTyped(player), when });
 }
 
 /** Tells players what became of their request, one after the other. It outlives a login. */
@@ -56,9 +56,10 @@ export function createMessages({ told, isOpen }: Pick<Backend, "told" | "isOpen"
     // With its own header: after a 401 discord.js would forget the token for every other call too.
     const post = (route: `/${string}`, body: object) => client.rest.post(route, { body, auth: false, headers: { authorization: `Bot ${token}` }, signal: AbortSignal.timeout(PATIENCE * second) });
     const channel = (await post(Routes.userChannels(), { recipient_id: message.discordId })) as APIDMChannel;
-    if (!isOpen() || !now()?.messages.some(({ id }) => id === message.id)) return false;
+    const still = isOpen() && now()?.messages.find(({ id }) => id === message.id);
+    if (!still) return false;
     const body: RESTPostAPIChannelMessageJSONBody = {
-      content: textFor(message),
+      content: textFor(still),
       allowed_mentions: { parse: [] },
       flags: MessageFlags.SuppressEmbeds,
       // Should its answer get lost, Discord makes no second one within the next minutes.

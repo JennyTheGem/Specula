@@ -3,6 +3,8 @@ import type { Language } from "../../../shared/pageTexts.ts";
 import { isServerName } from "../../../shared/playerName.ts";
 import type { Db } from "../db.ts";
 import { askProblem } from "../joinLinks.ts";
+import { planOf, whoMayJoin } from "../maintenance.ts";
+import type { Player } from "../mojang.ts";
 import type { Parts } from "../parts.ts";
 import { readSettings } from "../settings.ts";
 import { object } from "./state.ts";
@@ -59,9 +61,15 @@ export function messagesNow(db: Db, now: number): PlayerMessage[] {
   const rows = db.prepare<[object], Row>(`SELECT playerMessages.id, playerMessages.server, playerMessages.uuid, playerMessages.name, discordId, servers.name AS serverName, whitelist.name AS listed, accepted, language, askAgain
     FROM playerMessages JOIN servers ON servers.id = playerMessages.server LEFT JOIN whitelist ON whitelist.server = playerMessages.server AND whitelist.uuid = playerMessages.uuid
     WHERE at > @since AND at <= @ahead AND accepted = (whitelist.uuid IS NOT NULL) ORDER BY playerMessages.id LIMIT ${A_FEW}`).all({ since: now - MESSAGE_LASTS, ahead: now + MINUTE });
+  // For each server once: it reads four lists.
+  const rules = new Map<string, ReturnType<typeof whoMayJoin>>();
+  const may = (server: string, player: Player) => {
+    if (!rules.has(server)) rules.set(server, planOf(db, server).since === null ? () => true : whoMayJoin(db, server));
+    return rules.get(server)!(player);
+  };
   return rows
     .filter((row) => !isBanned(db, row))
-    .map(({ id, discordId, serverName, name, listed, accepted, language, askAgain }) => ({ id, discordId, server: serverName, player: accepted && isServerName(listed) ? listed : name, accepted: accepted === 1, language, askAgain }));
+    .map(({ id, server, uuid, discordId, serverName, name, listed, accepted, language, askAgain }) => ({ id, discordId, server: serverName, player: accepted && isServerName(listed) ? listed : name, accepted: accepted === 1, language, askAgain, maintenance: accepted === 1 && !may(server, { uuid, name }) }));
 }
 
 /** Made later than now: the clock was set back, and nobody can tell how old it is. */

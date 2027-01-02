@@ -56,6 +56,10 @@ export const TEXTS = {
     en: "**{player}** is on the whitelist of **{server}** now. You can join.",
     de: "**{player}** steht jetzt auf der Whitelist von **{server}**. Du kannst mitspielen.",
   },
+  isInLater: {
+    en: "**{player}** is on the whitelist of **{server}** now. The server is under maintenance, so you can join once that is over.",
+    de: "**{player}** steht jetzt auf der Whitelist von **{server}**. Der Server wird gerade noch gewartet, danach kannst du mitspielen.",
+  },
   isDeclined: {
     en: "Your request for **{server}** was declined. You can ask again after {when}.",
     de: "Deine Anfrage bei **{server}** wurde abgelehnt. Du kannst ab {when} wieder anfragen.",
