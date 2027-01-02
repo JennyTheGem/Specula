@@ -132,7 +132,8 @@
           "'docker compose config' in a test: only the helper has Docker's socket, and no service has privileged, host network or 0.0.0.0 as HOST.",
           "Fresh Linux: after the line and docker compose up a server's folder is in data/servers/, and docker compose down -v leaves it there.",
           "An install with an empty DATA_FOLDER: running the line again leaves it empty, and its worlds are still there.",
-          "Docker Desktop: DATA_FOLDER is empty and Specula starts."
+          "Docker Desktop: DATA_FOLDER is empty and Specula starts.",
+          "Every Docker command of docs/when-something-went-wrong.md was run once for real: end-sessions, restore-own with and without a file, deleting the kept database, copying own-backups out, and how a copy from another machine gets into the volume."
         ]
       },
       "created": "2026-12-26",
@@ -260,8 +261,7 @@
       "title": "Per-server resource limits (memory/CPU caps) so servers can't starve each other",
       "body": "The number people type is the limit of the whole container. Java needs a part of it for itself, else the system kills the server as soon as many chunks are loaded. Without a rule for swap a server may take the same amount again on the disk and slow down all others.",
       "phase": "later",
-      "status": "planned",
-      "working": "2027-01-02T12:53:22.102Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "depends": [
@@ -284,7 +284,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live in 0.32.12. Each server has its own memory and CPU limit, changed in its settings, held by Docker, no swap. A server that ran out of memory says so. Tried with a real Paper 26.3. Not tried: a whole machine without memory. A full Java heap is a goal of its own."
     },
     {
       "id": "crash-handling-auto-restart-by-default",
@@ -937,9 +938,10 @@
       "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T19:00:10.644Z",
       "size": "M",
       "created": "2026-12-27",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "note": "Backend part done 2026-12-27: it refuses to start open without https unless ALLOW_PLAIN_HTTP=yes. Left: the warning in the app, comes with the real pages."
     },
     {
@@ -1958,8 +1960,7 @@
       "title": "Specula copies its own database, and an old copy opens no old doors",
       "body": "Only worlds get backups. When the database file breaks or an update changes the wrong rows, all accounts, roles, whitelists, bans and settings are gone, and a copy made by hand while Specula runs misses the newest changes. An old copy that is put back can also bring back stolen sessions, old passwords and admins who were removed.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T17:43:35.336Z",
+      "status": "done",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1992,7 +1993,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live in 0.32.14. npm run restore-own puts a copy back while Specula is stopped, npm run end-sessions signs everyone out, docs/when-something-went-wrong.md says what to do. Not checked: the Docker commands of that page."
     },
     {
       "id": "personal-data-is-kept-short-and-can-be-deleted",
@@ -2080,8 +2082,7 @@
       "title": "Packages are updated on purpose, never on their first day",
       "body": "One bad version of a package deep inside the backend is enough to take the whole VPS, and bad versions are mostly found within days. Nothing says when packages are updated, and nobody hears of a known hole.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T17:44:50.638Z",
+      "status": "done",
       "size": "S",
       "pointers": {
         "how": [
@@ -2099,7 +2100,8 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live 2027-01-02: npm install takes nothing younger than a week, GitHub's bot asks weekly (small updates together, each major alone), a test reads package-lock.json, tests and image are on Node 24. Its pull requests are merged on GitHub, not from here: our own check refuses the address in their commits."
     },
     {
       "id": "where-worlds-lie-and-who-owns-them",
@@ -3824,6 +3826,7 @@
       "body": "In a container the time is UTC when TZ is not in .env, so the chart of when people play, its quietest time and later the schedule are one or two hours off in Germany. Nobody would know why.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T19:28:48.875Z",
       "size": "S",
       "scope": [
         "backend"
@@ -3838,6 +3841,93 @@
         ],
         "check": [
           "No TZ in .env on a computer in Europe/Berlin: the chart has the hours of the clock on the wall. With one in .env that one counts. On Linux and Windows."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "notice-a-full-java-heap",
+      "section": 1,
+      "title": "Specula notices when the game itself runs out of memory",
+      "body": "Seen on a real Paper: with a full Java heap the game writes OutOfMemoryError into its log and goes on half dead. Docker does not call that out of memory, so the server stays online on the page without a word, and nobody can play. It is the more likely way to run out, since the heap is smaller than the limit.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "how": [
+          "To decide by the owner: the Java flag ExitOnOutOfMemoryError in the one fixed template lets the game end, Specula says why and starts it again like after a crash. What was not saved since the last autosave is lost. Without it someone has to press Stop, and that end was not clean in the try either."
+        ],
+        "check": [
+          "A real Paper whose heap is filled on purpose: the page says that it ran out of memory, and the server comes back by itself."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "move-to-typescript-7-react-router-8-motion-15",
+      "section": 1,
+      "title": "Move to TypeScript 7, React Router 8, Motion 15 and jsdom 31",
+      "body": "GitHub's update bot proposed all four at once on 2027-01-02 and every test was red. Each is a new major version and needs changes by hand, one after the other. Until then small updates and security fixes of the present versions still come.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend"
+      ],
+      "pointers": {
+        "check": [
+          "Each of the four in a commit of its own, with the whole check green on Linux and Windows and in Docker."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "page-for-a-full-disk",
+      "section": 1,
+      "title": "The page shows a nearly full disk, the switch for it, and says noRoom in words",
+      "body": "The backend watches the disk and stops servers in time, but the page has nothing for it yet. Under 5 GB nobody sees a warning, the switch of each server has no place, and a start that the disk refuses has no words of its own.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend"
+      ],
+      "pointers": {
+        "how": [
+          "The event disk ({ level, free, servers }) comes to overall admins only, store.ts keeps it as disk. low: a line on the dashboard with the free space and what each server and its backups take. stop and full: say that servers were stopped for it.",
+          "The switch stopOnLowDisk is in Server and is set with PUT /api/servers/:id/stopOnLowDisk. Show it only to who manages all servers (useCan), others get true from visible.ts and no switch.",
+          "noRoom comes from start, restart, adding a server and the setup. missing (bytes) is only there for overall admins and in the setup, so the text has to work with and without the number.",
+          "The log entries diskStopped and diskKeptOff have their words already. Dev tools get a button for each level."
+        ],
+        "check": [
+          "Sample data with each level: the line is there for an overall admin and for nobody else.",
+          "A start refused with noRoom says so, once with missing and once without."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "watch-the-disk-of-docker-too",
+      "section": 1,
+      "title": "The disk for Docker images is watched too when the data has a disk of its own",
+      "body": "Specula looks at the free space where its data lies. As docs/docker.md describes, the data can have a disk of its own. Then the disk of the machine, with the images and the logs of the containers, can fill up and nobody hears it, and the question whether a new image fits looks at the wrong disk.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "check": [
+          "Data on a disk of its own and a full disk of the machine: admins are told, and a new image is refused with a reason."
         ]
       },
       "created": "2027-01-02",
