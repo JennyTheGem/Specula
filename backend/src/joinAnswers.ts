@@ -46,7 +46,7 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
         check();
         closeRequests(db, server, [asked.uuid], clock());
         keepPerson(db, server, { ...asked, name }, on !== undefined);
-        log.add(account, { kind: "accepted", player: name }, server);
+        log.add(account, { kind: "accepted", player: name }, server, asked.uuid);
       };
       if (!on) return putOn(parts, server, asked, done);
       done();
@@ -78,7 +78,7 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
         db.prepare("INSERT OR REPLACE INTO declines (server, discordId, at) VALUES (?, ?, ?)").run(server, discordId, clock());
         keepDeclined(db, server, { ...asked, discordId }, clock());
       }
-      log.add(account, { kind: "declined", player: asked.name }, server);
+      log.add(account, { kind: "declined", player: asked.name }, server, asked.uuid);
       tell();
     };
 

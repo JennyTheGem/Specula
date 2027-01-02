@@ -478,6 +478,11 @@ export const migrations = [
   ALTER TABLE seenPlayers ADD COLUMN oldVisits INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE seenPlayers ADD COLUMN oldPlaytime INTEGER NOT NULL DEFAULT 0;
   `,
+  // The id of the player an entry is about, null for every other one and for those of before. It never leaves with the log.
+  `
+  ALTER TABLE activity ADD COLUMN player TEXT;
+  CREATE INDEX activityByKind ON activity (server, kind) WHERE server IS NOT NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

@@ -419,7 +419,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
   };
   const access = { config: { access: { right: "players" } } } as const;
   const shown = (server: string, name: string) => shownPlayers(whitelistOf(db, server)).find((one) => samePlayer(one.shown, name));
-  const logged = (account: Account, kind: "listed" | "unlisted", player: string, server: string) => () => log.add(account, { kind, player }, server);
+  const logged = (account: Account, kind: "listed" | "unlisted", { uuid, name }: Player, server: string) => () => log.add(account, { kind, player: name }, server, uuid);
 
   /** With ?back it is the one who was taken off under this name, never looked up. */
   app.put<Route>("/api/servers/:server/whitelist/:player", access, async (request, reply) => {
@@ -455,7 +455,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
         const { account } = askAgain(parts, request);
         check();
         closeRequests(db, server, [player.uuid], clock());
-        logged(account, "listed", player.name, server)();
+        logged(account, "listed", player, server)();
       });
     };
     await whitelist.change(server, begin, came, () => bans.refuse(server, [player.uuid]));
@@ -470,7 +470,7 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
       if (!gone) return null;
       const { uuid, shown: name } = gone;
       const done = () => {
-        logged(account, "unlisted", name, server)();
+        logged(account, "unlisted", { uuid, name }, server)();
         forgetOld();
         off.set(keyOf(server, name), { uuid, name, at: steady() });
       };

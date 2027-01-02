@@ -211,7 +211,7 @@ export function operators(app: FastifyInstance, parts: Parts) {
       const found = find(meant);
       if (!found) return null;
       const { player, ...operator } = found;
-      return { ...operator, by: account.id, done: () => log.add(account, { kind: "deopped", player }, server) };
+      return { ...operator, by: account.id, done: () => log.add(account, { kind: "deopped", player }, server, operator.uuid) };
     };
     await operators.change(server, begin, came);
     return reply.code(204).send();

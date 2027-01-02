@@ -56,7 +56,7 @@ async function enter(parts: Parts, token: string, server: string, form: Form, ca
 
   const got = { answer: "" };
   let maker = "";
-  const logged = () => log.add("server", { kind: "joinedByLink", player: player.name, account: maker }, server);
+  const logged = () => log.add("server", { kind: "joinedByLink", player: player.name, account: maker }, server, player.uuid);
   const done = () => {
     // The game can have taken seconds. By now they are on the list, anything else is in the way.
     if (problem(player) !== "listed") throw new Refusal("gone");

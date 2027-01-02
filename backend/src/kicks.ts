@@ -43,7 +43,7 @@ export function createKicks({ db, steady, sessions, log, control }: Pick<Parts, 
   const note = (id: string, listed: Listed[] | null) => void (listed && stateOf(id) === "online" && control.plays(id, listed));
 
   /** Comes back once they are out. by runs inside sessions.change, after every wait, and throws when it may not be. done runs in the change that ends it. */
-  function kick<By>(id: string, typed: string, reason: string, by: () => By, came: number, done: (by: By, player: string) => void): Promise<void> {
+  function kick<By>(id: string, typed: string, reason: string, by: () => By, came: number, done: (by: By, player: Listed) => void): Promise<void> {
     // The page gives up after 30 seconds.
     const last = came + times.waits + 2.5 * times.most;
     const send = (command: string, end = last) => {
@@ -89,7 +89,7 @@ export function createKicks({ db, steady, sessions, log, control }: Pick<Parts, 
         if (isKicked || (isGone && !NOBODY.test(said))) {
           return sessions.change(() => {
             note(id, now);
-            if (stateOf(id) !== undefined) done(account, player.name);
+            if (stateOf(id) !== undefined) done(account, player);
           });
         }
         const isOver = steady() + times.often >= end || isClosed();
@@ -107,7 +107,7 @@ export function createKicks({ db, steady, sessions, log, control }: Pick<Parts, 
   return {
     close,
     /** Throws one out and writes it into the log. by says who wants it and throws when they may not. came: when the request did, by steady. */
-    change: (id: string, typed: string, reason: string, by: () => Account, came = steady()) => kick(id, typed, reason, by, came, (account, player) => log.add(account, { kind: "kicked", player, reason }, id)),
+    change: (id: string, typed: string, reason: string, by: () => Account, came = steady()) => kick(id, typed, reason, by, came, (account, { name, uuid }) => log.add(account, { kind: "kicked", player: name, reason }, id, uuid)),
     /** The same without an entry, for whoever writes one for several. done runs in the change that ends it. */
     quiet: (id: string, name: string, reason: string, by: () => unknown, done: () => void, came: number) => kick(id, name, reason, by, came, done),
     /** Asks who plays now. Never fails. */

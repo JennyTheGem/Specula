@@ -266,7 +266,7 @@ export function createBans(
   /** Inside a change. */
   function letFree(id: string, row: BanRow) {
     free(id, row.uuid);
-    log.add("server", { kind: "banEnded", player: isServerName(row.name) ? row.name : row.uuid }, id);
+    log.add("server", { kind: "banEnded", player: isServerName(row.name) ? row.name : row.uuid }, id, row.uuid);
   }
 
   /** Ends what is over and takes back what broke off, in the file. starts: right before a start, when a file that says nothing is written again too, but not one that only the game reads. False when it still says nothing. */
@@ -552,7 +552,7 @@ export function bans(app: FastifyInstance, parts: Parts) {
           return null;
         }
         const until = lasts === null ? null : parts.clock() + lasts;
-        const done = () => log.add(account, { kind: "banned", player: player.name, reason, ...(lasts !== null && { lasts }) }, server);
+        const done = () => log.add(account, { kind: "banned", player: player.name, reason, ...(lasts !== null && { lasts }) }, server, player.uuid);
         return { ...player, by: account.id, ban: { reason, until, discord: inDiscord !== null }, done };
       },
       came,
@@ -566,7 +566,7 @@ export function bans(app: FastifyInstance, parts: Parts) {
       const { account } = askAgain(parts, request);
       const row = shown(bansOf(db, server), typed);
       if (!row) return null;
-      return { uuid: row.uuid, name: row.name, by: account.id, ban: null, done: () => log.add(account, { kind: "unbanned", player: row.name }, server) };
+      return { uuid: row.uuid, name: row.name, by: account.id, ban: null, done: () => log.add(account, { kind: "unbanned", player: row.name }, server, row.uuid) };
     });
     return reply.code(204).send();
   });
