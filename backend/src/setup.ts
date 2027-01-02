@@ -9,6 +9,7 @@ import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
 import { Refusal } from "./http/errors.ts";
 import { checkNewServer, hostCores, hostMemory, NEW_SERVER, serverMemory, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
+import { timeZoneHere } from "./playHours.ts";
 import { acceptBrowser, codeAccepted, createTries, forgetSetup, isRightCode, makeCode } from "./setupCode.ts";
 
 /** How long a wrong code takes. */
@@ -73,7 +74,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
     hostMemory: hostMemory(),
     serverMemory: serverMemory(),
     hostCores: hostCores(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: timeZoneHere(),
     types: SERVER_TYPES,
     versions: offeredVersions(),
   }));

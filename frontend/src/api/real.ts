@@ -85,6 +85,7 @@ export const createRealApi = (): Api => ({
   ban: async (id, player, reason, lasts = null, inDiscord = null) => call("PUT", path`/api/servers/${id}/bans/${player}`, { reason, lasts, inDiscord }),
   unban: async (id, player) => call("DELETE", path`/api/servers/${id}/bans/${player}`),
   deop: async (id, player) => call("DELETE", path`/api/servers/${id}/operators/${player}`),
+  playHours: async (id) => call("GET", path`/api/servers/${id}/playHours`),
   answerRequest: async (id, requestId, accept) => call("POST", path`/api/servers/${id}/requests/${requestId}`, { accept }),
 
   backupLink: async (id, backupId) => (await call<{ address: string }>("POST", path`/api/servers/${id}/backups/${backupId}/download`)).address,
@@ -109,7 +110,6 @@ export const createRealApi = (): Api => ({
   announce: notBuilt,
   player: notBuilt,
   forgetPlayer: notBuilt,
-  playHours: notBuilt,
   uploadMod: notBuilt,
   switchMod: notBuilt,
   removeMod: notBuilt,

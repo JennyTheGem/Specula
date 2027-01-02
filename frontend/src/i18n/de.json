@@ -481,7 +481,7 @@
     "fewest_one": "Am ruhigsten ist es von {{from}} bis {{to}} Uhr, mit höchstens {{count}} Spieler.",
     "fewest_other": "Am ruhigsten ist es von {{from}} bis {{to}} Uhr, mit höchstens {{count}} Spielern.",
     "nobodyAtAll": "In den letzten 7 Tagen war niemand online.",
-    "none": "Der Server lief in den letzten 7 Tagen keine ganze Stunde. Sobald er läuft, füllt sich die Übersicht.",
+    "none": "Aus den letzten 7 Tagen ist noch nichts aufgezeichnet. Die Übersicht füllt sich, sobald der Server eine volle Stunde gelaufen ist.",
     "nobody": "Niemand",
     "off": "Server aus",
     "unknown": "Nicht aufgezeichnet",

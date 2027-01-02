@@ -16,6 +16,7 @@ import { writeLogSettings } from "./logSettings.ts";
 import { hostCores } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import type { Listed } from "./playerList.ts";
+import { noteHour } from "./playHours.ts";
 import { RconError } from "./rcon.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { prepareStart, rconPasswordOf } from "./serverProperties.ts";
@@ -172,6 +173,7 @@ export function createServerControl(
 
   /** Who plays, as the server just said. Inside a change. */
   function plays(id: string, players: Listed[]) {
+    noteHour({ db, clock }, id, players.length);
     // Before it is up the pages do not show them.
     if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
     sessions.after(() => joined(id));

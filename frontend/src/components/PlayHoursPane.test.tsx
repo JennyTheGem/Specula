@@ -51,10 +51,21 @@ test("the chart says the answer in words, and off is not nobody", async () => {
   expect(cells).toContain("Monday, 23:00 to 00:00: 1 player");
 });
 
+test("with one hour so far it is the busiest and not also the quietest", async () => {
+  const ask = vi.spyOn(api, "playHours").mockResolvedValue({ timeZone: "UTC", hours: [{ at: END - 4 * HOUR, players: 1 }] });
+  open("mira", "players");
+  await screen.findByText("Busiest on Sunday at 20:00, with 1 player online.");
+  cleanup();
+  // A second one with fewer is the quietest.
+  ask.mockResolvedValue({ timeZone: "UTC", hours: [{ at: END - 4 * HOUR, players: 2 }, { at: END - 3 * HOUR, players: 1 }] });
+  open("mira", "players");
+  await screen.findByText("Busiest on Sunday at 20:00, with 2 players online. Quietest from 21:00 to 22:00, with 1 player at most.");
+});
+
 test("a server that never ran has a line in place of the chart, a failure says so", async () => {
   const ask = vi.spyOn(api, "playHours").mockResolvedValue({ timeZone: "UTC", hours: [] });
   open("admin", "players");
-  await (await pane()).findByText(/has not run for a whole hour/);
+  await (await pane()).findByText(/Nothing is recorded for the last 7 days yet/);
   expect(screen.queryByRole("grid")).toBeNull();
   cleanup();
   ask.mockRejectedValue(new Error("offline"));
@@ -65,7 +76,7 @@ test("a server that never ran has a line in place of the chart, a failure says s
   const again = failed.getByRole("button", { name: "Try again" });
   again.focus();
   await act(async () => void fireEvent.click(again));
-  await failed.findByText(/has not run for a whole hour/);
+  await failed.findByText(/Nothing is recorded for the last 7 days yet/);
   await waitFor(() => expect(document.activeElement?.textContent).toBe("When people play"));
 });
 

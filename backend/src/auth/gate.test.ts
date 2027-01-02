@@ -60,6 +60,7 @@ const LINES: Record<string, string> = {
   "PUT /api/servers/:server/maintenance": "signedOut forbidden forbidden in in in in - signedOut",
   "DELETE /api/servers/:server/maintenance": "signedOut forbidden forbidden in in in in - signedOut",
   "POST /api/servers/:server/players/:player/kick": "signedOut forbidden in in in in in - signedOut",
+  "GET /api/servers/:server/playHours": "signedOut forbidden in in in in in - signedOut",
   "GET /api/discord": "signedOut forbidden forbidden in in in in - signedOut",
   "PUT /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden in - signedOut",
   "DELETE /api/discord/token": "signedOut forbidden forbidden forbidden forbidden forbidden unknown - signedOut",

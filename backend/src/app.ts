@@ -24,6 +24,7 @@ import { joinAnswers } from "./joinAnswers.ts";
 import { joinLinks } from "./joinLinks.ts";
 import { joinRequests } from "./joinRequests.ts";
 import type { Parts } from "./parts.ts";
+import { playHours } from "./playHours.ts";
 import { savedCommands } from "./savedCommands.ts";
 import { serverRoutes } from "./serverRoutes.ts";
 import { serverSettings } from "./serverSettings.ts";
@@ -72,6 +73,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   kicks(app, parts);
   operators(app, parts);
   maintenance(app, parts);
+  playHours(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

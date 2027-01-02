@@ -102,7 +102,7 @@ test("nothing of what opens a door can be read in the file, all the rest is ther
     INSERT INTO discordNames VALUES ('survival', '${uuid}', 'Mossfox', '1', 'mo.ss'); INSERT INTO declines VALUES ('survival', '1', 0);
     INSERT INTO twoFactor VALUES ('a', 1); INSERT INTO recoveryCodes VALUES ('a', zeroblob(32)); INSERT INTO joinRequests (server, uuid, name, at) VALUES ('survival', '${uuid}', 'Mossfox', 0);
     INSERT INTO backups (server, number, at, bytes, automatic, type, version, inDoubt, leftOut) VALUES ('survival', 1, 0, 1, 1, 'Vanilla', '1.21.11', 1, 2);
-    INSERT INTO maintenance VALUES ('survival', 0, 0, '', '[]', 1)`);
+    INSERT INTO maintenance VALUES ('survival', 0, 0, '', '[]', 1); INSERT INTO playHours VALUES ('survival', 0, 1)`);
   db.prepare("INSERT INTO setupCode VALUES (1, ?)").run(blob(0));
   // Enough to fill many pages, so that some of them were moved within the file.
   for (let i = 1; i <= 400; i++) {

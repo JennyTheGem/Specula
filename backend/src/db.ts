@@ -455,6 +455,15 @@ export const migrations = [
   ALTER TABLE servers ADD COLUMN cpu INTEGER CHECK (cpu > 0);
   UPDATE servers SET ranWith = json_set(ranWith, '$.memory', memory, '$.cpu', cpu) WHERE ranWith IS NOT NULL;
   `,
+  // When people play, see playHours.ts: the most players at once in the whole hour that began at this time. Null: the server did not run in it.
+  `
+  CREATE TABLE playHours (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    players INTEGER CHECK (players >= 0),
+    PRIMARY KEY (server, at)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

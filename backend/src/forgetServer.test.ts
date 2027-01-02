@@ -34,6 +34,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO joinLinks (tokenHash, server, createdAt, id, name, note, maker) VALUES (zeroblob(32), 'one', 0, 'l1', '', 'off', 'a'), (randomblob(32), 'one-2', 0, 'l2', '', 'off', 'a');
     INSERT INTO joinAnswers (tokenHash, server, request, uuid, name, at) VALUES (zeroblob(32), 'one', 1, 'u', 'Mossfox', 0), (randomblob(32), 'one-2', 2, 'u', 'Mossfox', 0);
     INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
+    INSERT INTO playHours VALUES ('one', 0, 1), ('one-2', 0, 1);
     INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
     INSERT INTO backups (server, number, at, bytes) VALUES ('one', 3, 0, 9);
     INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
@@ -44,7 +45,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT id FROM commands").pluck().all()).toEqual(["c2"]);
   expect(db.prepare("SELECT server FROM joinLinks").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM joinRequests").pluck().all()).toEqual(["one-2"]);
-  for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators", "maintenance"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
+  for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators", "maintenance", "playHours"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
   expect(db.prepare("SELECT server, number FROM backups").raw().all()).toEqual([["one", 3]]);

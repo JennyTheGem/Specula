@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "cancelPlan", "closeReport", "createBackup", "forgetPlayer", "plan", "playHours", "player", "removeMod",
+  "announce", "cancelPlan", "closeReport", "createBackup", "forgetPlayer", "plan", "player", "removeMod",
   "report", "restoreBackup", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -64,6 +64,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
+  ["playHours", () => api.playHours("a/b"), "GET", "/api/servers/a%2Fb/playHours"],
   ["setRestartAfterCrash", () => api.setRestartAfterCrash("a/b", false), "PUT", "/api/servers/a%2Fb/restartAfterCrash", { on: false }],
   ["maintenance", () => api.maintenance("a/b"), "GET", "/api/servers/a%2Fb/maintenance"],
   ["startMaintenance", () => api.startMaintenance("one", { players: ["Mossfox"], message: "Back soon" }, true), "PUT", "/api/servers/one/maintenance", { players: ["Mossfox"], message: "Back soon", kick: true }],

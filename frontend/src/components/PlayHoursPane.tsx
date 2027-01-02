@@ -117,7 +117,8 @@ export default function PlayHoursPane({ server }: { server: Server }) {
     const top = week && busiest(week);
     const quiet = week && quietest(week);
     if (!top) return t("playHours.nobodyAtAll");
-    const times = quiet && { from: hourText(quiet.from), to: hourText(quiet.to) };
+    // Else the same hour would be both, as when there is only one.
+    const times = quiet && quiet.players < top.players && { from: hourText(quiet.from), to: hourText(quiet.to) };
     return [
       t("playHours.busiest", { day: longDay(top.day, i18n.resolvedLanguage), time: hourText(top.hour), count: top.players }),
       times && (quiet.players ? t("playHours.fewest", { ...times, count: quiet.players }) : t("playHours.nobodyFrom", times)),

@@ -481,7 +481,7 @@
     "fewest_one": "Quietest from {{from}} to {{to}}, with {{count}} player at most.",
     "fewest_other": "Quietest from {{from}} to {{to}}, with {{count}} players at most.",
     "nobodyAtAll": "Nobody was online in the last 7 days.",
-    "none": "The server has not run for a whole hour in the last 7 days. The chart fills once it does.",
+    "none": "Nothing is recorded for the last 7 days yet. The chart fills once the server has run for a whole hour.",
     "nobody": "Nobody",
     "off": "Server off",
     "unknown": "Not recorded",
