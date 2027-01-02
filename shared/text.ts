@@ -15,6 +15,12 @@ export const plainLines = (text: string, max: number) => cut(unturned(text).repl
 /** False for text that only has spaces, control and invisible characters. */
 export const canBeSeen = (text: string) => /[^\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\ufffc]/u.test(text);
 
+/** One line someone typed, empty when nothing of it can be seen. */
+export function ownLine(typed: string, max: number) {
+  const line = plain(typed, max);
+  return canBeSeen(line) ? line : "";
+}
+
 /** What people see of a name: two that only differ in invisible characters or in the kind of spaces look the same. */
 export const lookOf = (name: string) =>
   name

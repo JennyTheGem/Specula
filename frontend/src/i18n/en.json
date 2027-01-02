@@ -465,8 +465,7 @@
     "removed": "{{name}} removed",
     "remove": "Remove {{name}}",
     "found_one": "{{count}} suggestion",
-    "found_other": "{{count}} suggestions",
-    "game": "This server is under maintenance. Try again later."
+    "found_other": "{{count}} suggestions"
   },
   "playHours": {
     "title": "When people play",

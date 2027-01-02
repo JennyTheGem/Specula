@@ -465,8 +465,7 @@
     "removed": "{{name}} entfernt",
     "remove": "{{name}} entfernen",
     "found_one": "{{count}} Vorschlag",
-    "found_other": "{{count}} Vorschläge",
-    "game": "Dieser Server wird gerade gewartet. Versuch es später noch einmal."
+    "found_other": "{{count}} Vorschläge"
   },
   "playHours": {
     "title": "Wann gespielt wird",
