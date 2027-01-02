@@ -1,13 +1,32 @@
 import { lstatSync, readdirSync, unlinkSync } from "node:fs";
+import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isServerId } from "../../shared/newServer.ts";
+import type { Backup } from "../../shared/server.ts";
+import { packServer } from "./backupFile.ts";
+import { Refusal } from "./http/errors.ts";
 import type { Parts } from "./parts.ts";
+import { serverFiles } from "./serverFiles.ts";
 import { serverNow } from "./servers.ts";
 
 /** data/backups/<server>/<number>.tar.gz, and .part while it is written. Anything else in there is not ours. */
 const FILE = /^([1-9]\d{0,14})\.(tar\.gz|part)$/;
 /** A file with a higher number that someone put there is not taken in: the next ones would run out of digits. */
 const HIGHEST_FOUND = 999_999_999;
+
+/** most: how many bytes the files may have together, as they were counted before. check: runs once all of it is on the disk and before it counts. When it throws the backup is thrown away, else it says whether the backup is in doubt. */
+export type NewBackup = { automatic: boolean; ran: Backup["ran"]; most?: number; signal?: AbortSignal; check?: (made: { bytes: number; leftOut: number }) => Promise<boolean> };
+
+/** So that a new name is still there after a power cut. Windows cannot do that. */
+async function syncFolder(folder: string) {
+  if (process.platform === "win32") return;
+  const handle = await open(folder, "r");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
 
 export type Backups = ReturnType<typeof createBackups>;
 
@@ -19,14 +38,35 @@ export function createBackups({ config, db, clock, sessions, live }: Pick<Parts,
     if (!isServerId(server)) throw new TypeError("Not an id of a server.");
     return join(resolve(config.dataDir), "backups", server);
   }
-  /** Names of ours that are plain files. A link or a folder is left alone, also in place of the whole folder. */
-  function filesOf(server: string) {
+  /** Everything with a name of ours, none when a link has the place of the whole folder. */
+  function namesOf(server: string) {
     const folder = folderOf(server);
     if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
     return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
       const [name, digits, kind] = FILE.exec(entry.name) ?? [];
-      return name && entry.isFile() ? [{ path: join(folder, name), number: Number(digits), isPart: kind === "part" }] : [];
+      return name ? [{ path: join(folder, name), number: Number(digits), isPart: kind === "part", isFile: entry.isFile() }] : [];
     });
+  }
+  /** Only the plain files. A link or a folder is left alone. */
+  const filesOf = (server: string) => namesOf(server).filter(({ isFile }) => isFile);
+
+  /** What changes the backups of a server runs alone, a second one is refused. */
+  const busy = new Set<string>();
+  async function alone<T>(server: string, work: () => Promise<T>): Promise<T> {
+    if (busy.has(server)) throw new Refusal("busy");
+    busy.add(server);
+    try {
+      return await work();
+    } finally {
+      busy.delete(server);
+    }
+  }
+  /** Never one that was there before, also when the newest is gone or someone put a file or anything else there. */
+  function nextNumber(server: string) {
+    const highest = Math.max(0, ...namesOf(server).map(({ number }) => number).filter((number) => number <= HIGHEST_FOUND));
+    const number = db.prepare<[number, string], number>("UPDATE servers SET lastBackup = max(lastBackup, ?) + 1 WHERE id = ? AND removedAt IS NULL RETURNING lastBackup").pluck().get(highest, server);
+    if (number === undefined) throw new Error("This server is not there any more.");
+    return number;
   }
   /** Inside a change. */
   const tell = (server: string) => {
@@ -64,5 +104,42 @@ export function createBackups({ config, db, clock, sessions, live }: Pick<Parts,
         }
       }
     },
+
+    /** ONLY while Docker says that this server does not run: packs its folder and gives the number of the new backup. When it throws, or its signal says stop, nothing of it is left. */
+    write: (server: string, { automatic, ran, most, signal, check = async () => false }: NewBackup) =>
+      alone(server, async () => {
+        const folder = folderOf(server);
+        const number = nextNumber(server);
+        await mkdir(folder, { recursive: true, mode: 0o700 });
+        if (!lstatSync(folder).isDirectory()) throw new Error("Something else has the place of the folder for backups.");
+        const whole = join(folder, `${number}.tar.gz`);
+        let path = join(folder, `${number}.part`);
+        const handle = await open(path, "wx", 0o600);
+        try {
+          let made: { bytes: number; leftOut: number };
+          try {
+            const leftOut = await packServer(serverFiles(config.dataDir, server), handle, { most, signal });
+            await handle.sync();
+            made = { bytes: (await handle.stat()).size, leftOut };
+          } finally {
+            await handle.close();
+          }
+          const inDoubt = await check(made);
+          signal?.throwIfAborted();
+          if (lstatSync(whole, { throwIfNoEntry: false })) throw new Error("Someone put a file where the new backup belongs.");
+          await rename(path, whole);
+          path = whole;
+          await syncFolder(folder);
+          signal?.throwIfAborted();
+          sessions.change(() => {
+            db.prepare("INSERT INTO backups (server, number, at, bytes, automatic, type, version, inDoubt, leftOut) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(server, number, clock(), made.bytes, Number(automatic), ran?.type ?? null, ran?.version ?? null, Number(inDoubt), made.leftOut);
+            tell(server);
+          });
+          return number;
+        } catch (error) {
+          await unlink(path).catch(() => {});
+          throw error;
+        }
+      }),
   };
 }

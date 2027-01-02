@@ -84,6 +84,7 @@ export type Read<T> = { state: "read"; value: T } | NotUsed;
 export type Marked<T> = { file: Read<T>; mark: string };
 /** names from the top folder down, handle is closed once the caller is done with it. */
 export type WalkedFile = { names: Buffer[]; size: number; handle: FileHandle };
+export type WalkedFolder = Omit<WalkedFile, "size">;
 /** leftOut: links, pipes, sockets, devices, and what a crash of Specula left in the top folder. unreadable: files and folders that should be there but could not be opened. */
 export type Walked = { files: number; leftOut: number; unreadable: number };
 
@@ -291,8 +292,8 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
       });
     },
 
-    /** ONLY while Docker says that this server does not run: every file in its folder, one at a time, such as for a backup. Never open one by its name, use the handle. Throws "closed", "tooMany" or "tooDeep", or the reason of the signal. */
-    async walkStopped(each: (file: WalkedFile) => unknown, { signal, most = MAX_WALK }: { signal?: AbortSignal; most?: number } = {}): Promise<Walked> {
+    /** ONLY while Docker says that this server does not run: every file in its folder, one at a time, such as for a backup. Never open one by its name, use the handle. into: hears of each folder before what is in it, false leaves that out. Throws "closed", "tooMany" or "tooDeep", or the reason of the signal. */
+    async walkStopped(each: (file: WalkedFile) => unknown, { signal, most = MAX_WALK, into }: { signal?: AbortSignal; most?: number; into?: (folder: WalkedFolder) => unknown } = {}): Promise<Walked> {
       const top = await root();
       const walked: Walked = { files: 0, leftOut: 0, unreadable: 0 };
       let seen = 0;
@@ -316,11 +317,11 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
           }
           const { handle, size } = opened;
           try {
-            if (opened.folder) await walk(inner, handle);
-            else {
+            const names = inner.map((name) => Buffer.from(name));
+            if (!opened.folder) {
               walked.files++;
-              await each({ names: inner.map((name) => Buffer.from(name)), size, handle });
-            }
+              await each({ names, size, handle });
+            } else if ((await into?.({ names, handle })) !== false) await walk(inner, handle);
           } finally {
             await handle.close();
           }
