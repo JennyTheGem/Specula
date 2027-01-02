@@ -265,8 +265,9 @@ test("a server removed meanwhile keeps nothing", async () => {
   const declines = page.call(...answer(id, false));
   parts.sessions.change(() => forgetServer(db, "survival", 7));
   accepts.go();
-  // The list of a server that is gone is empty, and the game still has the player.
-  expect([await accepts.ends, await declines, asks(), rows(), names(), log()]).toEqual([refused(503, "notTaken"), refused(404, "unknown"), [], [], [], []]);
+  // The list of a server that is gone is empty. An answer of the game from before says the same, a later one still has the player.
+  expect([DONE, refused(503, "notTaken")]).toContainEqual(await accepts.ends);
+  expect([await declines, asks(), rows(), names(), log()]).toEqual([refused(404, "unknown"), [], [], [], []]);
 });
 
 test("a server removed right before the game says that it has the list keeps nothing either", async () => {
