@@ -119,7 +119,7 @@ export default function Shell() {
     }
     window.scrollTo(0, 0);
     if (toTitle) document.querySelector<HTMLElement>("h1")?.focus();
-    else if (lost) document.querySelector<HTMLElement>("main")?.focus();
+    else if (lost) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
   }, [pathname, navigation, toTitle]);
 
   const sidebar = (

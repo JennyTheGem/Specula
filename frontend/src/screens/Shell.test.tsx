@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = () => render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/servers"] })} useTransitions={false} />);
+const open = (path = "/servers") => render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} useTransitions={false} />);
 
 test("the nav starts open, folded once stays folded", async () => {
   vi.stubGlobal("innerWidth", 1024);
@@ -48,6 +48,16 @@ test("the nav starts open, folded once stays folded", async () => {
   cleanup();
   open();
   await screen.findByRole("button", { name: "Expand sidebar" });
+});
+
+test("whoever is sent away from a page starts at the top of the other one, and the focus does not move it", async () => {
+  localStorage.setItem("specula-sample-session", "mira");
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  open("/servers/survival/settings");
+  await screen.findByRole("heading", { level: 1, name: "Survival" });
+  await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector("main")));
+  const main = focus.mock.contexts.flatMap((node, i) => ((node as HTMLElement).matches("main") ? [focus.mock.calls[i]] : []));
+  expect(main).toEqual([[{ preventScroll: true }]]);
 });
 
 test("on a small tablet it starts folded", async () => {
