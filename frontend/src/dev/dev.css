@@ -25,6 +25,13 @@
   }
 }
 
+/* There the page's own buttons at the foot end where the panel starts. */
+@media (max-width: 95.99rem) {
+  :root:has(.devPanel) .saveBar.beySticky {
+    padding-inline-end: max(21rem + var(--padding-xl), var(--save-bar-end, 100% - 44rem - var(--padding-xl)));
+  }
+}
+
 .devPanel__head {
   display: flex;
   flex: none;
