@@ -54,7 +54,7 @@ function Form({ busy, onClose }: { busy: boolean; onClose: () => void }) {
           host={host}
           value={values}
           nameError={error || undefined}
-          others={servers.reduce((sum, s) => sum + s.memory.limit, 0)}
+          others={servers.reduce((sum, s) => sum + s.memory.saved, 0)}
           onChange={(next) => {
             setTyped(next);
             setError("");

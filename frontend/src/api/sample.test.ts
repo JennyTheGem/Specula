@@ -127,7 +127,7 @@ test("a name in other letter case is the same player", async () => {
 test("a limit changed during a start is kept", async () => {
   const { api, hands } = createSample();
   const started = api.start("creative");
-  hands.change("creative", { memory: { used: 0, limit: 5 } });
+  hands.change("creative", { memory: { used: 0, limit: 5, saved: 5 } });
   await vi.advanceTimersByTimeAsync(5000);
   await started;
   expect(hands.servers().find((s) => s.id === "creative")?.memory.limit).toBe(5);
@@ -495,7 +495,7 @@ test("only type, version, memory and cpu of a running server wait for a restart"
   expect(get("survival")).toMatchObject({ name: "Main", restartNeeded: false });
   for (const change of [{ type: "Forge" }, { version: "26.3" }, { memory: 8 }, { cpu: null }] as const) {
     expect(await save("survival", change)).toMatchObject(change);
-    expect(get("survival")).toMatchObject({ restartNeeded: true, ...before, memory: { limit: 6 } });
+    expect(get("survival")).toMatchObject({ restartNeeded: true, ...before, memory: { limit: 6, saved: "memory" in change ? 8 : 6 } });
     const restarted = api.restart("survival");
     await vi.advanceTimersByTimeAsync(10_000);
     await restarted;
@@ -512,7 +512,7 @@ test("only type, version, memory and cpu of a running server wait for a restart"
     await back;
   }
   await save("creative", { version: "26.3", memory: 5 });
-  expect(get("creative")).toMatchObject({ restartNeeded: false, version: "26.3", memory: { limit: 5 } });
+  expect(get("creative")).toMatchObject({ restartNeeded: false, version: "26.3", memory: { limit: 5, saved: 5 } });
 });
 
 test("type and version are checked together, and what the server runs stays allowed", async () => {

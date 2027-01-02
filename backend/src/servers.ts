@@ -128,7 +128,7 @@ const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state
   nextTryAt,
   restartNeeded: ran !== null && waits(ran, { game, version, memory, cpu }),
   maxPlayers: (ran?.game ?? game).maxPlayers,
-  memory: { used: 0, limit: (ran ?? { memory }).memory },
+  memory: { used: 0, limit: (ran ?? { memory }).memory, saved: memory },
   cpu: 0,
   ...playersOf({ state, online }),
   whitelist: shownPlayers(whitelist).map(({ shown }) => shown),

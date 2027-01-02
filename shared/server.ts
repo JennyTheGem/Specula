@@ -12,7 +12,7 @@ export type NextJob = { action: JobAction; at: number; timeZone: string };
 
 export type ServerState = "online" | "starting" | "stopping" | "offline" | "crashed";
 /** What went wrong at the last start, stop or restart. unclean: it ended, but not with exit code 0, so its last minutes may be missing. notStopped: Docker did not end it, so it still runs.
- * outOfMemory: the system ended it, since it used all of its memory. That one stays while Specula starts it again, and goes with more memory too.
+ * outOfMemory: the system ended it, since it used all of its memory. That one stays while Specula starts it again, unless it has more memory then.
  * The others are why it did not start. portTaken: another program has its port. noPort: SERVER_PORTS has none for it. noDocker: Docker does not answer. failed: anything else, the log of Specula says it. */
 export type Trouble = "unclean" | "notStopped" | "outOfMemory" | "portTaken" | "noPort" | "noDocker" | "failed";
 
@@ -57,8 +57,8 @@ export type Server = {
   /** True while a saved type, version, memory, cpu or Minecraft setting differs from what runs. Those stay as they run until it stops or starts, maxPlayers too. */
   restartNeeded: boolean;
   maxPlayers: number;
-  /** In GB. */
-  memory: { used: number; limit: number };
+  /** In GB. limit is what it runs with, saved what it gets at its next start: the two are the same while it is off. */
+  memory: { used: number; limit: number; saved: number };
   /** Percent of the server's CPU cap. */
   cpu: number;
   online: Player[];

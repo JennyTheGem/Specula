@@ -1,7 +1,7 @@
 import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LEAST_MEMORY, OWN_MEMORY } from "../../../shared/newServer.ts";
+import { LEAST_MEMORY } from "../../../shared/newServer.ts";
 import type { NewServer, ServerType, SetupInfo } from "../api";
 import { isUnsafe, useVersionPick } from "../versionPick";
 import Alert from "./beyond/primitives/alert";
@@ -25,12 +25,14 @@ type MemoryProps = Pick<ComponentProps<typeof Field>, "layout"> & { host: SetupI
 export function MemoryField({ host, value, others, onChange, layout }: MemoryProps) {
   const { t } = useTranslation();
   const planned = value + others;
+  // More can be saved than there is: it was another machine.
+  const shown = (gb: number) => t("setup.gb", { value: value > host.hostMemory ? value : gb });
   return (
     <>
       <Field label={t("setup.memory")} hint={t("setup.total", { used: planned, total: host.hostMemory })} layout={layout}>
-        <Slider value={value} min={LEAST_MEMORY} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={onChange} />
+        <Slider value={value} min={LEAST_MEMORY} max={host.hostMemory} step={1} variant="classic" tone="accent" format={shown} onValueChange={onChange} />
       </Field>
-      <Alert tone="warning" open={planned + OWN_MEMORY > host.hostMemory}>
+      <Alert tone="warning" open={planned > host.serverMemory}>
         {t("setup.tooMuch")}
       </Alert>
     </>

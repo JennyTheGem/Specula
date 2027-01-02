@@ -5,7 +5,7 @@ import { isPlayerList, readPlayerList, type Listed } from "./playerList.ts";
 import { openRcon, RconError, type Rcon } from "./rcon.ts";
 import { setWorldRules } from "./worldRules.ts";
 
-/** In ms. look: how often Docker is asked whether it still runs, each second while RCON has no line. players: how often the server is asked who plays. rules: until the world rules are tried again, twice as long each time. */
+/** In ms. look: how often Docker is asked whether it still runs, each second while RCON has no line or the system just took something in it for memory. players: how often the server is asked who plays. rules: until the world rules are tried again, twice as long each time. */
 export const WATCH = { soon: 1000, look: 10_000, players: 10_000, rules: 30_000, longest: 10 * 60_000 };
 
 type Watched = {
@@ -20,7 +20,7 @@ type Watched = {
   plays(players: Listed[]): void;
   /** The server said who plays and its rules were sent. Comes again each time the line was broken. */
   isUp(): void;
-  /** Docker says that it stands still, null without a container. The last one. */
+  /** Docker says that it stands still, null without a container. The last one. outOfMemory only when that can be why. */
   ended(now: ServerState | null): void;
   times?: typeof WATCH;
 };
@@ -28,7 +28,7 @@ type Watched = {
 /** A plugin such as EssentialsX can take over list, kick or gamerule. With minecraft: in front it is the game's own one. Only at the start: Paper up to 1.20.4 knows no minecraft: behind `execute in`. */
 const gamesOwn = (command: string) => `minecraft:${command}`;
 
-/** Follows a container that was started until it stands still: joins its network, keeps the line to it open, asks who plays and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. line: the only one there is, for everyone who types a command, null before it was opened. ownLine: the same one for commands of Specula itself, and send is its send. */
+/** Follows a container that was started until it stands still: joins its network, keeps the line to it open, asks who plays and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. spared: whether the system took something else in it for memory. line: the only one there is, for everyone who types a command, null before it was opened. ownLine: the same one for commands of Specula itself, and send is its send. */
 export function watchServer({ helper, id, password, port, saved, say, plays, isUp, ended, times = WATCH }: Watched) {
   const closed = new AbortController();
   const { signal } = closed;
@@ -43,6 +43,10 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
   let setting = false;
   /** Saved again, or a new line, since the rules were begun. */
   let anew = false;
+  /** Since when it says outOfMemory and runs on, and for how long it did. The game itself takes a moment to end. */
+  let tookAt: number | null = null;
+  let livedOn = 0;
+  const spared = () => livedOn >= times.look / 2;
   const told = new Set<string>();
   const once = (text: string) => void (told.has(text) || (told.add(text), say(text)));
 
@@ -142,9 +146,10 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
         const now = await helper.state(id);
         if (signal.aborted) return;
         if (!now?.running) {
-          ended(now);
+          ended(now && spared() ? { ...now, outOfMemory: false } : now);
           return stop();
         }
+        if (now.outOfMemory) livedOn = performance.now() - (tookAt ??= performance.now());
         if (!rcon && now.address) await connect(now.address);
       } catch (error) {
         // Nobody can tell right now, or it could not be written.
@@ -152,7 +157,9 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
       }
       if (signal.aborted) return;
       wake = new AbortController();
-      await sleep(password === null || rcon?.state === "connected" ? times.look : times.soon, undefined, { signal: wake.signal, ref: false }).catch(() => {});
+      // Whether it runs on after that has to be known soon.
+      const unsure = tookAt !== null && !spared();
+      await sleep(!unsure && (password === null || rcon?.state === "connected") ? times.look : times.soon, undefined, { signal: wake.signal, ref: false }).catch(() => {});
     }
   }
 
@@ -164,5 +171,5 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
     rcon?.close();
   }
   void follow();
-  return { stop, line: () => rcon, ownLine: () => rcon && ownLine(rcon), setRules: () => void (rcon?.state === "connected" && hasPrefix !== null && rules(rcon)) };
+  return { stop, spared, line: () => rcon, ownLine: () => rcon && ownLine(rcon), setRules: () => void (rcon?.state === "connected" && hasPrefix !== null && rules(rcon)) };
 }

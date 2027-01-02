@@ -156,7 +156,7 @@ test("without a measured memory a running server shows no meters", async () => {
   open("/servers/survival");
   await power("Survival");
   expect(screen.queryAllByRole("meter")).toHaveLength(2);
-  tell("survival", { memory: { used: 0, limit: 2 }, cpu: 0 });
+  tell("survival", { memory: { used: 0, limit: 2, saved: 2 }, cpu: 0 });
   expect(screen.queryAllByRole("meter")).toEqual([]);
 });
 

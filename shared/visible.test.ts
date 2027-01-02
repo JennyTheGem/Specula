@@ -28,7 +28,7 @@ const SERVER: Server = {
   nextTryAt: 9,
   restartNeeded: true,
   maxPlayers: 20,
-  memory: { used: 1, limit: 4 },
+  memory: { used: 1, limit: 4, saved: 4 },
   cpu: 5,
   online: [{ name: "Mossfox", joinedAt: 1 }],
   onlineKnown: true,

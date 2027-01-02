@@ -3,7 +3,7 @@ import { totalmem } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { LEAST_MEMORY } from "../../shared/newServer.ts";
-import { checkNewServer, completeServers, hostMemory, withFolder, writeServer } from "./newServer.ts";
+import { checkNewServer, completeServers, hostMemory, serverMemory, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
@@ -15,6 +15,16 @@ test("the memory of the machine is whole GB, and a small one still gets a server
     vi.mocked(totalmem).mockReturnValue(bytes);
     expect(hostMemory()).toBe(gb);
   }
+});
+
+test("what is left for the servers comes from what is really there, so it is not rounded down twice", () => {
+  const GB = 2 ** 30;
+  // Sold as 4, 8 and 16 GB, and one with all of its 16.
+  for (const [bytes, gb] of [[3.8 * GB, 2], [7.8 * GB, 6], [15.6 * GB, 14], [16 * GB, 14], [3.4 * GB, 1]]) {
+    vi.mocked(totalmem).mockReturnValue(bytes);
+    expect(serverMemory()).toBe(gb);
+  }
+  vi.mocked(totalmem).mockReturnValue(64 * GB);
 });
 
 const add = async (parts: Parts, name: string) => {

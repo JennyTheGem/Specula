@@ -30,11 +30,12 @@ export function LimitFields({ server, host, saved, values, onChange }: SectionPr
   const { t } = useTranslation();
   const servers = useStore((s) => s.servers);
   const overall = useCan()("manage");
-  const cores = Array.from({ length: host.hostCores }, (_, i) => i + 1);
+  // More can be saved than there are: it was another machine.
+  const cores = [...new Set([...Array.from({ length: host.hostCores }, (_, i) => i + 1), ...(saved.cpu === null ? [] : [saved.cpu])])];
   if (!overall) return <p className="settings__row settings__more">{saved.cpu === null ? t("settings.server.limitsAllCores", { memory: saved.memory }) : t("settings.server.limits", { memory: saved.memory, count: saved.cpu })}</p>;
   return (
     <>
-      <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.limit), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
+      <MemoryField host={host} value={values.memory} others={servers.reduce((sum, s) => sum + (s.id === server.id ? 0 : s.memory.saved), 0)} layout="inline" onChange={(memory) => onChange({ memory })} />
       <Field label={t("settings.server.cpu")} layout="inline">
         <Select
           value={String(values.cpu)}

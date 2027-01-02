@@ -154,7 +154,7 @@ test("the setup hears about the machine only after the code, in whole GB that ar
   expect(await page.call("GET", "/api/setup/info")).toEqual(NO);
   await send(code, undefined, page.cookies);
   const [status, info] = await page.call("GET", "/api/setup/info");
-  expect([status, info]).toEqual([200, { hostMemory: expect.any(Number), hostCores: availableParallelism(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, types: ["Fabric", "Quilt", "NeoForge", "Forge", "Paper", "Purpur", "Vanilla"], versions: offeredVersions() }]);
+  expect([status, info]).toEqual([200, { hostMemory: expect.any(Number), serverMemory: Math.floor(totalmem() / 2 ** 30 - 1.5), hostCores: availableParallelism(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, types: ["Fabric", "Quilt", "NeoForge", "Forge", "Paper", "Purpur", "Vanilla"], versions: offeredVersions() }]);
   const { hostMemory } = info as { hostMemory: number };
   expect(Number.isInteger(hostMemory) && hostMemory * 2 ** 30 <= totalmem() && (hostMemory + 1) * 2 ** 30 > totalmem()).toBe(true);
 });

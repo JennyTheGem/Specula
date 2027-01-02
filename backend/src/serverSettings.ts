@@ -41,11 +41,11 @@ type Asked = { Params: { server: string }; Body: SettingsChanges & { general?: P
 
 const limitsOf = (db: Db, server: string) => db.prepare<[string], Limits>("SELECT memory, cpu FROM servers WHERE id = ?").get(server)!;
 const readAll = (db: Db, server: string): WithLimits => ({ general: limitsOf(db, server), ...readSettings(db, server) });
-/** They lie with the server, since its container is made from them. With more memory nothing says any more that it ran out of it. Only inside sessions.change. Returns whether there were any. */
+/** They lie with the server, since its container is made from them. Only inside sessions.change. Returns whether there were any. */
 function saveLimits(db: Db, server: string, changes: Partial<Limits> = {}) {
   if (Object.keys(changes).length === 0) return false;
   if ((changes.memory ?? 0) > hostMemory() || (changes.cpu ?? 0) > availableParallelism()) throw new Refusal("invalid");
-  db.prepare("UPDATE servers SET trouble = iif(trouble = 'outOfMemory' AND @memory > memory, NULL, trouble), memory = @memory, cpu = @cpu WHERE id = @server").run({ ...limitsOf(db, server), ...changes, server });
+  db.prepare("UPDATE servers SET memory = @memory, cpu = @cpu WHERE id = @server").run({ ...limitsOf(db, server), ...changes, server });
   return true;
 }
 
@@ -86,7 +86,7 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       }
       live.send({ type: "settings", serverId: server });
       const now = serverNow(parts, server);
-      const shown = ({ joinNote, maxPlayers, restartNeeded, memory, trouble, links, maintenance }: typeof now) => JSON.stringify([joinNote, maxPlayers, restartNeeded, memory, trouble, links === null, maintenance]);
+      const shown = ({ joinNote, maxPlayers, restartNeeded, memory, links, maintenance }: typeof now) => JSON.stringify([joinNote, maxPlayers, restartNeeded, memory, links === null, maintenance]);
       if (shown(now) !== shown(was)) live.send({ type: "server", server: now });
       log.add(account, { kind: "settingsSaved", tabs: [...(limited ? ["general" as const] : []), ...new Set(saved.map((name) => SECTIONS[name].tab))] }, server);
       return readAll(db, server);

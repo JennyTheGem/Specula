@@ -28,8 +28,8 @@ export type Session = { status: "setup" | "signedOut" } | SignedIn;
 /** One place where the account is signed in. The id is not its token. Browser and system are short names such as Edge and Windows, null when unknown. The address is where the sign in came from. usedAt is right to the minute. */
 export type OpenSession = { id: string; browser: string | null; system: string | null; address: string; signedInAt: number; usedAt: number; current: boolean };
 
-/** timeZone is a name like Europe/Berlin. versions: what a new server of each type can be, newest first. The types do not have the same ones. */
-export type SetupInfo = { hostMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: Record<ServerType, string[]> };
+/** timeZone is a name like Europe/Berlin. versions: what a new server of each type can be, newest first. The types do not have the same ones. serverMemory: how many of the hostMemory all servers together can have, both in whole GB. */
+export type SetupInfo = { hostMemory: number; serverMemory: number; hostCores: number; timeZone: string; types: ServerType[]; versions: Record<ServerType, string[]> };
 /** Whether this browser has typed the setup code (the backend knows it by a cookie), and how many ms until the next try. */
 export type SetupAccess = { accepted: boolean; waitFor: number };
 /** version: one that SetupInfo has for this type, any other pair is refused. memory in GB. */

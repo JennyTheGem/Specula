@@ -2,12 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, ApiError, dev, type ServerSettings, type SetupInfo } from "../api";
+import { api, ApiError, dev, type Server, type ServerSettings, type SetupInfo } from "../api";
 import App from "../App";
 import i18n from "../i18n";
+import { firstValues } from "../newServer";
 import { useStore } from "../store";
 import { toast } from "./beyond/primitives/toast";
 import { getToasts } from "./beyond/primitives/toast/toastQueue";
+import { LimitFields } from "./GeneralSettings";
 import { MemoryField } from "./ServerFields";
 import RemoveSection from "./settings/RemoveSection";
 
@@ -41,8 +43,51 @@ test("a new server gets at least the memory it needs", async () => {
 });
 
 test.each([[14, false], [15, true], [17, true]])("on a machine with 16 GB servers with %i GB together warn: %s, since Specula and the system need 1.5 GB", (planned, warns) => {
-  render(<MemoryField host={{ hostMemory: 16 } as SetupInfo} value={4} others={planned - 4} onChange={() => {}} />);
+  render(<MemoryField host={{ hostMemory: 16, serverMemory: 14 } as SetupInfo} value={4} others={planned - 4} onChange={() => {}} />);
   expect(screen.queryByText(/^Together the servers may use more memory/) !== null).toBe(warns);
+});
+
+test("a machine sold with 4 GB has room for one server with 2 GB, which it starts with, without a warning", async () => {
+  const info = await api.setupInfo();
+  const first = (serverMemory: number) => firstValues({ ...info, serverMemory }).memory;
+  expect([14, 4, 3, 2, 0].map(first)).toEqual([4, 4, 3, 2, 2]);
+  render(<MemoryField host={{ hostMemory: 3, serverMemory: 2 } as SetupInfo} value={first(2)} others={0} onChange={() => {}} />);
+  expect(screen.queryByText(/^Together the servers may use more memory/)).toBeNull();
+});
+
+test("more memory that waits for a restart counts in both warnings", async () => {
+  const warns = () => screen.queryByText(/^Together the servers may use more memory/) !== null;
+  await open("admin", "/servers/creative/settings");
+  await screen.findByText("15 of 16 GB planned");
+  const { saveSettings } = api;
+  await act(async () => void (await saveSettings("modded", { general: { memory: 2 } })));
+  await screen.findByText("11 of 16 GB planned");
+  expect(warns()).toBe(false);
+  await act(async () => void (await saveSettings("survival", { general: { memory: 10 } })));
+  expect(useStore.getState().servers.find(({ id }) => id === "survival")?.memory).toMatchObject({ limit: 6, saved: 10 });
+  await screen.findByText("15 of 16 GB planned");
+  expect(warns()).toBe(true);
+  cleanup();
+  await open("admin");
+  await press("Add server");
+  await screen.findByText("19 of 16 GB planned");
+  expect(warns()).toBe(true);
+});
+
+test("more memory than the machine has by now is shown as what is saved, and the first step gets back to what there is", () => {
+  const onChange = vi.fn();
+  render(<MemoryField host={{ hostMemory: 16, serverMemory: 14 } as SetupInfo} value={50} others={0} onChange={onChange} />);
+  const slider = screen.getByRole("slider");
+  expect(slider.getAttribute("aria-valuetext")).toBe("50 GB");
+  fireEvent.keyDown(slider, { key: "ArrowLeft" });
+  expect(onChange).toHaveBeenLastCalledWith(15);
+});
+
+test("more cores than the machine has by now are still shown as what is saved", () => {
+  useStore.setState({ session: { status: "signedIn", account: { id: "x", name: "admin", ownPassword: true, admin: true } } as never });
+  const general = { memory: 4, cpu: 6 } as ServerSettings["general"];
+  render(<LimitFields server={{ id: "one" } as Server} host={{ hostMemory: 16, hostCores: 4 } as SetupInfo} saved={general} values={general} errors={{}} onChange={() => {}} />);
+  expect(screen.getByRole("combobox", { name: "CPU limit" }).textContent).toBe("6 cores");
 });
 
 const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });

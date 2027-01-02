@@ -13,6 +13,7 @@ import type { LISTS } from "./gameLists.ts";
 import { greetHelper } from "./greetHelper.ts";
 import { Refusal } from "./http/errors.ts";
 import { writeLogSettings } from "./logSettings.ts";
+import { hostCores } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
 import type { Listed } from "./playerList.ts";
 import { RconError } from "./rcon.ts";
@@ -55,7 +56,10 @@ function troubleOf(error: unknown): Trouble {
 const isMadeFrom = ({ outdated, wanted: made }: ServerState, wanted: Wanted) => !outdated && made !== null && (Object.keys(wanted) as (keyof Wanted)[]).every((key) => made[key] === wanted[key]);
 /** Only 0 is a clean end. wasUp: it was seen running. Else 143, or no container, means that there was nothing to save yet. */
 const isClean = (now: ServerState | null, wasUp: boolean) => (now === null ? !wasUp : now.exitCode === null || now.exitCode === 0 || (now.exitCode === 143 && !wasUp));
-const unclean = (clean: boolean) => (clean ? {} : { unclean: true as const });
+/** How a stop went, null when it was clean. */
+const endOf = (now: ServerState | null, wasUp: boolean) => (isClean(now, wasUp) ? null : now?.outOfMemory ? "outOfMemory" : "unclean");
+/** Docker says it of every process in the container. When it ended with 0 it was another one. */
+const ranOut = (now: ServerState | null) => now !== null && now.outOfMemory && now.exitCode !== 0;
 
 /** A command that ends the server, for Paper in capitals too. With a condition nobody knows whether it does, so that one is sent. */
 const ENDS = /^(?:(?:minecraft:)?(?:execute|return) run )*(?:(?:minecraft:)?stop|(?<again>(?:spigot:)?restart(?: .*)?))$/i;
@@ -141,11 +145,16 @@ export function createServerControl(
   const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = iif(@trouble IS NULL AND @shouldRun IS NULL AND @state IN ('starting', 'online') AND trouble = 'outOfMemory', trouble, @trouble), shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
   /** Who is saved can be from before Specula started. */
   const forgetPlayers = db.prepare("UPDATE servers SET online = NULL WHERE id = ?");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. That it ran out of memory stays until someone starts, stops or restarts it: the new tries after a crash would hide it within seconds. Who plays on one that is starting counts only once it is up. */
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. That it ran out of memory stays until someone starts, stops or restarts it, or it starts again with more memory: the new tries after a crash would hide it within seconds. Who plays on one that is starting counts only once it is up. */
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed", tries = null, nextTryAt = null }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean; tries?: number | null; nextTryAt?: number | null } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh), tries, nextTryAt }).changes) return;
     live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
     if (!isMoving(state)) void operators.look(id);
+  }
+  const writeRanOut = db.prepare("UPDATE servers SET trouble = iif(@ranOut, 'outOfMemory', NULL) WHERE id = @id AND (trouble IS 'outOfMemory') <> @ranOut AND removedAt IS NULL");
+  /** That the container from before ran out of memory, or that the new one has more than it had. */
+  function putRanOut(id: string, ranOut: boolean) {
+    if (writeRanOut.run({ id, ranOut: Number(ranOut) }).changes) live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
   /** For how something ended, inside alone. A full disk would leave it on its way for good, so it tries until it is written. */
@@ -210,9 +219,9 @@ export function createServerControl(
           const kept = row.get(id);
           if (!kept) return;
           // Someone wanted it off, only Docker did not manage it back then.
-          if (!kept.shouldRun) return hasStopped(id, "server", isClean(now, kept.state === "online"));
+          if (!kept.shouldRun) return hasStopped(id, "server", endOf(now, kept.state === "online"));
           const failed = deed !== null && kept.state === "starting";
-          hasCrashed(id, kept, failed ? by : "server", failed ? "startFailed" : "crashed", now?.outOfMemory ? "outOfMemory" : null);
+          hasCrashed(id, kept, failed ? by : "server", failed ? "startFailed" : "crashed", ranOut(now) ? "outOfMemory" : null);
         });
         watched.delete(id);
       },
@@ -221,9 +230,9 @@ export function createServerControl(
     watched.set(id, watching);
   }
 
-  function hasStopped(id: string, by: By, clean: boolean) {
-    put(id, "offline", { trouble: clean ? null : "unclean" });
-    log.add(by, { kind: "stopped", ...unclean(clean) }, id);
+  function hasStopped(id: string, by: By, trouble: ReturnType<typeof endOf>) {
+    put(id, "offline", { trouble });
+    log.add(by, { kind: "stopped", ...(trouble && { unclean: true }) }, id);
   }
 
   /** One for each server: the wait for the next try, or for the end of the count while it is online. What is saved decides once it is over, so one that is out of date does nothing. */
@@ -283,13 +292,15 @@ export function createServerControl(
   async function prepare(id: string, now: ServerState | null) {
     const { type, version, loader, installer, memory, cpu, port } = keptOf(id);
     if (port === null) throw new DockerError("refused", "port");
-    const wanted = { id, type, version, loader, installer, map: false, memory, cpu, port };
+    // Docker refuses more cores than there are, and the machine can be a smaller one now.
+    const wanted = { id, type, version, loader, installer, map: false, memory, cpu: cpu && Math.min(cpu, hostCores()), port };
     const fits = now !== null && isMadeFrom(now, wanted);
     if (now && !fits) {
       await helper!.remove(id);
       keptOf(id);
     }
     if (!fits) await make(wanted);
+    if (now?.wanted && now.wanted.memory < memory) putRanOut(id, false);
     await whitelist.beforeStart(id);
     await bans.beforeStart(id);
     // Also waits for one who is being taken off the list.
@@ -325,6 +336,8 @@ export function createServerControl(
       const ran = now?.running ?? false;
       let begun = clock();
       if (!ran) {
+        // It ended while Specula was off. Before prepare, which knows whether it has more now.
+        if (by === "server" && deed?.kind === "started" && ranOut(now)) putRanOut(id, true);
         await prepare(id, now);
         begun = clock();
         for (let left = STARTS; ; left--) {
@@ -367,8 +380,9 @@ export function createServerControl(
     }
   }
 
-  /** Inside alone, after put said stopping. Comes back once Docker says that it stands still, with whether it ended clean. Its log is read to the end meanwhile. Throws when Docker cannot stop it. */
-  async function halt(id: string, wasUp: boolean): Promise<boolean> {
+  /** Inside alone, after put said stopping. Comes back once Docker says that it stands still, with how it ended. Its log is read to the end meanwhile. Throws when Docker cannot stop it. */
+  async function halt(id: string, wasUp: boolean) {
+    const spared = watched.get(id)?.spared();
     unwatch(id);
     let told = false;
     for (let pause = again.first; ; pause = Math.min(2 * pause, again.longest)) {
@@ -377,7 +391,7 @@ export function createServerControl(
       keptOf(id);
       const now = await (helper ? look(id) : null)?.catch(() => undefined);
       keptOf(id);
-      if (now === null || now?.running === false) return isClean(now, wasUp);
+      if (now === null || now?.running === false) return endOf(now && spared ? { ...now, outOfMemory: false } : now, wasUp);
       if (now && failed && !isUnknown(failed)) throw failed;
       if (!told) say(`Stop the server ${id}: ${failed ? String(failed) : "it still runs"}. Specula tries again.`);
       told = true;
@@ -386,23 +400,23 @@ export function createServerControl(
     }
   }
   async function stop(id: string, by: By, wasUp: boolean, restart = false) {
-    let clean: boolean;
+    let ended: ReturnType<typeof endOf>;
     try {
-      clean = await halt(id, wasUp);
+      ended = await halt(id, wasUp);
     } catch (error) {
       if (error instanceof Closed || closed.signal.aborted) return;
       say(`Stop the server ${id}: ${String(error)}`);
       await written(id, () => put(id, wasUp ? "online" : "starting", { trouble: "notStopped" }));
       return watch(id, by, null, "notStopped");
     }
-    if (!restart) return written(id, () => hasStopped(id, by, clean));
-    const trouble = clean ? null : "unclean";
+    if (!restart) return written(id, () => hasStopped(id, by, ended));
     await written(id, () => {
       // Now: nobody knows yet whether it comes up again.
-      if (!clean) log.add(by, { kind: "stopped", unclean: true }, id);
-      put(id, "starting", { trouble, fresh: true });
+      if (ended) log.add(by, { kind: "stopped", unclean: true }, id);
+      put(id, "starting", { trouble: ended, fresh: true });
     });
-    await run(id, by, { kind: "restarted" }, trouble);
+    // That it ran out of memory stays by itself, until it has more.
+    await run(id, by, { kind: "restarted" }, ended === "outOfMemory" ? null : ended);
   }
 
   /** Container and network of a removed server. False: there was nothing any more. Throws a DockerError. */

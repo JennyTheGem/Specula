@@ -62,7 +62,7 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
       async stop(id: string) {
         await call("stop", id);
         if (!there.has(id)) throw new DockerError("missing");
-        if (there.get(id)) turn(id, false, stops.get(id) ?? 0);
+        if (there.get(id)) turn(id, false, stops.get(id) ?? 0, says.get(id)?.outOfMemory);
       },
       join: (id: string) => call("join", id),
       logs: () => Promise.reject(new DockerError("missing")),

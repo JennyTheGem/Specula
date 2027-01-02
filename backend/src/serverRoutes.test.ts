@@ -34,7 +34,7 @@ test("an added server is stopped, has its folder, port and loader, and every pag
   const { loader, installer } = TABLE.Paper["1.21.11"];
   expect(parts.db.prepare("SELECT * FROM servers WHERE id = 'sky-block'").get()).toEqual({ id: "sky-block", name: "Sky Block", type: "Paper", version: "1.21.11", memory: 3, cpu: null, port: 25565, loader, installer, createdAt: expect.any(Number), removedAt: null, shouldRun: 0, state: "offline", stateSince: null, trouble: null, restartAfterCrash: 1, crashTries: 0, nextTryAt: null, ranWith: null, online: null, lastBackup: 0 });
   expect(folders()).toEqual(["sky-block"]);
-  expect(stream.heard().slice(-2)).toEqual([{ type: "server", server: expect.objectContaining({ id: "sky-block", name: "Sky Block", state: "offline", memory: { used: 0, limit: 3 } }) }, { type: "activity" }]);
+  expect(stream.heard().slice(-2)).toEqual([{ type: "server", server: expect.objectContaining({ id: "sky-block", name: "Sky Block", state: "offline", memory: { used: 0, limit: 3, saved: 3 } }) }, { type: "activity" }]);
   expect(hers.text()).not.toContain("sky-block");
   expect(log()).toEqual([["serverAdded", "adam", "sky-block", "Sky Block"]]);
   parts.live.close();

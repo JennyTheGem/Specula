@@ -1,7 +1,7 @@
 import { CALLS, type Calls } from "../../../shared/calls.ts";
 import { ruleTime, UNTIL_RULES } from "../../../shared/gameRules.ts";
 import { offeredVersions, SERVER_TYPES, versionChange, versionRow } from "../../../shared/minecraftVersions.ts";
-import { LEAST_MEMORY, newServerId } from "../../../shared/newServer.ts";
+import { LEAST_MEMORY, newServerId, OWN_MEMORY } from "../../../shared/newServer.ts";
 import { botFor, eventFor, mayBanThere, mayTie } from "../../../shared/visible.ts";
 import { isAccent } from "../accent";
 import { can, isPassword, isRaise, isUserName, managesAny, maySave, roleOn, type Right } from "../access";
@@ -102,7 +102,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       restartNeeded: false,
       trouble: null,
       maxPlayers: 20,
-      memory: { used: 4.6, limit: 6 },
+      memory: { used: 4.6, limit: 6, saved: 6 },
       cpu: 38,
       online: ["Mossfox", "Kupferkessel", "lena_baut", "TinkerTom", "Nachtfalter"].map((name, i) => ({ name, joinedAt: now - (i * 23 + 6) * MINUTE })),
       onlineKnown: true,
@@ -159,7 +159,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       restartNeeded: false,
       trouble: null,
       maxPlayers: 10,
-      memory: { used: 0, limit: 3 },
+      memory: { used: 0, limit: 3, saved: 3 },
       cpu: 0,
       online: [],
       onlineKnown: true,
@@ -198,7 +198,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       restartNeeded: false,
       trouble: null,
       maxPlayers: 12,
-      memory: { used: 0, limit: 6 },
+      memory: { used: 0, limit: 6, saved: 6 },
       cpu: 0,
       online: [],
       onlineKnown: true,
@@ -759,7 +759,7 @@ export function createSample(changed = () => {}) {
     waiting.delete(id);
     if (cpu !== undefined) cores.set(id, cpu);
     games.set(id, { ...gameOf(id), game: { ...gameOf(id).game, ...game } });
-    return { ...rest, maxPlayers, ...(limit !== undefined && { memory: { ...get(id).memory, limit } }), restartNeeded: false };
+    return { ...rest, maxPlayers, ...(limit !== undefined && { memory: { ...get(id).memory, limit, saved: limit } }), restartNeeded: false };
   };
   const log = (id: string, ...lines: LogLine[]) => {
     get(id);
@@ -1017,7 +1017,7 @@ export function createSample(changed = () => {}) {
       restartNeeded: false,
       trouble: null,
       maxPlayers: 20,
-      memory: { used: 0, limit: memory },
+      memory: { used: 0, limit: memory, saved: memory },
       cpu: 0,
       online: [],
       onlineKnown: true,
@@ -1209,6 +1209,7 @@ export function createSample(changed = () => {}) {
       else needAny();
       return {
         hostMemory: HOST_MEMORY,
+        serverMemory: Math.floor(HOST_MEMORY - OWN_MEMORY),
         hostCores: HOST_CORES,
         timeZone: TIME_ZONE,
         types: SERVER_TYPES,
@@ -1545,7 +1546,7 @@ export function createSample(changed = () => {}) {
       // A link belongs to someone in the Discord server it came from.
       if (tied && tied.guild !== discord.of(id).guild) for (const [token, invite] of invites) if (invite.server === id) invites.delete(token);
       if (tied) discord.save(id, tied);
-      change(id, { ...now, ...(checked.join && { links: linksOf(id), joinNote: checked.join.note }), ...(checked.report && { reports: reportsOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
+      change(id, { ...now, memory: { ...get(id).memory, saved: later.general.memory ?? runs.general.memory }, ...(checked.join && { links: linksOf(id), joinNote: checked.join.note }), ...(checked.report && { reports: reportsOf(id) }), ...(mode && { maintenance: { ...mode, always: maintenances.of(id).always } }), ...(stopped ? takeWaiting(id) : { restartNeeded: Object.keys({ ...later.general, ...later.game }).length > 0 }) });
       // Last: a job can begin at once, with what was saved here.
       if (schedule.jobs) schedules.save(id, schedule.jobs);
       send({ type: "settings", serverId: id });

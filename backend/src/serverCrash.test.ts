@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { changes, FULL, PATIENT, POWER, powered, states } from "./testPower.ts";
+import { changes, FULL, PATIENT, POWER, powered, QUICK, states } from "./testPower.ts";
 
 const CRASH = { waits: [200, 200, 200], calm: 60_000 };
 /** So long that the test does something meanwhile. */
@@ -120,9 +120,8 @@ test("one that runs out of memory while it starts is tried again too, then stays
   expect(now()[2]).toBeNull();
 });
 
-test("with more memory nothing says any more that it ran out of it, with less or the same it stays", async () => {
-  const { page, as, docker, until, now, parts } = await crashing({ crash: SLOW });
-  const stream = await (await as("jonas")).listen();
+test("as long as it has not started again with more than it ran out of, whatever is saved keeps the message", async () => {
+  const { page, docker, until, now, parts, again } = await crashing({ crash: SLOW });
   await page.call(...POWER("start"));
   await until("online");
   docker.end("survival", 137, true);
@@ -131,9 +130,81 @@ test("with more memory nothing says any more that it ran out of it, with less or
     expect((await page.call("PATCH", "/api/servers/survival/settings", { general }))[0]).toBe(200);
     return now()[2];
   };
-  expect([await save({ memory: 4 }), await save({ cpu: 1 }), await save({ memory: 2 }), await save({ memory: 3 })]).toEqual(["outOfMemory", "outOfMemory", "outOfMemory", null]);
-  await expect.poll(() => states(stream.heard()).at(-1)).toEqual(["crashed", null]);
+  for (const general of [{ memory: 4 }, { cpu: 1 }, { memory: 2 }, { memory: 3 }, { memory: 6 }, { memory: 3 }]) expect([general, await save(general)]).toEqual([general, "outOfMemory"]);
+  // Specula starts again and the wait is over: less than the 4 it ran out of is no help.
+  parts.db.exec("UPDATE servers SET nextTryAt = 5");
+  await (await again()).control.begin();
+  await until("online");
+  expect([docker.made.get("survival")!.memory, now()[2]]).toEqual([3, "outOfMemory"]);
+});
+
+test("one that had more memory saved already when it ran out of the old one asks for no more once it has it", async () => {
+  const { page, as, docker, until, now, parts } = await crashing();
+  await page.call(...POWER("start"));
+  await until("online");
+  await page.call("PATCH", "/api/servers/survival/settings", { general: { memory: 6 } });
+  const stream = await (await as("jonas")).listen();
+  docker.end("survival", 137, true);
+  await until("crashed");
+  await until("online");
+  expect([docker.made.get("survival")!.memory, now()[2]]).toEqual([6, null]);
+  await expect.poll(() => states(stream.heard())).toEqual([["online", null], ["crashed", "outOfMemory"], ["starting", "outOfMemory"], ["starting", null], ["online", null]]);
   parts.live.close();
+});
+
+test.each([[4, "outOfMemory"], [6, null]])("one that ran out of its 4 GB while Specula was off, with %i saved by now, says after its start: %s", async (memory, trouble) => {
+  const { page, docker, parts, again, until, now, log } = await crashing();
+  await page.call(...POWER("start"));
+  await until("online");
+  parts.control.close();
+  docker.end("survival", 137, true);
+  parts.db.exec(`UPDATE servers SET memory = ${memory} WHERE id = 'survival'`);
+  await (await again()).control.begin();
+  await until("online");
+  expect([now(), log()]).toEqual([["online", 1, trouble], ["started adam", "started server"]]);
+});
+
+test.each(["crash", "stop"])("when the system took another process for memory and the server ran on, a later %s is not about memory", async (how) => {
+  const { page, docker, until, now } = await crashing();
+  await page.call(...POWER("start"));
+  await until("online");
+  docker.says.set("survival", { exitCode: null, outOfMemory: true });
+  await nap(150);
+  docker.stops.set("survival", 137);
+  if (how === "crash") docker.end("survival", 137, true);
+  else await page.call(...POWER("stop"));
+  await until(how === "crash" ? "crashed" : "offline");
+  expect(now()[2]).toBe(how === "crash" ? null : "unclean");
+  if (how === "stop") return;
+  // The next try finds the same container.
+  await until("online");
+  expect(now()[2]).toBeNull();
+});
+
+test("once the system took something for memory it is looked at often, for half of a usual look", async () => {
+  const { page, docker, until, parts } = await crashing({ docker: { watch: { ...QUICK.watch, look: 1000 } } });
+  await page.call(...POWER("start"));
+  await until("online");
+  const looks = () => docker.asked.filter((call) => call === "state survival").length;
+  docker.says.set("survival", { exitCode: null, outOfMemory: true });
+  const before = looks();
+  await expect.poll(looks, { timeout: 4000 }).toBeGreaterThan(before + 8);
+  await nap(600);
+  const after = looks();
+  await nap(300);
+  expect(looks() - after).toBeLessThan(3);
+  parts.live.close();
+});
+
+test.each([0, 137])("one that ended with %i while Specula was off says that it ran out of memory only when it was not clean", async (exitCode) => {
+  const { page, docker, parts, again, until, now } = await crashing();
+  await page.call(...POWER("start"));
+  await until("online");
+  parts.control.close();
+  docker.end("survival", exitCode, true);
+  await (await again()).control.begin();
+  await until("online");
+  expect(now()[2]).toBe(exitCode ? "outOfMemory" : null);
 });
 
 test("a try that Docker refuses counts, and says why", async () => {

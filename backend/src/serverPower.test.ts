@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { connect, type AddressInfo } from "node:net";
+import { cpus } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { DEFAULT_GAME } from "../../shared/game.ts";
@@ -98,7 +99,7 @@ test("new limits of a server that runs wait for its next start, those of one tha
   }
   docker.asked.length = 0;
   await save({ memory: 2, cpu: null });
-  expect(docker.asked).toEqual([]);
+  expect(changes(docker)).toEqual([]);
   await page.call(...POWER("restart"));
   await expect.poll(() => changes(docker)).toEqual(["stop survival", "remove survival", "create survival", "start survival"]);
   await until("online");
@@ -115,6 +116,49 @@ test("new limits of a server that runs wait for its next start, those of one tha
   go();
   await until("online");
   expect([docker.made.get("survival")!.memory, shown()]).toEqual([3, [3, true]]);
+  parts.live.close();
+});
+
+test("every limit that is saved while the server runs is told, so that all of them can be added up", async () => {
+  const { as, until, parts } = await powered();
+  const page = await as("adam");
+  await page.call(...POWER("start"));
+  await until("online");
+  const live = await (await as("jonas")).listen();
+  for (const memory of [2, 3, 4]) await page.call("PATCH", "/api/servers/survival/settings", { general: { memory } });
+  const told = () => live.heard().flatMap((event) => (event.type === "server" ? [[event.server.memory.limit, event.server.memory.saved]] : []));
+  await vi.waitFor(() => expect(told()).toEqual([[4, 4], [4, 2], [4, 3], [4, 4]]));
+  parts.live.close();
+});
+
+test("more cores than the machine has by now are cut down to those, and the next start makes nothing new", async () => {
+  const { as, docker, until, parts } = await powered();
+  parts.db.exec(`UPDATE servers SET cpu = ${cpus().length + 2} WHERE id = 'survival'`);
+  const page = await as("adam");
+  for (const made of [["create survival", "start survival"], ["stop survival", "start survival"]]) {
+    docker.asked.length = 0;
+    await page.call(...POWER(made[0].startsWith("stop") ? "restart" : "start"));
+    await expect.poll(() => changes(docker)).toEqual(made);
+    await until("online");
+    expect([docker.made.get("survival")!.cpu, serverNow(parts, "survival").restartNeeded]).toEqual([cpus().length, false]);
+  }
+  parts.live.close();
+});
+
+test.each([["stop", 4, ["offline", 0, "outOfMemory"]], ["restart", 4, ["online", 1, "outOfMemory"]], ["restart", 6, ["online", 1, null]]])("one that runs out of its 4 GB while it saves for a %s, with %i saved for the next start, says so", async (action, memory, end) => {
+  const { as, docker, until, now, log, parts } = await powered();
+  const page = await as("adam");
+  await page.call(...POWER("start"));
+  await until("online");
+  parts.db.exec(`UPDATE servers SET memory = ${memory} WHERE id = 'survival'`);
+  const go = docker.hold("stop");
+  await page.call(...POWER(action));
+  await expect.poll(() => docker.asked.at(-1)).toBe("stop survival");
+  docker.says.set("survival", { outOfMemory: true });
+  docker.stops.set("survival", 255);
+  go();
+  await until(end[0] as string);
+  expect([now(), log()[1]]).toEqual([end, 'stopped adam {"unclean":true}']);
   parts.live.close();
 });
 

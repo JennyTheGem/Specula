@@ -1,7 +1,7 @@
 import { totalmem } from "node:os";
 import type { NewServer } from "../../shared/contract.ts";
 import { versionRow, type VersionRow } from "../../shared/minecraftVersions.ts";
-import { LEAST_MEMORY, newServerId } from "../../shared/newServer.ts";
+import { LEAST_MEMORY, newServerId, OWN_MEMORY } from "../../shared/newServer.ts";
 import { nameProblem } from "../../shared/text.ts";
 import { TYPED } from "./auth/signIn.ts";
 import type { Db } from "./db.ts";
@@ -19,6 +19,9 @@ export const NEW_SERVER = {
 
 /** Whole GB, rounded down: a limit has to fit into what is really there. Never less than a server needs, or a small machine could not finish the setup. */
 export const hostMemory = () => Math.max(LEAST_MEMORY, Math.floor(totalmem() / 2 ** 30));
+
+/** What is left of it for all servers. From the exact number: from hostMemory() the warning would come up to 1 GB too early. */
+export const serverMemory = () => Math.floor(totalmem() / 2 ** 30 - OWN_MEMORY);
 
 /** Throws a Refusal, or gives the line of the table it will be made from. Another server can have taken the name since: ask again in the change that writes it. */
 export function checkNewServer(db: Db, { name, type, version, memory }: NewServer): VersionRow {
