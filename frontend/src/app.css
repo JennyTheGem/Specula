@@ -690,8 +690,11 @@ dt {
 }
 
 .playerRow .beyListRow__description {
+  overflow: visible;
   font-size: var(--type-meta);
   line-height: var(--leading-snug);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .playerRow .beyListRow__main {
@@ -729,12 +732,6 @@ dt {
 }
 
 /* What a player wrote with the request: one line, a click opens all of it. */
-.playerRow:has(.requestNote) .beyListRow__description {
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .requestNote {
   position: relative;
   display: block;
