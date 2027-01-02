@@ -1842,6 +1842,20 @@ span.serverEntry__icon {
   min-block-size: 0;
 }
 
+/* A low screen: the log keeps its search and a few lines, and the page scrolls. */
+.beyAppShell:has(.board--one > .pane--console) .beyAppShell__column {
+  block-size: auto;
+}
+
+.beyAppShell:has(.board--one > .pane--console) :is(.beyAppShell__main, .board, .pane--console, .beyLogViewer) {
+  min-block-size: auto;
+}
+
+.board--one > .pane--console .beyLogViewer__body {
+  contain: size;
+  min-block-size: 4rem;
+}
+
 /* Two columns, and the page scrolls. The console moves up beside the controls. */
 :where(.beyAppShell:not([data-roomy])) .board:not(.board--one) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
