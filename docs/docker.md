@@ -99,6 +99,25 @@ Then your worlds are in `data/servers/`. Only root and Specula can open that fol
 
 The folder belongs to user 10001. If Specula cannot write there, it stops, and `docker compose logs backend` has the command that repairs it.
 
+### A disk of their own
+
+A Minecraft server that writes without end can fill the disk your whole machine runs on. Specula stops its servers before that, but the only hard limit is a disk or partition of its own for the data. On Linux, before the first start:
+
+1. Format it, for example with ext4, and mount it at `/mnt/specula`. Add it to `/etc/fstab` with the option `nofail`, so it is there again after a restart. Take at least 10 GB: a Minecraft server only starts with 2 GB free there, and with 3.5 GB when Docker first has to load its image.
+2. Set a folder on it in `.env`:
+
+   ```bash
+   DATA_FOLDER=/mnt/specula/data
+   ```
+
+3. Run `npm run docker`.
+
+Use a folder on the disk, as here, and not `/mnt/specula` itself. If the disk is missing after a restart, Docker finds no folder and Specula stays off. Mount the disk again before you run `npm run docker`, or it makes an empty folder in its place.
+
+Specula then watches only this disk. Docker keeps its images and logs on the disk of your machine, so keep an eye on that one yourself.
+
+With Docker Desktop Specula only sees the free space inside Docker's own disk, so look at the one of your computer yourself.
+
 ## Open it from somewhere else
 
 Specula only answers on the machine it runs on. For a VPS, open a tunnel from your own computer:
