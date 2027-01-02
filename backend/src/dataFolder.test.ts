@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { StartError } from "./config.ts";
 import { holdBeside, holdDataFolder, openDataFolder } from "./dataFolder.ts";
-import { RESERVE } from "./reserve.ts";
+import { RESERVE, RESERVE_FILE } from "./reserve.ts";
 
 function folder(name = "specula-data-") {
   const top = realpathSync(mkdtempSync(join(tmpdir(), name)));
@@ -60,7 +60,7 @@ test("without a database it still gets the command, when all in it is from Specu
 
 test("the reserve for a full disk is no other thing, also when the database is gone", () => {
   const top = folder();
-  writeFileSync(join(top, RESERVE), "");
+  for (const name of [RESERVE, RESERVE_FILE]) writeFileSync(join(top, name), "");
   expect(() => openDataFolder(top, { user })).toThrow(/ Repair it with "[^"]*chown [^"]+", then start Specula again\.$/);
 });
 

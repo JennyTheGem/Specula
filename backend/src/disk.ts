@@ -8,8 +8,8 @@ import { dropReserve, makeReserve, RESERVE_SIZE } from "./reserve.ts";
 
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
-/** All limits of the disk, in bytes. low, stop and full: under it that level begins. keep: what anything new has to leave free. server: what the files and the first world of a new server take, a guess. files: fewer free ones count as under stop, since millions of empty files fill a disk too. */
-export const LIMITS = { low: 5 * GB, keep: 2 * GB, stop: GB, full: 50 * MB, server: GB / 2, files: 100_000 };
+/** All limits of the disk, in bytes. low, stop and full: under it that level begins. keep: what anything new has to leave free. server: what the files and the first world of a new server take, a guess. files: fewer free ones count as under stop, since millions of empty files fill a disk too. lastFiles: with fewer a start gives those of the reserve back. */
+export const LIMITS = { low: 5 * GB, keep: 2 * GB, stop: GB, full: 50 * MB, server: GB / 2, files: 100_000, lastFiles: 10 };
 /** A change of the free space by less is not told. */
 const STEP = 100 * MB;
 
@@ -37,7 +37,7 @@ export type Disk = {
   close(): void;
 };
 
-/** Tests give these. longest: the reserve goes after this time, whatever still runs. Docker kills a server that does not end within 190 seconds. quiet: how long after a failed write no reserve is made, patience: how long a look may take before the log says so. lookNow: for a write that failed. */
+/** Tests give these. longest: the reserve goes after this time, whatever still runs. Docker kills a server that does not end within 190 seconds. quiet: how long after a failed write no reserve is made, and it counts as full when nobody can tell, patience: how long a look may take before the log says so. lookNow: for a write that failed. */
 export type DiskOptions = { every?: number; patience?: number; longest?: number; quiet?: number; size?: number; steady?: Clock; look?: (path: string) => Promise<Stats>; lookNow?: (path: string) => Stats };
 type Stats = Record<"bsize" | "blocks" | "bavail" | "files" | "ffree", number>;
 
@@ -65,8 +65,8 @@ export function needRoom(disk: Disk, bytes: number) {
 /** Before anything else at a start: on a full disk the database cannot even be opened. */
 export function makeRoom(dataDir: string, look: (path: string) => Stats = statfsSync) {
   try {
-    const { bsize, blocks, bavail } = look(dataDir);
-    if (blocks && bsize * bavail < LIMITS.full) dropReserve(dataDir);
+    const { bsize, blocks, bavail, files, ffree } = look(dataDir);
+    if (blocks && (bsize * bavail < LIMITS.full || (files > 0 && ffree < LIMITS.lastFiles))) dropReserve(dataDir);
   } catch {
     // Such as no folder yet. What is wrong with it shows right after this.
   }
@@ -94,6 +94,8 @@ export function createDisk(dataDir: string, { every = 10_000, patience = 30_000,
   let closed = false;
   let failures = 0;
   let failedAt = -Infinity;
+  /** Full only because a write failed, no look since has said anything. */
+  let unsure = false;
   let making: AbortController | undefined;
   let stopAll: () => Promise<unknown> | null = () => null;
   /** Until the servers stand still. */
@@ -177,6 +179,7 @@ export function createDisk(dataDir: string, { every = 10_000, patience = 30_000,
       // A write that failed meanwhile knows better.
       if (closed || failures !== failuresBefore) return;
       room = now;
+      unsure = false;
       enter(levelOf(room, level));
       void keepReserve();
     } catch (error) {
@@ -185,6 +188,13 @@ export function createDisk(dataDir: string, { every = 10_000, patience = 30_000,
       clearTimeout(late);
       looking = false;
     }
+  }
+
+  /** When no look works any more, no server would ever start again. */
+  function letGo() {
+    if (!unsure || steady() - failedAt < quiet) return;
+    unsure = false;
+    enter(room ? levelOf(room, "fine") : "fine");
   }
 
   /** Nobody can tell: no. */
@@ -213,11 +223,15 @@ export function createDisk(dataDir: string, { every = 10_000, patience = 30_000,
       failedAt = steady();
       if (hasRoom()) return sayOnce("A write found no room although the disk has some, so no server stops:", error);
       failures++;
+      unsure = true;
       enter("full");
     },
     begin() {
       if (timer || closed) return;
-      timer = setInterval(look, every).unref();
+      timer = setInterval(() => {
+        letGo();
+        void look();
+      }, every).unref();
       first = Promise.race([look(), sleep(patience, undefined, { ref: false })]);
     },
     close() {

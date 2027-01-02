@@ -6,7 +6,7 @@ import { createSessions } from "./auth/sessions.ts";
 import { buildDoor } from "./bot/door.ts";
 import type { Db } from "./db.ts";
 import { createDisk, levelOf, LIMITS, makeRoom, withRoom, type DiskOptions } from "./disk.ts";
-import { dropReserve, makeReserve, RESERVE } from "./reserve.ts";
+import { dropReserve, makeReserve, RESERVE, RESERVE_FILE } from "./reserve.ts";
 import { BOT_SECRET, testFolder, testParts } from "./testParts.ts";
 
 const GB = 1024 ** 3;
@@ -37,7 +37,9 @@ function small(free: number, options: DiskOptions = {}) {
     const from = state.looks;
     await expect.poll(() => state.looks, { interval: 2 }).toBeGreaterThan(from + 2);
   };
-  return { folder, state, disk, heard, reserve, size, looked };
+  /** Until the reserve is whole and written, its second file comes last. One that is still being written goes at once. */
+  const made = () => expect.poll(() => existsSync(join(folder, RESERVE_FILE))).toBe(true);
+  return { folder, state, disk, heard, reserve, size, looked, made };
 }
 
 test("each level begins under its limit and ends only past the next higher one", () => {
@@ -165,12 +167,23 @@ test("a whole one stays as it is", async () => {
   expect(statSync(join(folder, RESERVE)).mtimeMs).toBe(mtimeMs);
 });
 
+test("without its second file the reserve stays whole, and is not written again and again", async () => {
+  const folder = testFolder();
+  mkdirSync(join(folder, RESERVE_FILE));
+  const make = () => makeReserve(folder, new AbortController().signal, MB);
+  // Windows opens a folder for that, Linux does not.
+  await make().catch(() => {});
+  const { size, mtimeMs } = statSync(join(folder, RESERVE));
+  await make().catch(() => {});
+  expect([size, statSync(join(folder, RESERVE)).mtimeMs]).toEqual([MB, mtimeMs]);
+});
+
 test("two at the same time leave one whole file", async () => {
   const folder = testFolder();
   const make = () => makeReserve(folder, new AbortController().signal, 3 * MB);
   const ends = await Promise.allSettled([make(), make()]);
   expect(ends.map(({ status }) => status)).toContain("fulfilled");
-  expect([readdirSync(folder), statSync(join(folder, RESERVE)).size]).toEqual([[RESERVE], 3 * MB]);
+  expect([readdirSync(folder), statSync(join(folder, RESERVE)).size]).toEqual([[RESERVE, RESERVE_FILE], 3 * MB]);
 });
 
 test("one that is stopped on its way leaves nothing", async () => {
@@ -241,7 +254,7 @@ test("a write without room while 2 GB and enough files are free stops nothing, e
 });
 
 test("the reserve waits until the servers stand still, but not for ever, and not when there is room again", async () => {
-  const { disk, state, size, looked } = small(3 * GB, { longest: 300 });
+  const { disk, state, size, looked, made } = small(3 * GB, { longest: 300 });
   let calls = 0;
   let stand = () => {};
   disk.beforeFull(() => (calls++, new Promise<void>((resolve) => (stand = resolve))));
@@ -256,7 +269,7 @@ test("the reserve waits until the servers stand still, but not for ever, and not
   };
   const room = async () => {
     state.free = 3 * GB;
-    await expect.poll(size).toBe(3 * MB);
+    await made();
     await looked();
   };
   await room();
@@ -282,11 +295,11 @@ test("the reserve waits until the servers stand still, but not for ever, and not
 });
 
 test("full again while the servers of before still stop: it waits for the new ones", async () => {
-  const { disk, state, size, looked } = small(3 * GB);
+  const { disk, state, size, looked, made } = small(3 * GB);
   const stands: (() => void)[] = [];
   disk.beforeFull(() => new Promise<void>((resolve) => stands.push(resolve)));
   disk.begin();
-  await expect.poll(size).toBe(3 * MB);
+  await made();
   for (const free of [MB, 3 * GB, MB]) {
     state.free = free;
     await looked();
@@ -321,6 +334,30 @@ test("a look from before the failed write does not end it", async () => {
   await expect.poll(disk.level).toBe("fine");
 });
 
+test("full after a failed write ends by itself when no look works any more", async () => {
+  // Never one that worked, one that did before, and one that never answers.
+  for (const [works, lost, level] of [[0, () => Promise.reject(new Error("no")), "fine"], [1, () => Promise.reject(new Error("no")), "low"], [0, () => new Promise<never>(() => {}), "fine"]] as const) {
+    let now = 0;
+    const { disk, state, heard } = small(4 * GB, { quiet: 1000, steady: () => now, lookNow: () => { throw new Error("no"); }, look: () => (state.looks++ < works ? Promise.resolve(says(4 * GB)) : lost()) });
+    const beat = () => new Promise((resolve) => setTimeout(resolve, 30));
+    disk.begin();
+    await beat();
+    disk.failed(full());
+    now = 999;
+    await beat();
+    expect([disk.level(), disk.isShort()]).toEqual(["full", true]);
+    now = 1000;
+    await expect.poll(disk.level).toBe(level);
+    expect(disk.fits(0)).toEqual({ fits: true });
+    await beat();
+    expect(heard.at(-1)).toBe(`full ${level}`);
+    // It counts again, as the first time.
+    disk.failed(full());
+    await beat();
+    expect(disk.level()).toBe("full");
+  }
+});
+
 test("closed, it looks no more", async () => {
   const { disk, state, looked } = small(3 * GB);
   disk.begin();
@@ -340,6 +377,18 @@ test("at a start the reserve goes only with less than 50 MB free", () => {
   };
   expect([there(LIMITS.full), there(LIMITS.full - 4096)]).toEqual([true, false]);
   expect(() => makeRoom(join(folder, "none"))).not.toThrow();
+});
+
+test("at a start with nearly no free file the reserve gives back the two it has", async () => {
+  const folder = testFolder();
+  const left = async (files: number, ffree: number) => {
+    await makeReserve(folder, new AbortController().signal, MB);
+    makeRoom(folder, () => says(50 * GB, files, ffree));
+    return readdirSync(folder);
+  };
+  const both = [RESERVE, RESERVE_FILE];
+  // A disk that says 0 for files has no such limit.
+  expect([await left(5e6, 10), await left(0, 0), await left(5e6, 9), await left(5e6, 0)]).toEqual([both, both, [], []]);
 });
 
 test("what finds the disk full at a start is tried once more without the reserve", () => {
