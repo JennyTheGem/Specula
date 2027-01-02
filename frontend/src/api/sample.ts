@@ -27,6 +27,7 @@ import { publicLook } from "./pageLook";
 import { createActivity } from "./sampleActivity";
 import { createEndTimers } from "./sampleBans";
 import { createCountdowns } from "./sampleCountdown";
+import { createCrashes } from "./sampleCrash";
 import { createHours } from "./sampleHours";
 import { createSampleDiscord } from "./sampleDiscord";
 import { withoutPlayer } from "./sampleForget";
@@ -97,6 +98,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       state: "online",
       since: now - 3 * DAY - 4 * HOUR,
       restartAfterCrash: true,
+      nextTryAt: null,
       restartNeeded: false,
       trouble: null,
       maxPlayers: 20,
@@ -153,6 +155,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       state: "offline",
       since: now - 19 * HOUR,
       restartAfterCrash: true,
+      nextTryAt: null,
       restartNeeded: false,
       trouble: null,
       maxPlayers: 10,
@@ -191,6 +194,7 @@ function samples(now: number): Omit<Server, "mods" | "icon">[] {
       state: "crashed",
       since: now - 12 * MINUTE,
       restartAfterCrash: false,
+      nextTryAt: null,
       restartNeeded: false,
       trouble: null,
       maxPlayers: 12,
@@ -683,7 +687,8 @@ export function createSample(changed = () => {}) {
       server.countdown = null;
     }
     const cameOnline = server.state === "online" && old.state !== "online";
-    const crashed = server.state === "crashed" && old.state !== "crashed";
+    const { nextTryAt, deed } = crashes.follow(old, server);
+    server.nextTryAt = nextTryAt;
     players.follow(id, old.online, server.online);
     hours.follow(server);
     const rebanned = server.banned !== old.banned;
@@ -699,10 +704,21 @@ export function createSample(changed = () => {}) {
     send({ type: "server", server });
     // Who can join during maintenance is part of the settings.
     if (server.operators !== old.operators) send({ type: "settings", serverId: id });
-    if (crashed) activity.add("server", { kind: "crashed" }, server);
+    if (deed) activity.add("server", { kind: deed }, server);
     if (interrupted) schedules.interrupted(id);
     if (cameOnline) schedules.look(id);
   };
+  const crashes = createCrashes(async (id) => {
+    const due = get(id).nextTryAt;
+    try {
+      await writing.get(id);
+      // Someone can have ended the wait meanwhile.
+      if (get(id).nextTryAt === due) await boot(id);
+    } catch {
+      // It may be gone by now.
+      if (servers.some((s) => s.id === id)) change(id, { nextTryAt: null });
+    }
+  });
   const bans = createEndTimers<Ban>({
     of: (id) => servers.find((s) => s.id === id)?.banned ?? [],
     end(id, over) {
@@ -788,9 +804,16 @@ export function createSample(changed = () => {}) {
       change(id, { state: "online", since: Date.now(), cpu: 22, map: versionRow(type, version)?.map ? mapOf(id) : null, memory: { ...memory, used: memory.limit * 0.35 } });
     }, by);
 
-  const stop = (id: string, by?: By) =>
+  const stop = async (id: string, by?: By) => {
+    const { state, nextTryAt } = get(id);
+    if (state !== "crashed") return halt(id, by);
+    // How it ended stays, only the wait for the next try is over.
+    if (nextTryAt === null) return;
+    change(id, { nextTryAt: null });
+    if (by) activity.add(by, { kind: "stopped" }, get(id));
+  };
+  const halt = (id: string, by?: By) =>
     move(id, "offline", async () => {
-      if (get(id).state === "crashed") return change(id, { ...takeWaiting(id), state: "offline", since: Date.now() });
       change(id, { state: "stopping", since: Date.now(), map: null });
       log(id, line("Stopping the server"), line("Saving players"));
       await wait(STEP);
@@ -988,6 +1011,7 @@ export function createSample(changed = () => {}) {
       state: "offline",
       since: Date.now(),
       restartAfterCrash: true,
+      nextTryAt: null,
       restartNeeded: false,
       trouble: null,
       maxPlayers: 20,
@@ -1037,6 +1061,7 @@ export function createSample(changed = () => {}) {
       linkTimes.forget(id);
       links.forget(id);
       countdowns.forget(id);
+      crashes.forget(id);
       schedules.forget(id);
       pages.forget(id);
       players.forget(id);
@@ -1411,6 +1436,7 @@ export function createSample(changed = () => {}) {
       linkTimes.forget(id);
       links.forget(id);
       countdowns.forget(id);
+      crashes.forget(id);
       schedules.forget(id);
       pages.forget(id);
       players.forget(id);
@@ -1945,6 +1971,7 @@ export function createSample(changed = () => {}) {
     maintain: (id: string) => change(id, { maintenance: get(id).maintenance ? null : { since: Date.now(), always: maintenances.of(id).always } }),
     /** A crashed one comes back by itself. */
     start: (id: string) => start(id, get(id).state === "crashed" ? "server" : undefined),
+    useUpTries: crashes.useUp,
     backUp: (id: string) => backUp(id),
     /** The newest backup, as if the owner did it. */
     failRestore: (id: string) => restore(id, get(id).backups[0], accounts.find((a) => a.id === owner)!, false),
@@ -1995,6 +2022,7 @@ export function createSample(changed = () => {}) {
         bans.forget(id);
         linkTimes.forget(id);
         countdowns.end(id);
+        crashes.forget(id);
         schedules.forget(id);
         pages.forget(id);
       }

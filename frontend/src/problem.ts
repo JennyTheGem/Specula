@@ -1,6 +1,9 @@
 import { ApiError, NotBuiltError } from "./api";
 import i18n from "./i18n";
 
+/** The right or the server is gone, so trying again cannot help. */
+export const isHopeless = (error: unknown) => error instanceof ApiError && ["forbidden", "unknown"].includes(error.code);
+
 /** What a failed call says to people. otherwise: for a failure with no reason they could use. */
 export function problemText(error: unknown, otherwise = i18n.t(error instanceof ApiError ? "players.failed" : "login.failed")) {
   if (error instanceof NotBuiltError) return i18n.t("load.notBuilt");
@@ -8,6 +11,9 @@ export function problemText(error: unknown, otherwise = i18n.t(error instanceof 
   if (["busy", "wait"].includes(error.code)) return i18n.t("login.busy");
   return isLost(error) ? i18n.t("login.failed") : otherwise;
 }
+
+/** The same for a call about one server. */
+export const serverProblem = (error: unknown, name: string, otherwise: string) => (isHopeless(error) ? i18n.t((error as ApiError).code === "forbidden" ? "players.problem.noRight" : "players.problem.noServer", { name }) : problemText(error, otherwise));
 
 /** The same for the token of the Discord bot. The main owner can have handed over a moment ago. */
 export const tokenProblem = (error: unknown, otherwise: string) => (error instanceof ApiError && error.code === "forbidden" ? i18n.t("discord.onlyMainOwner") : problemText(error, otherwise));

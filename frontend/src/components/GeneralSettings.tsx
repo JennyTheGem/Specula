@@ -100,7 +100,7 @@ export default function GeneralSettings({ server, host, saved, values, errors, o
       ) : (
         <p className="settings__row settings__more">{saved.cpu === null ? t("settings.server.limitsAllCores", { memory: saved.memory }) : t("settings.server.limits", { memory: saved.memory, count: saved.cpu })}</p>
       )}
-      <Field label={t("overview.autoRestart")} layout="inline">
+      <Field label={t("overview.autoRestart")} hint={t("overview.autoRestartHint")} layout="inline">
         <Switch checked={values.restartAfterCrash} onCheckedChange={(restartAfterCrash) => onChange({ restartAfterCrash })} />
       </Field>
       {!hasBot && <DiscordLine serverId={server.id} />}

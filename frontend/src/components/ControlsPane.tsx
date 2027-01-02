@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { instant, powerKey, restart, stop } from "../actions";
 import { api, type Server } from "../api";
+import { isHopeless, serverProblem } from "../problem";
 import { momentText } from "../schedule";
 import { useCan, useRunning } from "../store";
 import { useStop } from "../useStop";
@@ -15,6 +16,7 @@ import Meter from "./beyond/primitives/meter";
 import Skeleton from "./beyond/primitives/skeleton";
 import CopyText from "./beyond/text/copyText";
 import CountdownNote from "./CountdownNote";
+import CrashNote from "./CrashNote";
 import MaintenanceNote from "./MaintenanceNote";
 import MaintenanceSwitch from "./MaintenanceSwitch";
 import PowerSwitch from "./PowerSwitch";
@@ -66,7 +68,8 @@ export default function ControlsPane({ server }: { server: Server }) {
       key: "restartAfterCrash",
       apply: ({ restartAfterCrash }) => (restartAfterCrash === on ? null : { restartAfterCrash: on }),
       send: () => api.setRestartAfterCrash(id, on),
-      failed: t("overview.autoRestartFailed"),
+      failed: (error) => serverProblem(error, name, t("overview.autoRestartFailed")),
+      hopeless: isHopeless,
     });
 
   const gb = (value: number) => value.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
@@ -97,7 +100,7 @@ export default function ControlsPane({ server }: { server: Server }) {
         )}
       </div>
       <span role="status" className="sr-only">
-        {server.countdown ? t(`countdown.running.${server.countdown.action}`, { name }) : t(`overview.${state}`, { name })}
+        {server.countdown ? t(`countdown.running.${server.countdown.action}`, { name }) : t(state === "crashed" && server.restartAfterCrash && server.nextTryAt !== null ? "overview.comesBack" : `overview.${state}`, { name })}
         {server.maintenance && `. ${t("maintenance.isOn", { name })}`}
       </span>
 
@@ -107,7 +110,7 @@ export default function ControlsPane({ server }: { server: Server }) {
 
       {trouble && <Alert tone={trouble === "unclean" ? "warning" : "danger"}>{t(manage || trouble === "unclean" ? `overview.trouble.${trouble}` : trouble === "notStopped" ? "power.stopFailed" : "power.startFailed", { name })}</Alert>}
 
-      {state === "crashed" && !server.restartAfterCrash && <Alert tone="danger">{t(manage ? "overview.staysDown" : "overview.staysDownWait", { name })}</Alert>}
+      {state === "crashed" && <CrashNote server={server} />}
 
       {manage && <RestartNotice server={server} />}
 
@@ -143,7 +146,7 @@ export default function ControlsPane({ server }: { server: Server }) {
 
       {manage && (
         <>
-          <Field label={t("overview.autoRestart")} layout="inline">
+          <Field label={t("overview.autoRestart")} hint={t("overview.autoRestartHint")} layout="inline">
             <Switch checked={server.restartAfterCrash} onCheckedChange={setAutoRestart} />
           </Field>
           <MaintenanceSwitch server={server} />

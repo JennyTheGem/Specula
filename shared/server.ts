@@ -51,6 +51,8 @@ export type Server = {
   /** Until someone starts, stops or restarts it again, null when all went well. */
   trouble: Trouble | null;
   restartAfterCrash: boolean;
+  /** When it starts again by itself after a crash, null when it does not. */
+  nextTryAt: number | null;
   /** True while a saved type, version, memory, cpu or Minecraft setting differs from what runs. Those stay as they run until it stops or starts, maxPlayers too. */
   restartNeeded: boolean;
   maxPlayers: number;

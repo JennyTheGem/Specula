@@ -45,7 +45,7 @@ test.each(["offline", "crashed"] as const)("a %s server: it answers at once, sho
   expect(get().restoring).toEqual({ id: old.id, at: old.at });
   expect(look("admin")).toMatchObject({ restoring: { id: old.id }, restored: null });
   await pass(5000);
-  expect(look("admin")).toEqual({ ...before, world: old.ran, restored: { of: old.at, worked: true } });
+  expect(look("admin")).toEqual({ ...before, nextTryAt: null, world: old.ran, restored: { of: old.at, worked: true } });
   expect((await log())[0]).toMatchObject({ kind: "backupRestored", of: old.at, by: { name: "admin" }, server: { id: "creative" } });
   // The next backup takes the place of the replaced world.
   void api.createBackup("creative");
@@ -137,10 +137,14 @@ test("a crashed server stays crashed when a restart is refused", async () => {
 
 test("a start that waited for a stop does not run into a restore", async () => {
   const { api, hands, get, no } = setup();
-  hands.change("creative", { state: "crashed" });
+  hands.change("creative", { state: "online" });
   const [{ id }] = get().backups;
   void api.stop("creative");
   const started = no(api.start("creative"));
+  while (get().state !== "offline") {
+    vi.advanceTimersByTime(100);
+    await null;
+  }
   // Gets in right after the stop, before the start has its turn.
   for (let i = 0; i < 9 && !get().restoring; i++) {
     void no(api.restoreBackup("creative", id));

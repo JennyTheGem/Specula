@@ -465,9 +465,17 @@ export function createServerControl(
     // One that waits after a crash waits on, but never longer: the clock can have been set back.
     const turns = now.filter(({ id, shouldRun, crashTries, nextTryAt }) => {
       if (!shouldRun || running.has(id)) return false;
-      const left = nextTryAt === null ? 0 : Math.min(nextTryAt - clock(), crash.waits[crashTries] ?? 0);
-      if (left > 0) later(id, left, () => tryAgain(id, nextTryAt!));
-      return left <= 0;
+      const wait = crash.waits[crashTries] ?? 0;
+      if (nextTryAt === null || !wait || nextTryAt <= clock()) return true;
+      // The pages count down to what is saved.
+      if (nextTryAt > clock() + wait)
+        void attempt(id, "Shorten the wait of", async () => {
+          db.prepare("UPDATE servers SET nextTryAt = ? WHERE id = ?").run(clock() + wait, id);
+          live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+        });
+      const due = row.get(id)!.nextTryAt!;
+      later(id, Math.min(due - clock(), wait), () => tryAgain(id, due));
+      return false;
     });
     // One that Docker tells nothing about keeps no other one from its turn.
     await Promise.race([others, nap(waits.most)]);
@@ -542,6 +550,7 @@ export function createServerControl(
             if (shouldRun) {
               db.prepare("UPDATE servers SET shouldRun = 0, crashTries = 0, nextTryAt = NULL WHERE id = ?").run(id);
               log.add(by, { kind: "stopped" }, id);
+              live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
             }
             return { state };
           }

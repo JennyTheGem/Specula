@@ -135,7 +135,7 @@ A player's name is a link to their page and reaches over the whole row, only a n
 
 **Log of days** (`Activity.tsx`). One line per entry in fixed columns: time, who, a sentence, the server, on a phone in two lines. A heading and a hairline per day, no dots or icons per kind. Links are underlined, what is gone is text. Filters stand above it and in the address, where a server and a person are their ids. A removed one stays in the list and says so under its name. New entries come in on top and leave the rows in sight where they are.
 
-**Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list.
+**Countdown.** What would throw players out (restart, stop, backup) opens `WhenDialog`: right away or a wait, the chat preview under it. A running countdown is one line with an icon in the controls pane, `CountdownNote`, and takes the player count's place in the server list. A crashed server that starts again by itself has the same line (`CrashNote`, both are a `TimerNote`), with the button that keeps it off. One that stays down has an alert in its place.
 
 **Saved commands** (`SavedCommands.tsx`). Small secondary buttons in their own row above the command line, wrapping, scrolling inside past three rows, with one ghost button at the end that opens the list to add, edit and remove. With none saved there is no row, only a ghost plus beside Send.
 

@@ -66,6 +66,7 @@ export const createRealApi = (): Api => ({
   start: power.start,
   stop: power.stop,
   restart: power.restart,
+  setRestartAfterCrash: async (id, on) => call("PUT", path`/api/servers/${id}/restartAfterCrash`, { on }),
 
   command: async (id, text) => call("POST", path`/api/servers/${id}/command`, { command: asTyped(text) }),
   saveCommand: async (id, values) => call("POST", path`/api/servers/${id}/commands`, values),
@@ -98,7 +99,6 @@ export const createRealApi = (): Api => ({
   plan: notBuilt,
   cancelPlan: notBuilt,
   announce: notBuilt,
-  setRestartAfterCrash: notBuilt,
   maintenance: notBuilt,
   startMaintenance: notBuilt,
   endMaintenance: notBuilt,

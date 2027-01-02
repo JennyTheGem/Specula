@@ -123,6 +123,11 @@ export function createSampleDev() {
 
   const idle = (name: string) => !sample.hands.servers().some(({ online }) => online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
 
+  const crash = ({ id, memory }: Server) => {
+    sample.hands.log(id, ...crashLines());
+    sample.hands.change(id, { state: "crashed", since: Date.now(), online: [], cpu: 0, map: null, memory: { ...memory, used: 0 } });
+  };
+
   /** What can happen to a server, and when. */
   const triggers = {
     join: {
@@ -209,11 +214,13 @@ export function createSampleDev() {
       run: ({ id }: Server) => sample.hands.failRestore(id),
     },
     accent: { when: () => true, run: ({ id, accent }: Server) => sample.hands.change(id, { accent: ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length] }) },
-    crash: {
-      when: running,
-      run({ id, memory }: Server) {
-        sample.hands.log(id, ...crashLines());
-        sample.hands.change(id, { state: "crashed", since: Date.now(), online: [], cpu: 0, map: null, memory: { ...memory, used: 0 } });
+    crash: { when: running, run: crash },
+    /** As if the third new try failed too. */
+    staysDown: {
+      when: (server: Server) => running(server) && server.restartAfterCrash,
+      run(server: Server) {
+        sample.hands.useUpTries(server.id);
+        crash(server);
       },
     },
     countdown: { when: free, run: ({ id }: Server) => sample.hands.plan(id, "restart", 12) },

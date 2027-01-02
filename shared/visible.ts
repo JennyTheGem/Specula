@@ -21,6 +21,7 @@ const FIELDS: Fields = {
   since: "all",
   trouble: "all",
   restartAfterCrash: "all",
+  nextTryAt: "all",
   restartNeeded: "all",
   maxPlayers: "all",
   memory: "all",

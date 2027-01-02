@@ -3,7 +3,7 @@ import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
-import { isUnsure } from "./problem";
+import { isUnsure, serverProblem } from "./problem";
 import { accountId, isHeldBack, layOver, takeOff, useStore } from "./store";
 import { askPassword, askSure, type Question } from "./sure";
 import type { Apply } from "./waiting";
@@ -178,8 +178,12 @@ const notDone = (key: "startFailed" | "stopFailed" | "restartFailed", { name }: 
 
 export const start = (server: Server) => run(powerKey(server), "start", () => api.start(server.id), { failed: notDone("startFailed", server) });
 
+/** A crashed server is off already: a stop only ends its wait for the next try. */
+const notKeptOff = ({ name }: Server) => (error: unknown) =>
+  error instanceof ApiError && error.code === "busy" ? i18n.t("servers.removeBusy", { name }) : serverProblem(error, name, i18n.t("power.keepOffFailed", { name }));
+
 /** These two can ask first. */
-export const stop = (server: Server) => askWhen(server, "stop", () => run(server.state === "starting" ? earlyStopKey(server) : powerKey(server), "stop", () => api.stop(server.id), { failed: notDone("stopFailed", server) }));
+export const stop = (server: Server) => askWhen(server, "stop", () => run(server.state === "starting" ? earlyStopKey(server) : powerKey(server), "stop", () => api.stop(server.id), { failed: server.state === "crashed" ? notKeptOff(server) : notDone("stopFailed", server) }));
 
 export const restart = (server: Server) => askWhen(server, "restart", () => run(powerKey(server), "restart", () => api.restart(server.id), { failed: notDone("restartFailed", server) }));
 

@@ -18,6 +18,8 @@ Settings, icon, countdown, schedule, maintenance, console, mods and map, with wh
 ## Countdown and schedule
 
 - Restart, stop and backup go through `askWhen` (`src/when.ts`): with players online it asks right away or after a countdown, else it just runs. While a countdown runs it always asks, because doing it now ends that one. The countdown is `Server.countdown` with `api.plan` and `cancelPlan` (admins), its rules are in `src/countdown.ts`. Steps and chat texts are per server, on the Countdown tab of its settings (`components/settings/AnnounceSection.tsx`).
+- A crashed server says on the dashboard whether it comes back (`components/CrashNote.tsx`): a note counts down to `Server.nextTryAt`, its button is the normal `api.stop`. Without a try it says that the server stays down, and the page cannot tell whether the last try failed or someone ended the wait.
+- `CountdownNote` and `CrashNote` count with `useSecondsLeft`. `src/clock.ts` knows from the `Date` of each answer how far the clock of the device is off.
 - Planned backups and restarts (`src/schedule.ts` has the rules): `schedule` in the server settings, `Server.nextJob` for the dashboard, `api/sampleSchedule.ts` runs them. Times are in the time zone of the host (`SetupInfo.timeZone`).
 - How many backups are kept, and when a plan asks for the password: [servers.md](servers.md), Backups.
 

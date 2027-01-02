@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { changes, FULL, PATIENT, POWER, powered, states } from "./testPower.ts";
 
 const CRASH = { waits: [200, 200, 200], calm: 60_000 };
@@ -147,12 +147,18 @@ test("a restart of Specula gives no try for free: the wait goes on, and the coun
 });
 
 test("a clock that was set back makes no wait longer, and one that is over by then is started at once", async () => {
-  const { crashed, again, until, parts, starts } = await crashing({ crash: { ...CRASH, waits: [300, 300, 300] } });
+  const { crashed, again, until, parts, starts, due } = await crashing({ crash: { ...CRASH, waits: [300, 300, 300] } });
   await crashed();
   parts.db.exec("UPDATE servers SET nextTryAt = nextTryAt + 86400000 WHERE id = 'survival'");
   const begun = Date.now();
-  await (await again()).control.begin();
+  const next = await again();
+  const send = vi.spyOn(next.live, "send");
+  await next.control.begin();
   expect(starts()).toBe(0);
+  // The pages count down to the same time.
+  const told = send.mock.calls.flatMap(([event]) => ("server" in event ? [event.server.nextTryAt] : []));
+  expect(told).toEqual([due()]);
+  expect(due() - begun).toBeLessThan(5000);
   await until("online");
   expect(Date.now() - begun).toBeLessThan(5000);
 
@@ -210,6 +216,37 @@ test("the switch back on brings nothing back that stays down, and off in the mid
   await page.call(...SWITCH, { on: true });
   await nap(350);
   expect([saved(), starts(), log().slice(-3)]).toEqual([["crashed", 0, 0, false], 2, ['crashRestart adam {"on":false}', "crashed server", 'crashRestart adam {"on":true}']]);
+});
+
+test("every page with the server hears when the next try comes, and when nothing is waited for any more", async () => {
+  const { crashed, page, as, due, until, docker, parts, log } = await crashing({ crash: SLOW });
+  const streams = [await (await as("jonas")).listen(), await page.listen()];
+  const told = () => streams.map((stream) => stream.heard().flatMap((event) => ("server" in event && event.server.id === "survival" ? [event.server.nextTryAt] : [])).at(-1));
+  const ways = [() => page.call(...POWER("stop")), () => page.call(...SWITCH, { on: false }), () => page.call(...POWER("start"))];
+  for (const way of ways) {
+    await page.call(...SWITCH, { on: true });
+    await crashed();
+    expect(told()).toEqual([due(), due()]);
+    expect(due()).toBeGreaterThan(Date.now());
+    // Someone who opens the page in the middle of it gets it too.
+    const late = await (await as("jonas")).listen();
+    expect(late.heard()).toContainEqual(expect.objectContaining({ server: expect.objectContaining({ id: "survival", nextTryAt: due() }) }));
+    await way();
+    expect(told()).toEqual([null, null]);
+  }
+  await until("online");
+  parts.db.exec("UPDATE servers SET crashTries = 3 WHERE id = 'survival'");
+  docker.end("survival", 1);
+  await until("crashed");
+  expect([told(), log().at(-1)]).toEqual([[null, null], "staysDown server"]);
+  // jonas has nothing to do with this one.
+  await page.call(...POWER("start", "creative"));
+  await until("online", "creative");
+  docker.end("creative", 1);
+  await until("crashed", "creative");
+  const creative = streams.map((stream) => stream.heard().some((event) => "server" in event && event.server.id === "creative" && event.server.nextTryAt !== null));
+  expect(creative).toEqual([false, true]);
+  parts.live.close();
 });
 
 test.each(["start", "restart"])("a %s during the wait starts it at once, and the old wait does nothing any more", async (action) => {

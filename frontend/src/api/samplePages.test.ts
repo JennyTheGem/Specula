@@ -68,6 +68,8 @@ test("strangers only get what is switched on, and names, map and Discord start o
 test("the uptime is only lengths per day: no reason, no crash, no time, and maintenance hides what happened in it", async () => {
   const { api, hands, save } = setup();
   await save("survival", { status: { parts: { ...all(false), uptime: true } } });
+  // So that it stays down.
+  await api.setRestartAfterCrash("survival", false);
   as("");
   const uptime = async () => (await api.status("survival"))!.uptime!;
   const before = (await uptime()).at(-1)!;

@@ -7,7 +7,7 @@ import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
   "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
-  "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
+  "report", "restoreBackup", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
 ];
 
 const api = createRealApi();
@@ -64,6 +64,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
+  ["setRestartAfterCrash", () => api.setRestartAfterCrash("a/b", false), "PUT", "/api/servers/a%2Fb/restartAfterCrash", { on: false }],
   ["command", () => api.command("a/b", "list"), "POST", "/api/servers/a%2Fb/command", { command: "list" }],
   // One of a mod keeps its slash.
   ["command", () => api.command("one", "/wand"), "POST", "/api/servers/one/command", { command: "//wand" }],
