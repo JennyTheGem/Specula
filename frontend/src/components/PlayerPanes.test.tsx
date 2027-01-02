@@ -6,7 +6,6 @@ import { api, ApiError, dev, type Server } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { applyEvent, useStore } from "../store";
-import { lay } from "../waiting";
 import { getToasts, toast } from "./beyond/primitives/toast/toastQueue";
 
 beforeEach(async () => {
@@ -179,14 +178,13 @@ test("a ban can have an end: the question says so and the list shows what is lef
 });
 
 const survival = () => useStore.getState().servers.find((server) => server.id === "survival")!;
-/** What the backend tells about the whitelist. */
-const tellList = (whitelist: string[]) =>
-  act(() =>
-    useStore.setState(({ real: old, waiting }) => {
-      const real = old.map((server) => (server.id === "survival" ? { ...server, whitelist } : server));
-      return { real, ...lay(real, waiting) };
-    }),
-  );
+/** What the backend tells about Survival. The sample has to know it too: every 2.5 seconds it tells what it has, which would take it back. */
+const tell = (patch: Partial<Server>) => {
+  const isIt = ({ id }: Server) => id === "survival";
+  Object.assign(dev!.servers().find(isIt)!, patch);
+  return act(() => applyEvent({ type: "server", server: { ...useStore.getState().real.find(isIt)!, ...patch } }));
+};
+const tellList = (whitelist: string[]) => tell({ whitelist });
 const said = () => getToasts().map(({ message }) => message);
 /** The next calls wait until they are let through, or fail. */
 function hold(key: "answerRequest" | "allow" | "disallow" | "unban" | "kick" | "ban") {
@@ -457,8 +455,6 @@ test("an unban shows at once and comes back when it fails", async () => {
 });
 
 type Code = ConstructorParameters<typeof ApiError>[0];
-/** What the backend tells about Survival. */
-const tell = (patch: Partial<Server>) => act(() => applyEvent({ type: "server", server: { ...useStore.getState().real.find(({ id }) => id === "survival")!, ...patch } }));
 const toasts = () => getToasts().map(({ message, actionLabel }) => [message, actionLabel]);
 const frame = () => act(() => new Promise<void>((resolve) => void requestAnimationFrame(() => resolve())));
 const lists = () => [...document.querySelectorAll("section")].map((list) => [list.querySelector("h2")?.textContent, ...names(within(list))]);
@@ -725,10 +721,10 @@ test("live data that comes before a refusal does not keep what was shown ahead",
   let refuse = (_: Error) => {};
   vi.spyOn(api, "unban").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
   await press("Banned", "Unban");
-  await tell({ cpu: 7, whitelist: survival().whitelist.slice(1) });
+  await tell({ maxPlayers: 7, whitelist: survival().whitelist.slice(1) });
   expect(names(list)).toEqual(before.slice(1));
   await act(async () => refuse(new ApiError("noLine")));
-  expect([names(list), survival().cpu]).toEqual([before, 7]);
+  expect([names(list), survival().maxPlayers]).toEqual([before, 7]);
   expect(toasts()).toEqual([["xX_griefer_Xx is still banned. Specula has no connection to Survival right now. Try again in a moment.", "Try again"]]);
 });
 
