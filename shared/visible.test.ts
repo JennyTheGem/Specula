@@ -111,7 +111,7 @@ test("each event reaches only who may hear it, and an unknown one nobody", () =>
 });
 
 const guild = (id: string, servers: string[]) => ({ id, name: `Discord ${id}`, servers, mayBan: true, mayGiveRoles: false, channels: [{ id: "1", name: "general", category: null, open: true }], roles: [{ id: "2", name: "Player", canGive: true, power: false }] });
-const BOT: DiscordBot = { tokenSetAt: 5, state: "online", name: "Specula", applicationId: "9", isPublic: true, guilds: [guild("shared", ["creative", "survival", "modded"]), guild("other", ["creative"]), guild("empty", [])] };
+const BOT: DiscordBot = { tokenSetAt: 5, state: "online", name: "Specula", applicationId: "9", isPublic: true, hasAddress: false, guilds: [guild("shared", ["creative", "survival", "modded"]), guild("other", ["creative"]), guild("empty", [])] };
 
 test("an overall admin gets the whole bot, who manages a server only the Discord servers of that, everyone else nothing", () => {
   expect(botFor(admin, BOT)).toEqual(BOT);

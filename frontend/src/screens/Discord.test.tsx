@@ -698,6 +698,30 @@ test("a token that is saved is out of the field, also while no live data comes",
   await vi.waitFor(() => expect(token().value).toBe(""));
 });
 
+const NO_ADDRESS = /^Players do not see \/whitelist in Discord yet, because Specula has no public address\./;
+
+test("without a public address the line to pick a Discord server promises no /whitelist", async () => {
+  dev!.botAddress();
+  open("/servers/creative/discord");
+  await screen.findByText("Pick one to get messages. Is yours missing?");
+});
+
+test("without a public address a line under the /whitelist switch says why, while the switch is on", async () => {
+  open();
+  const whitelist = await screen.findByRole("switch", { name: "/whitelist" });
+  expect(screen.queryByText(NO_ADDRESS)).toBeNull();
+  act(() => dev!.botAddress());
+  const line = await screen.findByText(NO_ADDRESS);
+  expect(line.previousElementSibling!.contains(whitelist)).toBe(true);
+  expect(line.querySelector("a, button")).toBeNull();
+  fireEvent.click(whitelist);
+  expect(screen.queryByText(NO_ADDRESS)).toBeNull();
+  fireEvent.click(whitelist);
+  screen.getByText(NO_ADDRESS);
+  act(() => dev!.botAddress());
+  await vi.waitFor(() => expect(screen.queryByText(NO_ADDRESS)).toBeNull());
+});
+
 const PUBLIC = "Anyone can add this bot to their own Discord server";
 const portal = (around: HTMLElement) => within(around).getByRole("link", { name: /^Discord Developer Portal/ });
 

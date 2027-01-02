@@ -335,6 +335,7 @@ export function createSampleDev() {
     },
     bot: (kind: BotKind) => sample.hands.showBot(kind),
     botPublic: () => sample.hands.toggleBotPublic(),
+    botAddress: () => sample.hands.toggleBotAddress(),
     triggers,
     answers: () => answers,
     setAnswers(patch: Partial<typeof answers>) {

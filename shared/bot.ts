@@ -63,6 +63,8 @@ export type DiscordBot = {
   applicationId: string | null;
   /** Whether everyone can add it to their own Discord server, as last seen. Null while Discord did not say, and for whoever is no overall admin. */
   isPublic: boolean | null;
+  /** Whether this Specula has a PUBLIC_URL, without one there is no /whitelist. */
+  hasAddress: boolean;
   /** As last seen. */
   guilds: Guild[];
 };

@@ -11,10 +11,12 @@ export { mayBanThere } from "../../../shared/visible.ts";
 /** What was saved before a part existed gets its default. */
 export const readServerDiscord = (saved: Partial<ServerDiscord> = {}): ServerDiscord => ({ ...DEFAULT_SERVER_DISCORD, ...saved });
 
-/** Whether players of a server have a /whitelist to type. A bot that is only offline comes back, one without a good token does not. */
-export const takesRequests = (bot: DiscordBot | null | undefined, { guild, whitelist }: ServerDiscord) => whitelist && bot?.state !== "refused" && isIn(bot, guild);
-/** The same for /report. */
-export const takesReports = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => takesRequests(bot, { ...wanted, whitelist: wanted.report });
+/** A bot that is only offline comes back, one without a good token does not. */
+const worksFor = (bot: DiscordBot | null | undefined, guild: string | null) => bot?.state !== "refused" && isIn(bot, guild);
+/** Whether players of a server have a /whitelist to type. Its link needs a public address. */
+export const takesRequests = (bot: DiscordBot | null | undefined, { guild, whitelist }: ServerDiscord) => whitelist && worksFor(bot, guild) && !!bot?.hasAddress;
+/** Whether they have a /report, which needs none. */
+export const takesReports = (bot: DiscordBot | null | undefined, { guild, report }: ServerDiscord) => report && worksFor(bot, guild);
 
 /** The ids of those whose name is there more than once, compared as people see it. */
 export function sameNamed(guilds: Pick<Guild, "id" | "name">[]) {
@@ -23,7 +25,7 @@ export function sameNamed(guilds: Pick<Guild, "id" | "name">[]) {
 }
 
 /** The Discord server where a ban can count too. */
-export const bansIn = (bot: DiscordBot | null | undefined, wanted: ServerDiscord) => (takesRequests(bot, { ...wanted, whitelist: wanted.ban }) && bot?.guilds.find(({ id, mayBan }) => id === wanted.guild && mayBan)?.name) || null;
+export const bansIn = (bot: DiscordBot | null | undefined, { guild, ban }: ServerDiscord) => (ban && worksFor(bot, guild) && bot?.guilds.find(({ id, mayBan }) => id === guild && mayBan)?.name) || null;
 
 // Manage Channels, View Channels, Send Messages and Connect: what channels.ts of the bot works with. BotPermissions.tsx lists them. Slash commands come with their own scope.
 const PERMISSIONS = (1 << 4) | (1 << 10) | (1 << 11) | (1 << 20);

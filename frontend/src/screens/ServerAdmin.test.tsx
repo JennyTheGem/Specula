@@ -159,6 +159,14 @@ test("without a bot or a Discord server the pages tab sends them nowhere they ca
   expect(screen.queryByText(ask)).toBeNull();
 });
 
+test("without a public address the pages tab does not say that an owner can bring /whitelist", async () => {
+  dev!.botAddress();
+  open("/servers/survival/settings/pages");
+  fireEvent.click(await screen.findByRole("button", { name: /^Status page/ }, { timeout: 3000 }));
+  await screen.findByText("Specula has no public address, so there is no /whitelist and only the button to your Discord shows.");
+  expect(screen.queryByText(/^Until the bot works/)).toBeNull();
+});
+
 test("the own account has no tabs and no Minecraft name", async () => {
   open("/account");
   await screen.findByText("Admin on Survival, helper on Creative");

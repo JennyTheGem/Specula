@@ -1972,6 +1972,7 @@ export function createSample(changed = () => {}) {
     },
     showBot: discord.show,
     toggleBotPublic: discord.togglePublic,
+    toggleBotAddress: discord.toggleAddress,
     allowReports: discord.allowReports,
     allowDiscordBans: discord.allowBans,
     allowRoles: discord.allowRoles,

@@ -92,13 +92,13 @@ export function eventFor(account: Account, event: ServerEvent): ServerEvent | nu
 export function botFor(account: Account, bot: DiscordBot | null): DiscordBot | null {
   if (!bot || !managesAny(account)) return null;
   if (can(account, undefined, "manage")) return bot;
-  const { tokenSetAt, state, name, applicationId } = bot;
+  const { tokenSetAt, state, name, applicationId, hasAddress } = bot;
   // Field by field, so a new one reaches nobody by itself.
   const guilds = bot.guilds.flatMap(({ id, name, servers, mayBan, mayGiveRoles, channels, roles }) => {
     const theirs = servers.filter((server) => can(account, server, "manage"));
     return theirs.length ? [{ id, name, servers: theirs, mayBan, mayGiveRoles, channels, roles }] : [];
   });
-  return { tokenSetAt, state, name, applicationId, isPublic: null, guilds };
+  return { tokenSetAt, state, name, applicationId, isPublic: null, hasAddress, guilds };
 }
 
 /** Whether they may save this Discord server for a server that has `before` now. Only overall admins pick another one, who manages just the server keeps it or unties it. */

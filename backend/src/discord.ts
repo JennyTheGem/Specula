@@ -9,7 +9,7 @@ import type { Parts } from "./parts.ts";
 import { readSettings } from "./settings.ts";
 
 /** The bot with the Minecraft servers that belong to each of its Discord servers, as if everyone could see all of it. Null without a token. */
-function botNow({ db, bot }: Parts): DiscordBot | null {
+function botNow({ db, bot, config }: Parts): DiscordBot | null {
   const seen = bot.seen();
   if (!seen) return null;
   const tied = new Map<string, string[]>(seen.guilds.map(({ id }) => [id, []]));
@@ -17,7 +17,7 @@ function botNow({ db, bot }: Parts): DiscordBot | null {
     const { guild } = readSettings(db, server).discord;
     if (guild !== null) tied.get(guild)?.push(server);
   }
-  return { ...seen, guilds: seen.guilds.map((guild) => ({ ...guild, servers: tied.get(guild.id)! })) };
+  return { ...seen, hasAddress: config.publicUrl !== null, guilds: seen.guilds.map((guild) => ({ ...guild, servers: tied.get(guild.id)! })) };
 }
 
 /** So long what the bot does is gathered before the pages hear of it: one that comes and goes must not make each of them ask all the time. What a person did goes out at once. */

@@ -131,7 +131,7 @@ export default function DiscordSection({ serverId, saved, values, onChange, bot,
             }}
           />
         </Field>
-        {guild === null && toBot(t("discord.server.pick"), t("discord.server.addBot"))}
+        {guild === null && toBot(t(bot.hasAddress ? "discord.server.pick" : "discord.server.pickNoAddress"), t("discord.server.addBot"))}
         {guild !== null && !here && toBot(t("discord.server.leftHint"), t("discord.server.addBot"))}
       </>
     );
@@ -153,6 +153,7 @@ export default function DiscordSection({ serverId, saved, values, onChange, bot,
   const switches = here && (
     <>
       <SwitchField label={t("discord.server.whitelist")} hint={t("discord.server.whitelistHint")} value={whitelist} onChange={(on) => onChange({ whitelist: on })} />
+      {whitelist && !bot!.hasAddress && line(t("discord.server.noAddress"))}
       <SwitchField label={t("discord.server.report")} hint={t("discord.server.reportHint")} value={report} onChange={(on) => onChange({ report: on })} />
       <SwitchField
         label={t("discord.server.ban")}

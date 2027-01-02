@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem, sameNamed } from "./discord";
+import { bansIn, DEFAULT_SERVER_DISCORD, extraRights, inviteUrl, readServerDiscord, roleProblem, sameNamed, takesReports, takesRequests } from "./discord";
 import { createSample } from "./sample";
 import { typed } from "./testOwn";
 import type { ServerEvent } from "./types";
@@ -245,6 +245,20 @@ test("the dev button makes the bot public and back, also when there is none yet"
     hands.toggleBotPublic();
     expect((await api.discord())!.isPublic).toBe(false);
   }
+});
+
+test("without a public address nobody is told to type /whitelist, /report and bans stay", async () => {
+  const { api, hands } = setup();
+  const wanted = { ...DEFAULT_SERVER_DISCORD, guild: "000000000000000001", whitelist: true, report: true, ban: true };
+  const says = async () => {
+    const bot = await api.discord();
+    return [bot!.hasAddress, takesRequests(bot, wanted), takesReports(bot, wanted), bansIn(bot, wanted)];
+  };
+  expect(await says()).toEqual([true, true, true, "Mossfox & Friends"]);
+  hands.toggleBotAddress();
+  expect(await says()).toEqual([false, false, true, "Mossfox & Friends"]);
+  hands.toggleBotAddress();
+  expect(await says()).toEqual([true, true, true, "Mossfox & Friends"]);
 });
 
 test("Discord servers count as the same name when people see the same", () => {

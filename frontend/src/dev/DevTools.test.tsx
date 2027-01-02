@@ -86,6 +86,18 @@ test("the panel opens again on the tab it was closed on", async () => {
   expect(screen.getByRole("tab", { name: "Data" }).getAttribute("aria-selected")).toBe("true");
 });
 
+test("No public address takes the address of the sample away and gives it back", async () => {
+  showDev(true);
+  localStorage.setItem("specula-sample-session", JSON.stringify({ name: "owner", admin: true, typedAt: Date.now() }));
+  render(<MemoryRouter initialEntries={["/servers"]}><App /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("tab", { name: "Data" }, { timeout: 10_000 }));
+  const button = screen.getByRole("button", { name: "No public address" });
+  for (const has of [false, true]) {
+    fireEvent.click(button);
+    expect((await api.discord())!.hasAddress).toBe(has);
+  }
+});
+
 test("Bot is public makes the bot of the sample public and takes it back", async () => {
   showDev(true);
   localStorage.setItem("specula-sample-session", JSON.stringify({ name: "owner", admin: true, typedAt: Date.now() }));

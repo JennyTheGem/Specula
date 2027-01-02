@@ -54,7 +54,7 @@ test("who manages everything gets the bot with all its Discord servers and what 
   set();
   report();
   const [ten, twenty, thirty] = [10, 20, 30].map(guild);
-  const all = { tokenSetAt: parts.bot.seen()!.tokenSetAt, state: "offline", name: "Specula", applicationId: id(9), isPublic: null, guilds: [{ ...ten, servers: ["survival"] }, { ...twenty, servers: ["creative"] }, { ...thirty, servers: [] }] };
+  const all = { tokenSetAt: parts.bot.seen()!.tokenSetAt, state: "offline", name: "Specula", applicationId: id(9), isPublic: null, hasAddress: false, guilds: [{ ...ten, servers: ["survival"] }, { ...twenty, servers: ["creative"] }, { ...thirty, servers: [] }] };
   for (const name of ["adam", "cora", "olivia"]) expect([name, await read(name)]).toEqual([name, [200, all]]);
 });
 
@@ -146,7 +146,7 @@ test("the first token asks nothing, replacing and removing ask for the password 
   time.now++;
   expect(await put("the.second.one")).toEqual(DONE);
   // Another token is another bot.
-  expect((await read("olivia"))[1]).toEqual({ tokenSetAt: time.now, state: "offline", name: null, applicationId: null, isPublic: null, guilds: [] });
+  expect((await read("olivia"))[1]).toEqual({ tokenSetAt: time.now, state: "offline", name: null, applicationId: null, isPublic: null, hasAddress: false, guilds: [] });
   time.now += CONFIRMED;
   expect(await remove()).toEqual(CONFIRM);
   await typed();
@@ -469,4 +469,18 @@ test.each(["during", "after"])("the end of the app %s a wait ends all of it", as
   // What finish of live.ts gives its ended streams is over by then.
   vi.advanceTimersByTime(GATHER);
   expect([vi.getTimerCount(), send.mock.calls]).toEqual([0, []]);
+});
+
+test("the bot says whether this Specula has a public address, never which", async () => {
+  const { set, report, read, parts } = await filled();
+  set();
+  report();
+  for (const [publicUrl, hasAddress] of [[null, false], ["https://specula.example.org", true]] as const) {
+    parts.config.publicUrl = publicUrl;
+    for (const name of ["olivia", "nora"]) {
+      const [, bot] = await read(name);
+      expect([name, bot]).toMatchObject([name, { hasAddress }]);
+      expect(JSON.stringify(bot)).not.toContain("example");
+    }
+  }
 });

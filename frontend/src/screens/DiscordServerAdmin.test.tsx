@@ -277,6 +277,12 @@ test("without a bot the line in their settings says who can set one up and leads
   expect(within(line).queryByRole("link")).toBeNull();
 });
 
+test("who manages only this server reads why there is no /whitelist too", async () => {
+  dev!.botAddress();
+  open();
+  await screen.findByText(/^Players do not see \/whitelist in Discord yet/);
+});
+
 test("who manages only some servers never hears that anyone can add the bot", async () => {
   dev!.botPublic();
   open();

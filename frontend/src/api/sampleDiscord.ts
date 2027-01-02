@@ -4,7 +4,7 @@ export const BOT_KINDS = ["online", "starting", "offline", "refused", "alone", "
 /** alone: online, but in no Discord server. none: without a token. */
 export type BotKind = (typeof BOT_KINDS)[number];
 
-type Kept = Omit<DiscordBot, "guilds"> & { guilds: Omit<Guild, "servers">[] };
+type Kept = Omit<DiscordBot, "guilds" | "hasAddress"> & { guilds: Omit<Guild, "servers">[] };
 
 const DAY = 86_400_000;
 const LOGIN = 1500;
@@ -31,6 +31,8 @@ export function createSampleDiscord(now: number, changed: () => void) {
   let bot: Kept | null = first();
   const wanted = new Map<string, ServerDiscord>([["survival", { ...DEFAULT_SERVER_DISCORD, guild: GUILDS[0].id, ban: true }]]);
   let login: ReturnType<typeof setTimeout> | undefined;
+  // Of the install, not of the bot: PUBLIC_URL in .env.
+  let hasAddress = true;
 
   const put = (next: Kept | null) => {
     // Whatever an older token was waiting for is over.
@@ -39,7 +41,7 @@ export function createSampleDiscord(now: number, changed: () => void) {
     changed();
   };
   const of = (id: string) => readServerDiscord(wanted.get(id));
-  const read = (): DiscordBot | null => bot && { ...bot, guilds: bot.guilds.map((guild) => ({ ...guild, servers: [...wanted].filter(([, { guild: id }]) => id === guild.id).map(([id]) => id) })) };
+  const read = (): DiscordBot | null => bot && { ...bot, hasAddress, guilds: bot.guilds.map((guild) => ({ ...guild, servers: [...wanted].filter(([, { guild: id }]) => id === guild.id).map(([id]) => id) })) };
 
   return {
     read,
@@ -77,6 +79,12 @@ export function createSampleDiscord(now: number, changed: () => void) {
     togglePublic() {
       const is = bot?.applicationId ? bot : first();
       put({ ...is, isPublic: !is.isPublic });
+    },
+    /** Takes the public address away, or gives it back. Without a bot there is one first. */
+    toggleAddress() {
+      hasAddress = !hasAddress;
+      if (bot) changed();
+      else put(first());
     },
     /** What happens to the picked role in Discord: it is too high, gets power, is deleted, is back. A server without one gets one first. */
     stepRole(id: string) {

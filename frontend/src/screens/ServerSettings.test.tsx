@@ -454,6 +454,27 @@ test("the fold of the whitelist page says who gets there, for each mix of the tw
   await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord"));
 });
 
+test("without a public address the pages tab sends nobody to the /whitelist switch, on or off", async () => {
+  dev!.reset();
+  await open("survival", "settings/pages");
+  const note = () => screen.getByRole("button", { name: /^Whitelist page/ }).querySelector(".meta")!.textContent;
+  await vi.waitFor(() => expect(note()).toBe("What a player sees after /whitelist in Discord or with an invite link"));
+  fireEvent.click(screen.getByRole("button", { name: /^Status page/ }));
+  await act(async () => dev!.botAddress());
+  await vi.waitFor(() => expect(note()).toBe("What a player sees when they open an invite link"));
+  screen.getByText("Specula has no public address, so there is no /whitelist and only the button to your Discord shows.");
+  fireEvent.click(screen.getByRole("button", { name: /^Whitelist page/ }));
+  fireEvent.click(screen.getByRole("switch", { name: "Invite links" }));
+  press("Save");
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here"));
+  await act(() => api.saveSettings("survival", { discord: { whitelist: false } }));
+  expect(note()).toBe("Not used right now. Turn on invite links here");
+  await act(async () => dev!.botAddress());
+  await vi.waitFor(() => expect(note()).toBe("Not used right now. Turn on invite links here, or /whitelist on this server's Discord page"));
+  // Later tests share this sample.
+  dev!.reset();
+});
+
 test("the status page is saved the same way, and a wrong invite unfolds it, each time", async () => {
   const save = vi.spyOn(api, "saveSettings");
   const { path } = await open("survival", "settings/pages");

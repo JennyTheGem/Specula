@@ -17,7 +17,7 @@ import { whitelistNow } from "./whitelist.ts";
 /** sent is the last line, timer looks for a new one, report what the bot said since it opened. */
 type Stream = { out: Readable; response: ServerResponse; sent: string; timer?: NodeJS.Timeout; report?: Pick<BotReport, "state" | "tokenSetAt"> };
 /** The bot as the pages may know it, before the Minecraft servers that belong to its Discord servers. */
-export type SeenBot = Omit<DiscordBot, "guilds"> & { guilds: BotGuild[] };
+export type SeenBot = Omit<DiscordBot, "guilds" | "hasAddress"> & { guilds: BotGuild[] };
 
 export type Bot = {
   /** Stores the token and forgets the bot of the old one. Only inside sessions.change. Only the main owner sets it: a route for it has the access "owner", and none gives the token back. */

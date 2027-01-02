@@ -23,7 +23,7 @@ type Props = Pick<SectionProps<"status">, "saved" | "values" | "errors" | "onCha
   /** The bot takes /whitelist for this server. */
   whitelist: boolean;
   /** Why not, for the hint. */
-  unused?: "joinUnused" | "joinNoBot" | "joinAsk";
+  unused?: "joinUnused" | "joinNoBot" | "joinAsk" | "joinNoAddress";
   /** The report page is public. */
   reportPage: boolean;
   /** Whether Minecraft's own server list shows the names: "always" in a version that cannot hide them, "untilRestart" when they are off but the server may still run with them on. The switch for them says so while it is off. */
