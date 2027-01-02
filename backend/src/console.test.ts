@@ -81,6 +81,20 @@ test("only who has the console may send, and who lost it meanwhile may not", asy
   expect(ran()).toEqual([]);
 });
 
+test("a command that cannot be written down is not sent", async () => {
+  const { as, parts, ran, log, texts } = await running();
+  const page = await as("nora");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  parts.db.exec("CREATE TRIGGER full BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+  for (const command of ["list", "stop"]) expect([command, (await page.call(...COMMAND(command)))[0]]).toEqual([command, 500]);
+  // Behind them on the same line, so they would be there by now.
+  await parts.control.ownLine("survival")!.send("say next", 1000);
+  expect([ran(), log(), texts()]).toEqual([["say next"], [], []]);
+  parts.db.exec("DROP TRIGGER full");
+  expect(await page.call(...COMMAND("list"))).toEqual(SENT);
+  expect([ran(), log()]).toEqual([["say next", "list"], ['command nora {"text":"list"}']]);
+});
+
 test("what is no command is refused, and nothing of it is logged", async () => {
   const { as, ran, log, texts } = await running();
   const page = await as("adam");
