@@ -28,7 +28,7 @@ function commandLimit({ steady }: Pick<Parts, "steady">) {
   };
 }
 
-/** Adding and removing servers, for overall admins. Starting and stopping one and its console, for whoever manages it. */
+/** Adding and removing servers and the switch for a short disk, for overall admins. Starting and stopping one and its console, for whoever manages it. */
 export function serverRoutes(app: FastifyInstance, parts: Parts) {
   const { db, sessions, log, live, control } = parts;
   const countCommand = commandLimit(parts);
@@ -63,13 +63,16 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
     });
   }
 
-  // Whether it starts again by itself after a crash, and whether it stops when the disk is nearly full.
-  for (const what of ["restartAfterCrash", "stopOnLowDisk"] as const) {
-    app.put<{ Params: { server: string }; Body: { on: boolean } }>(`/api/servers/:server/${what}`, { config: { access: { right: "manage" } }, schema: { body: SWITCH } }, async (request, reply) => {
-      control[what](request.params.server, request.body.on, () => askAgain(parts, request).account);
-      return reply.code(204).send();
-    });
-  }
+  app.put<{ Params: { server: string }; Body: { on: boolean } }>("/api/servers/:server/restartAfterCrash", { config: { access: { right: "manage" } }, schema: { body: SWITCH } }, async (request, reply) => {
+    control.restartAfterCrash(request.params.server, request.body.on, () => askAgain(parts, request).account);
+    return reply.code(204).send();
+  });
+
+  // All servers share the disk, so an admin of only this one may not.
+  app.put<{ Params: { id: string }; Body: { on: boolean } }>("/api/servers/:id/stopOnLowDisk", { config: { access: "admin" }, schema: { body: SWITCH } }, async (request, reply) => {
+    control.stopOnLowDisk(request.params.id, request.body.on, () => askAgain(parts, request).account);
+    return reply.code(204).send();
+  });
 
   /** As it was typed: one slash in front goes. */
   app.post<{ Params: { server: string }; Body: { command: string } }>("/api/servers/:server/command", { config: { access: { right: "manage" } }, schema: { body: COMMAND } }, async (request, reply) => {

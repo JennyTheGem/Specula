@@ -461,6 +461,26 @@ test("a start by itself loads no image that does not fit, and a Docker that says
   await until("online");
 });
 
+test("all servers share the disk, so an admin of only this one sees its switch and may not turn it", async () => {
+  const { as, page, fill, log, parts } = await onDisk();
+  const SWITCH = ["PUT", "/api/servers/survival/stopOnLowDisk", { on: false }] as const;
+  const FORBIDDEN = [403, { error: "forbidden" }];
+  const saved = () => parts.db.prepare("SELECT stopOnLowDisk FROM servers WHERE id = 'survival'").pluck().get();
+  await fill.account("sasha", { roles: { survival: "admin" } });
+  const sasha = await as("sasha");
+  expect([await sasha.call(...SWITCH), saved(), log()]).toEqual([FORBIDDEN, 1, []]);
+  expect([(await sasha.call("PUT", "/api/servers/survival/restartAfterCrash", { on: false }))[0], log()]).toEqual([204, ['crashRestart sasha {"on":false}']]);
+  // Between the gate and the change.
+  const { change } = parts.sessions;
+  const adminOfThisOne = (on: boolean) => parts.db.exec(`UPDATE accounts SET admin = ${Number(!on)} WHERE name = 'adam'; ${on ? "INSERT INTO roles (account, server, role) SELECT id, 'survival', 'admin' FROM accounts WHERE name = 'adam'" : "DELETE FROM roles WHERE account = (SELECT id FROM accounts WHERE name = 'adam')"}`);
+  vi.spyOn(parts.sessions, "change").mockImplementationOnce((work) => (adminOfThisOne(true), change(work)));
+  expect([await page.call(...SWITCH), saved(), log().length]).toEqual([FORBIDDEN, 1, 1]);
+  adminOfThisOne(false);
+  expect([await page.call(...SWITCH), saved(), log().slice(1)]).toEqual([[204, ""], 0, ['diskStop adam {"on":false}']]);
+  const shown = (await sasha.listen()).heard().flatMap((event) => ("servers" in event ? (event.servers as { id: string; stopOnLowDisk: boolean }[]) : "server" in event ? [event.server as { id: string; stopOnLowDisk: boolean }] : []));
+  expect(shown.find(({ id }) => id === "survival")?.stopOnLowDisk).toBe(false);
+});
+
 test("with its switch off a server runs on under 1 GB and stops only when the disk is full, and nobody else may turn it", async () => {
   const { page, as, online, set, until, now, log, parts } = await onDisk();
   const SWITCH = ["PUT", "/api/servers/survival/stopOnLowDisk"] as const;

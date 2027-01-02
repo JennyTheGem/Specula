@@ -703,7 +703,8 @@ export function createServerControl(
     stopOnLowDisk(id: string, on: boolean, ask: () => Account) {
       sessions.change(() => {
         const by = ask();
-        if (!db.prepare("UPDATE servers SET stopOnLowDisk = @on WHERE id = @id AND removedAt IS NULL AND stopOnLowDisk <> @on").run({ id, on: Number(on) }).changes) return;
+        if (!isThere(id)) throw new Refusal("unknown");
+        if (!db.prepare("UPDATE servers SET stopOnLowDisk = @on WHERE id = @id AND stopOnLowDisk <> @on").run({ id, on: Number(on) }).changes) return;
         log.add(by, { kind: "diskStop", on }, id);
         live.send({ type: "settings", serverId: id });
         live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
