@@ -76,6 +76,7 @@ export const createRealApi = (): Api => ({
 
   allow: async (id, player, back) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : "")),
   disallow: async (id, player) => call("DELETE", path`/api/servers/${id}/whitelist/${player}`),
+  kick: async (id, player, reason) => call("POST", path`/api/servers/${id}/players/${player}/kick`, { reason }),
   ban: async (id, player, reason, lasts = null, inDiscord = null) => call("PUT", path`/api/servers/${id}/bans/${player}`, { reason, lasts, inDiscord }),
   unban: async (id, player) => call("DELETE", path`/api/servers/${id}/bans/${player}`),
   answerRequest: async (id, requestId, accept) => call("POST", path`/api/servers/${id}/requests/${requestId}`, { accept }),
@@ -104,7 +105,6 @@ export const createRealApi = (): Api => ({
   player: notBuilt,
   forgetPlayer: notBuilt,
   playHours: notBuilt,
-  kick: notBuilt,
   deop: notBuilt,
   uploadMod: notBuilt,
   switchMod: notBuilt,

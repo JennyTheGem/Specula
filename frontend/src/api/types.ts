@@ -186,7 +186,7 @@ export type Api = {
   forgetPlayer(name: string): Promise<void>;
   /** For the chart of when people play. Needs the right for players. */
   playHours(id: string): Promise<PlayHours>;
-  /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. Both, unban and answerRequest fail with busy, noLine or notTaken as allow does, and then all is as before. A kick fails with offline when the player is not there any more. */
+  /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. Both, unban and answerRequest fail with busy, noLine or notTaken as allow does, and then all is as before. A kick fails with offline when the player is not there any more, and with noAnswer when they can be out or not. */
   kick(id: string, player: string, reason: string): Promise<void>;
   /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. inDiscord: also bans the person discordNames has for the player, for as long. It is what the question named and only a check: when that is not who and where any more, only the ban in the game counts and Ban.discord is failed. Answers before the bot did it. Banning again without it leaves the one in Discord. */
   ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null): Promise<void>;

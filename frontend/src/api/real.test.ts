@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "kick", "maintenance", "plan", "playHours", "player", "removeMod",
+  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -77,6 +77,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["joinAnswer", () => api.joinAnswer("a/b?c"), "GET", "/api/join/answer/a%2Fb%3Fc"],
   ["makeLink", () => api.makeLink("a/b", { name: "", lasts: null, uses: null, direct: false, note: "off" }), "POST", "/api/servers/a%2Fb/links", { name: "", lasts: null, uses: null, direct: false, note: "off" }],
   ["endLink", () => api.endLink("one", "a/b"), "DELETE", "/api/servers/one/links/a%2Fb"],
+  ["kick", () => api.kick("a/b", ".Steve", "Idle"), "POST", "/api/servers/a%2Fb/players/.Steve/kick", { reason: "Idle" }],
   ["ban", () => api.ban("one", "Mossfox", "", 3_600_000, { name: "moss.f", server: "Mossfox & Friends" }), "PUT", "/api/servers/one/bans/Mossfox", { reason: "", lasts: 3_600_000, inDiscord: { name: "moss.f", server: "Mossfox & Friends" } }],
   // Forever, and not in Discord.
   ["ban", () => api.ban("one", ".Steve", "Griefing"), "PUT", "/api/servers/one/bans/.Steve", { reason: "Griefing", lasts: null, inDiscord: null }],
@@ -100,12 +101,12 @@ test.each(calls)("%s goes to its address", async (_, work, method, address, body
 });
 
 test("a strange name of a player stays one part of the address, and one that leads elsewhere is never sent", async () => {
-  const all = (name: string) => [() => api.ban("one", name, ""), () => api.unban("one", name), () => api.answerRequest("one", name, true)];
+  const all = (name: string) => [() => api.kick("one", name, ""), () => api.ban("one", name, ""), () => api.unban("one", name), () => api.answerRequest("one", name, true)];
   for (const name of ["a/b", "a%2Fb", "../two", "a?b#c", "@a"]) {
     for (const work of all(name)) {
       await work();
       const parts = String(send.mock.lastCall![0]).split("/");
-      expect(parts.length, name).toBe(6);
+      expect(parts.length, name).toBe(parts.at(-1) === "kick" ? 7 : 6);
       expect(decodeURIComponent(parts[5])).toBe(name);
       expect(new URL(parts.join("/"), "http://example.org").pathname).toBe(parts.join("/"));
     }

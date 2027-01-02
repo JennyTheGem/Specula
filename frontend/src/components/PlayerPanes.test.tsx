@@ -494,8 +494,9 @@ test.each([
   const before = lists();
   const call = vi.spyOn(api, key);
   const lost = (["unreachable", "late", "broken", "noAnswer", "mayHaveRun"] as const).map((code): [Code, string] => [code, `No answer about ${name}. Check whether it worked.`]);
-  const cases: [Code, string][] = [...[...BUSY, ["full", full] as const].map(([code, why]): [Code, string] => [code, `${not}. ${why}`]), ["failed", not], ...lost, [last, end], ["invalid", key.endsWith("ban") ? `${not}. Specula only finds this name once they have played on Survival.` : not], ["forbidden", `${not}. Your role does not allow that any more.`]];
-  const hopeless = [last, "invalid", "forbidden"];
+  const cases: [Code, string][] = [...[...BUSY, ["full", full] as const].map(([code, why]): [Code, string] => [code, `${not}. ${why}`]), ["failed", key === "kick" ? lost[0][1] : not], ...lost, [last, end], ["invalid", key === "kick" ? `${not}. Specula cannot send this name to a server.` : key.endsWith("ban") ? `${not}. Specula only finds this name once they have played on Survival.` : not], ["forbidden", `${not}. Your role does not allow that any more.`]];
+  // A second kick could hit someone who is back already, also when Specula failed after it.
+  const hopeless = [last, "invalid", "forbidden", ...(key === "kick" ? ["failed", ...lost.map(([code]) => code)] : [])];
   for (const [i, [code, text]] of cases.entries()) {
     call.mockRejectedValueOnce(new ApiError(code));
     await (i && !hopeless.includes(cases[i - 1][0]) ? again("Try again") : press(list, label, question));
@@ -505,6 +506,27 @@ test.each([
     expect(document.activeElement, code).not.toBe(document.body);
   }
   expect(call).toHaveBeenCalledTimes(cases.length);
+});
+
+test("a kick that cannot work now says why: the server is off, its role is gone, two have the name", async () => {
+  open("mira");
+  await pane("Playing now");
+  const call = vi.spyOn(api, "kick");
+  const kick = async (code: Code, meanwhile: Partial<Server> = {}) => {
+    toast.clear();
+    call.mockImplementationOnce(async () => (await tell(meanwhile), Promise.reject(new ApiError(code))));
+    await press("Playing now", "Kick Mossfox", "dialog");
+    return toasts();
+  };
+  const fox = survival().online.find(({ name }) => name === "Mossfox")!;
+  expect(await kick("unknown")).toEqual([["Mossfox was not kicked. Survival is gone, or you have no role there any more.", undefined]]);
+  expect(await kick("busy")).toEqual([[`Mossfox was not kicked. ${WAITS}`, "Try again"]]);
+  expect(await kick("notTaken", { online: [fox, { ...fox, name: "mossfox" }] })).toEqual([["Mossfox was not kicked. Two players on Survival have this name right now. It works once one of them has left.", undefined]]);
+  await tell({ online: [fox] });
+  for (const state of ["offline", "crashed"] as const) {
+    expect(await kick("offline", { state })).toEqual([["Mossfox was not kicked. Survival is not running any more.", undefined]]);
+    await tell({ state: "online" });
+  }
 });
 
 test("while the server is off a refused ban says that its list cannot be read, and nobody tries that again", async () => {

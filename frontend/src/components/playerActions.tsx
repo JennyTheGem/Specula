@@ -47,7 +47,7 @@ export const onlyOnce = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
-type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline" | "noRight" | "notSeen" | "noServer"}` | "servers.removeBusy" | "account.mojangDown";
+type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline" | "serverOff" | "twoOnline" | "badName" | "noRight" | "notSeen" | "noServer"}` | "servers.removeBusy" | "account.mojangDown";
 /** Why the backend did not do it, and what helps. */
 const PROBLEMS = new Map<unknown, Problem>([
   ["wait", "players.problem.wait"],
@@ -66,6 +66,10 @@ const FOR_BANS = new Map<unknown, Problem>([
   ["full", "players.problem.bansFull"],
   // Mojang does not know it, such as .Steve, and nobody had it on this server.
   ["invalid", "players.problem.notSeen"],
+  ["unknown", "players.problem.noServer"],
+]);
+const FOR_KICK = new Map<unknown, Problem>([
+  ["invalid", "players.problem.badName"],
   ["unknown", "players.problem.noServer"],
 ]);
 /** text: what did not happen. own: what a reason means there. */
@@ -98,6 +102,28 @@ export function usePlayer(server: Server) {
     return { status: own ? ("loading" as const) : ("idle" as const), disabled: off || Boolean(now?.late && !own), focusableWhenDisabled: true };
   };
 
+  /** What a kick says when it is refused. Without an answer they can be out already, and back: then somebody looks first. The same when Specula itself failed, which can be after the kick. */
+  const kickRefused = (name: string) => {
+    const isOpen = (error: unknown) => isUnsure(error) || (error instanceof ApiError && error.code === "failed");
+    const text = t("players.kickFailed", { name });
+    const say = refused(text, name, server.name, FOR_KICK);
+    const seen = (error: unknown): Problem | undefined => {
+      const now = useStore.getState().real.find((one) => one.id === id);
+      if (!now || !(error instanceof ApiError)) return undefined;
+      if (error.code === "offline" && isStopped(now)) return "players.problem.serverOff";
+      // Without Mojang Alex and alex can both play.
+      return error.code === "notTaken" && now.online.filter((p) => samePlayer(p.name, name)).length > 1 ? "players.problem.twoOnline" : undefined;
+    };
+    return {
+      failed: (error: unknown) => {
+        if (isOpen(error)) return t("players.problem.lost", { name });
+        const why = seen(error);
+        return why ? `${text}. ${i18n.t(why, { name: server.name })}` : say(error);
+      },
+      hopeless: (error: unknown) => seen(error) !== undefined || isOpen(error) || hopeless(error),
+    };
+  };
+
   const kick = async (from: Element, name: string) => {
     const reason = await prompt({
       title: t("players.kickTitle", { name }),
@@ -109,7 +135,7 @@ export function usePlayer(server: Server) {
       inputProps: { maxLength: MAX_REASON },
     });
     if (reason === null) return;
-    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "kick", () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }), failed: refused(t("players.kickFailed", { name }), name, server.name), hopeless, again: () => send() }, row);
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "kick", () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }), ...kickRefused(name), again: () => send() }, row);
     await send(from);
   };
 
