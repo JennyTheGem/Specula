@@ -1,3 +1,4 @@
+import { setClock } from "../clock";
 import { ApiError, errorOf } from "./confirm";
 
 /** An answer that takes longer does not come any more. */
@@ -25,7 +26,9 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE
       signal: ending.signal,
     });
     status = response.status;
-    onDate?.(Date.parse(response.headers.get("date") ?? ""));
+    const at = Date.parse(response.headers.get("date") ?? "");
+    setClock(at);
+    onDate?.(at);
     text = await response.text();
   } catch {
     throw new ApiError(ending.signal.aborted ? "late" : "unreachable");

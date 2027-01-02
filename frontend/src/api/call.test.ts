@@ -87,7 +87,7 @@ test("no connection, and an answer from something else in between, each have the
 test("without an answer it ends after a while, also when only the end of the answer is missing", async () => {
   vi.useFakeTimers();
   const until = (signal?: AbortSignal | null) => new Promise<never>((_, reject) => signal!.addEventListener("abort", () => reject(new DOMException("", "AbortError"))));
-  const answers: (typeof fetch)[] = [(_, init) => until(init?.signal), async (_, init) => ({ status: 200, text: () => until(init?.signal) }) as unknown as Response];
+  const answers: (typeof fetch)[] = [(_, init) => until(init?.signal), async (_, init) => ({ status: 200, headers: new Headers(), text: () => until(init?.signal) }) as unknown as Response];
   for (const one of answers) {
     send.mockImplementationOnce(one);
     const settled = vi.fn();
