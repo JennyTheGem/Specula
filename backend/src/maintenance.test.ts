@@ -33,7 +33,7 @@ async function filled({ open = false, lists = QUICK.lists } = {}) {
   const { db, parts, put, rows, game, players } = all;
   put([fox, tom]);
   await parts.whitelist.look("survival");
-  db.prepare("INSERT INTO seenPlayers VALUES ('survival', ?, ?, 0, 0)").run(lena.uuid, lena.name);
+  db.prepare("INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES ('survival', ?, ?, 0, 0)").run(lena.uuid, lena.name);
   players.set("igelfrau", igel);
   if (open) db.exec(`INSERT INTO settings VALUES ('survival', 'game', '{"whitelist":false}')`);
   const adam = await all.as("adam");
@@ -279,7 +279,7 @@ test("an empty whitelist, no guest at all, and 50 picked players", async () => {
   await start();
   expect(inside()).toEqual([]);
   const many = Array.from({ length: 50 }, (_, i) => ({ uuid: `${10_000_000 + i}-0000-4000-8000-000000000000`, name: `Player_${i}` }));
-  for (const { uuid, name } of many) db.prepare("INSERT INTO seenPlayers VALUES ('survival', ?, ?, 0, 0)").run(uuid, name);
+  for (const { uuid, name } of many) db.prepare("INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES ('survival', ?, ?, 0, 0)").run(uuid, name);
   expect([await on({ players: many.map(({ name }) => name) }), file()]).toEqual([DONE, many]);
   expect(await on({ players: [...many.map(({ name }) => name), "Mossfox"] })).toEqual(refused(400, "invalid"));
   expect([await off(), lists()]).toEqual([DONE, { file: [], saved: [] }]);
@@ -532,7 +532,7 @@ test("who is known costs no lookup, a name that nobody has is named and nothing 
   expect(await on({ players: ["Igelfrau", "Someone_1"] })).toEqual(refused(429, "wait", { waitFor: 4000 }));
   expect((await plan()).players).toEqual(["Igelfrau"]);
   // Known by another name since: the picked one stays, and the old name is not theirs any more.
-  db.prepare("INSERT INTO seenPlayers VALUES ('survival', ?, 'NewFox', 0, 0)").run(FOX);
+  db.prepare("INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES ('survival', ?, 'NewFox', 0, 0)").run(FOX);
   playerCalled.mockClear();
   playerCalled.mockResolvedValue({ uuid: uuid(7), name: "Mossfox" });
   expect([await on({ players: ["Mossfox", "newfox"] }), planOf(db, "survival").players]).toEqual([DONE, [{ uuid: uuid(7), name: "Mossfox" }, { uuid: FOX, name: "NewFox" }]]);

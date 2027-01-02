@@ -1,12 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { hourStart, HOURS_KEPT, type PlayHour, type PlayHours } from "../../shared/playHours.ts";
 import type { Parts } from "./parts.ts";
+import { lastDays, sumUpVisits } from "./visits.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** How long a row stays after its hour. */
 const LASTS = 8 * 24 * HOUR;
-/** So often it is noted which servers are off, and old rows go. */
+/** So often it is noted which servers are off, and old rows and visits go. */
 export const LOOK = MINUTE;
 
 let last = { named: "UTC", taken: "UTC" };
@@ -36,6 +37,8 @@ export const noteHour = ({ db, clock }: Pick<Parts, "db" | "clock">, server: str
 export function playHours(app: FastifyInstance, { db, clock, sessions }: Parts) {
   /** Which servers were online in this hour. One that did not say who plays was not off either. */
   const wasUp = { at: 0, servers: new Set<string>() };
+  /** The first day of the last time old visits went. */
+  let summedUp: number | null = null;
 
   function look(isStart: boolean) {
     const now = clock();
@@ -47,12 +50,15 @@ export function playHours(app: FastifyInstance, { db, clock, sessions }: Parts) 
     // At the start online is only what was saved before.
     if (!isStart) for (const id of db.prepare<[], string>("SELECT id FROM servers WHERE state = 'online' AND removedAt IS NULL").pluck().all()) wasUp.servers.add(id);
     const up = JSON.stringify([...wasUp.servers]);
+    const [{ from }] = lastDays(now, timeZoneHere());
     sessions.change(() => {
       // Later than now: the clock was set back.
       db.prepare("DELETE FROM playHours WHERE at <= ? OR at > ?").run(now - LASTS - HOUR, now + MINUTE);
       db.prepare("DELETE FROM playHours WHERE at = ? AND players IS NULL AND server IN (SELECT value FROM json_each(?))").run(at, up);
       db.prepare("INSERT INTO playHours (server, at, players) SELECT id, ?, NULL FROM servers WHERE state IN ('offline', 'crashed') AND removedAt IS NULL AND id NOT IN (SELECT value FROM json_each(?)) ON CONFLICT DO NOTHING").run(at, up);
+      if (summedUp !== from) sumUpVisits(db, from);
     });
+    summedUp = from;
   }
   function tick(isStart = false) {
     try {

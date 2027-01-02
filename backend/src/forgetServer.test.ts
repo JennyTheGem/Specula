@@ -22,7 +22,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO roles VALUES ('a', 'one', 'helper'), ('a', 'one-2', 'admin');
     INSERT INTO commands VALUES ('c1', 'one', 'Day', 'time set day'), ('c2', 'one-2', 'Day', 'time set day');
     INSERT INTO whitelist VALUES ('one', '${"1".repeat(36)}', 'Mossfox'), ('one-2', '${"1".repeat(36)}', 'Mossfox');
-    INSERT INTO seenPlayers VALUES ('one', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0), ('one-2', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0);
+    INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES ('one', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0), ('one-2', '00000000-0000-4000-8000-000000000001', 'Mossfox', 0, 0);
     INSERT INTO discordNames VALUES ('one', 'u', 'Mossfox', '1', 'mo.ss'), ('one-2', 'u', 'Mossfox', '1', 'mo.ss');
     INSERT INTO declines VALUES ('one', '1', 0), ('one-2', '1', 0);
     INSERT INTO bans (server, uuid, name, source) VALUES ('one', '${"1".repeat(36)}', 'Mossfox', 'Rcon'), ('one-2', '${"1".repeat(36)}', 'Mossfox', 'Rcon');
@@ -35,6 +35,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO joinAnswers (tokenHash, server, request, uuid, name, at) VALUES (zeroblob(32), 'one', 1, 'u', 'Mossfox', 0), (randomblob(32), 'one-2', 2, 'u', 'Mossfox', 0);
     INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
     INSERT INTO playHours VALUES ('one', 0, 1), ('one-2', 0, 1);
+    INSERT INTO visits VALUES ('one', 'u', 0, 1), ('one-2', 'u', 0, 1);
     INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
     INSERT INTO backups (server, number, at, bytes) VALUES ('one', 3, 0, 9);
     INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
@@ -45,7 +46,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT id FROM commands").pluck().all()).toEqual(["c2"]);
   expect(db.prepare("SELECT server FROM joinLinks").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM joinRequests").pluck().all()).toEqual(["one-2"]);
-  for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators", "maintenance", "playHours"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
+  for (const table of ["whitelist", "seenPlayers", "visits", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators", "maintenance", "playHours"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
   expect(db.prepare("SELECT server, number FROM backups").raw().all()).toEqual([["one", 3]]);

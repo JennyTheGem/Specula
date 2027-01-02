@@ -2,6 +2,7 @@ import { samePlayer } from "../../shared/playerName.ts";
 import type { ServerState } from "../../shared/server.ts";
 import type { Db } from "./db.ts";
 import type { Listed } from "./playerList.ts";
+import { visitWriter } from "./visits.ts";
 
 /** One in servers.online. */
 export type Playing = Listed & { joinedAt: number };
@@ -28,9 +29,10 @@ export function playingAs(db: Db, name: string, maySee: (server: string) => bool
   });
 }
 
-/** Everyone who was ever seen there stays known by their id. Whoever is new or came back needs a face, but not one over the limit. */
+/** Everyone who was ever seen there stays known by their id, with their visits. Whoever is new or came back needs a face, but not one over the limit. */
 function saveSeen(db: Db, server: string, listed: Listed[], at: number, before: Playing[], needsFace: (uuid: string) => void) {
-  const stayed = new Set(before.map(({ uuid }) => uuid));
+  const stayed = new Map(before.map(({ uuid, joinedAt }) => [uuid, joinedAt]));
+  const visits = visitWriter(db, server, at);
   const find = db.prepare<[string, string], { name: string; lastSeen: number }>("SELECT name, lastSeen FROM seenPlayers WHERE server = ? AND uuid = ?");
   const update = db.prepare("UPDATE seenPlayers SET name = ?, lastSeen = ? WHERE server = ? AND uuid = ?");
   const add = db.prepare("INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES (?, ?, ?, ?, ?)");
@@ -39,14 +41,24 @@ function saveSeen(db: Db, server: string, listed: Listed[], at: number, before: 
     const seen = find.get(server, uuid);
     if (seen) {
       // Not with every answer. The clock can be set back.
-      if (seen.name !== name || Math.abs(at - seen.lastSeen) >= MINUTE) update.run(name, at, server, uuid);
+      const isDue = seen.name !== name || Math.abs(at - seen.lastSeen) >= MINUTE;
+      if (isDue) update.run(name, at, server, uuid);
+      if (isDue || !stayed.has(uuid)) visits.here(uuid, stayed.get(uuid) ?? at);
       if (!stayed.has(uuid)) needsFace(uuid);
       continue;
     }
     left ??= NEW_A_DAY - db.prepare<[string, number], number>("SELECT count(*) FROM seenPlayers WHERE server = ? AND firstSeen > ?").pluck().get(server, at - DAY)!;
     if (left-- <= 0) continue;
     add.run(server, uuid, name, at, at);
+    visits.here(uuid, stayed.get(uuid) ?? at);
     needsFace(uuid);
+  }
+  const here = new Set(listed.map(({ uuid }) => uuid));
+  for (const { uuid, joinedAt } of before) {
+    if (here.has(uuid)) continue;
+    // After a longer silence nobody knows when they left, such as when Specula was off.
+    const seen = find.get(server, uuid);
+    if (seen && at - seen.lastSeen < 2 * MINUTE) visits.left(uuid, joinedAt);
   }
 }
 

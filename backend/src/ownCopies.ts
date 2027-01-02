@@ -43,6 +43,7 @@ export const IN_COPY: Record<string, "keep" | "door" | "twice"> = {
   bans: "keep",
   seenPlayers: "keep",
   playHours: "keep",
+  visits: "keep",
   discordNames: "keep",
   // They keep people out.
   declines: "keep",

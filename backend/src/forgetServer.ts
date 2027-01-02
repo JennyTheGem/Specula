@@ -10,6 +10,7 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
   joinRequests: "DELETE FROM joinRequests WHERE server = ?",
   whitelist: "DELETE FROM whitelist WHERE server = ?",
   seenPlayers: "DELETE FROM seenPlayers WHERE server = ?",
+  visits: "DELETE FROM visits WHERE server = ?",
   discordNames: "DELETE FROM discordNames WHERE server = ?",
   declines: "DELETE FROM declines WHERE server = ?",
   joinAnswers: "DELETE FROM joinAnswers WHERE server = ?",

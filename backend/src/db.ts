@@ -466,6 +466,18 @@ export const migrations = [
   `,
   // Whether it stops when the disk is nearly full.
   "ALTER TABLE servers ADD COLUMN stopOnLowDisk INTEGER NOT NULL DEFAULT 1 CHECK (stopOnLowDisk IN (0, 1))",
+  // When each player was there, see visits.ts. since is their joinedAt, until is right to the minute while they play. What is over for long is only in the sums: how many visits that were, and how long they played. A removed server loses them, see forgetServer.ts.
+  `
+  CREATE TABLE visits (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL,
+    since INTEGER NOT NULL,
+    until INTEGER NOT NULL CHECK (until >= since),
+    PRIMARY KEY (server, uuid, since)
+  ) STRICT;
+  ALTER TABLE seenPlayers ADD COLUMN oldVisits INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE seenPlayers ADD COLUMN oldPlaytime INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */
