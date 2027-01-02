@@ -39,6 +39,7 @@ const DEEDS: Deed[] = [
   { kind: "settingsSaved", tabs: ["general"] },
   ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet", "deopped"] as const).map((kind) => ({ kind, player: "Mossfox" })),
   { kind: "banned", player: "Mossfox", reason: "", lasts: 3_600_000, discord: true },
+  { kind: "kicked", player: "Mossfox", reason: "Back to work" },
   { kind: "linkMade", direct: false, uses: 1, lasts: 3_600_000 },
   { kind: "linkEnded", account: "mira" },
   { kind: "joinedByLink", player: "Mossfox", account: "mira" },
@@ -53,12 +54,9 @@ const DEEDS: Deed[] = [
   { kind: "command", text: "say hello" },
   ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind) => ({ kind, name: "Say hello" })),
 ];
-const TYPED: Deed[] = [
-  { kind: "kicked", player: "Mossfox", reason: "S3CRET" },
-];
 
 test("each kind keeps its own fields and nothing that came along", () => {
-  expect([...DEEDS, ...TYPED].map(({ kind }) => kind).sort()).toEqual((Object.keys(GROUP_OF) as ActivityKind[]).sort());
+  expect(DEEDS.map(({ kind }) => kind).sort()).toEqual((Object.keys(GROUP_OF) as ActivityKind[]).sort());
   const { log, rows } = filled();
   for (const deed of DEEDS) {
     const more = { ...deed, password: "S3CRET", token: "S3CRET" };
@@ -68,22 +66,18 @@ test("each kind keeps its own fields and nothing that came along", () => {
   expect(JSON.stringify(rows())).not.toContain("S3CRET");
 });
 
-test("what people type needs its rule first", () => {
-  const { log, rows } = filled();
-  for (const deed of TYPED) expect(() => log.add(adam, deed, "survival"), deed.kind).toThrow("no rule yet");
-  expect(rows()).toEqual([]);
-});
-
 test("a command keeps its arguments only behind one of Minecraft's own that carries no secret, and no address", () => {
   const { log, rows } = filled();
   for (const text of ["login S3CRET", "/Login S3CRET", "msg Mossfox S3CRET", "execute as Mossfox run login S3CRET", "say join https://example.org/S3CRET now", "minecraft:give Mossfox dirt"]) log.add(adam, { kind: "command", text }, "survival");
   expect(rows().map(({ details }) => JSON.parse(details).text)).toEqual(["login …", "Login …", "msg …", "execute as Mossfox run login …", "say join … now", "minecraft:give Mossfox dirt"]);
 });
 
-test("the name of a saved command and the reason of a ban keep no address", () => {
+test("the name of a saved command and the reason of a ban or a kick keep no address", () => {
   const { log, rows } = filled();
   log.add(adam, { kind: "banned", player: "Mossfox", reason: "ads for x.org/S3CRET again" }, "survival");
   expect(JSON.parse(rows().pop()!.details)).toEqual({ player: "Mossfox", reason: "ads for \u2026 again" });
+  log.add(adam, { kind: "kicked", player: "Mossfox", reason: "ads for x.org/S3CRET again" }, "survival");
+  expect(JSON.parse(rows()[1].details)).toEqual({ player: "Mossfox", reason: "ads for \u2026 again" });
   const before = rows().length;
   log.add(adam, { kind: "commandSaved", name: "x.org/S3CRET map" }, "survival");
   expect(JSON.parse(rows()[before].details)).toEqual({ name: "\u2026 map" });

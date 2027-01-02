@@ -24,6 +24,8 @@ export const STATUS = {
   /** Only for a server that is up. */
   notRunning: 409,
   starting: 409,
+  /** Nobody plays there under this name. */
+  offline: 409,
   /** There is no room for one more. */
   full: 409,
   /** The server has its invite links switched off. */

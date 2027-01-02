@@ -9,6 +9,7 @@ import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createServerControl, type ControlOptions, type ServerControl } from "./serverControl.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
+import { createKicks, type Kicks } from "./kicks.ts";
 import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOutside, type Outside } from "./outside.ts";
@@ -56,6 +57,8 @@ export type Parts = {
   bans: Bans;
   /** The containers of the Minecraft servers. */
   control: ServerControl;
+  /** Throws players out. */
+  kicks: Kicks;
 };
 
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings, a Docker helper or a whole part. Production gives only config and db. */
@@ -95,5 +98,6 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     whitelist,
     bans,
     control,
+    kicks: given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker),
   };
 }

@@ -28,7 +28,7 @@ type Watched = {
 /** A plugin such as EssentialsX can take over list, kick or gamerule. With minecraft: in front it is the game's own one. Only at the start: Paper up to 1.20.4 knows no minecraft: behind `execute in`. */
 const gamesOwn = (command: string) => `minecraft:${command}`;
 
-/** Follows a container that was started until it stands still: joins its network, keeps the line to it open, asks who plays and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. line: the only one there is, for everyone who types a command, null before it was opened. */
+/** Follows a container that was started until it stands still: joins its network, keeps the line to it open, asks who plays and sets the world rules each time that connects. After stop nothing is heard any more. setRules: they were saved, so a server with an open line gets them now. line: the only one there is, for everyone who types a command, null before it was opened. send: a command of Specula itself, as the send of the line. */
 export function watchServer({ helper, id, password, port, saved, say, plays, isUp, ended, times = WATCH }: Watched) {
   const closed = new AbortController();
   const { signal } = closed;
@@ -47,7 +47,7 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
   const once = (text: string) => void (told.has(text) || (told.add(text), say(text)));
 
   /** Each command of Specula itself goes through here. */
-  const send = (own: Rcon, command: string) => own.send(hasPrefix ? gamesOwn(command) : command);
+  const send = (own: Rcon, command: string, longest?: number) => own.send(hasPrefix ? gamesOwn(command) : command, longest);
 
   async function askPlayers(own: Rcon) {
     if (hasPrefix !== null) return send(own, "list uuids");
@@ -162,5 +162,5 @@ export function watchServer({ helper, id, password, port, saved, say, plays, isU
     rcon?.close();
   }
   void follow();
-  return { stop, line: () => rcon, setRules: () => void (rcon?.state === "connected" && hasPrefix !== null && rules(rcon)) };
+  return { stop, line: () => rcon, send: (command: string, longest?: number) => (rcon ? send(rcon, command, longest) : Promise.reject(new RconError("offline"))), setRules: () => void (rcon?.state === "connected" && hasPrefix !== null && rules(rcon)) };
 }

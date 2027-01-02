@@ -13,6 +13,7 @@ import { errors } from "./http/errors.ts";
 import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
 import { events } from "./live.ts";
+import { kicks } from "./kicks.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { owners } from "./owners.ts";
 import { inviteLinks } from "./inviteLinks.ts";
@@ -64,6 +65,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   joinAnswers(app, parts);
   whitelist(app, parts);
   bans(app, parts);
+  kicks(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

@@ -14,6 +14,7 @@ import { greetHelper } from "./greetHelper.ts";
 import { Refusal } from "./http/errors.ts";
 import { writeLogSettings } from "./logSettings.ts";
 import type { Parts } from "./parts.ts";
+import type { Listed } from "./playerList.ts";
 import { RconError } from "./rcon.ts";
 import { serverFiles } from "./serverFiles.ts";
 import { prepareStart, rconPasswordOf } from "./serverProperties.ts";
@@ -157,6 +158,12 @@ export function createServerControl(
     }
   }
 
+  /** Who plays, as the server just said. Inside a change. */
+  function plays(id: string, players: Listed[]) {
+    // Before it is up the pages do not show them.
+    if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+  }
+
   const watched = new Map<string, ReturnType<typeof watchServer>>();
   function unwatch(id: string) {
     watched.get(id)?.stop();
@@ -180,10 +187,7 @@ export function createServerControl(
       saved: () => savedStart(db, id),
       say,
       plays(players) {
-        sessions.change(() => {
-          // Before it is up the pages do not show them.
-          if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
-        });
+        sessions.change(() => plays(id, players));
         heard = true;
       },
       isUp() {
@@ -533,6 +537,9 @@ export function createServerControl(
 
     /** The way to its console, null before it was opened. */
     line: (id: string) => watched.get(id)?.line() ?? null,
+    /** A command of Specula itself, which no plugin takes over. Fails as the send of the line does. */
+    send: (id: string, command: string, longest: number): Promise<string> => watched.get(id)?.send(command, longest) ?? Promise.reject(new RconError("offline")),
+    plays,
 
     /** Some were saved: a server that runs gets them at once, any other one when it is up. */
     setRules: (id: string) => watched.get(id)?.setRules(),
