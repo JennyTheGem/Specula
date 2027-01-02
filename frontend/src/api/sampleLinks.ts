@@ -41,7 +41,8 @@ export function createLinks(servers: Server[], makerOf: (name: string) => string
       drop(isOver);
       const token = newToken();
       const id = `l${++last}`;
-      links.set(token, { id, name, by, at: Date.now(), until: lasts === null ? null : Date.now() + lasts, uses, used: 0, direct, note, server, maker });
+      const at = Date.now();
+      links.set(token, { id, name, by, at, until: lasts === null ? null : at + lasts, uses, used: 0, direct, note, server, maker });
       return { id, token };
     },
     /** Undefined for one that is unknown, ended or over. One that is used up is still there until its time is over. */
