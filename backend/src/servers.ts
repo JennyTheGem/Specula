@@ -30,12 +30,14 @@ function playersOf(row: Pick<Row, "state" | "online">): { online: Online[]; onli
   return { online: (playing ?? []).map(({ name, joinedAt }) => ({ name, joinedAt })), onlineKnown: playing !== null };
 }
 
+/** Since when it is under maintenance, null while it is not. */
+const SINCE = "(SELECT since FROM maintenance WHERE server = servers.id) AS maintenance";
 /** What everyone in Discord may see of a server. It has to be there. */
 export function shownState(db: Db, id: string): ShownState {
-  const row = db.prepare<[string], Pick<Row, "state" | "ranWith" | "online">>("SELECT state, ranWith, online FROM servers WHERE id = ?").get(id)!;
+  const row = db.prepare<[string], Pick<Row, "state" | "ranWith" | "online" | "maintenance">>(`SELECT state, ranWith, online, ${SINCE} FROM servers WHERE id = ?`).get(id)!;
   const { online, onlineKnown } = playersOf(row);
   const { game }: Pick<Ran, "game"> = row.ranWith === null ? readSettings(db, id) : JSON.parse(row.ranWith);
-  return { server: id, state: row.state, players: onlineKnown ? online.length : null, maxPlayers: game.maxPlayers };
+  return { server: id, state: row.state, players: onlineKnown ? online.length : null, maxPlayers: game.maxPlayers, maintenance: row.maintenance !== null };
 }
 
 /** The oldest first. */
@@ -148,7 +150,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, (SELECT since FROM maintenance WHERE server = servers.id) AS maintenance FROM servers WHERE removedAt IS NULL";
+const THERE = `SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, ${SINCE} FROM servers WHERE removedAt IS NULL`;
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);

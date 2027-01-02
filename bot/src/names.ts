@@ -15,14 +15,18 @@ const LONGEST_WAIT = 3600;
 /** The same in ms. */
 export const waitOf = (error: RateLimitError, second: number) => Math.min(Math.max(error.retryAfter || 0, SHORTEST_WAIT * second), LONGEST_WAIT * second);
 
+const MAINTENANCE = "maintenance";
 /** The end of the name. Null while the server starts or stops: then the name stays as it is. */
-function endingOf({ state, players, maxPlayers }: ShownState) {
+function endingOf({ state, players, maxPlayers, maintenance }: ShownState) {
+  if (maintenance) return MAINTENANCE;
   if (state === "starting" || state === "stopping") return null;
   // Everyone can read it, and a crash is not for everyone.
   if (state !== "online") return "offline";
   return players === null ? "online" : `${players}/${maxPlayers}`;
 }
-const nameWith = (name: string, ending: string) => `${ending === "offline" ? "🔴" : "🟢"} ${plain(name, BOT_LIMITS.name - 4 - Math.max(7, ending.length))}: ${ending}`;
+const markOf = (ending: string) => (ending === MAINTENANCE ? "🟠" : ending === "offline" ? "🔴" : "🟢");
+/** No ending is longer than that of maintenance, so the name is always cut at the same place. */
+const nameWith = (name: string, ending: string) => `${markOf(ending)} ${plain(name, BOT_LIMITS.name - 4 - MAINTENANCE.length)}: ${ending}`;
 /** What a new status channel is called. */
 export const statusName = (name: string, state?: ShownState) => nameWith(name, (state && endingOf(state)) ?? "offline");
 
@@ -88,12 +92,13 @@ export function createNames(second = 1000) {
       const one = named.get(id!) ?? { client, wrote: channel.name, times: [], until: 0, unknownSince: null, isWriting: false, failed: null };
       named.set(id!, one);
       if (one.client !== client) Object.assign(one, { client, wrote: channel.name });
-      const ending = endingOf(state);
-      one.unknownSince = ending === "online" ? (one.unknownSince ?? now) : null;
+      // Maintenance that is over goes at once, also while the server starts or stops. Without an answer of Discord nobody knows what it wrote.
+      const ending = endingOf(state) ?? ((one.wrote || channel.name).startsWith(markOf(MAINTENANCE)) ? "offline" : null);
+      one.unknownSince = state.state === "online" && state.players === null ? (one.unknownSince ?? now) : null;
       if (ending === null || one.isWriting) continue;
       const text = nameWith(name ?? "", ending);
       if (text === one.wrote) continue;
-      /** Only the number is different: the other call in the 10 minutes stays free for online and offline. */
+      /** Only the number is different: the other call in the 10 minutes stays free for online, offline and maintenance. */
       const isNumber = one.wrote.replace(/: [^:]*$/, ": ") === text.slice(0, -ending.length);
       const free = (one.times.at(isNumber ? -1 : -2) ?? -Infinity) + WINDOW * second;
       const due = Math.max(one.until, free, isNumber && one.unknownSince !== null ? one.unknownSince + PATIENCE * second : 0);

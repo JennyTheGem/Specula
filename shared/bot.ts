@@ -8,8 +8,8 @@ export const OWN_KINDS = ["category", "log", "status"] as const;
 export type OwnPlace = { guild: string; server: string | null; kind: (typeof OWN_KINDS)[number] };
 export const samePlace = (a: OwnPlace, b: OwnPlace) => a.guild === b.guild && a.server === b.server && a.kind === b.kind;
 
-/** What the name of a status channel shows, server is the id of its Minecraft server. players: how many play, null while nobody knows. Never who. */
-export type ShownState = { server: string; state: ServerState; players: number | null; maxPlayers: number };
+/** What the name of a status channel shows, server is the id of its Minecraft server. players: how many play, null while nobody knows. Never who. maintenance: only whether it is on. */
+export type ShownState = { server: string; state: ServerState; players: number | null; maxPlayers: number; maintenance: boolean };
 
 /** Everything the bot has to do, always the whole of it: one line of JSON on its stream at the start and whenever something is different. An empty line is only a sign of life. */
 export type Wanted = {

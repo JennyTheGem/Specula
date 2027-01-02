@@ -1694,7 +1694,7 @@
       "whitelistHint": "Damit fragen Spieler in Discord, ob sie mitspielen dürfen.",
       "noAddress": "Spieler sehen /whitelist in Discord noch nicht, weil Specula keine öffentliche Adresse hat. Wer Specula betreibt, muss in der .env PUBLIC_URL eintragen und Specula neu starten.",
       "status": "Statuskanal",
-      "statusHint": "Ein Sprachkanal, dessen Name den Zustand und die Spielerzahl zeigt. Die Zahl kann bis zu 10 Minuten alt sein, weil Discord häufigeres Umbenennen nicht erlaubt.",
+      "statusHint": "Ein Sprachkanal, dessen Name den Zustand und die Spielerzahl zeigt, oder dass der Server gerade gewartet wird. Die Zahl kann bis zu 10 Minuten alt sein, weil Discord häufigeres Umbenennen nicht erlaubt.",
       "events": "Nachrichten vom Bot",
       "event": {
         "started": "Server gestartet",

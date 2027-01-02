@@ -63,8 +63,8 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
       const categories = [...new Set(needed.map(({ guild }) => guild))].map((guild) => ({ guild, server: null, kind: "category" as const, name: null, id: idOf(guild, null, "category") }));
       const channels = [...categories, ...needed];
       const states = needed.filter(({ kind }) => kind === "status").map(({ server }) => {
-        const { state = "offline", players = null, maxPlayers = 20 } = it.servers[server];
-        return { server, state, players, maxPlayers };
+        const { state = "offline", players = null, maxPlayers = 20, maintenance = false } = it.servers[server];
+        return { server, state, players, maxPlayers, maintenance };
       });
       return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states, messages: it.messages };
     },
@@ -626,10 +626,14 @@ test("names are as Discord takes them", async () => {
   it.send();
   await it.settled();
   const names = it.discord.channelsOf(ONE).slice(2).map(({ name }: RawChannel) => name);
-  expect(names.map((name) => [...name].length)).toEqual([100, 100]);
+  expect(names.map((name) => [...name].length)).toEqual([100, 96]);
   expect(names).toEqual([expect.stringMatching(/^moss-fox-\u{1F98A}+-log$/u), expect.stringMatching(/^🔴 Moss fox \u{1F98A}+: offline$/u)]);
-  const full = statusName(long, { server: "survival", state: "online", players: 1000, maxPlayers: 1000 });
-  expect([[...full].length, full.endsWith("\u{1F98A}: 1000/1000")]).toEqual([100, true]);
+  const online = { server: "survival", state: "online" as const, players: 1000, maxPlayers: 1000, maintenance: false };
+  const all = [statusName(long), statusName(long, online), statusName(long, { ...online, players: null }), statusName(long, { ...online, maintenance: true })];
+  expect(all.map((name) => name.split(": ")[1])).toEqual(["offline", "1000/1000", "online", "maintenance"]);
+  // All cut at the same place.
+  expect(new Set(all.map((name) => name.slice(2).split(": ")[0].trim())).size).toBe(1);
+  expect(Math.max(...all.map((name) => [...name].length))).toBe(100);
 });
 
 const MINUTE = 60_000;
@@ -659,6 +663,8 @@ test.each<[string, Partial<Server>, string]>([
   ["starting", { state: "starting" }, "🔴 survival: offline"],
   ["stopping", { state: "stopping", players: 5 }, "🔴 survival: offline"],
   ["crashed", { state: "crashed", players: 0 }, "🔴 survival: offline"],
+  ["under maintenance", { state: "online", players: 5, maintenance: true }, "🟠 survival: maintenance"],
+  ["starting under maintenance", { state: "starting", maintenance: true }, "🟠 survival: maintenance"],
 ])("the channel of a server that is %s has the right name in the call that makes it", async (_, more, name) => {
   const it = await named(only(more));
   expect([it.made(), it.names()]).toEqual([["1 Minecraft", `1 ${name}`], []]);
@@ -929,4 +935,85 @@ test("slow answers never send two at once or an old name last", async () => {
   expect(it.names()).toHaveLength(1);
   await it.drift(11 * MINUTE, 5000);
   expect(it.names()).toEqual(["🟢 survival: 1/20", "🟢 survival: 9/20"]);
+});
+
+const FIXED = "🟠 survival: maintenance";
+test.each<[string, Partial<Server>, string]>([
+  ["online with players", { state: "online", players: 5 }, "🟢 survival: 5/20"],
+  ["online, and nobody knows how many play", { state: "online" }, "🟢 survival: online"],
+  ["offline", { state: "offline", players: 0 }, "🔴 survival: offline"],
+  ["crashed", { state: "crashed", players: 0 }, "🔴 survival: offline"],
+  ["starting", { state: "starting" }, "🔴 survival: offline"],
+  ["stopping", { state: "stopping", players: 5 }, "🔴 survival: offline"],
+])("maintenance of a server that is %s shows at once, and when it is over what is true then", async (_, now, after) => {
+  const it = await named(only(now));
+  await it.news(only({ ...now, maintenance: true }));
+  await it.becomes(it.names, [FIXED], LOOK);
+  await it.news(only(now));
+  await it.becomes(it.names, [FIXED, after], LOOK);
+  expect(it.nameThere()).toBe(after);
+});
+
+test("a start, a stop, a crash and who plays change nothing in the name during maintenance, and neither does a restart of the bot", async () => {
+  const it = await named(playing(5));
+  await it.news(only({ state: "online", players: 5, maintenance: true }));
+  await it.becomes(it.names, [FIXED], LOOK);
+  for (const now of [{ state: "online", players: 2 }, { state: "online" }, { state: "stopping" }, { state: "offline", players: 0 }, { state: "starting" }, { state: "crashed", players: 0 }, { state: "online", players: 1 }] as const) await it.news(only({ ...now, maintenance: true }), 11 * MINUTE);
+  await it.restart();
+  await it.drift(11 * MINUTE, 5000);
+  expect([it.names(), it.nameThere()]).toEqual([[FIXED], FIXED]);
+});
+
+test("maintenance takes the call that is kept free for it, never the one for the number, also after a colon in the server's name", async () => {
+  const lobby = (players: number, maintenance = false) => only({ state: "online", players, maintenance, name: "Lobby: West" });
+  const it = await named(lobby(1));
+  await it.news(lobby(2));
+  await it.becomes(it.names, ["🟢 Lobby: West: 2/20"], LOOK);
+  // The number has had its turn, so a new one would wait.
+  await it.news(lobby(3, true));
+  await it.becomes(it.names, ["🟢 Lobby: West: 2/20", "🟠 Lobby: West: maintenance"], LOOK);
+  await it.drift(11 * MINUTE, 5000);
+  await it.news(lobby(3, true));
+  await it.news(lobby(3));
+  await it.news(lobby(3, true));
+  await it.becomes(() => it.names().slice(2), ["🟢 Lobby: West: 3/20", "🟠 Lobby: West: maintenance"], LOOK);
+});
+
+test("on, off and on again: the third waits for Discord, and then only the newest is sent", async () => {
+  const on = (players: number) => only({ state: "online", players, maintenance: true });
+  const it = await named(playing(1));
+  await it.news(on(1), MINUTE);
+  await it.news(playing(1), MINUTE);
+  await it.news(on(1), MINUTE);
+  await it.news(playing(7), MINUTE);
+  await it.news(on(7), 5 * MINUTE);
+  expect(it.names()).toEqual([FIXED, "🟢 survival: 1/20"]);
+  await it.becomes(it.names, [FIXED, "🟢 survival: 1/20", FIXED], 2 * MINUTE);
+});
+
+test("maintenance that Discord never answered is taken back too while the server starts", async () => {
+  const it = await named();
+  it.discord.refuse = ({ path, body }) => {
+    const channel = it.discord.channelsOf(ONE).find(({ id }) => path.endsWith(id))!;
+    it.discord.send("CHANNEL_UPDATE", { ...Object.assign(channel, { name: body!.name }), guild_id: ONE });
+    return "cut";
+  };
+  await it.news(only({ state: "offline", maintenance: true }));
+  await it.becomes(it.names, [FIXED], LOOK);
+  it.discord.refuse = () => undefined;
+  await it.news(only({ state: "starting" }));
+  await it.becomes(it.nameThere, "🔴 survival: offline", 2 * MINUTE);
+});
+
+test("nobody knew who plays since before maintenance: a number that never went away does not stay another minute", async () => {
+  const it = await named(playing(5));
+  await it.news(OFFLINE);
+  await it.news(playing(5));
+  const both = ["🔴 survival: offline", "🟢 survival: 5/20"];
+  await it.becomes(it.names, both, LOOK);
+  // Both calls are used up, so Discord never shows this maintenance.
+  await it.news(only({ state: "online", maintenance: true }), 9 * MINUTE + 50_000);
+  await it.news(playing(null));
+  expect(it.names()).toEqual(both);
+  await it.becomes(it.names, [...both, "🟢 survival: online"], 30_000);
 });

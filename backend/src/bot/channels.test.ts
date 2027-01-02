@@ -2,6 +2,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import type { BotGuild, OwnPlace, OwnReport, Wanted } from "../../../shared/bot.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../../shared/serverDiscord.ts";
 import { LOOK } from "../live.ts";
+import { savePlan } from "../maintenance.ts";
 import { filledApp } from "../testAccounts.ts";
 import { BOT_SECRET } from "../testParts.ts";
 import type { Bot } from "./bot.ts";
@@ -68,7 +69,7 @@ test("the bot is told at once what a server needs, and nothing more about it", a
     remove: [],
     own: [],
     whitelist: [],
-    states: [{ server: "survival", state: "offline", players: 0, maxPlayers: 20 }],
+    states: [{ server: "survival", state: "offline", players: 0, maxPlayers: 20, maintenance: false }],
     messages: [],
   });
 });
@@ -117,7 +118,7 @@ test("the bot hears the state and how many play only of servers with a status ch
     expect(rest).toEqual({ ...before, states: undefined });
     return states;
   };
-  const is = (state: string, players: number | null, maxPlayers = 20) => [{ server: "survival", state, players, maxPlayers }];
+  const is = (state: string, players: number | null, maxPlayers = 20) => [{ server: "survival", state, players, maxPlayers, maintenance: false }];
   expect(line().states).toEqual(is("offline", 0));
   expect(await now("state = 'starting'")).toEqual(is("starting", null));
   expect(await now("state = 'online'")).toEqual(is("online", null));
@@ -128,6 +129,24 @@ test("the bot hears the state and how many play only of servers with a status ch
   expect(await now("state = 'crashed'")).toEqual(is("crashed", 0, 7));
   tie("survival", { guild: ONE, status: false });
   expect(line().states).toEqual([]);
+});
+
+test("the bot hears that a server is under maintenance, and never the text, since when or who may join", async () => {
+  const { tie, line, db, bot, parts } = await filled();
+  const save = (plan: object, server = "survival") => parts.sessions.change(() => {
+    savePlan(db, server, { since: 4242, message: "A secret text", players: [{ uuid: "a-made-up-uuid", name: "Mossfox" }], holds: true, ...plan });
+    bot.changed();
+  });
+  tie("survival", { guild: ONE });
+  tie("creative", { guild: ONE });
+  const on = () => line().states.map(({ maintenance }) => maintenance);
+  expect(on()).toEqual([false, false]);
+  save({});
+  expect([on(), line().states[0]]).toEqual([[true, false], { server: "survival", state: "offline", players: 0, maxPlayers: 20, maintenance: true }]);
+  expect(JSON.stringify(line())).not.toMatch(/secret|4242|Mossfox|uuid/);
+  // Off, and its whitelist is not back in the file yet.
+  save({ since: null });
+  expect(on()).toEqual([false, false]);
 });
 
 test("what the bot made is stored and told back, and the same again changes nothing", async () => {
