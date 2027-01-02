@@ -42,6 +42,7 @@ Settings, icon, countdown, schedule, maintenance, console, mods and map, with wh
 
 - Saved console commands (`src/savedCommands.ts` has the limits and `commandProblem`): `Server.commands`, only for those with the console. The backend stores them per server in SQLite, checks every save with the same function, and runs a saved one only through the normal `command` call. The log gets the button's name, never the command.
 - The console asks before a command that is hard to take back (`src/dangerousCommand.ts`): stop, op, whitelist off, save-off, and what hits everyone. Only a question, no right: an admin may send any command.
+- The command line completes player names from the second word on (`src/nameHints.ts` says which, `components/NameList.tsx` is the list): who is online, then the whitelist, after `pardon` only the banned. Tab takes one, Enter always sends what was typed.
 
 ## Mods and plugins
 

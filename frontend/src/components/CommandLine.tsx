@@ -1,21 +1,29 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import { useCallback, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type SubmitEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
 import { api, ApiError, type Server } from "../api";
 import { dangerOf } from "../dangerousCommand";
+import { nameHints, nameId } from "../nameHints";
 import { asTyped, lineProblem, MAX_LINE, tidyCommand } from "../savedCommands";
 import { useRunning } from "../store";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { chevronRight, plus } from "./beyond/icons/plain";
+import { nextRow } from "./beyond/keys/listKeys";
 import Button from "./beyond/primitives/button";
 import { confirm } from "./beyond/primitives/dialog";
 import Field from "./beyond/primitives/field";
 import Input from "./beyond/primitives/input";
+import { composing } from "./beyond/utils";
+import NameList from "./NameList";
 import { CommandsDialog, SavedRow, type CommandsView } from "./SavedCommands";
 
 /** Letters of a command in the question. */
 const SHOWN = 60;
+
+/** Typed or deleted, also with an IME. Not pasted, dropped or undone. */
+const TYPED = /^(insert(Composition)?Text|delete(?!By))/;
 
 /** Why it has no answer. Everything else was not sent, and there is nothing to do about it. */
 const PROBLEMS = new Map<unknown, "off" | "starting" | "noLine" | "full" | "wait" | "late" | "lost">([
@@ -44,6 +52,30 @@ export default function CommandLine({ server }: { server: Server }) {
   const sending = useRunning()(typed) !== undefined;
   // For one server: another one's page starts closed.
   const [dialog, setDialog] = useState<{ on: string; open: boolean; view: CommandsView }>({ on: "", open: false, view: { at: "list" } });
+
+  // The open list of names: where the cursor was and which name is highlighted.
+  const [pick, setPick] = useState<{ cursor: number; name: string; keyed: boolean } | null>(null);
+  const listId = useId();
+  const hints = pick && !off ? nameHints(text, pick.cursor, server, pick.name) : null;
+  // Live data took the highlighted name, or the last one: then the list waits for the next letter.
+  if (pick && !hints?.names.includes(pick.name)) setPick(hints && { ...pick, name: hints.names[0], keyed: true });
+
+  const type = ({ target, nativeEvent }: ChangeEvent<HTMLInputElement>) => {
+    const cursor = target.selectionStart ?? target.value.length;
+    const found = TYPED.test((nativeEvent as InputEvent).inputType ?? "") ? nameHints(target.value, cursor, server) : null;
+    setText(target.value);
+    setPick(found && { cursor, name: found.names[0], keyed: true });
+  };
+
+  const take = (name: string) => {
+    if (!hints) return;
+    flushSync(() => {
+      setText(text.slice(0, hints.from) + name + text.slice(hints.to));
+      setPick(null);
+    });
+    const end = hints.from + name.length;
+    input.current?.setSelectionRange(end, end);
+  };
 
   const open = (view: CommandsView, from = document.activeElement as HTMLElement | null) => {
     if (!(dialog.open && dialog.on === server.id)) opener.current = from;
@@ -81,6 +113,7 @@ export default function CommandLine({ server }: { server: Server }) {
     event.preventDefault();
     const command = tidyCommand(text);
     if (!command || off || sending || tooLong) return;
+    setPick(null);
     await ifSure(command, async () => {
       setText("");
       // Gives the command back, unless something new was typed meanwhile.
@@ -96,6 +129,19 @@ export default function CommandLine({ server }: { server: Server }) {
     setText(asTyped(past.current[at.current] ?? ""));
   };
 
+  const press = (event: KeyboardEvent) => {
+    if (composing(event)) return;
+    if (!pick || !hints) return recall(event);
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      const rows = hints.names.map((label) => ({ label }));
+      setPick({ ...pick, name: hints.names[nextRow(rows, hints.names.indexOf(pick.name), event.key)], keyed: true });
+    } else if (event.key === "Tab" && !event.shiftKey) take(pick.name);
+    else if (event.key === "Escape") setPick(null);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const lost = useCallback(() => {
     if (document.activeElement === document.body) input.current?.focus();
   }, []);
@@ -109,8 +155,16 @@ export default function CommandLine({ server }: { server: Server }) {
             ref={input}
             icon={<DrawnIcon icon={chevronRight} dashed={off} play="off" size="1em" />}
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={recall}
+            onChange={type}
+            onKeyDown={press}
+            onBlur={() => setPick(null)}
+            // The cursor went elsewhere.
+            onSelect={({ currentTarget: { selectionStart, selectionEnd } }) => pick && (selectionStart !== pick.cursor || selectionEnd !== pick.cursor) && setPick(null)}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={hints !== null}
+            aria-controls={hints ? listId : undefined}
+            aria-activedescendant={pick && hints ? nameId(listId, pick.name) : undefined}
             placeholder={t(off ? "console.stopped" : "console.placeholder")}
             // Not disabled: a typed stop would lose focus.
             readOnly={off}
@@ -125,6 +179,18 @@ export default function CommandLine({ server }: { server: Server }) {
           {t("console.send")}
         </Button>
       </form>
+      <NameList
+        id={listId}
+        input={input}
+        text={text}
+        typed={hints ? hints.to - hints.from : 0}
+        names={hints?.names ?? []}
+        active={pick?.name}
+        keyed={pick?.keyed ?? false}
+        hover={(name) => setPick((now) => (now && now.name !== name ? { ...now, name, keyed: false } : now))}
+        take={take}
+        close={() => setPick(null)}
+      />
       {/* Beside the form: a portal's submit would still bubble into it. */}
       <CommandsDialog
         server={server}

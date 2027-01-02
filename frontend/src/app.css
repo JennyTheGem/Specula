@@ -1012,6 +1012,11 @@ dt {
   text-overflow: ellipsis;
 }
 
+/* As wide as its names, but it does not jump with each letter. */
+.nameList {
+  min-inline-size: 16rem;
+}
+
 /* Beside a long button a narrow pane has no room for a name. */
 .addPlayer {
   flex-wrap: wrap;

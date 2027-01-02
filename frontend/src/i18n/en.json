@@ -239,6 +239,9 @@
     "command": "Command",
     "placeholder": "Type a command, such as list",
     "stopped": "Start the server first",
+    "nameList": "Player names",
+    "names_one": "{{count}} name",
+    "names_other": "{{count}} names",
     "send": "Send",
     "failed": "The command was not sent",
     "problem": {
