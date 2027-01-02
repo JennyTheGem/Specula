@@ -83,6 +83,7 @@ export const createRealApi = (): Api => ({
   deop: async (id, player) => call("DELETE", path`/api/servers/${id}/operators/${player}`),
   answerRequest: async (id, requestId, accept) => call("POST", path`/api/servers/${id}/requests/${requestId}`, { accept }),
 
+  backupLink: async (id, backupId) => (await call<{ address: string }>("POST", path`/api/servers/${id}/backups/${backupId}/download`)).address,
   deleteBackup: async (id, backupId) => call("DELETE", path`/api/servers/${id}/backups/${backupId}`),
 
   discord: () => call("GET", "/api/discord"),
@@ -113,7 +114,6 @@ export const createRealApi = (): Api => ({
   removeMod: notBuilt,
   createBackup: notBuilt,
   restoreBackup: notBuilt,
-  backupLink: notBuilt,
   closeReport: notBuilt,
   report: notBuilt,
   uploadBackground: notBuilt,

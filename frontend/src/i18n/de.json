@@ -614,7 +614,7 @@
     "stopTitle": "{{name}} für ein Backup stoppen?",
     "stopHint": "Danach startet er von selbst wieder.",
     "downloadTitle": "Dieses Backup herunterladen?",
-    "downloadHint": "Im Backup vom {{when}} steckt die ganze Welt.",
+    "downloadHint": "Im Backup vom {{when}} stecken die ganze Welt und alle Mods oder Plugins mit ihren Einstellungen. Darin können Passwörter stehen, also gib die Datei nur Leuten, denen du vertraust.",
     "downloadFailed": "Der Download ist nicht gestartet. Versuch es noch einmal.",
     "deleteFailed": "Das Backup wurde nicht gelöscht",
     "restore": "Wiederherstellen",

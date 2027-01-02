@@ -48,6 +48,8 @@ const LINES: Record<string, string> = {
   "POST /api/servers/:server/commands": "signedOut forbidden forbidden in in in in - signedOut",
   "DELETE /api/servers/:server/commands/:command": "signedOut forbidden forbidden in in in in - signedOut",
   "DELETE /api/servers/:server/backups/:backup": "signedOut forbidden forbidden in in in in - signedOut",
+  "POST /api/servers/:server/backups/:backup/download": "signedOut forbidden forbidden unknown unknown unknown unknown - signedOut",
+  "GET /api/backups/:token": "unknown unknown unknown unknown unknown unknown unknown - unknown",
   "PUT /api/servers/:server/whitelist/:player": "signedOut forbidden in in in in in - signedOut",
   "DELETE /api/servers/:server/whitelist/:player": "signedOut forbidden in in in in in - signedOut",
   "POST /api/servers/:server/requests/:request": "signedOut in in in in in in - signedOut",
@@ -81,7 +83,7 @@ const addNora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.accoun
 const addCora = ({ fill }: Awaited<ReturnType<typeof filledApp>>) => fill.account("cora", { coOwner: true });
 const REFUSED = ["signedOut", "forbidden", "unknown", "mustChangePassword"];
 // What stays open while the password is one that someone else set. No new route belongs here unless it is public.
-const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /api/faces/:name", "GET /api/join/:token", "POST /api/join/:token", "GET /api/join/answer/:token", "GET /*", "GET /api", "GET /api/*"];
+const OPEN = ["GET /api/health", "GET /api/events", "GET /api/session", "POST /api/session", "POST /api/session/code", "DELETE /api/session", "POST /api/session/password", "GET /api/faces/:name", "GET /api/join/:token", "POST /api/join/:token", "GET /api/join/answer/:token", "GET /api/backups/:token", "GET /*", "GET /api", "GET /api/*"];
 
 /** A second for each look at it, so these many sign ins are never too many a minute. */
 const slow = () => {

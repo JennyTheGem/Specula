@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, unlinkSync } from "node:fs";
+import { constants, lstatSync, readdirSync, unlinkSync } from "node:fs";
 import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isServerId } from "../../shared/newServer.ts";
@@ -17,6 +17,9 @@ const HIGHEST_FOUND = 999_999_999;
 /** 0, which no backup has, for anything that is no number of one. */
 const numberOf = (id: string) => (/^[1-9]\d{0,14}$/.test(id) ? Number(id) : 0);
 
+/** In ms. idle: a download that nobody reads ends. look: how often it is asked again whether it may go on. longest: then it ends in any case. */
+export const TIMES = { idle: 60_000, look: 2000, longest: 24 * 60 * 60_000 };
+
 /** most: how many bytes the files may have together, as they were counted before. check: runs once all of it is on the disk and before it counts. When it throws the backup is thrown away, else it says whether the backup is in doubt. */
 export type NewBackup = { automatic: boolean; ran: Backup["ran"]; most?: number; signal?: AbortSignal; check?: (made: { bytes: number; leftOut: number }) => Promise<boolean> };
 
@@ -34,7 +37,7 @@ async function syncFolder(folder: string) {
 export type Backups = ReturnType<typeof createBackups>;
 
 /** The backups of all servers. No container gets their folder, so only Specula and whoever has the machine writes in there. */
-export function createBackups({ config, db, clock, sessions, live, log }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log">, { say = console.error }: { say?: (line: string) => void } = {}) {
+export function createBackups({ config, db, clock, sessions, live, log }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "live" | "log">, { say = console.error, times = TIMES }: { say?: (line: string) => void; times?: typeof TIMES } = {}) {
   const isThere = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ? AND removedAt IS NULL");
 
   function folderOf(server: string) {
@@ -57,6 +60,8 @@ export function createBackups({ config, db, clock, sessions, live, log }: Pick<P
 
   /** What changes the backups of a server runs alone, a second one is refused. */
   const busy = new Set<string>();
+  /** Deletes that run, by server and id. Who wants the same one gone waits for it. */
+  const leaving = new Map<string, Promise<void>>();
   async function alone<T>(server: string, work: () => Promise<T>): Promise<T> {
     if (busy.has(server)) throw new Refusal("busy");
     busy.add(server);
@@ -98,7 +103,27 @@ export function createBackups({ config, db, clock, sessions, live, log }: Pick<P
     });
   }
 
+  const fileOf = (server: string, id: string) => filesOf(server).find(({ number, isPart }) => number === numberOf(id) && !isPart);
+
   return {
+    times,
+    madeAt,
+    hasFile: (server: string, id: string) => fileOf(server, id) !== undefined,
+
+    /** For reading, null when there is none. Who gets it closes the handle. */
+    async open(server: string, id: string) {
+      const file = madeAt(server, id) === undefined ? undefined : fileOf(server, id);
+      if (!file) return null;
+      // Windows has no flag against links.
+      const handle = await open(file.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      try {
+        return { handle, size: (await handle.stat()).size };
+      } catch (error) {
+        await handle.close();
+        throw error;
+      }
+    },
+
     /** At each start, before anything writes a backup, and for a server that was just added: the list becomes what lies in the folders. */
     begin(added?: string) {
       for (const server of added ? [added] : db.prepare<[], string>("SELECT id FROM servers").pluck().all()) {
@@ -156,8 +181,11 @@ export function createBackups({ config, db, clock, sessions, live, log }: Pick<P
         return at === undefined ? null : { at, by: ask({ confirmed: true }) };
       });
       if (!wanted) return;
-      await alone(server, async () => {
-        const file = filesOf(server).find(({ number, isPart }) => number === numberOf(id) && !isPart);
+      const key = `${server}/${id}`;
+      const running = leaving.get(key);
+      if (running) return running;
+      const work = alone(server, async () => {
+        const file = fileOf(server, id);
         if (file) await unlink(file.path);
         sessions.change(() => {
           db.prepare("DELETE FROM backups WHERE server = ? AND number = ?").run(server, numberOf(id));
@@ -165,6 +193,12 @@ export function createBackups({ config, db, clock, sessions, live, log }: Pick<P
           log.add(wanted.by, { kind: "backupDeleted", of: wanted.at }, server);
         });
       });
+      leaving.set(key, work);
+      try {
+        await work;
+      } finally {
+        leaving.delete(key);
+      }
     },
   };
 }

@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "backupLink", "cancelPlan", "closeReport", "createBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
+  "announce", "cancelPlan", "closeReport", "createBackup", "endMaintenance", "forgetPlayer", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "startMaintenance", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -160,4 +160,10 @@ test("a code goes along with the password in the same call, and none is left out
     expect(send).toHaveBeenCalledOnce();
     expect(JSON.parse(String(send.mock.lastCall![1]!.body)), String(work)).toMatchObject({ code: "123456" });
   }
+});
+
+test("the address of a download is only the text", async () => {
+  answer = { address: "/api/backups/x" };
+  expect(await api.backupLink("one", "a/b")).toBe("/api/backups/x");
+  expect(send).toHaveBeenCalledWith("/api/servers/one/backups/a%2Fb/download", expect.objectContaining({ method: "POST", body: undefined }));
 });

@@ -614,7 +614,7 @@
     "stopTitle": "Stop {{name}} for a backup?",
     "stopHint": "It starts again on its own.",
     "downloadTitle": "Download this backup?",
-    "downloadHint": "The backup from {{when}} has the whole world in it.",
+    "downloadHint": "The backup from {{when}} has the whole world in it, and all mods or plugins with their settings. Those can contain passwords, so only give the file to people you trust.",
     "downloadFailed": "The download did not start. Try again.",
     "deleteFailed": "The backup was not deleted",
     "restore": "Restore",
