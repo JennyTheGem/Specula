@@ -202,6 +202,42 @@ test("one that ran out of memory still says so when the disk keeps it off", asyn
   expect(now()).toEqual(["crashed", 0, "outOfMemory"]);
 });
 
+test("one that came back after it ran out of memory still says so when it stops for the disk, and no longer once someone pressed Stop", async () => {
+  for (const how of ["stop", "nothing can be written", "Specula starts again"]) {
+    const { online, set, until, docker, log, now, parts, disk, page, again } = await onDisk();
+    await online("survival");
+    docker.end("survival", 137, true);
+    await until("crashed");
+    await until("online");
+    expect(now()).toEqual(["online", 1, "outOfMemory"]);
+    const go = docker.hold("stop");
+    if (how === "nothing can be written") parts.db.exec(FULL);
+    await set(0.9 * GB);
+    await expect.poll(() => docker.asked).toContain("stop survival");
+    if (how === "Specula starts again") {
+      const next = await again();
+      disk.close();
+      void next.control.begin();
+    }
+    go();
+    await expect.poll(() => docker.there.get("survival")).toBe(false);
+    if (how === "nothing can be written") parts.db.exec("DROP TRIGGER isFull");
+    await until("offline");
+    expect([how, now(), log().at(-1)]).toEqual([how, ["offline", 0, "outOfMemory"], how === "Specula starts again" ? "stopped server" : "diskStopped server"]);
+    if (how !== "stop") continue;
+
+    await set(4 * GB);
+    docker.says.delete("survival");
+    await online("survival");
+    docker.end("survival", 137, true);
+    await until("crashed");
+    await until("online");
+    await page.call(...POWER("stop"));
+    await until("offline");
+    expect(now()).toEqual(["offline", 0, null]);
+  }
+});
+
 test("whoever turns its switch off while the players read keeps it on, and room again does too", async () => {
   for (const rescue of ["switch", "room"]) {
     const { page, online, set, until, ran, now, log, docker } = await onDisk({ docker: { room: { answer: 200, read: 400 } } });

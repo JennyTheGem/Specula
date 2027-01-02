@@ -155,10 +155,10 @@ export function createServerControl(
     if (!kept) throw new Error("This server is not there any more.");
     return kept;
   }
-  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = iif(@trouble IS NULL AND @shouldRun IS NULL AND @state IN ('starting', 'online') AND trouble = 'outOfMemory', trouble, @trouble), shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
+  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = iif(@trouble IS NULL AND @shouldRun IS NULL AND @state IN ('starting', 'online', 'stopping') AND trouble = 'outOfMemory', trouble, @trouble), shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
   /** Who is saved can be from before Specula started. */
   const forgetPlayers = db.prepare("UPDATE servers SET online = NULL WHERE id = ?");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. That it ran out of memory stays until someone starts, stops or restarts it, or it starts again with more memory: the new tries after a crash would hide it within seconds. Who plays on one that is starting counts only once it is up. */
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. That it ran out of memory stays until someone starts, stops or restarts it, or it starts again with more memory: the new tries after a crash would hide it within seconds, and a stop for the disk would too. Who plays on one that is starting counts only once it is up. */
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed", tries = null, nextTryAt = null }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean; tries?: number | null; nextTryAt?: number | null } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh), tries, nextTryAt }).changes) return;
     live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
@@ -248,9 +248,11 @@ export function createServerControl(
     watched.set(id, watching);
   }
 
+  const ranOutBefore = (kept?: Kept) => (kept?.trouble === "outOfMemory" ? kept.trouble : null);
   function hasStopped(id: string, by: By, trouble: ReturnType<typeof endOf>, kind: "stopped" | "diskStopped" = "stopped") {
     // Once more: with a full disk nobody could write it before.
-    put(id, "offline", { trouble, shouldRun: false });
+    // That it ran out of memory is only still there when nobody pressed Stop.
+    put(id, "offline", { trouble: trouble ?? ranOutBefore(row.get(id)), shouldRun: false });
     log.add(by, { kind, ...(trouble && { unclean: true }) }, id);
   }
 
@@ -486,7 +488,7 @@ export function createServerControl(
           const { state } = kept;
           // Minecraft does not log what it was told to say.
           logs.write(id, NO_ROOM, "Specula", "warn");
-          await note(id, "stopping", { shouldRun: false });
+          await note(id, "stopping", { trouble: ranOutBefore(kept), shouldRun: false });
           await stop(id, "server", state === "online", false, stands);
         });
       };
