@@ -81,7 +81,7 @@ Backend and bot run as TypeScript directly in Node (22.18+), so no enums or othe
 
 `npm run dev` adds a `SECRET_KEY` and a `BOT_SECRET` to `.env` when it has none (`npm run make-key`). With a lost key `npm run forget-secrets` deletes what it locked and takes the new one.
 
-A lost password: `npm run reset-password <name>`. A lost owner: `npm run set-owner <name>`, only to an admin. Both work while Specula runs. A new command on the machine goes through `command` or `accountCommand` in `backend/src/cli/command.ts`.
+A lost password: `npm run reset-password <name>`. A lost owner: `npm run set-owner <name>`, only to an admin. Both work while Specula runs. So does `npm run end-sessions`: it signs everyone out and ends all links. A new command on the machine goes through `command` or `accountCommand` in `backend/src/cli/command.ts`.
 
 Database changes: append SQL to `migrations` in `backend/src/db.ts`, never edit a shipped entry.
 

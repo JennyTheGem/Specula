@@ -19,8 +19,8 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** What becomes of each table in a copy. A new table needs its line, a test looks for it. empty: what opens a door, and what would be sent or done a second time once the copy is put back. */
-export const IN_COPY: Record<string, "keep" | "empty"> = {
+/** What becomes of each table in a copy. A new table needs its line, a test looks for it. Only keep stays. door: it lets someone in, npm run end-sessions empties those too. twice: it would be sent or done a second time once the copy is put back. */
+export const IN_COPY: Record<string, "keep" | "door" | "twice"> = {
   accounts: "keep",
   owner: "keep",
   servers: "keep",
@@ -53,19 +53,19 @@ export const IN_COPY: Record<string, "keep" | "empty"> = {
   // Only its rows know which backup may be broken and which ones Specula made itself. The next start fits them to the files.
   backups: "keep",
 
-  sessions: "empty",
-  knownBrowsers: "empty",
-  tickets: "empty",
-  twoFactorSetups: "empty",
-  setupCode: "empty",
-  setupBrowsers: "empty",
-  joinLinks: "empty",
+  sessions: "door",
+  knownBrowsers: "door",
+  tickets: "door",
+  twoFactorSetups: "door",
+  setupCode: "door",
+  setupBrowsers: "door",
+  joinLinks: "door",
   // Each has the token of its page.
-  joinAnswers: "empty",
+  joinAnswers: "door",
   // They went out meanwhile, and would again.
-  playerMessages: "empty",
+  playerMessages: "twice",
   // What is in here is taken back at the next start, and by then that ban counts.
-  banTries: "empty",
+  banTries: "twice",
 };
 
 export class CopyError extends Error {
@@ -86,6 +86,11 @@ const problemOf = (error: unknown) => {
 };
 
 const tablesOf = (db: Db) => new Set(db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all());
+/** Deletes all rows of these tables. An older database does not have each of them. Inside a transaction, or nobody else has the file. */
+export function emptyTables(db: Db, ...which: ("door" | "twice")[]) {
+  const there = tablesOf(db);
+  for (const [table, what] of Object.entries(IN_COPY)) if (what !== "keep" && which.includes(what) && there.has(table)) db.exec(`DELETE FROM ${table}`);
+}
 /** Before there is one a copy is worth nothing, and would push out a good one. */
 const hasOwner = (db: Db) => tablesOf(db).has("owner") && db.prepare("SELECT 1 FROM owner").get() !== undefined;
 
@@ -138,8 +143,7 @@ export function writeCopy(source: Db, folder: string, name: string, at: number, 
       copy.pragma("journal_mode = MEMORY");
       copy.pragma("foreign_keys = ON");
       copy.pragma("secure_delete = ON");
-      const there = tablesOf(copy);
-      for (const [table, what] of Object.entries(IN_COPY)) if (what === "empty" && there.has(table)) copy.exec(`DELETE FROM ${table}`);
+      emptyTables(copy, "door", "twice");
       checkCopy(copy);
     } finally {
       copy.close();

@@ -70,6 +70,7 @@ The links only open on this computer. A phone or a friend cannot use them.
 | Read the bot's log | `docker compose logs bot` |
 | New password for an account | `docker compose exec backend npm run reset-password <name>` |
 | Go on without the old `SECRET_KEY` | `docker compose stop backend`, then `docker compose run --rm backend npm run forget-secrets`, then `npm run docker` |
+| Sign everyone out and end all links | `docker compose exec backend npm run end-sessions` |
 
 Changed something in `.env`? Run `npm run docker`. `docker compose restart`, or stop and start, keep the old values.
 

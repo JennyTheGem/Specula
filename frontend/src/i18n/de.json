@@ -1801,6 +1801,7 @@
       "triedTooOften": "Nach zu vielen falschen Passwörtern abgemeldet",
       "sessionEnded": "Sitzung beendet",
       "otherSessionsEnded": "Alle anderen Sitzungen beendet",
+      "everyoneSignedOut": "Alle abgemeldet",
       "passwordChanged": "Eigenes Passwort geändert",
       "minecraftNameSet": "Eigenen Minecraft-Namen auf {{player}} gesetzt",
       "minecraftNameRemoved": "Eigenen Minecraft-Namen entfernt",

@@ -1801,6 +1801,7 @@
       "triedTooOften": "Was signed out after too many wrong passwords",
       "sessionEnded": "Ended a session",
       "otherSessionsEnded": "Ended all other sessions",
+      "everyoneSignedOut": "Signed everyone out",
       "passwordChanged": "Changed their own password",
       "minecraftNameSet": "Set their Minecraft name to {{player}}",
       "minecraftNameRemoved": "Removed their Minecraft name",

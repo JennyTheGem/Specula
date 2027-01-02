@@ -1,6 +1,6 @@
 {
   "name": "specula",
-  "version": "0.32.12",
+  "version": "0.32.13",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/JennyTheGem/Specula",
   "private": true,
@@ -23,6 +23,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "make-key": "node scripts/make-key.mjs",
+    "end-sessions": "npm run -s end-sessions -w @specula/backend --",
     "forget-secrets": "npm run -s forget-secrets -w @specula/backend",
     "reset-password": "npm run -s reset-password -w @specula/backend --",
     "set-owner": "npm run -s set-owner -w @specula/backend --",

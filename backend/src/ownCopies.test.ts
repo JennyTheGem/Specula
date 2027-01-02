@@ -117,8 +117,8 @@ test("nothing of what opens a door can be read in the file, all the rest is ther
   }
   db.prepare("INSERT INTO twoFactorSetups VALUES ('a', ?, 0)").run(mark(1));
   db.prepare("INSERT INTO secrets VALUES ('twoFactorSetup a', ?)").run(blob(1));
-  const rows = (from: Db, what: string) => Object.fromEntries(Object.entries(IN_COPY).filter(([, one]) => one === what).map(([table]) => [table, from.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
-  const count = (from: Db, what: string) => Object.values(rows(from, what)).map((all) => all.length);
+  const rows = (from: Db, what: "keep" | "empty") => Object.fromEntries(Object.entries(IN_COPY).filter(([, one]) => (one === "keep") === (what === "keep")).map(([table]) => [table, from.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+  const count = (from: Db, what: "keep" | "empty") => Object.values(rows(from, what)).map((all) => all.length);
   expect([...count(db, "keep"), ...count(db, "empty")]).not.toContain(0);
 
   const whole = join(top, "whole.db");

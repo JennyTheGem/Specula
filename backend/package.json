@@ -1,6 +1,6 @@
 {
   "name": "@specula/backend",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
@@ -8,6 +8,7 @@
     "dev": "node --watch --env-file-if-exists=../.env src/main.ts",
     "start": "node src/main.ts",
     "docker-helper": "node src/docker/main.ts",
+    "end-sessions": "node --env-file-if-exists=../.env src/cli/end-sessions.ts",
     "forget-secrets": "node --env-file-if-exists=../.env src/cli/forget-secrets.ts",
     "reset-password": "node --env-file-if-exists=../.env src/cli/reset-password.ts",
     "set-owner": "node --env-file-if-exists=../.env src/cli/set-owner.ts",
