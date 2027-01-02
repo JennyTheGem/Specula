@@ -327,7 +327,12 @@
       "bansFull": "Die Bannliste ist voll.",
       "banned": "Es gilt noch ein Bann, der zuerst aufgehoben werden muss.",
       "offline": "Die Person hat den Server schon verlassen.",
-      "lost": "Keine Antwort zu {{name}}. Schau nach, ob es geklappt hat."
+      "lost": "Keine Antwort zu {{name}}. Schau nach, ob es geklappt hat.",
+      "noRight": "Deine Rolle erlaubt das nicht mehr.",
+      "noServer": "{{name}} gibt es nicht mehr, oder du hast dort keine Rolle mehr.",
+      "notSeen": "Specula findet diesen Namen erst, wenn jemand damit auf {{name}} gespielt hat.",
+      "onlyId": "Hier ist nur eine ID bekannt. Ein Bann braucht den Namen.",
+      "bansUnread": "Specula kann banned-players.json von {{name}} nicht lesen, darum ist alles wie vorher."
     },
     "unbanFailed": "{{name}} ist noch gebannt",
     "kickFailed": "{{name}} wurde nicht gekickt",

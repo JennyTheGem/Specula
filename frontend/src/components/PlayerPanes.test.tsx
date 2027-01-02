@@ -485,7 +485,7 @@ const NOT = "A ban still keeps them out and has to be lifted first.";
 test.each([
   ["kick", "admin", "Playing now", "Kick Mossfox", "dialog", "Mossfox", "Mossfox was not kicked", WAITS, "offline", "Mossfox was not kicked. They have left the server already."],
   ["ban", "mira", "Playing now", "Ban Mossfox", "alertdialog", "Mossfox", "Mossfox was not banned", "The ban list is full.", "noSuchPlayer", "There is no Minecraft account called Mossfox"],
-  ["unban", "mira", "Banned", "Unban", undefined, "xX_griefer_Xx", "xX_griefer_Xx is still banned", WAITS, "unknown", "xX_griefer_Xx is still banned"],
+  ["unban", "mira", "Banned", "Unban", undefined, "xX_griefer_Xx", "xX_griefer_Xx is still banned", "The ban list is full.", "unknown", "xX_griefer_Xx is still banned. Survival is gone, or you have no role there any more."],
   ["answerRequest", "jonas", "Wants to join", "Accept Haselmaus", undefined, "Haselmaus", "Haselmaus was not accepted", "The whitelist is full.", "banned", `Haselmaus was not accepted. ${NOT}`],
   ["answerRequest", "jonas", "Wants to join", "Decline Haselmaus", undefined, "Haselmaus", "Haselmaus was not declined", WAITS, "unknown", "Haselmaus was not declined"],
 ] as const)("each refusal of %s says what happened and what helps, and the lists are as they were (%s, %s, %s)", async (key, as, list, label, question, name, not, full, last, end) => {
@@ -494,7 +494,7 @@ test.each([
   const before = lists();
   const call = vi.spyOn(api, key);
   const lost = (["unreachable", "late", "broken", "noAnswer", "mayHaveRun"] as const).map((code): [Code, string] => [code, `No answer about ${name}. Check whether it worked.`]);
-  const cases: [Code, string][] = [...[...BUSY, ["full", full] as const].map(([code, why]): [Code, string] => [code, `${not}. ${why}`]), ["failed", not], ...lost, [last, end], ["invalid", not], ["forbidden", not]];
+  const cases: [Code, string][] = [...[...BUSY, ["full", full] as const].map(([code, why]): [Code, string] => [code, `${not}. ${why}`]), ["failed", not], ...lost, [last, end], ["invalid", key.endsWith("ban") ? `${not}. Specula only finds this name once they have played on Survival.` : not], ["forbidden", `${not}. Your role does not allow that any more.`]];
   const hopeless = [last, "invalid", "forbidden"];
   for (const [i, [code, text]] of cases.entries()) {
     call.mockRejectedValueOnce(new ApiError(code));
@@ -505,6 +505,76 @@ test.each([
     expect(document.activeElement, code).not.toBe(document.body);
   }
   expect(call).toHaveBeenCalledTimes(cases.length);
+});
+
+test("while the server is off a refused ban says that its list cannot be read, and nobody tries that again", async () => {
+  open("mira");
+  await pane("Whitelist");
+  await tell({ state: "offline", online: [] });
+  vi.spyOn(api, "unban").mockRejectedValue(new ApiError("notTaken"));
+  vi.spyOn(api, "ban").mockRejectedValue(new ApiError("notTaken"));
+  const why = "Specula cannot read banned-players.json of Survival, so everything is as before.";
+  await press("Banned", "Unban");
+  expect(toasts()).toEqual([[`xX_griefer_Xx is still banned. ${why}`, undefined]]);
+  toast.clear();
+  const ban = async () => {
+    fireEvent.contextMenu((await pane("Whitelist")).getByRole("link", { name: "Kupferkessel" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ban" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    return () => act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Ban" })));
+  };
+  await (await ban())();
+  expect(toasts()).toEqual([[`Kupferkessel was not banned. ${why}`, undefined]]);
+  toast.clear();
+  // It crashed while the ban was on its way: nobody looked at the list.
+  await tell({ state: "online" });
+  const send = await ban();
+  vi.spyOn(api, "ban").mockImplementationOnce(async () => (await tell({ state: "crashed" }), Promise.reject(new ApiError("notTaken"))));
+  await send();
+  expect(toasts()).toEqual([["Kupferkessel was not banned. Survival did not confirm it, so everything is as before.", "Try again"]]);
+});
+
+test("trying an unban again goes by how the server is then, not by how it was at the first try", async () => {
+  open("mira");
+  await pane("Banned");
+  const call = vi.spyOn(api, "unban");
+  const unread = "xX_griefer_Xx is still banned. Specula cannot read banned-players.json of Survival, so everything is as before.";
+  const notConfirmed = "xX_griefer_Xx is still banned. Survival did not confirm it, so everything is as before.";
+  const refuse = (code: Code, meanwhile?: Partial<Server>) => call.mockImplementationOnce(async () => (meanwhile && (await tell(meanwhile)), Promise.reject(new ApiError(code))));
+  await tell({ state: "stopping" });
+  refuse("busy");
+  await press("Banned", "Unban");
+  await tell({ state: "offline", online: [] });
+  refuse("notTaken");
+  await again("Try again");
+  expect(toasts()).toEqual([[unread, undefined]]);
+  // The other way round: it is up at the second try and crashes during it.
+  refuse("busy");
+  await press("Banned", "Unban");
+  await tell({ state: "online" });
+  refuse("notTaken", { state: "crashed" });
+  await again("Try again");
+  expect(toasts()).toEqual([[notConfirmed, "Try again"]]);
+  // And it came up while the answer was on its way.
+  refuse("notTaken", { state: "online" });
+  await again("Try again");
+  expect(toasts()).toEqual([[notConfirmed, "Try again"]]);
+});
+
+test("someone who is shown by an id cannot be banned and the menu says why, a Bedrock name can", async () => {
+  open("mira");
+  const white = await pane("Whitelist");
+  const id = "00000000-0000-4000-8000-000000000001";
+  tellList([id, ".Steve", ...survival().whitelist]);
+  const entry = async (name: string) => {
+    fireEvent.contextMenu(white.getByRole("link", { name }));
+    const found = await screen.findByRole("menuitem", { name: /^Ban/ });
+    return [found.textContent, found.getAttribute("aria-disabled") ?? String((found as HTMLButtonElement).disabled ?? false)];
+  };
+  expect(await entry(id)).toEqual(["BanOnly an id is known here. A ban needs the name.", "true"]);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(await entry(".Steve")).toEqual(["Ban", "false"]);
 });
 
 test("someone else answered a moment before and the live data does not say so yet: the row goes, one quiet line, nobody is on the whitelist for it", async () => {

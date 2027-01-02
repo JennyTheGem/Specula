@@ -327,7 +327,12 @@
       "bansFull": "The ban list is full.",
       "banned": "A ban still keeps them out and has to be lifted first.",
       "offline": "They have left the server already.",
-      "lost": "No answer about {{name}}. Check whether it worked."
+      "lost": "No answer about {{name}}. Check whether it worked.",
+      "noRight": "Your role does not allow that any more.",
+      "noServer": "{{name}} is gone, or you have no role there any more.",
+      "notSeen": "Specula only finds this name once they have played on {{name}}.",
+      "onlyId": "Only an id is known here. A ban needs the name.",
+      "bansUnread": "Specula cannot read banned-players.json of {{name}}, so everything is as before."
     },
     "unbanFailed": "{{name}} is still banned",
     "kickFailed": "{{name}} was not kicked",

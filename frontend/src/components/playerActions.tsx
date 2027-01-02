@@ -4,14 +4,14 @@ import { useNavigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 
 import { can } from "../access";
-import { copy, instant, playerKey, run } from "../actions";
+import { copy, instant, isStopped, playerKey, run } from "../actions";
 import { api, ApiError, type JoinRequest, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
 import i18n from "../i18n";
 import { answered, listed } from "../joinRequests";
 import { onlyAsOperator, openTo } from "../maintenance";
 import { deopLock, operatorOn } from "../operators";
-import { isPlayerName, MAX_REASON, playerPath, samePlayer } from "../playerName";
+import { isPlayerName, isServerName, MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { isUnsure, mayHaveWorked } from "../problem";
 import { accountId, accountNow, useCan, useRunning, useServer, useStore } from "../store";
 import { askBan, askSure } from "../sure";
@@ -47,7 +47,7 @@ export const onlyOnce = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
-type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline"}` | "servers.removeBusy" | "account.mojangDown";
+type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline" | "noRight" | "notSeen" | "noServer"}` | "servers.removeBusy" | "account.mojangDown";
 /** Why the backend did not do it, and what helps. */
 const PROBLEMS = new Map<unknown, Problem>([
   ["wait", "players.problem.wait"],
@@ -56,14 +56,24 @@ const PROBLEMS = new Map<unknown, Problem>([
   ["banned", "players.problem.banned"],
   ["offline", "players.problem.offline"],
   ["busy", "servers.removeBusy"],
+  // For a command: too many others wait.
+  ["full", "servers.removeBusy"],
   ["mojangDown", "account.mojangDown"],
+  ["forbidden", "players.problem.noRight"],
 ]);
-/** text: what did not happen. full: what has no room, left out for a command, then too many others wait. */
-const refused = (text: string, name: string, server = "", full: Problem = "servers.removeBusy") => (error: unknown) => {
+const FOR_WHITELIST = new Map<unknown, Problem>([["full", "players.problem.full"]]);
+const FOR_BANS = new Map<unknown, Problem>([
+  ["full", "players.problem.bansFull"],
+  // Mojang does not know it, such as .Steve, and nobody had it on this server.
+  ["invalid", "players.problem.notSeen"],
+  ["unknown", "players.problem.noServer"],
+]);
+/** text: what did not happen. own: what a reason means there. */
+const refused = (text: string, name: string, server = "", own?: Map<unknown, Problem>) => (error: unknown) => {
   const code = error instanceof ApiError && error.code;
   if (code === "noSuchPlayer") return i18n.t("account.playerUnknown", { name });
   if (isUnsure(error)) return i18n.t("players.problem.lost", { name });
-  const problem = code === "full" ? full : PROBLEMS.get(code);
+  const problem = own?.get(code) ?? PROBLEMS.get(code);
   return problem ? `${text}. ${i18n.t(problem, { name: server })}` : text;
 };
 const hopeless = (error: unknown) => error instanceof ApiError && ["noSuchPlayer", "unknown", "invalid", "forbidden", "banned", "offline"].includes(error.code);
@@ -103,6 +113,19 @@ export function usePlayer(server: Server) {
     await send(from);
   };
 
+  /** What a ban or unban says when it is refused. While the server is off nobody has to confirm it: then its list cannot be read. work: each try looks anew. */
+  const banRefused = (text: string, name: string, work: () => Promise<void>) => {
+    const isOff = () => useStore.getState().real.some((one) => one.id === id && isStopped(one));
+    let wasOff = false;
+    const send = () => {
+      wasOff = isOff();
+      return work();
+    };
+    const unread = (error: unknown) => wasOff && isOff() && error instanceof ApiError && error.code === "notTaken";
+    const say = refused(text, name, server.name, FOR_BANS);
+    return { send, failed: (error: unknown) => (unread(error) ? `${text}. ${i18n.t("players.problem.bansUnread", { name: server.name })}` : say(error)), hopeless: (error: unknown) => unread(error) || hopeless(error) };
+  };
+
   const ban = async (from: Element, name: string) => {
     const person = discordOf(name);
     const answer = await askBan({ name, ...(person && discordBans && { discord: { name: person, server: discordBans } }) });
@@ -119,8 +142,9 @@ export function usePlayer(server: Server) {
         if (!isUnsure(error) || !isMine) throw error;
       }
     };
+    const { send: once, ...refusal } = banRefused(t("players.banFailed", { name }), name, work);
     // Again keeps the reason that was typed.
-    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", work, { done, failed: refused(t("players.banFailed", { name }), name, server.name, "players.problem.bansFull"), hopeless, again: () => send() }, row);
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", once, { done, ...refusal, again: () => send() }, row);
     await send(from);
   };
 
@@ -130,10 +154,8 @@ export function usePlayer(server: Server) {
       {
         key: playerKey(name),
         apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, name)) ? { banned: now.filter((ban) => !samePlayer(ban.player, name)) } : null),
-        send: () => api.unban(id, name),
         done: t(banned.some((ban) => samePlayer(ban.player, name) && ban.discord === "done") ? "bans.unbannedBoth" : "players.unbanned", { name }),
-        failed: refused(t("players.unbanFailed", { name }), name, server.name),
-        hopeless,
+        ...banRefused(t("players.unbanFailed", { name }), name, () => api.unban(id, name)),
       },
       from,
     );
@@ -150,7 +172,7 @@ export function usePlayer(server: Server) {
         const real = useStore.getState().real.find((one) => one.id === id)?.whitelist;
         return t("players.added", { name: real?.find((other) => samePlayer(other, name)) ?? name });
       },
-      failed: refused(t("players.addFailed", { name }), name, server.name, "players.problem.full"),
+      failed: refused(t("players.addFailed", { name }), name, server.name, FOR_WHITELIST),
       hopeless,
     });
 
@@ -162,7 +184,7 @@ export function usePlayer(server: Server) {
         apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? { whitelist: now.filter((other) => !samePlayer(other, name)) } : null),
         send: () => api.disallow(id, name),
         done: t("players.removed", { name }),
-        failed: refused(t("players.removeFailed", { name }), name, server.name, "players.problem.full"),
+        failed: refused(t("players.removeFailed", { name }), name, server.name, FOR_WHITELIST),
         hopeless,
         // An id, or the name of a Bedrock player: the backend takes neither.
         undo: isPlayerName(name) ? () => allow(name, { back: true }) : undefined,
@@ -231,7 +253,7 @@ export function usePlayer(server: Server) {
         ? act({ id: "remove", label: t("menu.disallow"), icon: close, run: (from) => remove(from, name) })
         : act({ id: "allow", label: t("menu.allow"), icon: userAdd, off: out, run: () => allow(name) }),
       act({ id: "kick", label: t("players.kick"), icon: userRemove, off: state !== "online" || !online.some((p) => samePlayer(p.name, name)), run: (from) => void kick(from, name) }),
-      act(out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => unban(from, name) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, run: (from) => void ban(from, name) }),
+      act(out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => unban(from, name) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, off: !isServerName(name), why: isServerName(name) ? undefined : t("players.problem.onlyId"), run: (from) => void ban(from, name) }),
     ];
   };
 
@@ -338,7 +360,7 @@ export function useRequest(serverId: string) {
         apply: (now) => answered(now, id, accept),
         send: () => api.answerRequest(serverId, id, accept),
         done: t(!accept ? "players.declined" : server?.maintenance ? "maintenance.accepted" : "players.accepted", { name }),
-        failed: refused(t(accept ? "players.acceptFailed" : "players.declineFailed", { name }), name, server?.name, accept ? "players.problem.full" : undefined),
+        failed: refused(t(accept ? "players.acceptFailed" : "players.declineFailed", { name }), name, server?.name, accept ? FOR_WHITELIST : undefined),
         hopeless,
         gone: t("players.answered", { name }),
         // Only accepting leaves a trace, and a helper does not see it.

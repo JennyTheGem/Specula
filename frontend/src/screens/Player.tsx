@@ -220,6 +220,7 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
   const { allowed, acts, deopAct } = usePlayer(server);
   const operator = deopAct(name);
   const isOperator = operator !== null;
+  const buttons = allowed ? [...acts(name), ...(operator ? [operator] : [])] : [];
   const whyId = useId();
   const here = server.online.find((p) => samePlayer(p.name, name));
   const ban = server.banned.find((one) => samePlayer(one.player, name));
@@ -277,18 +278,14 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
           </div>
           {allowed && (
             <div className="playerActs" onClickCapture={onlyOnce}>
-              {[...acts(name), ...(operator ? [operator] : [])].map(({ label, icon, off, why, runs, danger, run }, i) => (
-                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled aria-describedby={why ? whyId : undefined} onClick={(event) => run(event.currentTarget)}>
+              {buttons.map(({ label, icon, off, why, runs, danger, run }, i) => (
+                <Button key={i} size="sm" tone={danger ? "danger" : "secondary"} icon={<DrawnIcon icon={icon} dashed={off} />} status={runs ? "loading" : "idle"} disabled={off} focusableWhenDisabled aria-describedby={why ? whyId + i : undefined} onClick={(event) => run(event.currentTarget)}>
                   {label}
                 </Button>
               ))}
             </div>
           )}
-          {operator?.why && (
-            <p id={whyId} className="meta">
-              {operator.why}
-            </p>
-          )}
+          {buttons.map(({ why }, i) => why && <p key={i} id={whyId + i} className="meta">{why}</p>)}
           <dl className="playerFacts">
             {discord !== undefined && (
               <div>

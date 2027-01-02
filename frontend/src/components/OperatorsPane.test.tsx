@@ -341,6 +341,20 @@ test("the player's page says why the button is off, and follows the console", as
   await screen.findByText("Operator in the game");
 });
 
+test("the page of someone who is shown by an id says why they cannot be banned, beside why they stay an operator", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const info = (await api.player("survival", "Mossfox"))!;
+  vi.spyOn(api, "player").mockResolvedValue({ ...info, name: id });
+  open("admin", `/players/${id}`);
+  await screen.findByRole("heading", { level: 1, name: id });
+  const ban = screen.getByRole<HTMLButtonElement>("button", { name: "Ban" });
+  const why = "Only an id is known here. A ban needs the name.";
+  expect([isOff(ban), described(ban)]).toEqual([true, why]);
+  change({ operators: [id], state: "starting" });
+  expect(described(screen.getByRole<HTMLButtonElement>("button", { name: "Take operator away" }))).toBe("Survival is starting. You can take operator away once it runs.");
+  expect(described(ban)).toBe(why);
+});
+
 test("an operator nobody else knows has a page with nothing to forget, and it goes with the operator", async () => {
   open("admin");
   const pane = await section();
