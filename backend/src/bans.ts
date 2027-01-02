@@ -381,7 +381,8 @@ export function createBans(
       if (!isThere(id)) return false;
       if (ended) return true;
       ended = true;
-      endTry.run(id, uuid);
+      // With only another end nothing was sent, and an older command can still come. The next look ends that try.
+      if (entry !== row) endTry.run(id, uuid);
       if (ban && entry) {
         put(id, { ...entry, until: ban.until, discord: ban.discord && row?.discord !== "done" ? "failed" : (row?.discord ?? null) });
         closeBanned(id);

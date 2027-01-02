@@ -855,6 +855,30 @@ test.each(["the game is slow", "Specula ends"])("whoever a look gives their ban 
   expect([file().length, until(), before]).toEqual([2, before, expect.any(Number)]);
 });
 
+test.each(["comes late", "never comes", "never comes, and the server stops"])("a ban that only got another end stays when a command for another reason was sent before: it %s", async (how) => {
+  const { as, start, stop, game, rcon, file, tries, parts, db } = await filled();
+  await start();
+  const mira = await as("mira");
+  await mira.ban("Mossfox");
+  await mira.ban("TinkerTom", { lasts: HOUR, reason: "old" });
+  const now = () => file().find(({ uuid }) => uuid === TOM);
+  const old = now();
+  game.before = () => void (game.how = "dead");
+  expect(await mira.ban("TinkerTom", { lasts: HOUR, reason: "new" })).toEqual(refused(503, "notTaken"));
+  expect(await mira.ban("TinkerTom", { lasts: 24 * HOUR, reason: "old" })).toEqual(DONE);
+  const row = () => db.prepare("SELECT reason, until FROM bans WHERE uuid = ?").get(TOM);
+  const before = row();
+  if (how === "comes late") game.run("pardon TinkerTom");
+  game.ran.length = 0;
+  [game.how, game.before] = ["fine", null];
+  rcon.cut();
+  if (how.endsWith("stops")) await stop();
+  await expect.poll(async () => (await parts.bans.look("survival"), tries()), { timeout: 5000 }).toBe(0);
+  await parts.bans.look("survival");
+  expect([now(), row()]).toEqual([how === "comes late" ? { ...old, created: expect.any(String) } : old, before]);
+  expect(game.ran.filter((text) => text !== "banlist players")).toEqual(how === "comes late" ? ["ban TinkerTom old"] : []);
+});
+
 test("a ban that the game writes after its answer keeps its end, also with a plugin that changes the reason", async () => {
   const { as, start, game, db } = await filled();
   await start();
