@@ -232,6 +232,7 @@ export function serverFiles(dataDir: string, id: string, pause?: Pause) {
     undoCreate: () => rmdir(folder).catch(() => {}),
 
     read,
+    readMarked,
     /** A JSON array, such as whitelist.json. When it is not usable, keep the values from before. */
     readList: async <T>(names: string[], entry: Entry<number, T>) => jsonOf(await read(names), (data) => listOf(data, entry)),
     /** The same, with the mark of exactly the file that was read. max can be more than MAX_FILE. */

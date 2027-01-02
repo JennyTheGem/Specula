@@ -4,6 +4,7 @@ import { ADDRESS_NAMES, createLimits, createNames, LINK_NAMES, type Limits, type
 import { createPasswords, type Passwords, type ScryptSettings } from "./auth/passwords.ts";
 import { createSessions, type Sessions } from "./auth/sessions.ts";
 import { createBot, type Bot } from "./bot/bot.ts";
+import { createBans, type Bans } from "./bans.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createServerControl, type ControlOptions, type ServerControl } from "./serverControl.ts";
@@ -51,6 +52,8 @@ export type Parts = {
   skins: Skins;
   /** Who may join each server. */
   whitelist: Whitelist;
+  /** Who may not. */
+  bans: Bans;
   /** The containers of the Minecraft servers. */
   control: ServerControl;
 };
@@ -66,7 +69,9 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
   const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.line(id), docker);
-  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist }, docker);
+  const mojang = given.mojang ?? createMojang(outside, steady);
+  const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.line(id), docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans }, docker);
   return {
     clock,
     steady,
@@ -85,9 +90,10 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     live,
     bot,
     outside,
-    mojang: given.mojang ?? createMojang(outside, steady),
+    mojang,
     skins,
     whitelist,
+    bans,
     control,
   };
 }

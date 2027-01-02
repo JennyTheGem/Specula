@@ -50,6 +50,10 @@ export function filler({ db, clock, passwords }: Parts) {
   };
 }
 
+/** Puts a player on a list of survival. Without an id it is another one than any Mojang of the tests says. */
+export const putOnList = (db: Parts["db"], list: "whitelist" | "bans", name: string, uuid = "1".repeat(36)) =>
+  void db.prepare(`INSERT INTO ${list} (server, uuid, name${list === "bans" ? ", source" : ""}) VALUES ('survival', ?, ?${list === "bans" ? ", 'Rcon'" : ""})`).run(uuid, name);
+
 /** A browser on the page of Specula, it keeps its cookies. me: the id of who signed in here, for a copy of its cookies it is given. */
 export function browser(app: ReturnType<typeof buildApp>, cookies = new Map<string, string>(), me = "") {
   const cookie = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");

@@ -1,8 +1,8 @@
 import { setImmediate } from "node:timers/promises";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_JOIN_PAGE } from "../../shared/joinPage.ts";
 import { MAX_REQUESTS, REQUEST_LASTS } from "../../shared/joinRequests.ts";
-import type { JoinNote, Server } from "../../shared/server.ts";
+import type { JoinNote } from "../../shared/server.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
 import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
@@ -13,16 +13,9 @@ import { takeRequest } from "./joinRequests.ts";
 import { LOOKUPS } from "./mojang.ts";
 import { OutsideError } from "./outside.ts";
 import type { Parts } from "./parts.ts";
-import { filledApp } from "./testAccounts.ts";
+import { filledApp, putOnList } from "./testAccounts.ts";
 import { BOT_SECRET } from "./testParts.ts";
 
-/** What the database does not have yet: bans, the whitelist and who is behind a player. */
-let known: Partial<Server> = {};
-vi.mock("./servers.ts", async (original) => {
-  const real = await original<typeof import("./servers.ts")>();
-  return { ...real, serverNow: (...args: Parameters<typeof real.serverNow>) => ({ ...real.serverNow(...args), ...known }) };
-});
-beforeEach(() => void (known = {}));
 afterEach(() => void vi.useRealTimers());
 
 const id = (n: number) => String(n).padStart(18, "1");
@@ -30,6 +23,8 @@ const ONE = id(10);
 const PUBLIC = "http://localhost:8080";
 const HOUR = 3_600_000;
 const MOSSFOX = { id: "000000000000400080000000000000af", name: "Mossfox" };
+
+const MOSSFOX_ID = "00000000-0000-4000-8000-0000000000af";
 
 /** Two servers of the Discord server ONE, and a Mojang where every name belongs to someone. mojang.answer takes the place of what it says, lookups are the names it was asked for. */
 async function filled() {
@@ -175,8 +170,9 @@ test("a link that is unknown, over, replaced or switched off takes no form, and 
 });
 
 test("a banned or listed name costs a try and no lookup, and after the fifth the link is over, for an hour and every new link", async () => {
-  const { link, send, look, past, mojang, rows, call, note } = await filled();
-  known = { banned: [{ player: "Griefer", until: null, reason: "a secret reason" }], whitelist: ["Waldkauz"] };
+  const { link, send, look, past, mojang, rows, call, note, db } = await filled();
+  putOnList(db, "bans", "Griefer");
+  putOnList(db, "whitelist", "Waldkauz");
   const first = await link();
   expect(await times(3, (i) => send(first, ["griefer", "WALDKAUZ", "Griefer"][i]))).toEqual(["refused", "listed", "refused"]);
   expect((await call("POST", first, { name: "Griefer", note: "" })).answer).toBe("refused");
@@ -198,8 +194,8 @@ test("a banned or listed name costs a try and no lookup, and after the fifth the
 });
 
 test("the link whose fifth name was refused stays over, also when the oldest one does not count any more", async () => {
-  const { link, send, look, past } = await filled();
-  known = { whitelist: ["Waldkauz"] };
+  const { link, send, look, past, db } = await filled();
+  putOnList(db, "whitelist", "Waldkauz");
   await send(await link(), "Waldkauz");
   past(HOUR - 1000);
   const token = await link();
@@ -219,8 +215,8 @@ test("five requests that went through are five names too", async () => {
 
 /** The first person came in as Griefer, who is banned. */
 function banFirst(db: Parts["db"]) {
-  db.prepare("INSERT INTO discordNames VALUES ('survival', 'u', 'Griefer', ?, 'an.older.name')").run(id(1));
-  known = { banned: [{ player: "Griefer", until: null, reason: "" }] };
+  db.prepare("INSERT INTO discordNames VALUES ('survival', ?, 'Griefer', ?, 'an.older.name')").run("1".repeat(36), id(1));
+  putOnList(db, "bans", "GrieferToday");
 }
 
 test("a ban of the Discord person counts for every name they send on that server, and Mojang is not asked", async () => {
@@ -229,8 +225,34 @@ test("a ban of the Discord person counts for every name they send on that server
   banFirst(db);
   expect([await send(token, "Waldkauz"), mojang.lookups.length]).toEqual(["refused", 0]);
   expect([await send(await link(2), "Waldkauz"), await send(await link(1, "creative"), "Waldkauz")]).toEqual(["sent", "sent"]);
-  known = {};
+  db.exec("DELETE FROM bans");
   expect([await send(token, "Waldkauz"), rows().length]).toEqual(["sent", 3]);
+});
+
+test("a ban counts for that person under a new user name too, and for nobody who has their old one or whose player had the same name once", async () => {
+  const { link, send, db } = await filled();
+  const [renamed, taken] = [await link(1, "survival", "new.name"), await link(2, "survival", "an.older.name")];
+  banFirst(db);
+  expect([await send(renamed, "Waldkauz"), await send(taken, "Waldkauz")]).toEqual(["refused", "sent"]);
+  db.prepare("INSERT INTO discordNames VALUES ('survival', ?, 'GrieferToday', ?, 'person3')").run("2".repeat(36), id(3));
+  expect(await send(await link(3), "Waldkauz")).toBe("sent");
+});
+
+test("after the lookup only the id counts: a banned or listed player under a new name is found, and nobody else with an old one", async () => {
+  const { link, send, db, mojang } = await filled();
+  mojang.answer = async (name) => {
+    // Between the two looks the lists get someone who had the name before.
+    db.exec("DELETE FROM bans; DELETE FROM whitelist");
+    putOnList(db, "bans", name);
+    putOnList(db, "whitelist", name);
+    return { ...MOSSFOX, name };
+  };
+  expect(await send(await link(), "Waldkauz")).toBe("sent");
+  mojang.answer = async (name) => ({ ...MOSSFOX, name });
+  putOnList(db, "whitelist", "OldFox", MOSSFOX_ID);
+  expect(await send(await link(2), "Birke")).toBe("listed");
+  putOnList(db, "bans", "OldFox", MOSSFOX_ID);
+  expect(await send(await link(3), "Birke")).toBe("refused");
 });
 
 test("a name nobody has costs a try", async () => {
@@ -256,7 +278,7 @@ test("Mojang down, too many lookups and 100 open requests say later and cost not
   past(60_000);
   crowd(MAX_REQUESTS);
   // Nor does it tell anything of a name then.
-  known = { whitelist: ["Waldkauz"] };
+  putOnList(db, "whitelist", "Waldkauz");
   expect(await times(7, () => send(token, "Waldkauz"))).toEqual(Array(7).fill("later"));
   expect([mojang.lookups.length, await look(token)]).toEqual([LOOKUPS, "open"]);
   db.exec("DELETE FROM joinRequests WHERE id = 1");
@@ -266,9 +288,9 @@ test("Mojang down, too many lookups and 100 open requests say later and cost not
 });
 
 test("one person gets no more than ten names an hour past a Mojang that is down or used up, so nobody guesses for free", async () => {
-  const { link, send, mojang, look, past } = await filled();
+  const { link, send, mojang, look, past, db } = await filled();
   const { answer } = mojang;
-  known = { whitelist: ["Waldkauz"] };
+  putOnList(db, "whitelist", "Waldkauz");
   mojang.answer = async () => {
     throw new OutsideError("unreachable");
   };
@@ -298,8 +320,8 @@ function slowly(mojang: { answer: (name: string) => Promise<object | null> }) {
 }
 
 test("two forms at once with a slow lookup make one request", async () => {
-  const { link, send, mojang, rows, look } = await filled();
-  known = { whitelist: ["Haselmaus"] };
+  const { link, send, mojang, rows, look, db } = await filled();
+  putOnList(db, "whitelist", "Haselmaus");
   const token = await link();
   // So the two are the last names of the hour.
   await times(3, () => send(token, "Haselmaus"));
@@ -313,8 +335,8 @@ test("two forms at once with a slow lookup make one request", async () => {
 });
 
 test("a link whose request went through says so, also when another form sent with it used up the last name", async () => {
-  const { link, send, mojang, look, rows } = await filled();
-  known = { whitelist: ["Haselmaus"] };
+  const { link, send, mojang, look, rows, db } = await filled();
+  putOnList(db, "whitelist", "Haselmaus");
   const token = await link();
   await times(3, () => send(token, "Haselmaus"));
   const { answer } = mojang;
@@ -329,8 +351,8 @@ test("a link whose request went through says so, also when another form sent wit
 });
 
 test("the fifth name still goes through while its lookup runs, a sixth at the same time does not", async () => {
-  const { link, send, mojang, rows } = await filled();
-  known = { whitelist: ["Waldkauz"] };
+  const { link, send, mojang, rows, db } = await filled();
+  putOnList(db, "whitelist", "Waldkauz");
   const token = await link();
   await times(4, () => send(token, "Waldkauz"));
   const slow = slowly(mojang);
@@ -350,13 +372,12 @@ test("what changed while the name was looked up counts, and nothing is kept", as
     ["expired", ({ link }) => link()],
     ["expired", ({ parts, db }) => parts.sessions.change(() => forgetServer(db, "survival", 7))],
     ["note", ({ note }) => note("required")],
-    ["refused", () => (known = { banned: [{ player: "mossfox", until: null, reason: "" }] })],
+    ["refused", ({ db }) => putOnList(db, "bans", "OldFox", MOSSFOX_ID)],
     ["refused", ({ db }) => banFirst(db)],
-    ["listed", () => (known = { whitelist: ["Mossfox"] })],
+    ["listed", ({ db }) => putOnList(db, "whitelist", "OldFox", MOSSFOX_ID)],
     ["later", ({ crowd }) => crowd(MAX_REQUESTS)],
   ];
   for (const [answer, change] of cases) {
-    known = {};
     const all = await filled();
     const token = await all.link();
     const slow = slowly(all.mojang);

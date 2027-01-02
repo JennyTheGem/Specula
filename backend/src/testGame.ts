@@ -51,7 +51,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const { db } = parts;
   db.exec("UPDATE servers SET port = 25570, loader = '0.20.1', installer = '2.0.1' WHERE id = 'survival'; INSERT INTO eula VALUES (1, 'x', 'olivia', 0)");
   for (const id of ["survival", "creative"]) await serverFiles(dataDir, id).create();
-  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.live.close()));
+  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.bans.close(), parts.live.close()));
   const stateIs = (state: string, id = "survival") => expect.poll(() => db.prepare("SELECT state FROM servers WHERE id = ?").pluck().get(id), { timeout: 4000 }).toBe(state);
   const owner = { name: "olivia" } as never;
   return {

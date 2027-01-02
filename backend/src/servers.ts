@@ -2,13 +2,16 @@ import type { ServerType } from "../../shared/contract.ts";
 import type { GameSettings } from "../../shared/game.ts";
 import { ruleTime, UNTIL_RULES, type RuleKey } from "../../shared/gameRules.ts";
 import type { ShownState } from "../../shared/bot.ts";
+import { typedText } from "../../shared/commandText.ts";
 import { isOpenLink } from "../../shared/joinLinks.ts";
-import { isServerName } from "../../shared/playerName.ts";
-import type { JoinLink, JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
+import { isServerName, MAX_REASON } from "../../shared/playerName.ts";
+import type { Ban, DiscordBan, JoinLink, JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
+import { plain } from "../../shared/text.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
+import type { Banned } from "./playerLists.ts";
 import { readSettings, type Settings } from "./settings.ts";
 import { shownPlaying } from "./whoPlays.ts";
 
@@ -65,19 +68,39 @@ export function shownPlayers(list: Player[]) {
   });
 }
 
-/** Who in Discord is behind a player, the newest first, each player called as on the whitelist. Someone who is not on it is left out while another one there has that name. */
-function discordNamesOf(db: Db, server: string, whitelist: Player[]): Server["discordNames"] {
+/** Who in Discord is behind a player, the newest first, each player called as on the whitelist, or else as in the list of bans. Whoever has a name there that is someone else's is left out. */
+function discordNamesOf(db: Db, server: string, whitelist: Player[], banned: Player[]): Server["discordNames"] {
   // Strangers wait for this too, so each list is gone through once.
-  const shown = new Map(shownPlayers(whitelist).map((one) => [one.uuid, one.shown]));
-  const taken = new Set([...shown.values()].map((name) => name.toLowerCase()));
+  const shown = new Map<string, string | null>();
+  const taken = new Set<string>();
+  for (const one of [...shownPlayers(whitelist), ...shownPlayers(banned)]) {
+    const name = one.shown.toLowerCase();
+    if (!shown.has(one.uuid)) shown.set(one.uuid, taken.has(name) ? null : one.shown);
+    taken.add(name);
+  }
   return db.prepare<[string], { uuid: string; name: string; discord: string }>("SELECT uuid, name, discordName AS discord FROM discordNames WHERE server = ? ORDER BY rowid DESC").all(server).flatMap(({ uuid, name, discord }) => {
-    const player = shown.get(uuid) ?? (taken.has(name.toLowerCase()) ? null : name);
+    const player = shown.has(uuid) ? shown.get(uuid)! : taken.has(name.toLowerCase()) ? null : name;
     return player === null ? [] : [{ player, discord }];
   });
 }
 
+export type BanRow = Banned & { until: number | null; discord: DiscordBan | null };
+export const BAN_ROWS = "SELECT uuid, name, reason, source, created, expires, until, discord FROM bans WHERE server = ?";
+/** As in its file, the newest first. */
+export const bansOf = (db: Db, id: string, most = -1) => db.prepare<[string, number], BanRow>(`${BAN_ROWS} ORDER BY created DESC, rowid DESC LIMIT ?`).all(id, most);
+/** What older versions of Minecraft write for a ban without a reason. */
+export const NO_REASON = "Banned by an operator.";
+/** The pages get so many, the newest: every event about the server has them, and a stream with too much waiting is cut. */
+export const SHOWN_BANS = 1000;
+function bannedOf(rows: BanRow[]): Ban[] {
+  return shownPlayers(rows).map(({ shown }, i) => {
+    const { until, expires, reason, discord } = rows[i];
+    return { player: shown, until: until ?? expires, reason: reason === null || reason === NO_REASON ? "" : plain(typedText(reason.slice(0, 4 * MAX_REASON)), MAX_REASON), ...(discord && { discord }) };
+  });
+}
+
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -97,7 +120,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   cpu: 0,
   ...playersOf({ state, online }),
   whitelist: shownPlayers(whitelist).map(({ shown }) => shown),
-  banned: [],
+  banned,
   operators: [],
   requests,
   links: join.links ? links : null,
@@ -121,7 +144,8 @@ const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, s
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);
-  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, discordNamesOf(db, row.id, whitelist), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
+  const banned = bansOf(db, row.id, SHOWN_BANS);
+  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, bannedOf(banned), discordNamesOf(db, row.id, whitelist, banned), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
 }
 /** Every server that was not removed, the oldest first. */
 export const allServers = (known: Known): Server[] => known.db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(known, row));

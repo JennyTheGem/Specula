@@ -55,6 +55,7 @@ try {
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
   void parts.whitelist.begin();
+  void parts.bans.begin();
   parts.control.begin().catch((error: unknown) => console.error("Bring the servers back:", error));
   parts.skins.begin();
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);

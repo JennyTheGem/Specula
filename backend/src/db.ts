@@ -358,6 +358,30 @@ export const migrations = [
   `,
   // The Minecraft name someone typed after /whitelist, null for none.
   "ALTER TABLE joinLinks ADD COLUMN player TEXT",
+  // Who is banned on a server, as in its own file: created and expires are its times. until is Specula's own end of a ban, null for one that stays. discord is what became of the ban there.
+  // banTries: a ban that is on its way. One that is still here later broke off or was refused, and is taken back.
+  `
+  CREATE TABLE bans (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL CHECK (length(uuid) = 36),
+    name TEXT NOT NULL COLLATE NOCASE,
+    reason TEXT,
+    source TEXT NOT NULL,
+    created INTEGER,
+    expires INTEGER,
+    until INTEGER,
+    discord TEXT CHECK (discord IN ('waiting', 'done', 'failed')),
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  CREATE INDEX bansByName ON bans (name);
+  CREATE INDEX bansByPlayer ON bans (uuid);
+  CREATE TABLE banTries (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

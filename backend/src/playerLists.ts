@@ -1,4 +1,5 @@
-import { MAX_ENTRIES, type serverFiles } from "./serverFiles.ts";
+import { createHash } from "node:crypto";
+import { MAX_ENTRIES, textOf, type serverFiles } from "./serverFiles.ts";
 
 /** Minecraft's own whitelist.json and banned-players.json, by id. What the game does with a strange entry was looked up in 1.21.11. */
 
@@ -40,11 +41,15 @@ const DATE = /^((?:19|[2-9]\d)\d\d-\d\d-\d\d) (\d\d(?::\d\d){2}) ([+-](?:[01]\d|
 /** Java reads much more than it writes, such as 2027-1-1 1:2:3E0 CET, but never without two colons and a blank before the zone. */
 const MAYBE_DATE = /^[^:]*:[^:]*:[^:]*\S\s/;
 
-/** null: none for the game either, such as "forever". NaN: the game may see one that we do not. */
+const FIRST = Date.UTC(1900, 0);
+const LAST = Date.UTC(9999, 11, 31, 23, 59, 59);
+
+/** null: none for the game either, such as "forever", or one that timeText could not write again. NaN: the game may see one that we do not. */
 function timeOf(text: string | undefined) {
   if (text === undefined || !MAYBE_DATE.test(text)) return null;
   const parts = DATE.exec(text);
-  return parts ? Date.parse(`${parts[1]}T${parts[2]}${parts[3]}:${parts[4]}`) : NaN;
+  const time = parts ? Date.parse(`${parts[1]}T${parts[2]}${parts[3]}:${parts[4]}`) : NaN;
+  return time < FIRST || time > LAST ? null : time;
 }
 function timeText(time: number) {
   const text = `${new Date(time).toISOString().slice(0, 19).replace("T", " ")} +0000`;
@@ -121,6 +126,33 @@ export const writeBans = async (files: Files, entries: Banned[], was?: string): 
     was,
   );
 
+/** Puts a broken list beside itself before a new one takes its place, for whoever wants to look what was in it. False without a copy: nobody can read it, it is too long, or nobody else knows its bans and it has more than signs in it. */
+export async function keepBroken(files: Files, others: boolean): Promise<boolean> {
+  const { file } = await files.readMarked([BANS], MAX_LIST);
+  if (file.state !== "read" || (!others && /[\da-z]/i.test(file.value.toString("latin1")))) return false;
+  return files.write("banned-players.broken.json", file.value, { max: MAX_LIST }).then(
+    () => true,
+    () => false,
+  );
+}
+const FIELDS = ["uuid", "name", "created", "source", "expires", "reason"];
+/** Whether a list that is broken for readBans is fine for the game: too long for us, or with a date or an id that only Java reads. It stops at nothing where all fields are texts. */
+export async function gameReadsBans(files: Files): Promise<boolean> {
+  const { file } = await files.readMarked([BANS], MAX_LIST);
+  if (file.state !== "read") return file.state === "unusable" && file.why === "size";
+  try {
+    const all: unknown = JSON.parse(textOf(file.value) ?? "");
+    return Array.isArray(all) && all.every((entry: unknown) => typeof entry === "object" && entry !== null && !Array.isArray(entry) && FIELDS.every((key) => !Object.hasOwn(entry, key) || typeof (entry as Record<string, unknown>)[key] === "string"));
+  } catch {
+    return false;
+  }
+}
+
 /** A cheap look: another mark than the one of the last read or write means that the file changed. */
 export const whitelistMark = (files: Files): Promise<string> => files.mark([WHITELIST]);
 export const bansMark = (files: Files): Promise<string> => files.mark([BANS]);
+/** Cheaper than reading a long list, and it misses nothing. Null when nobody can read it. */
+export async function bansHash(files: Files): Promise<string | null> {
+  const { file } = await files.readMarked([BANS], MAX_LIST);
+  return file.state === "read" ? createHash("sha256").update(file.value).digest("base64") : null;
+}

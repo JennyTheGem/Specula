@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import type { LinkWish, MadeLink } from "../../shared/bot.ts";
 import { DEFAULT_JOIN_PAGE } from "../../shared/joinPage.ts";
 import { MAX_REQUESTS } from "../../shared/joinRequests.ts";
-import type { Server } from "../../shared/server.ts";
 import { DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
 import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
@@ -14,13 +13,6 @@ import { SECTIONS } from "./settings.ts";
 import { filledApp } from "./testAccounts.ts";
 import { BOT_SECRET } from "./testParts.ts";
 
-/** What the database does not have yet: bans and who is behind a player. */
-let known: Partial<Server> = {};
-vi.mock("./servers.ts", async (original) => {
-  const real = await original<typeof import("./servers.ts")>();
-  return { ...real, serverNow: (...args: Parameters<typeof real.serverNow>) => ({ ...real.serverNow(...args), ...known }) };
-});
-beforeEach(() => void (known = {}));
 afterEach(() => void vi.useRealTimers());
 
 const id = (n: number) => String(n).padStart(18, "1");
@@ -137,15 +129,17 @@ test("without /whitelist or a public address there is no link, and each has a co
 test("while a ban lasts for the player behind a Discord name, that person gets no link and keeps the one they have", async () => {
   const { ask, made, whose, db } = await filled();
   await made();
-  db.prepare("INSERT INTO discordNames VALUES ('survival', 'u', 'Mossfox', ?, 'mo.ss')").run(id(1));
-  known = { banned: [{ player: "Mossfox", until: null, reason: "a secret reason" }], discordNames: [{ player: "mossfox", discord: "mo.ss" }, { player: "Wald", discord: "ben.b" }] };
+  const [fox, wald, other] = [1, 2, 3].map((n) => String(n).repeat(36));
+  db.prepare("INSERT INTO discordNames VALUES ('survival', ?, 'Mossfox', ?, 'mo.ss'), ('survival', ?, 'Wald', ?, 'ben.b')").run(fox, id(1), wald, id(2));
+  // Under the name of today. The other one was called Wald once.
+  db.prepare("INSERT INTO bans (server, uuid, name, source) VALUES ('survival', ?, 'Birke', 'Rcon'), ('survival', ?, 'Wald', 'Rcon'), ('creative', ?, 'Wald', 'Rcon')").run(fox, other, wald);
   expect(await ask()).toEqual(refused("shutOut"));
   await made({ discordId: id(2), discordName: "ben.b" });
   expect(whose()).toEqual(["survival mo.ss", "survival ben.b"]);
   // The person is the id: with a new name they are still out, and whoever has the old one now is not.
   expect(await ask({ discordName: "moss.new" })).toEqual(refused("shutOut"));
   await made({ discordId: id(3) });
-  known = {};
+  db.exec("DELETE FROM bans");
   expect((await ask())[0]).toBe(200);
 });
 
@@ -283,7 +277,7 @@ test("what is no name gives a link with none, and the same answer as any name", 
     expect([player, db.prepare("SELECT player FROM joinLinks").pluck().all()]).toEqual([player, [null]]);
   }
   // Banned, listed and made up.
-  known = { banned: [{ player: "Griefer", until: null, reason: "" }], whitelist: ["Listed"] };
+  db.exec(`INSERT INTO bans (server, uuid, name, source) VALUES ('survival', '${"1".repeat(36)}', 'Griefer', 'Rcon'); INSERT INTO whitelist (server, uuid, name) VALUES ('survival', '${"2".repeat(36)}', 'Listed')`);
   const lookup = vi.spyOn(parts.mojang, "playerCalled");
   for (const player of ["Griefer", "Listed", "Nobody_at_all"]) expect([player, await answer({ player })]).toEqual([player, without]);
   expect([lookup.mock.calls, lines]).toEqual([[], []]);

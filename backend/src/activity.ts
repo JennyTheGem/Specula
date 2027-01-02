@@ -31,6 +31,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["maintenanceChanged", ["kicked"]],
   ["settingsSaved", ["tabs"]],
   ["command", ["text"]],
+  ["banned", ["player", "reason", "lasts", "discord"]],
   ...(["commandSaved", "commandChanged", "commandRemoved"] as const).map((kind): [ActivityKind, string[]] => [kind, ["name"]]),
   ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet", "deopped"] as const).map((kind): [ActivityKind, string[]] => [kind, ["player"]]),
   ["linkMade", ["direct", "uses", "lasts"]],
@@ -46,7 +47,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["restoreFailed", ["of"]],
 ]);
 /** They hold what people typed, which can be a secret. The first call that needs one brings its rule from shared/activityText.ts along. */
-const TYPED = new Set<ActivityKind>(["kicked", "banned"]);
+const TYPED = new Set<ActivityKind>(["kicked"]);
 
 /** added hears of every entry, also of one that only counts up. */
 export function createActivityLog(db: Db, clock: Clock, added = () => {}): ActivityLog {
@@ -59,7 +60,7 @@ export function createActivityLog(db: Db, clock: Clock, added = () => {}): Activ
   const takeBack = db.prepare("DELETE FROM activity WHERE id = ?");
 
   const add = db.transaction((by: By, given: Deed, server?: string) => {
-    const deed = given.kind === "command" ? { ...given, text: commandText(given.text) } : "name" in given ? { ...given, name: unlinked(given.name) } : given;
+    const deed = given.kind === "command" ? { ...given, text: commandText(given.text) } : "name" in given ? { ...given, name: unlinked(given.name) } : given.kind === "banned" ? { ...given, reason: unlinked(given.reason) } : given;
     if (TYPED.has(deed.kind)) throw new Error(`${deed.kind} has no rule yet for what may be in the log`);
     const now = clock();
     const counted = COUNTED.has(deed.kind);

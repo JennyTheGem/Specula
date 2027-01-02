@@ -2,16 +2,15 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { BOT_LIMITS, type LinkWish, type MadeLink } from "../../shared/bot.ts";
 import { MAX_WAIT_HOURS, type Invite } from "../../shared/joinPage.ts";
-import { isShutOut, MAX_REQUESTS, REQUEST_LASTS, waitAfterDecline } from "../../shared/joinRequests.ts";
+import { MAX_REQUESTS, REQUEST_LASTS, waitAfterDecline } from "../../shared/joinRequests.ts";
 import { publicLook } from "../../shared/pageLook.ts";
-import { isPlayerName, samePlayer } from "../../shared/playerName.ts";
+import { isPlayerName } from "../../shared/playerName.ts";
 import type { JoinNote } from "../../shared/server.ts";
 import { canBeSeen, plain } from "../../shared/text.ts";
 import { ID, object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { newToken } from "./http/cookies.ts";
 import { Refusal, type RefusalCode } from "./http/errors.ts";
-import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 import { readSettings } from "./settings.ts";
@@ -45,17 +44,16 @@ export const isFull = (db: Db, { server, discordId }: Pick<Person, "server" | "d
 
 /** nameProblem for the person too: a ban of any player they came in with counts. They are known by their id, as their user name can change and be someone else's tomorrow. */
 export function askProblem(parts: Parts, { server, discordId }: Pick<Person, "server"> & { discordId: string | null }, player: Parameters<typeof nameProblem>[2]) {
-  // Nobody has an empty one.
-  const person = { server, discordId: "", discordName: "" };
-  const theirs = parts.db.prepare<[string, string | null], Player>("SELECT uuid, name FROM discordNames WHERE server = ? AND discordId = ?").all(server, discordId);
-  return theirs.some((one) => nameProblem(parts, person, one) === "refused") ? "refused" : nameProblem(parts, person, player);
+  const isBanned = parts.db.prepare("SELECT 1 FROM discordNames JOIN bans USING (server, uuid) WHERE server = ? AND discordId = ?").get(server, discordId);
+  return isBanned ? "refused" : nameProblem(parts, { server }, player);
 }
 
-/** Why this person may not ask with this name, null for none yet. The one place that looks at bans and the whitelist: serverNow has neither today, and this works once it does. Both hold only names so far. Once they hold UUIDs, that of the lookup counts here, and the Discord person by discordId: a user name can change. */
-export function nameProblem(parts: Parts, { server, discordName }: Pick<Person, "server" | "discordName">, player: { name: string; uuid?: string } | null): "refused" | "listed" | null {
-  const now = serverNow(parts, server);
-  if (isShutOut(now, player && player.name, discordName)) return "refused";
-  return player && now.whitelist.some((name) => samePlayer(name, player.name)) ? "listed" : null;
+/** Why nobody may ask with this name, null for none. The one place that looks at bans and the whitelist. After the lookup only the UUID counts: someone else can have been called that before. */
+export function nameProblem({ db }: Pick<Parts, "db">, { server }: Pick<Person, "server">, player: { name: string; uuid?: string } | null): "refused" | "listed" | null {
+  if (!player) return null;
+  const { name, uuid } = player;
+  const isOn = (list: "bans" | "whitelist") => db.prepare(`SELECT 1 FROM ${list} WHERE server = ? AND ${uuid === undefined ? "name" : "uuid"} = ?`).get(server, uuid ?? name) !== undefined;
+  return isOn("bans") ? "refused" : isOn("whitelist") ? "listed" : null;
 }
 
 /** In how many ms someone who was declined can ask again, 0 for now and for who came by a link of the team: nobody knows them. The wait that is saved now counts, whenever it was. */

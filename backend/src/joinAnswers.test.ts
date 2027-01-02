@@ -1,30 +1,22 @@
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import type { Server } from "../../shared/server.ts";
 import { forgetServer } from "./forgetServer.ts";
 import { serverNow } from "./servers.ts";
 import { filled as withGame, FOX, fox, LENA, lena, NEW, QUICK, TOM, tom } from "./testGame.ts";
 import { testParts } from "./testParts.ts";
 
-/** Bans, which the database does not have yet. */
-let known: Partial<Server> = {};
-vi.mock("./servers.ts", async (original) => {
-  const real = await original<typeof import("./servers.ts")>();
-  return { ...real, serverNow: (...args: Parameters<typeof real.serverNow>) => ({ ...real.serverNow(...args), ...known }) };
-});
 /** What someone else does right before each of the next writes of a whitelist. */
 const meanwhile = vi.hoisted(() => [] as (() => void)[]);
 vi.mock(import("./playerLists.ts"), async (original) => {
   const real = await original();
   return { ...real, writeWhitelist: async (...given) => (meanwhile.shift()?.(), real.writeWhitelist(...given)) };
 });
-beforeEach(() => void ((known = {}), (meanwhile.length = 0)));
+beforeEach(() => void (meanwhile.length = 0));
 
 const DONE = [204, ""];
 const refused = (status: number, error: string) => [status, { error }];
 const GONE = refused(410, "gone");
 const BANNED = refused(409, "banned");
 const answer = (id: string, accept: unknown = true, server = "survival") => ["POST", `/api/servers/${server}/requests/${encodeURIComponent(id)}`, { accept }] as const;
-const ban = (player: string) => void (known = { banned: [{ player, until: null, reason: "a secret reason" }] });
 
 const PATIENT = { lists: { ...QUICK.lists, most: 4000, waits: 15_000 } };
 async function filled(given: Parameters<typeof withGame>[0] = {}) {
@@ -35,6 +27,9 @@ async function filled(given: Parameters<typeof withGame>[0] = {}) {
     /** A request that is open. discord is their id, their name is made of it. */
     ask: ({ uuid, name }: typeof fox, discord: number | null = null, server = "survival") =>
       String(db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES (?, ?, ?, ?, ?, 0)").run(server, uuid, name, discord && String(discord), discord && `person${discord}`).lastInsertRowid),
+    /** The player with this id is banned, called name in the list of bans. */
+    ban: ({ uuid, name }: typeof fox) => void db.prepare("INSERT INTO bans (server, uuid, name, reason, source, created) VALUES ('survival', ?, ?, 'a secret reason', 'Rcon', 0)").run(uuid, name),
+    free: () => void db.exec("DELETE FROM bans"),
     asks: () => db.prepare("SELECT id FROM joinRequests ORDER BY id").pluck().all().map(String),
     names: () => db.prepare("SELECT server, uuid, name, discordId, discordName FROM discordNames ORDER BY rowid").raw().all(),
     log: () => db.prepare("SELECT kind, name, server, details FROM activity ORDER BY id").raw().all().map((one) => (one as string[]).join(" ")).filter((line) => /^(accepted|declined|listed)/.test(line)),
@@ -110,15 +105,16 @@ test("a request that is not open there is gone, both ways", async () => {
 });
 
 test("nobody gets in while a ban lasts, for the player or for the person in Discord, also under a new user name, and declining still works", async () => {
-  const { as, ask, asks, rows, log, db, names } = await filled();
+  const { as, ask, asks, rows, log, db, names, ban, free: unban } = await filled();
   const page = await as("jonas");
   await page.call(...answer(ask(tom, 1)));
   const [foxAsks, again, free, byLink] = [ask(fox, 2), ask({ uuid: NEW, name: "SecondOne" }, 1), ask({ uuid: LENA, name: "lena_baut" }, 3), ask({ uuid: NEW, name: "ThirdOne" })];
   db.exec("UPDATE joinRequests SET discordName = 'new.name' WHERE discordId = '1'");
   const before = [rows(), names(), log()];
-  ban("mossfox");
+  ban(fox);
   expect(await page.call(...answer(foxAsks))).toEqual(BANNED);
-  ban("TinkerTom");
+  unban();
+  ban(tom);
   expect(await page.call(...answer(again))).toEqual(BANNED);
   expect([asks(), rows(), names(), log()]).toEqual([[foxAsks, again, free, byLink], ...before]);
   expect([await page.call(...answer(free)), await page.call(...answer(byLink)), await page.call(...answer(again, false))]).toEqual([DONE, DONE, GONE]);
@@ -126,24 +122,41 @@ test("nobody gets in while a ban lasts, for the player or for the person in Disc
 });
 
 test("whoever has the old user name of a banned person today gets in", async () => {
-  const { as, ask, db } = await filled();
+  const { as, ask, db, ban } = await filled();
   const page = await as("jonas");
   await page.call(...answer(ask(tom, 1)));
-  ban("TinkerTom");
+  ban(tom);
   const id = ask(fox, 2);
   db.exec("UPDATE joinRequests SET discordName = 'person1'");
   expect(await page.call(...answer(id))).toEqual(DONE);
 });
 
+test("only the id of a banned player counts: under a new name they stay out, and someone else with the old one gets in, as does the person behind that one", async () => {
+  const { as, ask, ban } = await filled();
+  const page = await as("jonas");
+  // Their player has the name that a banned one had once.
+  await page.call(...answer(ask(tom, 1)));
+  ban({ uuid: NEW, name: "TinkerTom" });
+  ban({ uuid: FOX, name: "OldFox" });
+  expect([await page.call(...answer(ask(lena, 1))), await page.call(...answer(ask({ ...tom, name: "TomToday" }, 2)))]).toEqual([DONE, DONE]);
+  expect([await page.call(...answer(ask(fox, 3))), await page.call(...answer(ask({ uuid: NEW, name: "Neu" }, 4)))]).toEqual([BANNED, BANNED]);
+});
+
+test("someone not on the list who has the name of a banned player today gets in", async () => {
+  const { as, ask, ban } = await filled();
+  ban({ uuid: NEW, name: "Mossfox" });
+  expect(await (await as("jonas")).call(...answer(ask(fox, 1)))).toEqual(DONE);
+});
+
 test("asking for someone who is on the whitelist already never takes the place of the person behind them", async () => {
-  const { as, ask, names, rows, log } = await filled();
+  const { as, ask, names, rows, log, ban } = await filled();
   const page = await as("jonas");
   await page.call(...answer(ask(tom, 1)));
   const before = names();
   // Mojang calls them that today, so the form did not know that they are on the list.
   expect(await page.call(...answer(ask({ uuid: TOM, name: "TomToday" }, 2)))).toEqual(DONE);
   expect([names(), rows().length, log()]).toEqual([before, 1, Array(2).fill('accepted jonas survival {"player":"TinkerTom"}')]);
-  ban("TinkerTom");
+  ban(tom);
   expect([await page.call(...answer(ask(fox, 1))), await page.call(...answer(ask(lena, 2)))]).toEqual([BANNED, DONE]);
 });
 
@@ -216,10 +229,9 @@ test("whoever loses the right or the session while the game works changes nothin
     // Without the role the server is not there for them at all.
     [404, ({ db }) => db.exec("DELETE FROM roles")],
     [401, ({ db }) => db.exec("DELETE FROM sessions")],
-    [409, () => ban("Mossfox")],
+    [409, ({ ban }) => ban(fox)],
   ];
   for (const [status, change] of cases) {
-    known = {};
     const all = await filled(PATIENT);
     await all.start();
     const jonas = await all.as("jonas");
@@ -233,14 +245,14 @@ test("whoever loses the right or the session while the game works changes nothin
 });
 
 test("a ban or a lost right is found before anything is written, also after waiting for another change", async () => {
-  const { as, ask, asks, parts, db } = await filled();
+  const { as, ask, asks, parts, db, ban, free } = await filled();
   const jonas = await as("jonas");
   const id = ask(fox, 1);
   const written = vi.fn();
   meanwhile.push(written);
-  ban("Mossfox");
+  ban(fox);
   expect(await jonas.call(...answer(id))).toEqual(BANNED);
-  known = {};
+  free();
   const first = parts.whitelist.change("survival", () => (db.exec("DELETE FROM roles"), null));
   expect(await Promise.all([jonas.call(...answer(id)), jonas.call(...answer(id, false)), first])).toEqual([refused(404, "unknown"), refused(404, "unknown"), undefined]);
   expect([asks(), written.mock.calls]).toEqual([[id], []]);

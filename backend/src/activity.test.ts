@@ -38,6 +38,7 @@ const DEEDS: Deed[] = [
   { kind: "maintenanceChanged", kicked: 0 },
   { kind: "settingsSaved", tabs: ["general"] },
   ...(["unbanned", "banEnded", "listed", "unlisted", "accepted", "declined", "reportClosed", "minecraftNameSet", "deopped"] as const).map((kind) => ({ kind, player: "Mossfox" })),
+  { kind: "banned", player: "Mossfox", reason: "", lasts: 3_600_000, discord: true },
   { kind: "linkMade", direct: false, uses: 1, lasts: 3_600_000 },
   { kind: "linkEnded", account: "mira" },
   { kind: "joinedByLink", player: "Mossfox", account: "mira" },
@@ -54,7 +55,6 @@ const DEEDS: Deed[] = [
 ];
 const TYPED: Deed[] = [
   { kind: "kicked", player: "Mossfox", reason: "S3CRET" },
-  { kind: "banned", player: "Mossfox", reason: "S3CRET" },
 ];
 
 test("each kind keeps its own fields and nothing that came along", () => {
@@ -80,10 +80,13 @@ test("a command keeps its arguments only behind one of Minecraft's own that carr
   expect(rows().map(({ details }) => JSON.parse(details).text)).toEqual(["login …", "Login …", "msg …", "execute as Mossfox run login …", "say join … now", "minecraft:give Mossfox dirt"]);
 });
 
-test("the name of a saved command keeps no address", () => {
+test("the name of a saved command and the reason of a ban keep no address", () => {
   const { log, rows } = filled();
+  log.add(adam, { kind: "banned", player: "Mossfox", reason: "ads for x.org/S3CRET again" }, "survival");
+  expect(JSON.parse(rows().pop()!.details)).toEqual({ player: "Mossfox", reason: "ads for \u2026 again" });
+  const before = rows().length;
   log.add(adam, { kind: "commandSaved", name: "x.org/S3CRET map" }, "survival");
-  expect(JSON.parse(rows()[0].details)).toEqual({ name: "\u2026 map" });
+  expect(JSON.parse(rows()[before].details)).toEqual({ name: "\u2026 map" });
 });
 
 test("an entry says when, who and where, and its names stay", () => {

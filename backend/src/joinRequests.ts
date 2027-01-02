@@ -94,10 +94,13 @@ export const openRequest = (db: Db, server: string, id: string) =>
 /** Inside the change that takes a request off the list: what its answer page says from now on. The first answer stays. One from Discord has no page, then it does nothing. */
 export const setAnswer = (db: Db, id: string, accepted: boolean) => void db.prepare("UPDATE joinAnswers SET accepted = ? WHERE CAST(request AS TEXT) = ? AND accepted IS NULL").run(Number(accepted), id);
 
-/** These players are on the whitelist now, so nobody asks for them any more, and the answer page of each says that they are in. Inside the change that put them there, and the caller sends the live event. True when one was open. */
-export function closeRequests(db: Db, server: string, uuids: string[]) {
-  const closed = db.prepare<[string, string], number>("DELETE FROM joinRequests WHERE server = ? AND uuid IN (SELECT value FROM json_each(?)) RETURNING id").pluck().all(server, JSON.stringify(uuids));
-  for (const id of closed) setAnswer(db, String(id), true);
+/** These players are on the whitelist or banned now, so nobody asks for them any more, and the answer page of each says so. people is only there for a ban: who in Discord may not ask at all. Inside the change that did it, and the caller sends the live event. True when one was open. */
+export function closeRequests(db: Db, server: string, uuids: string[], people: string[] | null = null) {
+  const closed = db
+    .prepare<[string, string, string], number>("DELETE FROM joinRequests WHERE server = ? AND (uuid IN (SELECT value FROM json_each(?)) OR discordId IN (SELECT value FROM json_each(?))) RETURNING id")
+    .pluck()
+    .all(server, JSON.stringify(uuids), JSON.stringify(people ?? []));
+  for (const id of closed) setAnswer(db, String(id), people === null);
   return closed.length > 0;
 }
 
@@ -112,7 +115,7 @@ function answerOf(parts: Parts, token: string): JoinAnswer | null {
   if (accepted) {
     // On the list they can have another name by now.
     const on = whitelistOf(db, server).find((one) => one.uuid === uuid);
-    if (!on || nameProblem(parts, { server, discordName: null }, on) === "refused") return null;
+    if (!on || nameProblem(parts, { server }, on) === "refused") return null;
   }
   const { name, accent, icon, address, maintenance } = serverNow(parts, server);
   const { look, texts } = readSettings(db, server).join;

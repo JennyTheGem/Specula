@@ -275,9 +275,9 @@ test("whoever may not see a player gets the same answer as for a name nobody has
   }
 });
 
-test("a player on a whitelist has a face for those with the right for players there, and only for them", async () => {
+test.each([["whitelist", ""], ["bans", ", 'Rcon'"]])("a player in %s has a face for those with the right for players there, and only for them", async (table, source) => {
   const { as, skins, db, fill, done } = await filled();
-  db.prepare("INSERT INTO whitelist VALUES ('survival', ?, 'Mossfox'), ('creative', ?, 'TinkerTom')").run(ONE, TWO);
+  db.prepare(`INSERT INTO ${table} (server, uuid, name${source && ", source"}) VALUES ('survival', ?, 'Mossfox'${source}), ('creative', ?, 'TinkerTom'${source})`).run(ONE, TWO);
   for (const uuid of [ONE, TWO, THREE]) skins.seen(uuid);
   skins.begin();
   for (const uuid of [ONE, TWO, THREE]) await done(uuid);
@@ -532,9 +532,9 @@ test("a skin nobody needed for 90 days goes, one that is shown or belongs to an 
   expect(db.prepare("SELECT uuid FROM skins ORDER BY uuid").pluck().all()).toEqual([ONE, THREE]);
 });
 
-test("who is on a whitelist keeps the skin, however long nobody looks", async () => {
+test.each(["whitelist (server, uuid, name) VALUES ('survival', ?, 'TinkerTom')", "bans (server, uuid, name, source) VALUES ('survival', ?, 'TinkerTom', 'Rcon')"])("who is on a whitelist or banned keeps the skin, however long nobody looks: %s", async (row) => {
   const { skins, pass, files, db } = await timed();
-  db.prepare("INSERT INTO whitelist VALUES ('survival', ?, 'TinkerTom')").run(TWO);
+  db.prepare(`INSERT INTO ${row}`).run(TWO);
   skins.begin();
   for (const uuid of [ONE, TWO]) skins.seen(uuid);
   await turns();

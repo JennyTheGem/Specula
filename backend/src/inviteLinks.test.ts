@@ -14,10 +14,10 @@ import { CLEAR, makeLink } from "./joinLinks.ts";
 import { setAnswer, takeRequest } from "./joinRequests.ts";
 import { LOOKUPS } from "./mojang.ts";
 import { OutsideError } from "./outside.ts";
-import { browser, filledApp, PASSWORD } from "./testAccounts.ts";
+import { browser, filledApp, PASSWORD, putOnList } from "./testAccounts.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
-/** Bans, which the database does not have yet, and names on the whitelist for the form. */
+/** Maintenance, which the database does not have yet. */
 let known: Partial<Server> = {};
 vi.mock("./servers.ts", async (original) => {
   const real = await original<typeof import("./servers.ts")>();
@@ -34,7 +34,8 @@ const FOREVER = { ...USUAL, lasts: null, uses: null };
 const LINKS = "/api/servers/survival/links";
 const EXPIRED = [200, { status: "expired" }];
 const SENT = { answer: expect.stringMatching(/^[\w-]{43}$/) };
-const ban = (player: string) => ({ player, until: null, reason: "a secret reason" });
+/** Everyone has this one at the Mojang here. */
+const MOJANGS = "00000000-0000-4000-8000-0000000000af";
 
 /** The filled app with adam and mira signed in, and a Mojang where every name belongs to someone. lookup runs before it answers. */
 async function filled(given: Parameters<typeof filledApp>[0] = {}) {
@@ -99,8 +100,7 @@ async function filled(given: Parameters<typeof filledApp>[0] = {}) {
     crowd: (count: number) => {
       for (let i = 0; i < count; i++) db.prepare("INSERT INTO joinRequests (server, uuid, name, at) VALUES ('survival', 'u', 'Someone', ?)").run(now);
     },
-    /** Everyone has the same id at this Mojang. */
-    list: (name: string) => db.prepare("INSERT OR REPLACE INTO whitelist VALUES ('survival', '00000000-0000-4000-8000-0000000000af', ?)").run(name),
+    list: (name: string) => db.prepare("INSERT OR REPLACE INTO whitelist VALUES ('survival', ?, ?)").run(MOJANGS, name),
     /** An answer past the dashboard. */
     settle: (name: string, accepted: boolean) =>
       parts.sessions.change(() => {
@@ -225,14 +225,33 @@ test("one without an end works after 31 days and with a clock that was set back,
 });
 
 test("a ban wins, and a refused, listed, wrong or unknown name uses nothing up", async () => {
-  const { make, ask, links, requests, mojang } = await filled();
+  const { make, ask, links, requests, mojang, db } = await filled();
   const { token } = await make();
-  known = { banned: [ban("Griefer"), ban("Birkenrinde")], whitelist: ["mossfox", "Birkenrinde"] };
+  putOnList(db, "bans", "Griefer");
+  putOnList(db, "bans", "Birkenrinde", "2".repeat(36));
+  putOnList(db, "whitelist", "mossfox");
+  putOnList(db, "whitelist", "Birkenrinde", "2".repeat(36));
   for (const [name, said] of [["GRIEFER", "refused"], ["birkenrinde", "refused"], ["Mossfox", "listed"], ["@a", "invalid"], ["ab", "invalid"]]) expect([name, await ask(token, name)]).toEqual([name, said]);
   expect(mojang.asked).toBe(0);
   expect(await ask(token, "Nobody")).toBe("noSuchPlayer");
   expect([(await links())![0].used, requests()]).toEqual([0, []]);
   expect(await ask(token)).toEqual(SENT);
+});
+
+test("after the lookup only the id counts here too: a banned or listed player under a new name is found, and nobody else with an old one", async () => {
+  const { make, ask, mojang, db, links } = await filled();
+  const { token } = await make(FOREVER);
+  mojang.lookup = async (name) => {
+    // Between the two looks the lists get someone who had the name before.
+    putOnList(db, "bans", name);
+    putOnList(db, "whitelist", name);
+  };
+  expect(await ask(token)).toEqual(SENT);
+  mojang.lookup = async () => {};
+  putOnList(db, "whitelist", "OldName", MOJANGS);
+  expect(await ask(token, "Zugvogel")).toBe("listed");
+  putOnList(db, "bans", "OldName", MOJANGS);
+  expect([await ask(token, "Zugvogel"), (await links())![0].used]).toEqual(["refused", 1]);
 });
 
 test("two sends for the last use make one, and what changes during the send counts", async () => {
@@ -251,8 +270,8 @@ test("two sends for the last use make one, and what changes during the send coun
   expect([requests().length, await look(last.token)]).toEqual([1, [200, { status: "used" }]]);
 
   const cases: [said: string, during: (id: string) => unknown, by: typeof mira][] = [
-    ["refused", () => (known = { banned: [ban("Nachtvogel")] }), adam],
-    ["listed", () => (known = { whitelist: ["nachtvogel"] }), adam],
+    ["refused", () => putOnList(db, "bans", "OldName", MOJANGS), adam],
+    ["listed", () => putOnList(db, "whitelist", "OldName", MOJANGS), adam],
     ["expired", (id) => adam.call("DELETE", `${LINKS}/${id}`), adam],
     ["expired", () => set("join", { ...DEFAULT_JOIN_PAGE, links: false }), adam],
     ["expired", () => change(ids.mira, { password: "a brand new password" }), mira],
@@ -260,7 +279,7 @@ test("two sends for the last use make one, and what changes during the send coun
     ["expired", () => parts.sessions.change(() => forgetServer(db, "survival", 7)), adam],
   ];
   for (const [i, [said, during, by]] of cases.entries()) {
-    known = {};
+    db.exec("DELETE FROM bans; DELETE FROM whitelist");
     set("join", DEFAULT_JOIN_PAGE);
     db.prepare("UPDATE accounts SET ownPassword = 1").run();
     await mira.signIn("mira", i === 5 ? "a brand new password" : undefined);
@@ -408,7 +427,8 @@ test("with 100 open requests it says later, whatever the name, and nothing is us
   const { make, ask, crowd, links, db } = await filled();
   const { token } = await make();
   crowd(MAX_REQUESTS);
-  known = { whitelist: ["Mossfox"], banned: [ban("Griefer")] };
+  putOnList(db, "whitelist", "Mossfox");
+  putOnList(db, "bans", "Griefer");
   for (const name of ["Wandervogel", "Mossfox", "Griefer"]) expect(await ask(token, name)).toBe("later");
   expect((await links())![0].used).toBe(0);
   db.exec("DELETE FROM joinRequests WHERE id = 1");
@@ -416,9 +436,10 @@ test("with 100 open requests it says later, whatever the name, and nothing is us
 });
 
 test("one address sends 30 names an hour over all links, then it is later for it whatever the name, and for nobody else", async () => {
-  const { make, ask, past, links, app, mojang } = await filled();
+  const { make, ask, past, links, app, mojang, db } = await filled();
   const [one, two] = [await make(FOREVER), await make(FOREVER)];
-  known = { whitelist: ["Mossfox"], banned: [ban("Griefer")] };
+  putOnList(db, "whitelist", "Mossfox");
+  putOnList(db, "bans", "Griefer");
   const home = (i: number) => `2001:db8:1:2::${i.toString(16)}`;
   for (let i = 0; i < ADDRESS_NAMES; i++) expect(await ask((i % 2 ? one : two).token, "Mossfox", "", home(i))).toBe("listed");
   for (const name of ["Mossfox", "Griefer", "Wandervogel"]) for (const { token } of [one, two]) expect([name, await ask(token, name, "", home(99))]).toEqual([name, "later"]);
@@ -432,9 +453,9 @@ test("one address sends 30 names an hour over all links, then it is later for it
 });
 
 test("one link takes 300 names an hour from all addresses together, another link goes on, and one over its limit costs the address nothing", async () => {
-  const { make, ask, parts, past, look } = await filled();
+  const { make, ask, parts, past, look, db } = await filled();
   const [one, two] = [await make(FOREVER), await make(FOREVER)];
-  known = { whitelist: ["Mossfox"] };
+  putOnList(db, "whitelist", "Mossfox");
   for (let i = 0; i < LINK_NAMES; i++) await ask(one.token, "Mossfox");
   expect(await ask(one.token, "Mossfox", "", "198.51.100.7")).toBe("later");
   expect([parts.addressNames.waitOf("198.51.100.7"), (await look(one.token))[1], await ask(two.token, "Mossfox")]).toEqual([0, expect.objectContaining({ status: "open" }), "listed"]);
@@ -480,9 +501,12 @@ test("the answer page follows the request, and has the address only once they ar
   expect(await yes()).toMatchObject({ status: "accepted" });
 
   // No longer true: as for a token nobody knows.
-  known = { banned: [ban("Wandervogel")] };
+  putOnList(db, "bans", "Wandervogel");
+  expect(await yes()).toMatchObject({ status: "accepted" });
+  putOnList(db, "bans", "OldName", MOJANGS);
   expect(await yes()).toBeNull();
-  known = {};
+  db.exec("DELETE FROM bans");
+  expect(await yes()).toMatchObject({ status: "accepted" });
   db.exec("DELETE FROM whitelist");
   expect(await yes()).toBeNull();
   list("Wandervogel");
@@ -518,7 +542,7 @@ test("the rows of the answer pages go after 30 days and with their server, and o
 });
 
 test("switched off, links pause and nobody makes or ends one, requests and answer pages go on", async () => {
-  const { make, look, ask, sent, adam, mira, live, settle, list, past, links, change, ids } = await filled();
+  const { make, look, ask, sent, adam, mira, live, settle, list, past, links, change, ids, db } = await filled();
   const turn = async (on: boolean) => expect((await adam.call("PATCH", "/api/servers/survival/settings", { join: { links: on } }))[0]).toBe(200);
   const [asks, short, usedUp] = [await make({ uses: 3 }), await make({ lasts: HOUR }), await make()];
   const theirs = await make({}, mira);
@@ -539,17 +563,18 @@ test("switched off, links pause and nobody makes or ends one, requests and answe
   past(HOUR);
   await turn(true);
   expect((await links())!.map(({ id }) => id)).toEqual([asks.id]);
+  db.exec("DELETE FROM whitelist");
   expect([await look(short.token), await look(theirs.token), await look(usedUp.token), await ask(asks.token, "Zugvogel")]).toEqual([EXPIRED, EXPIRED, [200, { status: "used" }], SENT]);
 });
 
 test("a link keeps its own note when the server's changes, and one that needs a note refuses one without", async () => {
-  const { make, look, ask, set, requests, links } = await filled();
+  const { make, look, ask, set, requests, links, db } = await filled();
   const all = [await make({ note: "off" }), await make({ note: "optional" }), await make({ note: "required" })];
   for (const note of ["required", "off"] as const) {
     set("join", { ...DEFAULT_JOIN_PAGE, note });
     expect(await Promise.all(all.map(async ({ token }) => ((await look(token))[1] as { page: { note: string } }).page.note))).toEqual(["off", "optional", "required"]);
   }
-  known = { whitelist: ["Mossfox"] };
+  putOnList(db, "whitelist", "Mossfox");
   for (const nothing of ["", "  ", "\n\r\n", "\u200b\u3164"]) for (const name of ["Wandervogel", "Mossfox"]) expect(await ask(all[2].token, name, nothing)).toBe("note");
   expect((await links())![0].used).toBe(0);
   expect([await ask(all[0].token, "One_1", "Hi"), await ask(all[1].token, "Two_2"), await ask(all[2].token, "Three_3", " Hi\n")]).toEqual([SENT, SENT, SENT]);
