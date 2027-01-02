@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, dev } from "../api";
+import { api, ApiError, dev } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
@@ -60,6 +60,24 @@ test("a moderator sees and closes reports, and a failed close brings it back", a
   fireEvent.click(closer("TinkerTom"));
   await waitFor(() => expect(getToasts().at(-1)!.message).toBe("Report about TinkerTom closed"));
   expect(dev!.servers()[0].reports).toHaveLength(1);
+});
+
+test("the answer to my close got lost and the report is gone: it is closed, and nobody else is named", async () => {
+  await open("mira");
+  const real = api.closeReport;
+  vi.spyOn(api, "closeReport").mockImplementationOnce(async (...args) => (await real(...args), Promise.reject(new ApiError("late"))));
+  await act(async () => void fireEvent.click(closer("TinkerTom")));
+  await waitFor(() => expect(getToasts().map(({ message }) => message)).toEqual(["Report about TinkerTom closed"]));
+});
+
+test("the answer to my close got lost before the live data had it: it says so, and trying again finds it closed", async () => {
+  await open("mira");
+  vi.spyOn(api, "closeReport").mockRejectedValueOnce(new ApiError("unreachable")).mockRejectedValueOnce(new ApiError("gone"));
+  const said = () => getToasts().map(({ message, actionLabel }) => [message, actionLabel]);
+  await act(async () => void fireEvent.click(closer("TinkerTom")));
+  await waitFor(() => expect(said()).toEqual([["No answer about TinkerTom. Check whether it worked.", "Try again"]]));
+  await act(async () => void getToasts()[0].action!());
+  await waitFor(() => expect(said()).toEqual([["The report about TinkerTom is closed already", undefined]]));
 });
 
 test("the text opens with everything in it, and a kick starts there", async () => {

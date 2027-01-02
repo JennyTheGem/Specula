@@ -64,8 +64,57 @@ test("a ban removes the player everywhere, an accepted request lands on the whit
   expect(get("survival").whitelist[0]).toBe("Haselmaus");
   expect(get("survival").requests.map((r) => r.id)).toEqual(["r2", "r3"]);
   expect(get("survival").discordNames[0]).toEqual({ player: "Haselmaus", discord: "haselmaus" });
-  await expect(api.answerRequest("survival", "r1", false)).rejects.toThrow("already");
-  await expect(api.kick("survival", "Mossfox", "")).rejects.toThrow("not online");
+  await expect(api.answerRequest("survival", "r1", false)).rejects.toMatchObject({ code: "gone" });
+  await expect(api.kick("survival", "Mossfox", "")).rejects.toMatchObject({ code: "offline" });
+});
+
+test("while a ban lasts nobody puts the player on the whitelist or accepts them, also not the Discord person behind it", async () => {
+  const { api, hands } = createSample();
+  const get = (id: string) => hands.servers().find((one) => one.id === id)!;
+  const ask = (name: string, discord: string) => hands.change("survival", { requests: [{ id: "late", name, discord, at: 1 }] });
+  const before = get("survival").whitelist;
+  for (const [name, discord] of [["XX_griefer_xx", "someone"], ["Waldkauz", "grief3r"]]) {
+    ask(name, discord);
+    await expect(api.answerRequest("survival", "late", true)).rejects.toMatchObject({ code: "banned" });
+    expect(get("survival").requests.map(({ id }) => id)).toEqual(["late"]);
+  }
+  await expect(api.allow("survival", "XX_griefer_xx")).rejects.toMatchObject({ code: "banned" });
+  expect(get("survival").whitelist).toEqual(before);
+  await api.answerRequest("survival", "late", false);
+  await api.unban("survival", "xX_griefer_Xx");
+  await api.allow("survival", "xX_griefer_Xx");
+  expect(get("survival").whitelist[0]).toBe("xX_griefer_Xx");
+});
+
+test("two answers to one request at once: the first one counts, the second hears that it is gone", async () => {
+  const { api, get } = setup();
+  const [first, second] = await Promise.allSettled([api.answerRequest("survival", "r1", true), api.answerRequest("survival", "r1", true)]);
+  expect([first.status, second]).toMatchObject(["fulfilled", { status: "rejected", reason: { code: "gone" } }]);
+  expect(get("survival").whitelist.filter((name) => name === "Haselmaus")).toHaveLength(1);
+});
+
+test("the dev tools let someone else be faster once, and let a banned player ask", async () => {
+  const { api, dev } = createSampleDev();
+  const server = () => dev.servers()[0];
+  const [{ id, name }] = server().requests;
+  dev.triggers.faster.run();
+  await expect(api.answerRequest("survival", id, true)).rejects.toMatchObject({ code: "gone" });
+  expect([server().requests.some((one) => one.id === id), server().whitelist.includes(name)]).toEqual([false, false]);
+  const [player] = server().online;
+  dev.triggers.faster.run();
+  await expect(api.kick("survival", player.name, "")).rejects.toMatchObject({ code: "offline" });
+  expect(server().online).not.toContainEqual(player);
+  await api.kick("survival", server().online[0].name, "");
+  dev.triggers.requestBanned.run(server());
+  const [asked] = server().requests;
+  expect(asked.name).toBe(server().banned[0].player);
+  await expect(api.answerRequest("survival", asked.id, true)).rejects.toMatchObject({ code: "banned" });
+  await api.answerRequest("survival", asked.id, false);
+  // Not in the next sample.
+  dev.triggers.faster.run();
+  dev.reset();
+  await api.answerRequest("survival", server().requests[0].id, true);
+  expect(server().whitelist).toContain(name);
 });
 
 test("a name in other letter case is the same player", async () => {
@@ -385,7 +434,7 @@ test("requests of the same moment have ids of their own, and one from a link sta
   expect(hands.servers()[0].requests.map((r) => r.id)).toEqual(["r1", "r2"]);
   // From the link: nobody knows a Discord name, so none is kept.
   expect((await api.player("survival", "Moosbart"))!.discord).toBeNull();
-  await expect(api.answerRequest("survival", asks[1].id, true)).rejects.toThrow("already");
+  await expect(api.answerRequest("survival", asks[1].id, true)).rejects.toMatchObject({ code: "gone" });
 });
 
 test("a name put on the whitelist by hand has no open request left", async () => {

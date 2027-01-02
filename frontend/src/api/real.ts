@@ -76,6 +76,7 @@ export const createRealApi = (): Api => ({
 
   allow: async (id, player, back) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : "")),
   disallow: async (id, player) => call("DELETE", path`/api/servers/${id}/whitelist/${player}`),
+  answerRequest: async (id, requestId, accept) => call("POST", path`/api/servers/${id}/requests/${requestId}`, { accept }),
 
   discord: () => call("GET", "/api/discord"),
   setDiscordToken: (token) => call("PUT", "/api/discord/token", { token }),
@@ -112,7 +113,6 @@ export const createRealApi = (): Api => ({
   restoreBackup: notBuilt,
   deleteBackup: notBuilt,
   backupLink: notBuilt,
-  answerRequest: notBuilt,
   closeReport: notBuilt,
   report: notBuilt,
   uploadBackground: notBuilt,

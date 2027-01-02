@@ -186,13 +186,13 @@ export type Api = {
   forgetPlayer(name: string): Promise<void>;
   /** For the chart of when people play. Needs the right for players. */
   playHours(id: string): Promise<PlayHours>;
-  /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. */
+  /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. Both, unban and answerRequest fail with busy, noLine or notTaken as allow does, and then all is as before. A kick fails with offline when the player is not there any more. */
   kick(id: string, player: string, reason: string): Promise<void>;
   /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. inDiscord: also bans the person discordNames has for the player, for as long. It is what the question named and only a check: when that is not who and where any more, only the ban in the game counts and Ban.discord is failed. Answers before the bot did it. Banning again without it leaves the one in Discord. */
   ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null): Promise<void>;
   /** Also lifts the ban in Discord that came with it, once the bot can, unless a ban on another server still needs it. */
   unban(id: string, player: string): Promise<void>;
-  /** Closes the open requests of that name. Both settle once the server has the new list, or once it is saved while it is off or starts. Fails with noSuchPlayer, wait or mojangDown when Mojang gives no player, and both with busy, noLine or notTaken: then the list is as before. back: the one who was just taken off under this name, also when Mojang knows someone else by it today. Fails with unknown when that is too long ago. */
+  /** Closes the open requests of that name. Both settle once the server has the new list, or once it is saved while it is off or starts. Fails with banned while a ban lasts for the name, with noSuchPlayer, wait or mojangDown when Mojang gives no player, and both with busy, noLine or notTaken: then the list is as before. back: the one who was just taken off under this name, also when Mojang knows someone else by it today. Fails with unknown when that is too long ago. */
   allow(id: string, player: string, back?: boolean): Promise<void>;
   /** player as in Server.whitelist. */
   disallow(id: string, player: string): Promise<void>;
@@ -212,7 +212,7 @@ export type Api = {
   deleteBackup(id: string, backupId: string): Promise<void>;
   /** An address that downloads the backup, once and soon. Asks. */
   backupLink(id: string, backupId: string): Promise<string>;
-  /** Accepting closes every open request of that name, declining only this one. */
+  /** Accepting closes every open request of that name, declining only this one. Fails with gone when it has an answer already. Accepting fails with banned while a ban lasts for the name or the Discord person behind it. */
   answerRequest(id: string, requestId: string, accept: boolean): Promise<void>;
   /** Needs the right for players. Deletes it, nothing is told to who wrote it. A kick or a ban closes none. */
   closeReport(id: string, reportId: string): Promise<void>;

@@ -7,11 +7,12 @@ import { can } from "../access";
 import { copy, instant, playerKey, run } from "../actions";
 import { api, ApiError, type JoinRequest, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
+import i18n from "../i18n";
 import { answered, listed } from "../joinRequests";
 import { onlyAsOperator, openTo } from "../maintenance";
 import { deopLock, operatorOn } from "../operators";
 import { isPlayerName, MAX_REASON, playerPath, samePlayer } from "../playerName";
-import { mayHaveWorked } from "../problem";
+import { isUnsure, mayHaveWorked } from "../problem";
 import { accountId, accountNow, useCan, useRunning, useServer, useStore } from "../store";
 import { askBan, askSure } from "../sure";
 import type { IconDrawing } from "./beyond/icons/drawing";
@@ -46,20 +47,34 @@ export const onlyOnce = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
-/** What the backend says when a player does not come onto the whitelist or off it. */
-const LIST_PROBLEMS = new Map<unknown, "players.problem.wait" | "players.problem.noLine" | "players.problem.notTaken" | "players.problem.full" | "servers.removeBusy" | "account.mojangDown">([
+type Problem = `players.problem.${"wait" | "noLine" | "notTaken" | "full" | "bansFull" | "banned" | "offline"}` | "servers.removeBusy" | "account.mojangDown";
+/** Why the backend did not do it, and what helps. */
+const PROBLEMS = new Map<unknown, Problem>([
   ["wait", "players.problem.wait"],
   ["noLine", "players.problem.noLine"],
   ["notTaken", "players.problem.notTaken"],
-  ["full", "players.problem.full"],
+  ["banned", "players.problem.banned"],
+  ["offline", "players.problem.offline"],
   ["busy", "servers.removeBusy"],
   ["mojangDown", "account.mojangDown"],
 ]);
+/** text: what did not happen. full: what has no room, left out for a command, then too many others wait. */
+const refused = (text: string, name: string, server = "", full: Problem = "servers.removeBusy") => (error: unknown) => {
+  const code = error instanceof ApiError && error.code;
+  if (code === "noSuchPlayer") return i18n.t("account.playerUnknown", { name });
+  if (isUnsure(error)) return i18n.t("players.problem.lost", { name });
+  const problem = code === "full" ? full : PROBLEMS.get(code);
+  return problem ? `${text}. ${i18n.t(problem, { name: server })}` : text;
+};
+const hopeless = (error: unknown) => error instanceof ApiError && ["noSuchPlayer", "unknown", "invalid", "forbidden", "banned", "offline"].includes(error.code);
+
+/** In ms. An answer takes 30 seconds at most, so two bans whose ends are further apart are not the same. */
+const SAME_END = 60_000;
 
 /** What can be done with a player. Every list opens the same menu, the player's page has the same as buttons. */
 export function usePlayer(server: Server) {
   const { id, state, online, whitelist, banned, discordNames, discordBans, maintenance } = server;
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const allowed = useCan(id)("players");
   const open = useOpenEntry(id);
   const running = useRunning();
@@ -84,7 +99,7 @@ export function usePlayer(server: Server) {
       inputProps: { maxLength: MAX_REASON },
     });
     if (reason === null) return;
-    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "kick", () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }), failed: t("players.kickFailed", { name }), again: () => send() }, row);
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "kick", () => api.kick(id, name, reason.trim()), { done: t("players.kicked", { name }), failed: refused(t("players.kickFailed", { name }), name, server.name), hopeless, again: () => send() }, row);
     await send(from);
   };
 
@@ -94,8 +109,18 @@ export function usePlayer(server: Server) {
     if (!answer) return;
     const { reason, lasts, inDiscord } = answer;
     const done = lasts === null ? t("players.bannedDone", { name }) : t("bans.done", { name, time: spanText(lasts, i18n.resolvedLanguage) });
+    const work = async () => {
+      try {
+        await api.ban(id, name, reason.trim(), lasts, inDiscord);
+      } catch (error) {
+        // Only the answer got lost, when the ban is there. Someone else's can end at another time.
+        const now = useStore.getState().real.find((one) => one.id === id)?.banned.find((one) => samePlayer(one.player, name));
+        const isMine = now && (now.until === null || lasts === null ? now.until === lasts : Math.abs(now.until - Date.now() - lasts) < SAME_END);
+        if (!isUnsure(error) || !isMine) throw error;
+      }
+    };
     // Again keeps the reason that was typed.
-    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", () => api.ban(id, name, reason.trim(), lasts, inDiscord), { done, failed: t("players.banFailed", { name }), again: () => send() }, row);
+    const send = (row?: Element): Promise<boolean> => run(`${id}/${playerKey(name)}`, "ban", work, { done, failed: refused(t("players.banFailed", { name }), name, server.name, "players.problem.bansFull"), hopeless, again: () => send() }, row);
     await send(from);
   };
 
@@ -107,16 +132,11 @@ export function usePlayer(server: Server) {
         apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, name)) ? { banned: now.filter((ban) => !samePlayer(ban.player, name)) } : null),
         send: () => api.unban(id, name),
         done: t(banned.some((ban) => samePlayer(ban.player, name) && ban.discord === "done") ? "bans.unbannedBoth" : "players.unbanned", { name }),
-        failed: t("players.unbanFailed", { name }),
+        failed: refused(t("players.unbanFailed", { name }), name, server.name),
+        hopeless,
       },
       from,
     );
-
-  const notListed = (text: string) => (error: unknown) => {
-    const problem = LIST_PROBLEMS.get(error instanceof ApiError && error.code);
-    return problem ? `${text}. ${t(problem, { name: server.name })}` : text;
-  };
-  const isUnknown = (error: unknown) => error instanceof ApiError && error.code === "noSuchPlayer";
 
   /** back: for Undo. then: once it worked, also by Try again. */
   const allow = (name: string, { back, then }: { back?: boolean; then?: () => void } = {}) =>
@@ -130,8 +150,8 @@ export function usePlayer(server: Server) {
         const real = useStore.getState().real.find((one) => one.id === id)?.whitelist;
         return t("players.added", { name: real?.find((other) => samePlayer(other, name)) ?? name });
       },
-      failed: (error) => (isUnknown(error) ? t("account.playerUnknown", { name }) : notListed(t("players.addFailed", { name }))(error)),
-      hopeless: (error) => isUnknown(error) || (error instanceof ApiError && error.code === "unknown"),
+      failed: refused(t("players.addFailed", { name }), name, server.name, "players.problem.full"),
+      hopeless,
     });
 
   const remove = (from: Element, name: string) =>
@@ -142,7 +162,8 @@ export function usePlayer(server: Server) {
         apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? { whitelist: now.filter((other) => !samePlayer(other, name)) } : null),
         send: () => api.disallow(id, name),
         done: t("players.removed", { name }),
-        failed: notListed(t("players.removeFailed", { name })),
+        failed: refused(t("players.removeFailed", { name }), name, server.name, "players.problem.full"),
+        hopeless,
         // An id, or the name of a Bedrock player: the backend takes neither.
         undo: isPlayerName(name) ? () => allow(name, { back: true }) : undefined,
       },
@@ -287,6 +308,7 @@ export const useWaits = (serverId: string, name: string) => Boolean(useRunning()
 /** Closing a report. What to do with the player is in usePlayer. */
 export function useReport(serverId: string) {
   const { t } = useTranslation();
+  const server = useServer(serverId);
   return ({ id, player: name }: Report, from: Element) =>
     void instant(
       serverId,
@@ -295,8 +317,9 @@ export function useReport(serverId: string) {
         apply: ({ reports }) => (reports?.some((one) => one.id === id) ? { reports: reports.filter((one) => one.id !== id) } : null),
         send: () => api.closeReport(serverId, id),
         done: t("reports.closed", { name }),
-        failed: t("reports.closeFailed", { name }),
+        failed: refused(t("reports.closeFailed", { name }), name, server?.name),
         gone: t("reports.gone", { name }),
+        isDone: ({ reports }) => reports !== null,
       },
       from,
     );
@@ -306,7 +329,7 @@ export function useReport(serverId: string) {
 export function useRequest(serverId: string) {
   const { t } = useTranslation();
   const open = useOpenEntry(serverId);
-  const later = useServer(serverId)?.maintenance;
+  const server = useServer(serverId);
   const answer = ({ id, name }: JoinRequest, accept: boolean) => (from: Element) =>
     void instant(
       serverId,
@@ -314,9 +337,14 @@ export function useRequest(serverId: string) {
         key: playerKey(name),
         apply: (now) => answered(now, id, accept),
         send: () => api.answerRequest(serverId, id, accept),
-        done: t(!accept ? "players.declined" : later ? "maintenance.accepted" : "players.accepted", { name }),
-        failed: t(accept ? "players.acceptFailed" : "players.declineFailed", { name }),
+        done: t(!accept ? "players.declined" : server?.maintenance ? "maintenance.accepted" : "players.accepted", { name }),
+        failed: refused(t(accept ? "players.acceptFailed" : "players.declineFailed", { name }), name, server?.name, accept ? "players.problem.full" : undefined),
+        hopeless,
         gone: t("players.answered", { name }),
+        // Only accepting leaves a trace, and a helper does not see it.
+        isDone: ({ whitelist }) => accept && whitelist.some((other) => samePlayer(other, name)),
+        // Only the live data knows what the other one said.
+        left: (now) => answered(now, id, false),
       },
       from,
     );

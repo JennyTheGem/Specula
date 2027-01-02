@@ -1569,7 +1569,7 @@ export function createSample(changed = () => {}) {
       const by = need("players", id);
       const { state, online } = get(id);
       const player = online.find((p) => same(name)(p.name))?.name;
-      if (state !== "online" || player === undefined) throw new Error(`${name} is not online`);
+      if (state !== "online" || player === undefined) throw new ApiError("offline");
       realTarget(id, player);
       // No line breaks or control characters fit in a command.
       const why = plain(reason, MAX_REASON);
@@ -1617,6 +1617,7 @@ export function createSample(changed = () => {}) {
       realName(player);
       const server = get(id);
       const first = !server.whitelist.some(same(player));
+      if (first && isShutOut(behind(server), player)) throw new ApiError("banned");
       if (first) players.list(id, player, by.name);
       change(id, listed(server, player));
       if (first) activity.add(by, { kind: "listed", player }, get(id));
@@ -1714,7 +1715,8 @@ export function createSample(changed = () => {}) {
       const server = get(id);
       const request = server.requests.find((r) => r.id === requestId);
       const changes = answered(server, requestId, accept);
-      if (!request || !changes) throw new Error("This request was answered already");
+      if (!request || !changes) throw new ApiError("gone");
+      if (accept && isShutOut(behind(server), request.name, request.discord)) throw new ApiError("banned");
       if (accept && !server.whitelist.some(same(request.name))) players.list(id, request.name, by.name);
       change(id, changes);
       activity.add(by, { kind: accept ? "accepted" : "declined", player: request.name }, get(id));

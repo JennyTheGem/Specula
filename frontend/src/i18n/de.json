@@ -316,14 +316,18 @@
     "found_other": "{{count}} Spieler gefunden",
     "acceptFailed": "{{name}} wurde nicht angenommen",
     "declineFailed": "{{name}} wurde nicht abgelehnt",
-    "answered": "{{name}} hat schon eine Antwort von jemand anderem",
+    "answered": "Die Anfrage von {{name}} ist schon erledigt",
     "addFailed": "{{name}} kam nicht auf die Whitelist",
     "removeFailed": "{{name}} ist noch auf der Whitelist",
     "problem": {
       "wait": "Specula hat bei Mojang zu viele Namen nachgeschlagen. Versuch es in einer Minute noch einmal.",
       "noLine": "Specula hat gerade keine Verbindung zu {{name}}. Versuch es gleich noch einmal.",
-      "notTaken": "{{name}} hat die Änderung nicht bestätigt, darum ist die Whitelist wie vorher.",
-      "full": "Die Whitelist ist voll."
+      "notTaken": "{{name}} hat es nicht bestätigt, darum ist alles wie vorher.",
+      "full": "Die Whitelist ist voll.",
+      "bansFull": "Die Bannliste ist voll.",
+      "banned": "Es gilt noch ein Bann, der zuerst aufgehoben werden muss.",
+      "offline": "Die Person hat den Server schon verlassen.",
+      "lost": "Keine Antwort zu {{name}}. Schau nach, ob es geklappt hat."
     },
     "unbanFailed": "{{name}} ist noch gebannt",
     "kickFailed": "{{name}} wurde nicht gekickt",
@@ -369,7 +373,7 @@
     "closeName": "Meldung über {{name}} schließen",
     "closed": "Meldung über {{name}} geschlossen",
     "closeFailed": "Die Meldung über {{name}} ist noch offen",
-    "gone": "Die Meldung über {{name}} hat schon jemand anderes geschlossen"
+    "gone": "Die Meldung über {{name}} ist schon geschlossen"
   },
   "maintenance": {
     "title": "Wartung",
@@ -932,6 +936,8 @@
       "request": "Fragt an",
       "requestNote": "Fragt mit Notiz",
       "requestLink": "Fragt über Link",
+      "requestBanned": "Gebannter fragt an",
+      "faster": "Jemand kommt zuvor",
       "crash": "Stürzt ab",
       "online": "Wieder online",
       "restartNeeded": "Neustart nötig",

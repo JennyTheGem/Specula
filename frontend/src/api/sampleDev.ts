@@ -1,6 +1,6 @@
 import type { JoinPage } from "./joinPage";
 import { MAX_LINK_NAME, MAX_LINKS, USUAL_LINK } from "../joinLinks";
-import { withRequest } from "../joinRequests";
+import { answered, withRequest } from "../joinRequests";
 import { samePlayer } from "../playerName";
 import { countFrom, MAX_PAGE_REPORTS, MAX_REPORT, MAX_REPORTS } from "../reports";
 import { CHAT, crashLines, createSample, line, pick } from "./sample";
@@ -59,6 +59,18 @@ export function createSampleDev() {
   let count = 0;
   // Goes up with each new session or sample. A slow action from before is dropped.
   let turn = 0;
+  /** At the next kick or answer someone else is there first. */
+  let faster = false;
+  const beSecond = (key: keyof Api, [id, which]: string[]) => {
+    if (!faster || (key !== "kick" && key !== "answerRequest")) return;
+    faster = false;
+    if (key === "kick") return sample.hands.leave(id, which, `${which} lost connection: Disconnected`);
+    const server = sample.hands.servers().find((one) => one.id === id);
+    const asked = server?.requests.find((one) => one.id === which);
+    if (!server || !asked) return;
+    sample.hands.change(id, answered(server, which, false)!);
+    sample.hands.act("mira", { kind: "declined", player: asked.name }, id);
+  };
   /** Cuts the live data off. */
   let lose: (() => void) | undefined;
 
@@ -69,6 +81,7 @@ export function createSampleDev() {
       if (answers.slow) await new Promise((resolve) => setTimeout(resolve, 2000));
       if (turn !== from) throw new Error("Another session started");
       if (answers.fail) throw new Error("Every action fails");
+      beSecond(key, args);
       return (sample.api[key] as (...args: never[]) => unknown)(...args);
     };
   const api = {
@@ -93,9 +106,9 @@ export function createSampleDev() {
     },
   } as Api;
 
-  const request = ({ id, requests }: Server, { note, link }: { note?: string; link?: boolean } = {}) => {
+  const request = ({ id, requests }: Server, { note, link, as }: { note?: string; link?: boolean; as?: string } = {}) => {
     const name = `Waldkauz${++count}`;
-    sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
+    sample.hands.change(id, { requests: withRequest(requests, { id: `dev${count}`, name: as ?? name, discord: link ? null : name.toLowerCase(), at: Date.now(), note }) });
   };
 
   const report = ({ id, reports, online, whitelist, discordNames }: Server, text: string, from: Report["from"] = "discord", by = from === "page" ? "Waldkauz" : "haselmaus") => {
@@ -130,6 +143,9 @@ export function createSampleDev() {
     request: { when: () => true, run: (server: Server) => request(server) },
     requestNote: { when: () => true, run: (server: Server) => request(server, { note: "Mossfox told me about you, I mostly build with redstone" }) },
     requestLink: { when: () => true, run: (server: Server) => request(server, { link: true }) },
+    /** Cannot happen in the sample: a ban closes what they asked. */
+    requestBanned: { when: ({ banned }: Server) => banned.length > 0, run: (server: Server) => request(server, { as: server.banned[0].player }) },
+    faster: { when: () => true, run: () => void (faster = true) },
     linkEnds: { when: ({ links }: Server) => Boolean(links?.length), run: ({ id }: Server) => sample.hands.endLink(id) },
     linksFull: {
       when: ({ links }: Server) => links !== null && links.length < MAX_LINKS,
@@ -332,6 +348,7 @@ export function createSampleDev() {
     /** A whole new sample. What still runs in the old one stays there, so connect again. */
     reset() {
       turn++;
+      faster = false;
       sample.hands.end();
       sample = createSample(changed);
       changed();

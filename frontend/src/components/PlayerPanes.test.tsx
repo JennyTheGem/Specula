@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, ApiError, dev } from "../api";
+import { api, ApiError, dev, type Server } from "../api";
 import App from "../App";
 import i18n from "../i18n";
-import { useStore } from "../store";
+import { applyEvent, useStore } from "../store";
 import { lay } from "../waiting";
 import { getToasts, toast } from "./beyond/primitives/toast/toastQueue";
 
@@ -263,7 +263,7 @@ test("someone else answered it meanwhile: it stays away and says so", async () =
   fireEvent.click(asks.getByRole("button", { name: `Accept ${name}` }));
   await act(() => real("survival", id, false));
   await call.pass();
-  expect(said()).toEqual([`Someone else already answered ${name}`]);
+  expect(said()).toEqual([`The request from ${name} is closed already`]);
   expect(names(asks)).not.toContain(name);
   expect(survival().whitelist).not.toContain(name);
 });
@@ -355,7 +355,7 @@ test("other news of the server with the name in it is no answer yet: after a ref
   // The refusal can come before the news that takes the name off again.
   await add(() => Promise.reject(new ApiError("notTaken")));
   tellList(before);
-  expect([field.value, said()]).toEqual(["neuling1", ["neuling1 was not added to the whitelist. Survival did not confirm the change, so the whitelist is as before."]]);
+  expect([field.value, said()]).toEqual(["neuling1", ["neuling1 was not added to the whitelist. Survival did not confirm it, so everything is as before."]]);
   toast.clear();
   await add(() => Promise.resolve());
   expect([field.value, said()]).toEqual(["", ["Neuling1 is on the whitelist"]]);
@@ -385,7 +385,7 @@ test("a list the server did not take says why, and a name nobody has gets no oth
   toast.clear();
   vi.spyOn(api, "disallow").mockRejectedValueOnce(new ApiError("notTaken"));
   await act(async () => void fireEvent.click(white.getByRole("button", { name: "Remove Kupferkessel" })));
-  expect(said()).toEqual(["Kupferkessel was not taken off the whitelist. Survival did not confirm the change, so the whitelist is as before."]);
+  expect(said()).toEqual(["Kupferkessel was not taken off the whitelist. Survival did not confirm it, so everything is as before."]);
   vi.spyOn(api, "disallow").mockRejectedValueOnce(new ApiError("noLine"));
   await i18n.changeLanguage("de");
   await act(async () => void fireEvent.click(white.getByRole("button", { name: "Kupferkessel entfernen" })));
@@ -454,6 +454,226 @@ test("an unban shows at once and comes back when it fails", async () => {
   expect(names(list)).toEqual(before.slice(1));
   await call.fail();
   expect([names(list), said()]).toEqual([before, [`${before[0]} is still banned`]]);
+});
+
+type Code = ConstructorParameters<typeof ApiError>[0];
+/** What the backend tells about Survival. */
+const tell = (patch: Partial<Server>) => act(() => applyEvent({ type: "server", server: { ...useStore.getState().real.find(({ id }) => id === "survival")!, ...patch } }));
+const toasts = () => getToasts().map(({ message, actionLabel }) => [message, actionLabel]);
+const frame = () => act(() => new Promise<void>((resolve) => void requestAnimationFrame(() => resolve())));
+const lists = () => [...document.querySelectorAll("section")].map((list) => [list.querySelector("h2")?.textContent, ...names(within(list))]);
+/** Presses it in its list, and answers the question after it. */
+const press = async (list: string, label: string, question?: "dialog" | "alertdialog") => {
+  const button = (await pane(list)).getByRole("button", { name: label });
+  button.focus();
+  await act(async () => void fireEvent.click(button));
+  if (!question) return;
+  const dialog = await screen.findByRole(question);
+  const submit = within(dialog).getByRole("button", { name: label.split(" ")[0] });
+  await act(async () => void fireEvent.click(submit));
+};
+const BUSY: [Code, string][] = [
+  ["wait", "Specula looked up too many names at Mojang. Try again in a minute."],
+  ["mojangDown", "Mojang does not answer right now. Try again later."],
+  ["busy", "Something else is happening to Survival right now. Try again in a moment."],
+  ["noLine", "Specula has no connection to Survival right now. Try again in a moment."],
+  ["notTaken", "Survival did not confirm it, so everything is as before."],
+];
+const WAITS = "Something else is happening to Survival right now. Try again in a moment.";
+const NOT = "A ban still keeps them out and has to be lifted first.";
+
+test.each([
+  ["kick", "admin", "Playing now", "Kick Mossfox", "dialog", "Mossfox", "Mossfox was not kicked", WAITS, "offline", "Mossfox was not kicked. They have left the server already."],
+  ["ban", "mira", "Playing now", "Ban Mossfox", "alertdialog", "Mossfox", "Mossfox was not banned", "The ban list is full.", "noSuchPlayer", "There is no Minecraft account called Mossfox"],
+  ["unban", "mira", "Banned", "Unban", undefined, "xX_griefer_Xx", "xX_griefer_Xx is still banned", WAITS, "unknown", "xX_griefer_Xx is still banned"],
+  ["answerRequest", "jonas", "Wants to join", "Accept Haselmaus", undefined, "Haselmaus", "Haselmaus was not accepted", "The whitelist is full.", "banned", `Haselmaus was not accepted. ${NOT}`],
+  ["answerRequest", "jonas", "Wants to join", "Decline Haselmaus", undefined, "Haselmaus", "Haselmaus was not declined", WAITS, "unknown", "Haselmaus was not declined"],
+] as const)("each refusal of %s says what happened and what helps, and the lists are as they were (%s, %s, %s)", async (key, as, list, label, question, name, not, full, last, end) => {
+  open(as);
+  await pane(list);
+  const before = lists();
+  const call = vi.spyOn(api, key);
+  const lost = (["unreachable", "late", "broken", "noAnswer", "mayHaveRun"] as const).map((code): [Code, string] => [code, `No answer about ${name}. Check whether it worked.`]);
+  const cases: [Code, string][] = [...[...BUSY, ["full", full] as const].map(([code, why]): [Code, string] => [code, `${not}. ${why}`]), ["failed", not], ...lost, [last, end], ["invalid", not], ["forbidden", not]];
+  const hopeless = [last, "invalid", "forbidden"];
+  for (const [i, [code, text]] of cases.entries()) {
+    call.mockRejectedValueOnce(new ApiError(code));
+    await (i && !hopeless.includes(cases[i - 1][0]) ? again("Try again") : press(list, label, question));
+    expect(toasts(), code).toEqual([[text, hopeless.includes(code) ? undefined : "Try again"]]);
+    expect(lists(), code).toEqual(before);
+    await frame();
+    expect(document.activeElement, code).not.toBe(document.body);
+  }
+  expect(call).toHaveBeenCalledTimes(cases.length);
+});
+
+test("someone else answered a moment before and the live data does not say so yet: the row goes, one quiet line, nobody is on the whitelist for it", async () => {
+  open("mira");
+  const asks = await pane("Wants to join");
+  const white = await pane("Whitelist");
+  const { requests, whitelist, discordNames } = survival();
+  const [{ name }] = requests;
+  const before = names(white);
+  vi.spyOn(api, "answerRequest").mockRejectedValueOnce(new ApiError("gone"));
+  await press("Wants to join", `Accept ${name}`);
+  expect(getToasts()).toMatchObject([{ message: `The request from ${name} is closed already`, variant: "info" }]);
+  expect(getToasts()[0].actionLabel).toBeUndefined();
+  expect([names(asks).includes(name), names(white)]).toEqual([false, before]);
+  await frame();
+  expect(document.activeElement?.textContent).toBe("Wants to join");
+  // The other one said yes.
+  await tell({ requests: requests.slice(1), whitelist: [name, ...whitelist], discordNames });
+  expect([names(asks).includes(name), names(white)]).toEqual([false, [name, ...before]]);
+  expect(useStore.getState().waiting).toEqual([]);
+  expect(said()).toHaveLength(1);
+});
+
+test("a ban that came while the answer was on its way is called a ban, not someone else's answer", async () => {
+  open("mira");
+  const asks = await pane("Wants to join");
+  const [{ name }, ...others] = survival().requests;
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "answerRequest").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Wants to join", `Accept ${name}`);
+  await tell({ requests: others, banned: [{ player: name, until: null, reason: "" }, ...survival().banned] });
+  await act(async () => refuse(new ApiError("banned")));
+  expect(toasts()).toEqual([[`${name} was not accepted. ${NOT}`, undefined]]);
+  expect([names(asks).includes(name), survival().whitelist.includes(name)]).toEqual([false, false]);
+});
+
+test("they leave while the kick is on its way: the focus goes to the list at once, and the answer says that they left", async () => {
+  open("mira");
+  const online = await pane("Playing now");
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "kick").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Playing now", "Kick Mossfox", "dialog");
+  await waitFor(() => expect(document.activeElement).toBe(online.getByRole("button", { name: "Kick Mossfox" })));
+  await tell({ online: survival().online.filter((p) => p.name !== "Mossfox") });
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Playing now"));
+  expect(said()).toEqual([]);
+  await act(async () => refuse(new ApiError("offline")));
+  expect(toasts()).toEqual([["Mossfox was not kicked. They have left the server already.", undefined]]);
+  expect(names(online)).not.toContain("Mossfox");
+});
+
+test("a ban whose answer got lost is a ban once the live data has it", async () => {
+  open("mira");
+  await pane("Playing now");
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "ban").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Playing now", "Ban Mossfox", "alertdialog");
+  await tell({ online: survival().online.filter((p) => p.name !== "Mossfox"), banned: [{ player: "Mossfox", until: null, reason: "" }, ...survival().banned] });
+  await act(async () => refuse(new ApiError("late")));
+  expect(toasts()).toEqual([["Mossfox is banned", undefined]]);
+});
+
+test.each([["1 hour", "No answer about Mossfox. Check whether it worked.", "Try again"], ["7 days", "Mossfox is banned for 7 days", undefined]])("a ban for 7 days without an answer, and the live data has one for %s: only the same end is the same ban", async (there, text, button) => {
+  open("mira");
+  fireEvent.click((await pane("Playing now")).getByRole("button", { name: "Ban Mossfox" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  fireEvent.click(dialog.getByRole("radio", { name: "7 days" }));
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "ban").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Ban" })));
+  await tell({ banned: [{ player: "Mossfox", until: Date.now() + (there === "7 days" ? 168 : 1) * 3_600_000 - 9000, reason: "" }, ...survival().banned] });
+  await act(async () => refuse(new ApiError("unreachable")));
+  expect(toasts()).toEqual([[text, button]]);
+});
+
+test.each([
+  ["mira", "Accept", true, "Haselmaus can join now"],
+  // A helper does not see the whitelist, and nobody sees who declined.
+  ["jonas", "Accept", false, "The request from Haselmaus is closed already"],
+  ["mira", "Decline", false, "The request from Haselmaus is closed already"],
+  ["mira", "Accept", false, "The request from Haselmaus is closed already"],
+] as const)("the answer to %s's %s got lost and the live data has no request any more (on the list: %s): it says only what is sure", async (as, label, isOn, text) => {
+  open(as);
+  await pane("Wants to join");
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "answerRequest").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Wants to join", `${label} Haselmaus`);
+  await tell({ requests: survival().requests.filter(({ name }) => name !== "Haselmaus"), whitelist: [...(isOn ? ["Haselmaus"] : []), ...useStore.getState().real.find(({ id }) => id === "survival")!.whitelist] });
+  await act(async () => refuse(new ApiError("late")));
+  expect(toasts()).toEqual([[text, undefined]]);
+});
+
+test("the answer got lost before the live data had it: trying again finds it closed, and nobody else is named", async () => {
+  open("mira");
+  const asks = await pane("Wants to join");
+  vi.spyOn(api, "answerRequest").mockRejectedValueOnce(new ApiError("unreachable")).mockRejectedValueOnce(new ApiError("gone"));
+  await press("Wants to join", "Accept Haselmaus");
+  expect(toasts()).toEqual([["No answer about Haselmaus. Check whether it worked.", "Try again"]]);
+  await again("Try again");
+  expect(toasts()).toEqual([["The request from Haselmaus is closed already", undefined]]);
+  expect(names(asks)).not.toContain("Haselmaus");
+});
+
+test("the focus is taken back once after the row left, and then it stays where the person put it", async () => {
+  open("mira");
+  const online = await pane("Playing now");
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "kick").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Playing now", "Kick Mossfox", "dialog");
+  await waitFor(() => expect(document.activeElement).toBe(online.getByRole("button", { name: "Kick Mossfox" })));
+  await tell({ online: survival().online.filter((p) => p.name !== "Mossfox") });
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Playing now"));
+  act(() => (document.activeElement as HTMLElement).blur());
+  await tell({ cpu: 9 });
+  await frame();
+  expect(document.activeElement).toBe(document.body);
+  await act(async () => refuse(new ApiError("offline")));
+  await frame();
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("live data that comes before a refusal does not keep what was shown ahead", async () => {
+  open("mira");
+  const list = await pane("Banned");
+  const before = names(list);
+  let refuse = (_: Error) => {};
+  vi.spyOn(api, "unban").mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  await press("Banned", "Unban");
+  await tell({ cpu: 7, whitelist: survival().whitelist.slice(1) });
+  expect(names(list)).toEqual(before.slice(1));
+  await act(async () => refuse(new ApiError("noLine")));
+  expect([names(list), survival().cpu]).toEqual([before, 7]);
+  expect(toasts()).toEqual([["xX_griefer_Xx is still banned. Specula has no connection to Survival right now. Try again in a moment.", "Try again"]]);
+});
+
+test("a reload in the middle shows what the server has, and nothing that still waited", async () => {
+  open("jonas");
+  const before = names(await pane("Wants to join"));
+  const call = hold("answerRequest");
+  await press("Wants to join", `Accept ${before[0]}`);
+  cleanup();
+  useStore.setState({ session: null, servers: [], real: [], loaded: false, waiting: [], running: {}, turns: new Map() });
+  open("jonas");
+  expect(names(await pane("Wants to join"))).toEqual(before);
+  await call.pass();
+  expect(names(await pane("Wants to join"))).toEqual(before.slice(1));
+});
+
+test("a banned name typed for the whitelist says so in both languages and stays in the field", async () => {
+  open("admin");
+  const white = await pane("Whitelist");
+  const field = white.getByLabelText<HTMLInputElement>("Minecraft name");
+  const add = async () => {
+    fireEvent.change(field, { target: { value: "xX_griefer_Xx" } });
+    await act(async () => void fireEvent.submit(field.closest("form")!));
+    return toasts();
+  };
+  expect(await add()).toEqual([[`xX_griefer_Xx was not added to the whitelist. ${NOT}`, undefined]]);
+  expect([field.value, names(white).includes("xX_griefer_Xx")]).toEqual(["xX_griefer_Xx", false]);
+  await i18n.changeLanguage("de");
+  expect(await add()).toEqual([["xX_griefer_Xx kam nicht auf die Whitelist. Es gilt noch ein Bann, der zuerst aufgehoben werden muss.", undefined]]);
+});
+
+test("a helper answers requests and has nothing to kick, ban or unban with", async () => {
+  open("jonas");
+  await pane("Wants to join");
+  expect(screen.getAllByRole("button", { name: /^(Accept|Decline) / })).toHaveLength(survival().requests.length * 2);
+  expect(screen.queryAllByRole("button", { name: /^(Kick|Ban|Unban|Remove)/ })).toEqual([]);
+  for (const work of [() => api.kick("survival", "Mossfox", ""), () => api.ban("survival", "Mossfox", ""), () => api.unban("survival", "xX_griefer_Xx")]) await expect(work()).rejects.toThrow("Not allowed");
 });
 
 test("before the servers are there: the lists of the role, with their titles", async () => {

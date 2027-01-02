@@ -119,11 +119,13 @@ test("a ban in Discord that still waits is done after it, and nothing of it is l
   expect(left("paula")).toEqual([]);
 });
 
-test("on the whitelist again during that ban, they stay on it once it ends", async () => {
+test("put on the whitelist in the game during that ban, they stay on it once it ends", async () => {
   await api.forgetPlayer("xX_griefer_Xx");
-  await api.allow("survival", "xX_griefer_Xx");
+  await expect(api.allow("survival", "xX_griefer_Xx")).rejects.toMatchObject({ code: "banned" });
+  hands.change("survival", { whitelist: ["xX_griefer_Xx", ...server("survival").whitelist] });
   await api.unban("survival", "xX_griefer_Xx");
-  expect(await api.player("survival", "xX_griefer_Xx")).toMatchObject({ listed: { by: "admin" }, marks: [] });
+  expect(server("survival").whitelist[0]).toBe("xX_griefer_Xx");
+  expect(await api.player("survival", "xX_griefer_Xx")).toMatchObject({ marks: [] });
 });
 
 test("someone who only asked to join goes too, an admin's own name in the game stays", async () => {

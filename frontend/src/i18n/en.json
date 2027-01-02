@@ -316,14 +316,18 @@
     "found_other": "{{count}} players found",
     "acceptFailed": "{{name}} was not accepted",
     "declineFailed": "{{name}} was not declined",
-    "answered": "Someone else already answered {{name}}",
+    "answered": "The request from {{name}} is closed already",
     "addFailed": "{{name}} was not added to the whitelist",
     "removeFailed": "{{name}} was not taken off the whitelist",
     "problem": {
       "wait": "Specula looked up too many names at Mojang. Try again in a minute.",
       "noLine": "Specula has no connection to {{name}} right now. Try again in a moment.",
-      "notTaken": "{{name}} did not confirm the change, so the whitelist is as before.",
-      "full": "The whitelist is full."
+      "notTaken": "{{name}} did not confirm it, so everything is as before.",
+      "full": "The whitelist is full.",
+      "bansFull": "The ban list is full.",
+      "banned": "A ban still keeps them out and has to be lifted first.",
+      "offline": "They have left the server already.",
+      "lost": "No answer about {{name}}. Check whether it worked."
     },
     "unbanFailed": "{{name}} is still banned",
     "kickFailed": "{{name}} was not kicked",
@@ -369,7 +373,7 @@
     "closeName": "Close the report about {{name}}",
     "closed": "Report about {{name}} closed",
     "closeFailed": "The report about {{name}} is still open",
-    "gone": "Someone else already closed the report about {{name}}"
+    "gone": "The report about {{name}} is closed already"
   },
   "maintenance": {
     "title": "Maintenance",
@@ -932,6 +936,8 @@
       "request": "Asks to join",
       "requestNote": "Asks with a note",
       "requestLink": "Asks from a link",
+      "requestBanned": "Banned player asks",
+      "faster": "Someone is faster",
       "crash": "Crashes",
       "online": "Back online",
       "restartNeeded": "Needs a restart",

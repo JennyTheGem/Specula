@@ -200,7 +200,7 @@ test("kick, unban and taking off the whitelist use the stored name, and do nothi
   for (const fake of ["@a", "Mossfox\nop evil", "Wandervogel"]) {
     await api.disallow("survival", fake);
     await api.unban("survival", fake);
-    await expect(api.kick("survival", fake, "")).rejects.toThrow("not online");
+    await expect(api.kick("survival", fake, "")).rejects.toMatchObject({ code: "offline" });
   }
   expect(hands.servers()[0]).toBe(before);
   // A Kelvin sign is a k in lower case.

@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "answerRequest", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "kick", "maintenance", "plan", "playHours", "player", "removeMod",
+  "announce", "backupLink", "ban", "cancelPlan", "closeReport", "createBackup", "deleteBackup", "deop", "endMaintenance", "forgetPlayer", "kick", "maintenance", "plan", "playHours", "player", "removeMod",
   "report", "restoreBackup", "setRestartAfterCrash", "startMaintenance", "switchMod", "unban", "uploadBackground", "uploadMod",
 ];
 
@@ -77,6 +77,8 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["joinAnswer", () => api.joinAnswer("a/b?c"), "GET", "/api/join/answer/a%2Fb%3Fc"],
   ["makeLink", () => api.makeLink("a/b", { name: "", lasts: null, uses: null, direct: false, note: "off" }), "POST", "/api/servers/a%2Fb/links", { name: "", lasts: null, uses: null, direct: false, note: "off" }],
   ["endLink", () => api.endLink("one", "a/b"), "DELETE", "/api/servers/one/links/a%2Fb"],
+  ["answerRequest", () => api.answerRequest("one", "r/1", true), "POST", "/api/servers/one/requests/r%2F1", { accept: true }],
+  ["answerRequest", () => api.answerRequest("one", "r1", false), "POST", "/api/servers/one/requests/r1", { accept: false }],
   ["addServer", () => api.addServer(values.server), "POST", "/api/servers", values.server],
   ["removeServer", () => api.removeServer("one/two"), "DELETE", "/api/servers/one%2Ftwo"],
   ["calls", () => api.calls(), "GET", "/api/calls"],
@@ -91,6 +93,19 @@ test.each(calls)("%s goes to its address", async (_, work, method, address, body
   expect(send).toHaveBeenCalledOnce();
   const [to, init] = send.mock.lastCall!;
   expect([to, init?.method, init?.body === undefined ? undefined : JSON.parse(String(init.body))]).toEqual([address, method, body]);
+});
+
+test("a strange id of a request stays one part of the address, and one that leads elsewhere is never sent", async () => {
+  for (const id of ["a/b", "a%2Fb", "../two", "a?b#c", "@a"]) {
+    await api.answerRequest("one", id, true);
+    const parts = String(send.mock.lastCall![0]).split("/");
+    expect(parts.length, id).toBe(6);
+    expect(decodeURIComponent(parts[5])).toBe(id);
+    expect(new URL(parts.join("/"), "http://example.org").pathname).toBe(parts.join("/"));
+  }
+  send.mockClear();
+  for (const id of ["", ".", ".."]) await expect(api.answerRequest("one", id, true)).rejects.toMatchObject({ code: "unknown" });
+  expect(send).not.toHaveBeenCalled();
 });
 
 test("the answers are those of the contract: null for a wrong password, a boolean for a name, nothing for a change", async () => {

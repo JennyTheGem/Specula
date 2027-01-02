@@ -3,6 +3,7 @@ import { toast } from "./components/beyond/primitives/toast";
 import { getToasts } from "./components/beyond/primitives/toast/toastQueue";
 import { copyText } from "./components/beyond/utils";
 import i18n from "./i18n";
+import { isUnsure } from "./problem";
 import { accountId, isHeldBack, layOver, takeOff, useStore } from "./store";
 import { askPassword, askSure, type Question } from "./sure";
 import type { Apply } from "./waiting";
@@ -60,13 +61,20 @@ type Instant = {
   send: () => Promise<unknown>;
   done?: string | (() => string);
   failed: string | ((error: unknown) => string);
-  /** For something only one person can do, such as answering a request: what it says when someone else was faster. */
+  /** For something only one person can do, such as answering a request: what it says when it is over already. */
   gone?: string;
+  /** For the same: without an answer, whether the live data shows that it worked. */
+  isDone?: (now: Server) => boolean;
+  /** What is sure then, until the live data tells the rest. */
+  left?: Apply;
   undo?: () => unknown;
   hopeless?: (error: unknown) => boolean;
   /** For its messages, when it is not the key. */
   about?: string;
 };
+
+/** Refused for sure: when the live data looks as if it worked, that has another reason. */
+const REFUSED = ["notTaken", "banned"];
 
 /** How long the backend may take to tell about what it has answered already. */
 const TOLD = 5000;
@@ -76,7 +84,7 @@ let nextChange = 0;
 
 /** For something small that can be taken back: the page shows it at once, the message comes with the answer. When it fails it is taken off again and the message has a button to try again, unless it is hopeless. from: the button or row that may leave. */
 export async function instant(serverId: string, change: Instant, from?: Element | null): Promise<boolean> {
-  const { key, apply, send, done, failed, gone, undo, hopeless, about = key } = change;
+  const { key, apply, send, done, failed, gone, isDone, left, undo, hopeless, about = key } = change;
   const id = ++nextChange;
   const account = accountId();
   const refocus = from && holdFocus(from);
@@ -88,11 +96,15 @@ export async function instant(serverId: string, change: Instant, from?: Element 
       await inTurn(`${serverId}/${key}`, send);
     } catch (error) {
       const server = useStore.getState().real.find((one) => one.id === serverId);
-      // notTaken: what it told last can still have the change in it.
-      const isBack = error instanceof ApiError && error.code === "notTaken";
-      if (error instanceof ConfirmError || isBack || !server || apply(server) !== null) throw error;
+      const code = error instanceof ApiError ? error.code : "";
+      const isGone = gone !== undefined && code === "gone";
+      if (!isGone && (error instanceof ConfirmError || REFUSED.includes(code) || !server || apply(server) !== null)) throw error;
+      if (isGone && left && accountId() === account) {
+        takeOff(id);
+        layOver({ id, serverId, key, at: Date.now(), apply: left });
+      }
       // It is so anyway: only the answer got lost, or someone else did it.
-      faster = gone !== undefined;
+      faster = gone !== undefined && !(server && isUnsure(error) && isDone?.(server));
       if (faster && accountId() === account) toast.info(gone!, { key: `${serverId}/${about}` });
     }
   };
@@ -140,9 +152,20 @@ export function holdFocus(from: Element) {
 
 export async function attemptInRow(from: Element, work: () => Promise<unknown>, messages?: Messages) {
   const refocus = holdFocus(from);
-  const worked = await attempt(work, messages);
-  requestAnimationFrame(refocus);
-  return worked;
+  // The live data can take the row away long before the answer. Only once: after that the focus is where the person wants it.
+  let moved = false;
+  const stop = useStore.subscribe(() => void requestAnimationFrame(() => {
+    if (moved || from.isConnected || document.activeElement !== document.body) return;
+    moved = true;
+    stop();
+    refocus();
+  }));
+  try {
+    return await attempt(work, messages);
+  } finally {
+    stop();
+    requestAnimationFrame(() => moved || refocus());
+  }
 }
 
 export const powerKey = ({ id }: Server) => `${id}/power`;
