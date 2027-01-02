@@ -292,8 +292,7 @@
       "title": "Crash handling: auto-restart by default",
       "body": "A crashed server starts again by itself, with a switch per server. One that crashes at every start would do that forever and slow down all others. Minecraft can end with exit code 0 after a crash too, so the code says nothing.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T13:22:10.650Z",
+      "status": "partial",
       "size": "S",
       "pointers": {
         "depends": [
@@ -317,7 +316,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "The backend is live since 0.31.0: three tries after 10, 30 and 60 seconds, the switch for each server, the log entries, seen with a real Paper server in Docker. Open: the switch on the page with the time of the next try, the Discord messages (discord-status-notifications-crash-backup-start), the check with a backup in the middle (comes with backups), a restart of the whole machine was not tried."
+      "note": "Live: the backend with 0.31.0, the page with 0.31.3 (countdown, Keep it off, the switch). Left: type /stop once in a real Minecraft, restart the whole machine with one server on and one off, kill Specula in the middle of a backup (comes with backups), and the Discord message about a crash (discord-status-notifications-crash-backup-start)."
     },
     {
       "id": "whitelist-flow",
@@ -529,7 +528,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. 0.27.7: the backend bans and unbans for real, by id, also for a time, with the server on or off, and takes over what operators ban in the game. An empty or broken ban list is written again before a start. 0.28.6: the backend kicks for real. All tried on Paper and Vanilla, newest and 1.20.1. Still open: the button for kick on the page, then teleport, gamemode, and everything about maintenance."
+      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Left: teleport and gamemode."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -1956,6 +1955,7 @@
       "body": "Only worlds get backups. When the database file breaks or an update changes the wrong rows, all accounts, roles, whitelists, bans and settings are gone, and a copy made by hand while Specula runs misses the newest changes. An old copy that is put back can also bring back stolen sessions, old passwords and admins who were removed.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T14:50:20.756Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1985,7 +1985,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-02"
     },
     {
       "id": "personal-data-is-kept-short-and-can-be-deleted",
@@ -2623,8 +2623,7 @@
       "title": "Backend: invite links, with hashed tokens and limits for strangers",
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
       "phase": "now",
-      "status": "partial",
-      "working": "2027-01-02T11:45:10.136Z",
+      "status": "done",
       "size": "L",
       "scope": [
         "backend"
@@ -2649,7 +2648,8 @@
         "specula:whitelist-flow"
       ],
       "created": "2026-12-29",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live with 0.30.0: links of the team that ask or let in at once, with names, limits for each link and address, the answer page for 30 days, and only hashes of the tokens stored."
     },
     {
       "id": "choose-the-message-channel",
@@ -3177,6 +3177,9 @@
       "pointers": {
         "files": [
           "frontend/src/screens/Setup.tsx"
+        ],
+        "how": [
+          "Decided 2027-01-02: no way around it in Setup.tsx. The steps are BeyondUI's Wizard, it gets this there first (goal in that repo), then only an update of the copy and a test here."
         ]
       },
       "created": "2027-01-02",
@@ -3591,6 +3594,25 @@
         "check": [
           "Two tries with two reasons, both without an answer, the first runs after both were refused: the next look takes it back, also when the second runs too.",
           "An operator's ban with a third reason stays."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "tests-that-change-a-server-only-in-the-page-can",
+      "section": 1,
+      "title": "Tests that change a server only in the page can be red on a slow computer",
+      "body": "The sample server tells its own state every 2.5 seconds. A test that puts a change only into the store loses it when that falls between two steps, as OperatorsPane.test.tsx did on GitHub. These do it too and were only found by a search: serverActions, restore, countdown, Mods, ServerSettings, ServerMap, backingUp, App, Player, versionPick.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "One helper for all: it writes the change into the sample server and the store, as tell() in PlayerPanes.test.tsx does."
+        ],
+        "check": [
+          "With a wait of 2.6 seconds between the change and the click each of them is green."
         ]
       },
       "created": "2027-01-02",

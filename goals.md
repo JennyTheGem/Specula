@@ -17,7 +17,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (now, partial)
 - `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (later, working on)
-- `crash-handling-auto-restart-by-default` Crash handling: auto-restart by default (next, working on)
+- `crash-handling-auto-restart-by-default` Crash handling: auto-restart by default (next, partial)
 - `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (now, partial)
 - `discord-status-notifications-crash-backup-start` Discord messages about crash, backup, start and stop, closed for members at first (later)
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
@@ -40,7 +40,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-writes-server-properties-and-stores` Backend alone writes server.properties (next, partial)
 - `raising-how-many-backups-are-kept-asks-for-the` Raising how many backups are kept asks for the password too (later)
 - `a-full-disk-takes-nobody-down` A full disk takes nobody down (next, working on)
-- `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next)
+- `specula-copies-its-own-database` Specula copies its own database, and an old copy opens no old doors (next, working on)
 - `personal-data-is-kept-short-and-can-be-deleted` Personal data is kept short, can be deleted, and people can read about it (next)
 - `releases-are-built-by-github-from-a-version-tag` Releases: ready images, built only by GitHub from a version tag (next)
 - `packages-are-updated-on-purpose` Packages are updated on purpose, never on their first day (next)
@@ -55,7 +55,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
 - `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (later)
-- `backend-invite-links` Backend: invite links, with hashed tokens and limits for strangers (now, partial, working on)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (later)
 - `backend-server-icon` Backend: a server's icon has its own address (later)
@@ -77,6 +76,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next)
 - `paper-and-purpur-show-the-text-of-maintenance` Paper and Purpur show the text of maintenance to everyone who tries to join (next)
 - `two-bans-in-a-row-that-the-game-never-answered` Two bans in a row that the game never answered: both are taken back (later)
+- `tests-that-change-a-server-only-in-the-page-can` Tests that change a server only in the page can be red on a slow computer (later)
 
 ## 2. Phase 2: Hosting panel expansion
 
