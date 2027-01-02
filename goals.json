@@ -2623,7 +2623,7 @@
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-01T22:04:13.896Z",
+      "working": "2027-01-02T00:38:20.512Z",
       "size": "L",
       "scope": [
         "backend"
@@ -3032,6 +3032,7 @@
       "body": "The page shows Server.operators and can take operator away. The real backend always sends an empty list and has no call for it yet.",
       "phase": "later",
       "status": "planned",
+      "working": "2027-01-02T00:47:16.064Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -3047,7 +3048,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02"
     },
     {
       "id": "the-server-s-icon-shows-on-its-public-pages-too",
@@ -3318,6 +3319,44 @@
           "On a real Windows server: install by the steps, open Specula by https from another device, and use the whitelist command.",
           "Reboot without signing in: Specula and the Minecraft servers are back.",
           "Two visitors from different addresses are seen as two."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-check-before-a-commit-notices-conflict",
+      "section": 1,
+      "title": "The check before a commit notices conflict markers",
+      "body": "check:public and the commit hook let a file with <<<<<<< in it through.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "One more rule in the script behind npm run check:public, for lines that start with seven < or >, and for seven = between them."
+        ],
+        "check": [
+          "A file with markers: the commit is refused."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-page-says-why-a-server-stays-off-with-a",
+      "section": 1,
+      "title": "The page says why a server stays off with a broken ban list",
+      "body": "When Minecraft's ban list is broken and Specula knows no ban of it or cannot copy it, the server does not start, so that nobody banned gets in. The reason is only in the process log, the page just says that the start failed.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "how": [
+          "A reason of its own for the failed start, with the file name and what to do."
+        ],
+        "check": [
+          "A broken banned-players.json without known bans: the page names it."
         ]
       },
       "created": "2027-01-02",
@@ -4667,6 +4706,42 @@
           "B changes their Minecraft name: the pages show the new one.",
           "Forget A: the page of B says nothing about A any more.",
           "A helper gets none of it, also not from the backend."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "3d-figure-with-the-player-s-own-skin-on-their",
+      "section": 2,
+      "title": "3D figure with the player's own skin on their page",
+      "body": "Asked for by the owner on 2027-01-02. Today Specula keeps only the face of a skin. On a player's page the whole figure would show, in their own skin.",
+      "phase": "maybe",
+      "status": "planned",
+      "size": "M",
+      "scope": [
+        "frontend",
+        "backend"
+      ],
+      "pointers": {
+        "files": [
+          "backend/src/skins.ts",
+          "backend/src/skinFace.ts",
+          "frontend/src/screens/Player.tsx"
+        ],
+        "depends": [
+          "backend-player-faces-from-mojang-skins-cached"
+        ],
+        "how": [
+          "The backend keeps the whole skin and whether its arms are slim, with the same limits, weekly refresh and deleting as the face. The browser still gets it only from Specula, never from Mojang.",
+          "Turning by mouse, touch and keyboard. It stands still with reduced motion, and loads only on that page, so no other page gets slower.",
+          "No own skin or skins switched off: the drawn face as now, no empty box.",
+          "A package for 3D needs the owner's yes first. Look whether it works without one."
+        ],
+        "check": [
+          "Slim and wide arms, the outer layer, and an old skin of 64 by 32 look right.",
+          "Skins switched off, no connection to Mojang, a browser without WebGL: the page looks as it does today.",
+          "Forgetting a player deletes the whole skin too."
         ]
       },
       "created": "2027-01-02",

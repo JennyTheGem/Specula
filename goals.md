@@ -60,7 +60,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (later)
 - `backend-server-icon` Backend: a server's icon has its own address (later)
-- `backend-operators` Backend: operators from Minecraft's own list (later)
+- `backend-operators` Backend: operators from Minecraft's own list (later, working on)
 - `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 - `saving-the-minecraft-name-and-ending-sessions` Saving the Minecraft name and ending sessions also say which account they are for (later)
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
@@ -69,6 +69,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-discord-bot-starts-with-docker-by-default` The Discord bot starts with Docker by default (now, working on)
 - `docker-desktop-try-the-whitelist-command-on` Docker Desktop: try the whitelist command on your own computer (now)
 - `windows-vps-specula-runs-in-ubuntu-inside` Windows VPS: Specula runs in Ubuntu inside Windows, tested and described (next)
+- `the-check-before-a-commit-notices-conflict` The check before a commit notices conflict markers (later)
+- `the-page-says-why-a-server-stays-off-with-a` The page says why a server stays off with a broken ban list (later)
 
 ## 2. Phase 2: Hosting panel expansion
 
@@ -106,7 +108,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `ask-for-a-second-minecraft-account` Ask for a second Minecraft account (later)
 - `a-short-text-with-a-decline-if-the-team-wants` A short text with a decline, if the team wants (later)
 - `a-player-s-page-shows-who-invited-them-and-who` A player's page shows who invited them and who they invited (later)
-- Plus 3 maybe: `upgo list --section 2 --phase maybe`
+- Plus 4 maybe: `upgo list --section 2 --phase maybe`
 
 ## 3. Phase 3: Stretch
 
