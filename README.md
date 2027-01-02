@@ -24,7 +24,7 @@ Several servers run side by side. Right-click one, in the list or in the menu, f
 
 ## Joining from Discord
 
-A player types `/whitelist` in your Discord and gets a private link that works once, for five minutes. The page already knows who they are on Discord, so they only fill in their Minecraft name, and a note if your server asks for one. You see the request with their note and accept it with one click.
+A player types `/whitelist` in your Discord and gets a private link that works once, for five minutes. The page already knows who they are on Discord, so they only fill in their Minecraft name (or add it to `/whitelist`), and a note if your server asks for one. You see the request with their note and accept it with one click.
 
 The page can look like your server: your own picture, GIF or video behind it, the form in the middle or at the side, and your own texts in English and German.
 
