@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { expect, test, type TestContext } from "vitest";
 import { testSocket } from "./docker/testDocker.ts";
+import { RESERVE } from "./reserve.ts";
 import { BOT_SECRET, SECRET_KEY } from "./testParts.ts";
 
 /** For what a process has to do first: a busy computer needs more than the usual second. */
@@ -207,6 +208,26 @@ test.concurrent("a data folder it cannot use stops the start with one sentence, 
   expect(output().trim()).toMatch(/^Specula cannot write into its data folder [^\n]+\.$/);
   expect(existsSync(join(folder, "specula.db"))).toBe(false);
 }, 30_000);
+
+/** The disk of that process has so many bytes free. */
+const withFree = (bytes: number) => ({ NODE_OPTIONS: `--import "data:text/javascript,import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const says = () => ({ bsize: 1, blocks: 9e12, bavail: ${bytes}, files: 0, ffree: 0 }); fs.statfsSync = says; fs.promises.statfs = async () => says(); syncBuiltinESMExports();"` });
+
+test.concurrent("on a full disk the reserve goes before the database is opened, and with room it is made again", async (it) => {
+  const folder = mkdtempSync(join(tmpdir(), "specula-main-"));
+  it.onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const reserve = join(folder, RESERVE);
+  writeFileSync(reserve, "x");
+  // No database: opening it fails.
+  writeFileSync(join(folder, "specula.db"), "broken".repeat(1000));
+  expect(await (await run(it, withFree(51 * 1024 ** 2), folder)).ended).not.toBe(0);
+  expect(existsSync(reserve)).toBe(true);
+  expect(await (await run(it, withFree(49 * 1024 ** 2), folder)).ended).not.toBe(0);
+  expect(existsSync(reserve)).toBe(false);
+  rmSync(join(folder, "specula.db"));
+  const { port } = await run(it, withFree(3 * 1024 ** 3), folder);
+  expect((await fetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+  await it.expect.poll(() => statSync(reserve, { throwIfNoEntry: false })?.size, LONG).toBe(50 * 1024 ** 2);
+}, 60_000);
 
 test.concurrent.for<[string, Record<string, string>, RegExp]>([
   ["a broken secret for the bot", { ["BOT_SECRET"]: BOT_SECRET.slice(1) }, /^BOT_SECRET is not 32 bytes in base64: .+\.$/],

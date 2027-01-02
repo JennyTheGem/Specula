@@ -4,6 +4,7 @@ import { buildDoor } from "./bot/door.ts";
 import { readConfig, StartError } from "./config.ts";
 import { holdDataFolder, openDataFolder } from "./dataFolder.ts";
 import { openDb } from "./db.ts";
+import { makeRoom, withRoom } from "./disk.ts";
 import { LOGGER } from "./http/shield.ts";
 import { completeServers } from "./newServer.ts";
 import { createParts } from "./parts.ts";
@@ -14,9 +15,10 @@ const LONGEST_END = 4500;
 
 function start() {
   const config = readConfig(process.env);
+  makeRoom(config.dataDir);
   openDataFolder(config.dataDir);
   const hold = holdDataFolder(config.dataDir);
-  const db = openDb(join(config.dataDir, "specula.db"));
+  const db = withRoom(config.dataDir, () => openDb(join(config.dataDir, "specula.db")));
   const parts = createParts({ config, db });
   return { config, db, hold, parts, app: buildApp(parts, { logger: LOGGER }), door: buildDoor(parts, { logger: LOGGER }) };
 }
@@ -56,6 +58,7 @@ try {
   } else console.log('BOT_SECRET is empty, so the Discord bot cannot connect. "npm run make-key" adds one.');
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
+  parts.disk.begin();
   parts.backups.begin();
   void parts.whitelist.begin();
   void parts.bans.begin();

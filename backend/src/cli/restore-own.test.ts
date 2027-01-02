@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import { createPasswords } from "../auth/passwords.ts";
 import { migrations, openDb } from "../db.ts";
 import { BEFORE_UPDATE, COPY_FOLDER, writeCopy } from "../ownCopies.ts";
+import { RESERVE, RESERVE_FILE } from "../reserve.ts";
 import { createSecretBox, keyFrom, lockWith } from "../secretBox.ts";
 import { PASSWORD } from "../testAccounts.ts";
 import { SECRET_KEY } from "../testParts.ts";
@@ -26,8 +27,8 @@ async function open(it: Test) {
   const copy = (name: string) => copyFileSync(join(copies, NAME), join(copies, name));
   db.exec("DELETE FROM accounts WHERE id = 'a'");
   db.close();
-  /** Every file there is, by its bytes. but: one that Windows does not let read while Specula runs. */
-  const all = (but = "") => readdirSync(path, { recursive: true, withFileTypes: true }).filter((one) => one.isFile() && !["specula.lock", but].includes(one.name)).map((one) => join(one.parentPath, one.name)).sort().map((each) => [each, readFileSync(each).toString("latin1")]);
+  /** Every file there is, by its bytes, without the reserve a running Specula may make at any time. but: one that Windows does not let read while Specula runs. */
+  const all = (but = "") => readdirSync(path, { recursive: true, withFileTypes: true }).filter((one) => one.isFile() && !["specula.lock", RESERVE, RESERVE_FILE, but].includes(one.name)).map((one) => join(one.parentPath, one.name)).sort().map((each) => [each, readFileSync(each).toString("latin1")]);
   const names = (from = file) => {
     const now = new Database(from, { readonly: true });
     const found = now.prepare("SELECT id FROM accounts ORDER BY id").pluck().all().join("");

@@ -104,6 +104,6 @@ export function buildDoor(parts: Parts, options: FastifyServerOptions = {}) {
   door.post<{ Body: LinkWish }>("/link", LINK_WISH, async ({ body }): Promise<MadeLink> => makeLink(parts, body));
 
   notFound(door);
-  errors(door);
+  errors(door, parts.disk.failed);
   return door;
 }

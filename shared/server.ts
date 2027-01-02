@@ -101,6 +101,9 @@ export type Server = {
   mods: ModFile[] | null;
 };
 
+/** How much room the disk with all data has. low: admins are told. stop: too little for a server to run on. full: nearly nothing can be written. */
+export type DiskLevel = "fine" | "low" | "stop" | "full";
+
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
 
 /** Why Specula could not copy its own database. full: no room on the disk. folder: it may not write there. broken: the database is damaged. */

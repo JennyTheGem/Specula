@@ -203,7 +203,7 @@ async function check() {
 
   if (linux) {
     compose("down", "--volumes");
-    assert.match(docker("run", "--rm", "--network", "none", "--volume", `${join(folder, "data")}:/data`, image, "ls", "/data"), /^backups\nfaces\nown-backups\nservers\nspecula\.db$/m);
+    assert.match(docker("run", "--rm", "--network", "none", "--volume", `${join(folder, "data")}:/data`, image, "ls", "/data"), /^backups\nfaces\n(full-disk-reserve\n)?(full-disk-reserve-2\n)?own-backups\nservers\nspecula\.db\nspecula\.lock$/);
     say("down -v leaves the data in its folder");
   }
 }

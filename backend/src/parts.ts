@@ -8,6 +8,7 @@ import { createBackups, type Backups } from "./backups.ts";
 import { createBans, type Bans } from "./bans.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import { createDisk, type Disk } from "./disk.ts";
 import { createServerControl, type ControlOptions, type ServerControl } from "./serverControl.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createKicks, type Kicks } from "./kicks.ts";
@@ -43,6 +44,8 @@ export type Parts = {
   passwords: Passwords;
   sessions: Sessions;
   secrets: SecretBox;
+  /** How full the disk with all data is. */
+  disk: Disk;
   log: ActivityLog;
   /** What the Minecraft servers write. */
   logs: ServerLogs;
@@ -76,7 +79,8 @@ export type Parts = {
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings, a Docker helper or a whole part. Production gives only config and db. */
 export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" | "db"> & Partial<Parts> & { scrypt?: ScryptSettings; docker?: ControlOptions }): Parts {
   const { config, db, clock = Date.now, steady = () => performance.now(), outside = createOutside() } = given;
-  const sessions = given.sessions ?? createSessions(db, clock);
+  const disk = given.disk ?? createDisk(config.dataDir);
+  const sessions = given.sessions ?? createSessions(db, clock, disk.failed);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
   const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem() });
@@ -105,6 +109,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     passwords: given.passwords ?? createPasswords(scrypt),
     sessions,
     secrets,
+    disk,
     log,
     logs,
     live,

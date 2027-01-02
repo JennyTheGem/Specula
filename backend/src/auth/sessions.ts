@@ -68,7 +68,8 @@ export type Sessions = {
 
 const hashOf = (token: string) => createHash("sha256").update(token).digest();
 
-export function createSessions(db: Db, clock: Clock): Sessions {
+/** failed gets the error of every write that did not work. */
+export function createSessions(db: Db, clock: Clock, failed: (error: unknown) => void = () => {}): Sessions {
   const ROW = "SELECT id, account, signedInAt, usedAt, confirmedAt, address, browser, system FROM sessions";
   const byToken = db.prepare<[Buffer], SessionRow>(`${ROW} WHERE tokenHash = ?`);
   const byId = db.prepare<[string], SessionRow>(`${ROW} WHERE id = ?`);
@@ -111,6 +112,11 @@ export function createSessions(db: Db, clock: Clock): Sessions {
     let result: T;
     try {
       result = db.transaction(() => work({ all })).immediate();
+    } catch (error) {
+      // First, or what it tells would wait for this change.
+      waiting = null;
+      failed(error);
+      throw error;
     } finally {
       waiting = null;
     }
@@ -150,6 +156,7 @@ export function createSessions(db: Db, clock: Clock): Sessions {
       } catch (error) {
         // Such as a full disk: whoever is signed in can still look and free some. The session only ends sooner.
         failedAt = time;
+        failed(error);
         process.emitWarning(error instanceof Error ? error : String(error));
       }
     },

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { isInDocker, StartError } from "./config.ts";
 import { COPY_FOLDER, problemOf } from "./ownCopies.ts";
+import { RESERVE } from "./reserve.ts";
 
 /** Beside the database, never in each other: a server's container gets only its own part of servers/. */
 const FOLDERS = ["servers", "backups", "faces", COPY_FOLDER];
@@ -29,7 +30,7 @@ export function openDataFolder(dataDir: string, { user = process.getuid?.(), inD
     let first = "";
     try {
       const names = readdirSync(top);
-      if (!names.includes(DATABASE) && names.some((name) => !FOLDERS.includes(name) && !ALSO_OURS.test(name))) return ` Other files are in it too: see whether ${setting} is the right folder.`;
+      if (!names.includes(DATABASE) && names.some((name) => ![...FOLDERS, RESERVE].includes(name) && !ALSO_OURS.test(name))) return ` Other files are in it too: see whether ${setting} is the right folder.`;
     } catch {
       first = ` Specula cannot look into it, so first see whether ${setting} is the right folder.`;
     }
