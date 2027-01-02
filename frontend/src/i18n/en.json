@@ -521,6 +521,10 @@
     "caps": "Caps Lock is on",
     "ended": "Your session was ended. Sign in again to continue."
   },
+  "unencrypted": {
+    "risk": "This connection is not encrypted. Others in the same network or on the way to the server can read your password.",
+    "fix": "Set up HTTPS, or open Specula through an SSH tunnel."
+  },
   "setup": {
     "title": "Set up Specula",
     "steps": "Setup steps",
@@ -1060,6 +1064,7 @@
     "swapPassword": "lotte's password",
     "lose": "Connection lost",
     "addActivity": "Someone is active",
+    "unencrypted": "Without HTTPS",
     "reset": "Reset sample data",
     "link": {
       "asks": "Team link, asks",

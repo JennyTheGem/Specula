@@ -70,7 +70,7 @@ export default function SetupCode({ waitFor, over, onAccepted }: Props) {
       <div className="stack">
         <p>{t("setup.codeIntro")}</p>
         <p>
-          {t("setup.codeWhere")} <CopyText value="docker compose logs backend" copyLabel={t("overview.copyAddress")} successLabel={t("login.copied")} errorLabel={t("players.failed")} />
+          {t("setup.codeWhere")} <CopyText value="docker compose logs backend" copyLabel={t("overview.copyAddress")} successLabel={t("login.copied")} errorLabel={t("menu.copyFailed")} />
         </p>
       </div>
       <form className="stack" onSubmit={submit} noValidate>
@@ -99,7 +99,7 @@ export default function SetupCode({ waitFor, over, onAccepted }: Props) {
       </form>
       {sampleSetupCode && (
         <p className="meta sampleNote">
-          <Badge variant="outline">{t("nav.sample")}</Badge> {t("setup.codeSample")} <CopyText value={sampleSetupCode} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("players.failed")} />
+          <Badge variant="outline">{t("nav.sample")}</Badge> {t("setup.codeSample")} <CopyText value={sampleSetupCode} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("menu.copyFailed")} />
         </p>
       )}
     </>

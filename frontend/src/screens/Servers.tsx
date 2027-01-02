@@ -22,6 +22,7 @@ import { waitingIn } from "../reports";
 import { reconnect, useCan, useStore } from "../store";
 import { useRemoval } from "../useRemoval";
 import { useTitle } from "../useTitle";
+import { useUnencrypted } from "../unencrypted";
 
 function ServerRow({ server }: { server: Server }) {
   const { t } = useTranslation();
@@ -90,6 +91,7 @@ export default function Servers() {
   const lost = useStore((s) => s.lost && !s.loaded);
   const connecting = useStore((s) => s.connecting);
   const ownCopy = useStore((s) => s.ownCopy);
+  const unencrypted = useUnencrypted();
   const loading = !loaded && !lost && servers.length === 0;
   const manage = useCan()("manage");
   useTitle(t("servers.title"));
@@ -108,6 +110,9 @@ export default function Servers() {
         </div>
         {manage && <AddServer />}
       </header>
+      <Alert tone="warning" role="note" className="serversNotice" open={manage && unencrypted}>
+        {`${t("unencrypted.risk")} ${t("unencrypted.fix")}`}
+      </Alert>
       <Alert tone="warning" className="serversNotice" open={ownCopy !== null}>
         {ownCopy && t(`servers.ownCopy.${ownCopy}`)}
       </Alert>

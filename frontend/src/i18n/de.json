@@ -521,6 +521,10 @@
     "caps": "Feststelltaste ist an",
     "ended": "Deine Sitzung wurde beendet. Melde dich wieder an, um weiterzumachen."
   },
+  "unencrypted": {
+    "risk": "Diese Verbindung ist nicht verschlüsselt. Andere im selben Netzwerk oder auf dem Weg zum Server können dein Passwort mitlesen.",
+    "fix": "Richte HTTPS ein oder öffne Specula über einen SSH-Tunnel."
+  },
   "setup": {
     "title": "Specula einrichten",
     "steps": "Schritte",
@@ -1060,6 +1064,7 @@
     "swapPassword": "Passwort von lotte",
     "lose": "Verbindung weg",
     "addActivity": "Jemand ist aktiv",
+    "unencrypted": "Ohne HTTPS",
     "reset": "Alles zurücksetzen",
     "link": {
       "asks": "Teamlink, fragt",

@@ -111,6 +111,7 @@ function SampleTools() {
   const { pathname } = useLocation();
   const opened = useMatch("/servers/:id/*")?.params.id;
   const sheet = useMedia(NARROW);
+  const unencrypted = useDev((s) => s.unencrypted);
   const session = useStore((s) => s.session);
   const servers = useSyncExternalStore(dev.subscribe, dev.servers);
   const { fail, slow } = useSyncExternalStore(dev.subscribe, dev.answers);
@@ -340,6 +341,9 @@ function SampleTools() {
               {t("dev.lose")}
             </Press>
             <Press onClick={dev.addActivity}>{t("dev.addActivity")}</Press>
+            <Press pressed={unencrypted} onClick={() => useDev.setState({ unencrypted: !unencrypted })}>
+              {t("dev.unencrypted")}
+            </Press>
           </Group>
           <Button
             className="devReset"
@@ -347,6 +351,7 @@ function SampleTools() {
             tone="secondary"
             onClick={() => {
               dev.reset();
+              useDev.setState({ unencrypted: false });
               enter(dev.session());
             }}
           >

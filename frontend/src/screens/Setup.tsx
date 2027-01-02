@@ -21,6 +21,7 @@ import Loading, { LoadingForm } from "../components/Loading";
 import NewPassword from "../components/NewPassword";
 import ServerFields from "../components/ServerFields";
 import SetupCode from "../components/SetupCode";
+import UnencryptedNote from "../components/UnencryptedNote";
 import { firstValues } from "../newServer";
 import { problemText } from "../problem";
 import { nameProblem } from "../serverRules";
@@ -37,7 +38,7 @@ const EULA = "https://aka.ms/MinecraftEULA";
 
 function Copy({ value }: { value: string }) {
   const { t } = useTranslation();
-  return <CopyText value={value} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("players.failed")} />;
+  return <CopyText value={value} copyLabel={t("overview.copyAddress")} successLabel={t("setup.copied")} errorLabel={t("menu.copyFailed")} />;
 }
 
 type StepsProps = { info: SetupInfo; typed: Typed; onType: (patch: Partial<Typed>) => void; /** Whether the code does not count any more. Then this leaves. */ onForbidden: () => Promise<boolean> };
@@ -106,6 +107,7 @@ function Steps({ info, typed, onType, onForbidden }: StepsProps) {
           content: (
             <div ref={account} className="stack">
               <p>{t("setup.accountHint")}</p>
+              <UnencryptedNote fix />
               <Field label={t("login.name")} error={checked.account && !userOk ? t("setup.nameError") : undefined}>
                 <Input value={user} onChange={(e) => onType({ user: e.target.value })} maxLength={32} autoComplete="username" autoCapitalize="off" spellCheck={false} />
               </Field>

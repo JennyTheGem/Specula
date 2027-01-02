@@ -11,6 +11,7 @@ import CopyText from "../components/beyond/text/copyText";
 import CodeStep from "../components/CodeStep";
 import Gate from "../components/Gate";
 import NextTry from "../components/NextTry";
+import UnencryptedNote from "../components/UnencryptedNote";
 import { problemText, waitOf } from "../problem";
 import { signIn, useStore } from "../store";
 import { useTitle } from "../useTitle";
@@ -100,6 +101,7 @@ export default function Login() {
     <Gate>
       <h1>{t("login.title")}</h1>
       <form className="stack" onSubmit={submit} noValidate>
+        <UnencryptedNote />
         {over && !problem && !waiting && <Alert tone="warning">{t("login.codeOver")}</Alert>}
         {ended && !over && !problem && !waiting && <p>{t("login.ended")}</p>}
         {(waiting || problem) && <Alert tone="danger">{waiting ? t("login.wait") : problem}</Alert>}
@@ -115,7 +117,7 @@ export default function Login() {
         <NextTry left={left} />
       </form>
       <p className="meta">
-        {t("login.forgot")} <CopyText value={`docker compose exec backend npm run reset-password ${name.trim() || "<name>"}`} copyLabel={t("overview.copyAddress")} successLabel={t("login.copied")} errorLabel={t("players.failed")} />
+        {t("login.forgot")} <CopyText value={`docker compose exec backend npm run reset-password ${name.trim() || "<name>"}`} copyLabel={t("overview.copyAddress")} successLabel={t("login.copied")} errorLabel={t("menu.copyFailed")} />
       </p>
     </Gate>
   );

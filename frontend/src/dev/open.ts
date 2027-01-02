@@ -11,7 +11,7 @@ const read = () => {
 };
 
 // Pure, so a production build drops it.
-export const useDev = /* @__PURE__ */ create(() => ({ open: read(), stage: 0 }));
+export const useDev = /* @__PURE__ */ create(() => ({ open: read(), stage: 0, unencrypted: false }));
 
 export function showDev(open: boolean) {
   useDev.setState({ open });
