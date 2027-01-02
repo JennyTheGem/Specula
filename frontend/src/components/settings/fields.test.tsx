@@ -60,3 +60,17 @@ test("a number from 1000 can be edited as it is shown", async () => {
     expect(now()).toEqual(["168", "168", null]);
   }
 });
+
+test("a fraction never becomes another number in the other fields, and groups of digits still read", async () => {
+  const typed = async (first: number, language: string, text: string) => {
+    await start(first, language);
+    type(text);
+    fireEvent.blur(field());
+    return screen.getByRole("status").textContent;
+  };
+  for (const language of ["en", "de"]) for (const text of ["1.5", "1,5", "12.75", "abc", ""]) expect([language, text, await typed(7, language, text)]).toEqual([language, text, "7"]);
+  expect([await typed(7, "en", "10,000"), await typed(7, "de", "10.000"), await typed(7, "en", "12")]).toEqual(["10000", "10000", "12"]);
+  // What is left of 10,000 after a digit was deleted.
+  expect([await typed(10_000, "en", "10,00"), await typed(10_000, "de", "10.00")]).toEqual(["1000", "1000"]);
+  for (const language of ["en", "de"]) for (const text of ["1.5", "1,5"]) expect([language, text, await typed(10_000, language, text)]).toEqual([language, text, "10000"]);
+});

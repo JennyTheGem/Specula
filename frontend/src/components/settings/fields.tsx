@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Switch } from "../beyond/primitives/button";
 import Field from "../beyond/primitives/field";
+import { numberFormat, parseNumber } from "../beyond/primitives/input/numbers";
 import NumberInput from "../beyond/primitives/numberInput";
 
 type Props<Value> = { label: string; hint?: string; value: Value; disabled?: boolean; onChange: (value: Value) => void };
@@ -30,6 +31,14 @@ export function SwitchField({ label, hint, value, disabled, onChange }: Props<bo
 
 const isWhole = (text: string) => /^\s*-?\d+\s*$/.test(text);
 
+/** NaN for a fraction, or it is rounded, or read as 15 in the other language. From 1000 the field shows groups itself: 10,00 is what is left of 10,000. */
+function readNumber(text: string, value: number, language?: string) {
+  const number = parseNumber(text, language);
+  const mark = /\d[.,](?!\d{3}(?!\d))\d/.exec(text);
+  const isFraction = mark !== null && !numberFormat(language).format(value).startsWith(text.slice(0, mark.index + 2).trim());
+  return isFraction || !Number.isInteger(number) ? Number.NaN : number;
+}
+
 /** A number past its limits stays as typed, so the error can say what is wrong. An emptied field gets its value back, a `strict` one is NaN once it is left with anything but a whole number. */
 export function NumberField({ label, hint, value, limits, error, strict, onChange }: Props<number> & { limits: { min: number; max: number }; error?: string; strict?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -44,7 +53,7 @@ export function NumberField({ label, hint, value, limits, error, strict, onChang
         // Without groups, so what is shown reads as a whole number again.
         format={strict ? String : undefined}
         // NaN: a step goes on from the last number.
-        parse={strict ? (text) => (isWhole(text) ? Number(text) : Number.NaN) : undefined}
+        parse={(text) => (strict ? (isWhole(text) ? Number(text) : Number.NaN) : readNumber(text, value, i18n.resolvedLanguage))}
         clampOnCommit={false}
         locale={i18n.resolvedLanguage}
         decrementLabel={t("game.less", { label })}
