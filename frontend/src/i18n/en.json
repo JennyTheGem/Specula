@@ -1672,7 +1672,7 @@
       "whitelistHint": "Players type it in Discord to ask to join.",
       "noAddress": "Players do not see /whitelist in Discord yet, because Specula has no public address. Whoever runs Specula has to set PUBLIC_URL in its .env and restart it.",
       "status": "Status channel",
-      "statusHint": "A voice channel whose name shows the state and how many are playing",
+      "statusHint": "A voice channel whose name shows the state and how many are playing. The number can be up to 10 minutes old, because Discord does not allow renaming more often.",
       "events": "Messages from the bot",
       "event": {
         "started": "Server started",
