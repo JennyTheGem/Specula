@@ -43,6 +43,7 @@ export function minecraftName(app: FastifyInstance, parts: Parts) {
         save.run(player?.name ?? null, player?.uuid ?? null, id);
         if (player) skins.seen(player.uuid);
         live.tell(id, { type: "minecraftName", name: player?.name ?? null });
+        live.send({ type: "accounts" });
         namesChanged(parts);
         log.add(account, player ? { kind: "minecraftNameSet", player: player.name } : { kind: "minecraftNameRemoved" });
         return true;
