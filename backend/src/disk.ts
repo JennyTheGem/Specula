@@ -8,8 +8,8 @@ import { dropReserve, makeReserve, RESERVE_SIZE } from "./reserve.ts";
 
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
-/** All limits of the disk, in bytes. low, stop and full: under it that level begins. keep: what anything new has to leave free. server: what the files and the first world of a new server take, a guess. files: fewer free ones count as under stop, since millions of empty files fill a disk too. lastFiles: with fewer a start gives those of the reserve back. */
-export const LIMITS = { low: 5 * GB, keep: 2 * GB, stop: GB, full: 50 * MB, server: GB / 2, files: 100_000, lastFiles: 10 };
+/** All limits of the disk, in bytes. low, stop and full: under it that level begins. keep: what anything new has to leave free. server: what the files and the first world of a new server take, a guess. image: a new one of Minecraft, the biggest has 1.35 GB. files: fewer free ones count as under stop, since millions of empty files fill a disk too. lastFiles: with fewer a start gives those of the reserve back. */
+export const LIMITS = { low: 5 * GB, keep: 2 * GB, stop: GB, full: 50 * MB, server: GB / 2, image: 1.5 * GB, files: 100_000, lastFiles: 10 };
 /** A change of the free space by less is not told. */
 const STEP = 100 * MB;
 

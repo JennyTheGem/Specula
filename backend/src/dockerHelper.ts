@@ -49,7 +49,9 @@ const isList = (value: unknown): value is ServerList =>
   value.servers.every((one) => isFields(one) && isServerId(one.id) && typeof one.running === "boolean") &&
   isFields(value.docker) &&
   isText(value.docker.version) &&
-  typeof value.docker.old === "boolean";
+  typeof value.docker.old === "boolean" &&
+  Array.isArray(value.images) &&
+  value.images.every(isCount);
 
 export type DockerHelper = ReturnType<typeof openDockerHelper>;
 

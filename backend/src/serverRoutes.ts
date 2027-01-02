@@ -55,7 +55,12 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
 
   for (const action of ["start", "stop", "restart"] as const) {
     // It takes minutes, so this only says that it has begun.
-    app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => ({ state: control.power(request.params.server, action, () => askAgain(parts, request).account) }));
+    app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => {
+      const { server } = request.params;
+      const ask = () => askAgain(parts, request).account;
+      if (action !== "stop") await control.checkImage(server, ask);
+      return { state: control.power(server, action, ask) };
+    });
   }
 
   // Whether it starts again by itself after a crash, and whether it stops when the disk is nearly full.

@@ -77,7 +77,7 @@ function modsOf({ map }: Wanted, row: VersionRow) {
   return [`${BLUEMAP}:${row.map.id}`, ...(row.fabricApi ? [`${FABRIC_API}:${row.fabricApi.id}`] : [])].join(",");
 }
 
-export const imageOf = (row: VersionRow) => `itzg/minecraft-server@${IMAGES[row.java].digest}`;
+export const imageOf = (row: Pick<VersionRow, "java">) => `itzg/minecraft-server@${IMAGES[row.java].digest}`;
 
 /** Every name is one of the image's own. */
 function envOf(wanted: Wanted, row: VersionRow, timeZone: string) {

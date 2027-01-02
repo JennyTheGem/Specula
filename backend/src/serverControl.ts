@@ -4,11 +4,12 @@ import { asTyped, lineProblem, tidyCommand } from "../../shared/command.ts";
 import { tellAll } from "../../shared/commandText.ts";
 import type { Account, ServerType } from "../../shared/contract.ts";
 import { readGame } from "../../shared/game.ts";
+import { versionRow } from "../../shared/minecraftVersions.ts";
 import type { ServerState as State, Trouble } from "../../shared/server.ts";
 import { isSetUp } from "./auth/gate.ts";
 import type { ServerList, ServerState } from "./docker/helper.ts";
 import type { Wanted } from "./docker/template.ts";
-import { needRoom } from "./disk.ts";
+import { LIMITS, needRoom } from "./disk.ts";
 import { DockerError, openDockerHelper, type DockerHelper, type DockerProblem } from "./dockerHelper.ts";
 import { forgetServer } from "./forgetServer.ts";
 import type { LISTS } from "./gameLists.ts";
@@ -125,16 +126,18 @@ export function createServerControl(
     }
   }
 
-  /** Null without a container. Throws a DockerError when nobody can tell. The page waits half a minute, so it hears of a slow Docker before. */
-  async function look(id: string): Promise<ServerState | null> {
+  /** The page waits half a minute, so it hears of a slow Docker before. */
+  async function soon<T>(work: Promise<T>): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new DockerError("late")), longestLook)));
     try {
-      return await Promise.race([helper!.state(id), late]);
+      return await Promise.race([work, late]);
     } finally {
       clearTimeout(timer);
     }
   }
+  /** Null without a container. Throws a DockerError when nobody can tell. */
+  const look = (id: string): Promise<ServerState | null> => soon(helper!.state(id));
   /** Throws noDocker when nobody can tell. Without a helper there are no containers. */
   const isRunning = async (id: string) =>
     helper !== null &&
@@ -294,8 +297,16 @@ export function createServerControl(
     later(id, crash.calm, () => written(id, () => db.prepare("UPDATE servers SET crashTries = 0 WHERE id = ? AND state = 'online'").run(id)));
   }
 
+  /** Whether the image of this version is there, or can be loaded and leaves enough free. Only a short disk has Docker asked. */
+  async function hasImageRoom({ type, version }: Pick<Kept, "type" | "version">) {
+    if (!helper || disk.fits(LIMITS.image).fits) return true;
+    const java = versionRow(type, version)?.java;
+    return (await soon(helper.list())).images.some((one) => one === java);
+  }
   async function make(wanted: Wanted) {
     if (!db.prepare("SELECT 1 FROM eula").get()) throw new Error("Nobody accepted Minecraft's terms.");
+    if (!(await hasImageRoom(wanted))) throw new NoRoom("The disk has no room for the image of this version.");
+    keptOf(wanted.id);
     await helper!.create(wanted).catch(async (error: unknown) => {
       if (!(error instanceof DockerError && error.problem === "exists")) throw error;
       // Half of one is left.
@@ -631,6 +642,23 @@ export function createServerControl(
       for (const timer of timers.values()) clearTimeout(timer);
     },
 
+    /** Before a person's start or restart: nothing stops for an image that has no room. Throws noRoom, and says how much is missing only when ask gives an overall admin. */
+    async checkImage(id: string, ask?: () => Account) {
+      const kept = row.get(id);
+      // power says it.
+      if (!kept || disk.isShort()) return;
+      const fits = await hasImageRoom(kept).catch((error: unknown) => {
+        // The start itself tells of it.
+        if (error instanceof DockerError) return true;
+        throw error;
+      });
+      if (fits) return;
+      sessions.change(() => {
+        if (!ask?.().admin) throw new Refusal("noRoom");
+        needRoom(disk, LIMITS.image);
+      });
+    },
+
     /**
      * Begins it and comes back at once with the state from then on. The end comes with the live data: online, or offline or crashed with the trouble. Whether it should run is written before Docker is asked.
      * ask says who wants it and throws when they may not, it is called inside the change.
@@ -713,7 +741,10 @@ export function createServerControl(
       // Sent as a command it would look like a crash, and nobody would end a server that hangs.
       const ends = ENDS.exec(command);
       const again = Boolean(ends?.groups?.again);
-      if (ends && (!again || RESTARTS.has(row.get(id)?.type))) return void this.power(id, again ? "restart" : "stop", begin);
+      if (ends && (!again || RESTARTS.has(row.get(id)?.type))) {
+        if (again) await this.checkImage(id);
+        return void this.power(id, again ? "restart" : "stop", begin);
+      }
       const line = sessions.change(() => {
         begin();
         const found = watched.get(id)?.line();

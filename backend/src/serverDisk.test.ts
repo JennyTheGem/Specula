@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { buildApp } from "./app.ts";
 import { createDisk, type DiskOptions } from "./disk.ts";
 import { RESERVE } from "./reserve.ts";
 import { BUSY, changes, FULL, POWER, powered } from "./testPower.ts";
+import { browser } from "./testAccounts.ts";
 import { testFolder } from "./testParts.ts";
 
 const GB = 1024 ** 3;
@@ -411,6 +413,52 @@ test("a new server needs half a GB and 2 GB more, and leaves nothing when it is 
   expect([count(), existsSync(join(dataDir, "servers", "sky-block"))]).toEqual([before, false]);
   await set(2.5 * GB);
   expect(await add("Sky Block")).toEqual([204, ""]);
+});
+
+test("an image that has to be loaded needs 1.5 GB and 2 GB more, and no server stops for one that does not fit", async () => {
+  const { page, as, fill, online, set, docker, log, now, until, parts } = await onDisk();
+  await fill.account("sasha", { roles: { survival: "admin" } });
+  const sasha = await as("sasha");
+  parts.db.exec("UPDATE servers SET type = 'Paper', version = '1.21.11', loader = '133', installer = NULL WHERE id = 'survival'");
+  await set(3.5 * GB - 4096);
+  // It is there.
+  await online("survival");
+  docker.images.delete(21);
+  for (const action of ["start", "restart"]) {
+    expect(await page.call(...POWER(action))).toEqual(noRoom(4096));
+    expect(await sasha.call(...POWER(action))).toEqual([409, { error: "noRoom" }]);
+  }
+  expect(await sasha.call("POST", "/api/servers/survival/command", { command: "restart" })).toEqual([409, { error: "noRoom" }]);
+  expect([now(), changes(docker), log()]).toEqual([["online", 1, null], ["create survival", "start survival"], ["started adam"]]);
+  await page.call(...POWER("stop"));
+  await until("offline");
+  // For another Java, and with enough room.
+  docker.images.add(21).delete(25);
+  await online("survival");
+  docker.images.delete(21);
+  await set(3.5 * GB);
+  expect(await page.call(...POWER("restart"))).toEqual([200, { state: "stopping" }]);
+  await until("online");
+});
+
+test("a start by itself loads no image that does not fit, and a Docker that says nothing keeps nobody from trying", async () => {
+  const { parts, docker, again, until, log, now, set } = await onDisk({ free: 3 * GB });
+  parts.db.exec("UPDATE servers SET shouldRun = 1 WHERE id = 'survival'");
+  docker.images.clear();
+  const next = await again({ disk: parts.disk });
+  void next.control.begin();
+  await expect.poll(log).toEqual(["diskKeptOff server"]);
+  expect([changes(docker), now()]).toEqual([[], ["offline", 0, null]]);
+  const page = browser(buildApp(next));
+  await page.signIn("adam");
+  docker.fail("list", "docker");
+  expect(await page.call(...POWER("start"))).toEqual([200, { state: "starting" }]);
+  await until("offline");
+  expect([changes(docker), now(), log()]).toEqual([[], ["offline", 0, "noDocker"], ["diskKeptOff server", "startFailed adam"]]);
+  docker.fail("list", null);
+  await set(4 * GB);
+  expect((await page.call(...POWER("start")))[0]).toBe(200);
+  await until("online");
 });
 
 test("with its switch off a server runs on under 1 GB and stops only when the disk is full, and nobody else may turn it", async () => {

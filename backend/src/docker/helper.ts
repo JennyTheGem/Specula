@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
+import { IMAGES, type Java } from "../../../shared/minecraftVersions.ts";
 import { isServerId } from "../../../shared/newServer.ts";
 import { fields, idOf, isOurs, listOf, maybe, numberOf, runsOf, statsOf, versionOf, type Runs, type Stats, type Version } from "./answers.ts";
 import { unframe } from "./frames.ts";
 import { HelperProblem, PROBLEMS } from "./problems.ts";
 import type { Settings } from "./settings.ts";
 import { DockerProblem, openDocker } from "./talk.ts";
-import { buildTemplate, fieldsOf, LABELS, nameOf, readLabels, readWanted, volumeOf, type Wanted } from "./template.ts";
+import { buildTemplate, fieldsOf, imageOf, LABELS, nameOf, readLabels, readWanted, volumeOf, type Wanted } from "./template.ts";
 
 /** In bytes. */
 const LONGEST_BODY = 4096;
@@ -19,7 +20,8 @@ const COMPOSE = "com.docker.compose.";
 
 /** outdated: today's template would make another container, or nobody can tell. wanted: what it was made with, null when nobody can tell. */
 export type ServerState = Runs & { template: string | null; outdated: boolean; wanted: Wanted | null };
-export type ServerList = { servers: { id: string; running: boolean }[]; docker: Version };
+/** images: each Java whose image is loaded. */
+export type ServerList = { servers: { id: string; running: boolean }[]; docker: Version; images: Java[] };
 export type { Stats };
 
 /** The only one that talks to Docker, and only about the Minecraft servers of this install. log gets one line at a time, never text of Docker. */
@@ -113,13 +115,13 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
       log(`create ${id}: something is left, remove takes it away: ${whyOf(error)}`);
     }
   }
+  const findImage = (image: string) => docker.find("look for the image", `/images/${encodeURIComponent(image)}/json`);
   async function loadImage(image: string) {
-    const isThere = () => docker.find("look for the image", `/images/${encodeURIComponent(image)}/json`);
-    if (await isThere()) return;
+    if (await findImage(image)) return;
     const [repository, digest] = image.split("@");
     log(`load ${image}`);
     const why = await docker.pull(repository, digest, PULL);
-    if (!(await isThere())) throw new HelperProblem("image", `the image could not be loaded: ${why ?? "Docker's own log says why"}`);
+    if (!(await findImage(image))) throw new HelperProblem("image", `the image could not be loaded: ${why ?? "Docker's own log says why"}`);
   }
 
   const CHANGES: Record<string, (id: string) => Promise<object>> = {
@@ -181,8 +183,9 @@ export function createHelper({ project, timeZone, ports, dockerSocket }: Setting
   }
   async function list(body: unknown): Promise<ServerList> {
     fieldsOf(body, []);
-    const [about, found] = await Promise.all([version(), servers()]);
-    return { servers: found.map(({ id, running }) => ({ id, running })), docker: about };
+    const javas = Object.keys(IMAGES).map(Number) as Java[];
+    const [about, found, ...images] = await Promise.all([version(), servers(), ...javas.map((java) => findImage(imageOf({ java })))]);
+    return { servers: found.map(({ id, running }) => ({ id, running })), docker: about, images: javas.filter((_, i) => images[i]) };
   }
 
   /** tail: the last lines. since: from a time on, in ms. One of the two, the other is null. Docker puts its time before each line, so a reader that lost the connection knows which ones it has. */

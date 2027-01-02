@@ -1,3 +1,4 @@
+import type { Java } from "../../shared/minecraftVersions.ts";
 import type { ServerState } from "./docker/helper.ts";
 import type { Wanted } from "./docker/template.ts";
 import { DockerError, type DockerProblem } from "./dockerHelper.ts";
@@ -11,6 +12,8 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
   /** The exit code a stop ends with, when not 0. */
   const stops = new Map<string, number>();
   const asked: string[] = [];
+  /** Each Java whose image is loaded. */
+  const images = new Set<Java>([8, 17, 21, 25]);
   const failing = new Map<string, DockerError>();
   const held = new Map<string, Promise<void>>();
   const call = async (name: string, id = "") => {
@@ -30,6 +33,7 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
     says,
     stops,
     asked,
+    images,
     fail: (what: string, problem: DockerProblem | null, field?: string) => void (problem ? failing.set(what, new DockerError(problem, field)) : failing.delete(what)),
     hold(name: string) {
       let go = () => {};
@@ -41,7 +45,7 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
     helper: {
       async list() {
         await call("list");
-        return { servers: [...there].map(([id, running]) => ({ id, running })), docker: { version: "29.10.1", old: false } };
+        return { servers: [...there].map(([id, running]) => ({ id, running })), docker: { version: "29.10.1", old: false }, images: [...images] };
       },
       async state(id: string): Promise<ServerState | null> {
         await call("state", id);

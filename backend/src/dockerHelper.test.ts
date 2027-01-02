@@ -67,7 +67,7 @@ test("with the real helper: its answers, its codes and the log", async () => {
   const helper = openDockerHelper(socket.path);
   expect(await helper.state("survival")).toEqual({ running: true, since: Date.parse("2026-12-28T10:00:00Z"), exitCode: null, outOfMemory: false, address: "192.0.2.2", template: container.Labels["specula.template"], outdated: false, wanted });
   expect(await helper.state("creative")).toBeNull();
-  expect(await helper.list()).toEqual({ servers: [{ id: "survival", running: true }], docker: { version: "29.10.1", old: false } });
+  expect(await helper.list()).toEqual({ servers: [{ id: "survival", running: true }], docker: { version: "29.10.1", old: false }, images: expect.any(Array) });
   // Without numbers for the cpu they count as broken.
   expect(await problem(helper.stats("survival"))).toBe("failed");
   expect(await helper.stop("survival")).toBeUndefined();
@@ -90,11 +90,11 @@ test("an answer that makes no sense is not believed", async () => {
   for (const wrong of [{ running: "yes" }, { since: "x" }, { exitCode: -1 }, { address: "example.org" }, { address: 1 }, { template: {} }, { wanted: {} }, { wanted: { ...wanted, id: "../x" } }]) expect(await problem((await other(json(200, { ...state, ...wrong }))).state("a")), JSON.stringify(wrong)).toBe("answer");
   expect(await problem((await other(json(200, "{"))).start("a"))).toBe("answer");
   expect(await problem((await other(json(200, []))).start("a"))).toBe("answer");
-  expect(await problem((await other(json(200, { servers: [{ id: "A", running: true }], docker: { version: "1", old: false } }))).list())).toBe("answer");
+  for (const wrong of [{ servers: [{ id: "A", running: true }] }, { images: undefined }, { images: ["21"] }]) expect(await problem((await other(json(200, { servers: [], docker: { version: "1", old: false }, images: [21], ...wrong }))).list()), JSON.stringify(wrong)).toBe("answer");
   expect(await problem((await other(json(200, { memory: { used: 1 }, cpu: 1 }))).stats("a"))).toBe("answer");
   for (const body of ["rubbish", {}, { problem: "constructor" }, { problem: 1 }]) expect(await problem((await other(json(500, body))).start("a"))).toBe("answer");
   // Fine but for its size.
-  const list = JSON.stringify({ servers: [], docker: { version: "29.10.1", old: false } });
+  const list = JSON.stringify({ servers: [], docker: { version: "29.10.1", old: false }, images: [] });
   expect(await problem((await other(json(200, list))).list())).toBe("fine");
   expect(await problem((await other(json(200, list + " ".repeat(2 * 1024 * 1024)))).list())).toBe("answer");
   expect(await problem((await other((res) => res.socket!.write("HTTP/1.1 101 x\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n"))).list())).toBe("noHelper");

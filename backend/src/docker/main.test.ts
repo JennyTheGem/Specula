@@ -84,7 +84,7 @@ test.runIf(mayStart)("the real process answers, says once that Docker is too old
   onTestFinished(socket.remove);
   const { child, ended, output } = run({ ...GOOD, HELPER_SOCKET: socket.path, DOCKER_SOCKET: fake.path });
   await expect.poll(output, { timeout: 15_000 }).toMatch(/ready for specula\n.*27\.5\.1 is older than 28\.0\.0/);
-  expect(JSON.parse(await ask(socket.path, "list"))).toEqual({ servers: [], docker: { version: "27.5.1", old: true } });
+  expect(JSON.parse(await ask(socket.path, "list"))).toEqual({ servers: [], docker: { version: "27.5.1", old: true }, images: [8, 17, 21, 25] });
   await fake.close().catch(() => {});
   expect(JSON.parse(await ask(socket.path, "list"))).toEqual({ problem: "docker" });
   expect(output().match(/older than/g)).toHaveLength(1);

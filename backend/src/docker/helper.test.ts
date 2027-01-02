@@ -180,7 +180,7 @@ test.each(FOREIGN)("%s: every call says it is not there and only looked", async 
   expect(new Set(fake.calls())).toEqual(new Set([LOOK]));
   // The same answer as for one that never was.
   expect(await call("state", { id: "never" })).toEqual([404, { problem: "missing" }]);
-  expect(await call("list", {})).toEqual([200, { servers: [], docker: { version: "29.10.1", old: false } }]);
+  expect(await call("list", {})).toEqual([200, { servers: [], docker: { version: "29.10.1", old: false }, images: [8, 17, 21, 25] }]);
 });
 
 test("start, stop and remove go on with Docker's own id", async () => {
@@ -335,6 +335,13 @@ test("a missing image is loaded by its digest, and without it nothing is made", 
   expect(without.lines.at(-1)).toContain("the registry allows no more downloads for now");
 });
 
+test("list says for which Java the image is loaded, and looks for nothing else", async () => {
+  const java21 = made.Image;
+  const { call, fake } = await start({ image: false, on: ({ path }) => (decodeURIComponent(path) === `/images/${java21}/json` ? [200, {}] : undefined) });
+  expect(await call("list", {})).toEqual([200, expect.objectContaining({ images: [21] })]);
+  expect([fake.changes(), fake.calls().filter((line) => line.includes("/images/")).length]).toEqual([[], 4]);
+});
+
 test("without the volume Docker is not asked to make one", async () => {
   const { call, fake } = await start({ volume: false });
   expect(await call("create", good)).toEqual([409, { problem: "folder" }]);
@@ -386,7 +393,7 @@ test("list has ours, and says when Docker is older than 28.0.0, once in the log"
   const { call, boxes, lines, look } = await start({ version: "27.5.1" });
   boxes.push(box(), box({ Name: "/creative" }), box({ Name: "/specula-mc-hub", Config: { Labels: { "specula.project": "specula", "specula.server": "hub" }, Env: [] }, State: { Running: true } }));
   for (let i = 0; i < 2; i++) {
-    expect(await call("list", {})).toEqual([200, { servers: [{ id: "survival", running: false }, { id: "hub", running: true }], docker: { version: "27.5.1", old: true } }]);
+    expect(await call("list", {})).toEqual([200, { servers: [{ id: "survival", running: false }, { id: "hub", running: true }], docker: { version: "27.5.1", old: true }, images: [8, 17, 21, 25] }]);
   }
   expect(lines).toEqual([expect.stringContaining("Docker 27.5.1 is older than 28.0.0")]);
   for (const version of ["28.0.0", "29.10.1", "100.0.0"]) {
