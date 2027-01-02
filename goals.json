@@ -316,7 +316,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "The backend is live since 0.31.0: three tries after 10, 30 and 60 seconds, the switch for each server, the log entries, seen with a real Paper server in Docker. Open: the switch on the page with the time of the next try, the Discord messages (discord-status-notifications-crash-backup-start), the check with a backup in the middle (comes with backups), a restart of the whole machine was not tried."
     },
     {
       "id": "whitelist-flow",
@@ -3260,8 +3261,7 @@
       "title": "Docker Desktop: try the whitelist command on your own computer",
       "body": "Decided by the owner on 2027-01-02. The whitelist command needs PUBLIC_URL for its link, and npm run docker refuses every PUBLIC_URL with Docker Desktop, because a mod could claim any address there and get past the limit on password tries. So nobody can try it in Docker on a Windows or Mac computer.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-02T01:34:43.263Z",
+      "status": "done",
       "size": "M",
       "scope": [
         "backend"
@@ -3287,7 +3287,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Live since 0.28.1. The owner used the whitelist command in the real Discord with Docker Desktop on 2027-01-02. From a real container 5 wrong passwords got through and 9 were refused, with another X-Forwarded-For each time. Other addresses are refused by npm run docker, a proxy on Linux counts as before: both by tests."
     },
     {
       "id": "windows-vps-specula-runs-in-ubuntu-inside",
@@ -3449,6 +3450,7 @@
       "body": "Asked for by the owner on 2027-01-02. Today the channel says online with the number of players, or offline.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T14:26:51.580Z",
       "size": "S",
       "scope": [
         "backend",
@@ -3562,6 +3564,33 @@
         ],
         "check": [
           "On a real Paper: try to join during maintenance, the text shows. After maintenance and a restart the old text is back, and everything else in that file is as before."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "two-bans-in-a-row-that-the-game-never-answered",
+      "section": 1,
+      "title": "Two bans in a row that the game never answered: both are taken back",
+      "body": "Someone bans a player, the game does not answer, they try again with another reason, and the game does not answer that one either. When the first one runs late, after the page said twice that it did not work, the player stays banned for ever, as if an operator had done it. It is rare, and the ban shows on the page.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend"
+      ],
+      "pointers": {
+        "files": [
+          "backend/src/bans.ts",
+          "backend/src/db.ts"
+        ],
+        "how": [
+          "banTries keeps one reason for each player. It has to keep each one that went out and can still come, so a migration."
+        ],
+        "check": [
+          "Two tries with two reasons, both without an answer, the first runs after both were refused: the next look takes it back, also when the second runs too.",
+          "An operator's ban with a third reason stays."
         ]
       },
       "created": "2027-01-02",

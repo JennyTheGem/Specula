@@ -65,18 +65,18 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
 - `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
 - `enter-goes-on-in-every-step-of-the-setup` Enter goes on in every step of the setup (next)
-- `docker-desktop-try-the-whitelist-command-on` Docker Desktop: try the whitelist command on your own computer (now, working on)
 - `windows-vps-specula-runs-in-ubuntu-inside` Windows VPS: Specula runs in Ubuntu inside Windows, tested and described (later)
 - `the-check-before-a-commit-notices-conflict` The check before a commit notices conflict markers (later)
 - `the-page-says-why-a-server-stays-off-with-a` The page says why a server stays off with a broken ban list (later)
 - `specula-ends-while-the-game-is-asked-the-player` Specula ends while the game is asked: the player is in, but nothing says so (later)
 - `maintenance-form-says-who-reads-the-text` Maintenance form says on every type who reads the text (later)
 - `backend-maintenance-also-while-the-server-is-off` Backend: maintenance, also while the server is off (next, working on)
-- `the-status-channel-in-discord-shows-maintenance` The status channel in Discord shows maintenance (next)
+- `the-status-channel-in-discord-shows-maintenance` The status channel in Discord shows maintenance (next, working on)
 - `two-operators-with-the-same-name-taking-one` Two operators with the same name: taking one away after a lost answer can hit the other (later)
 - `while-a-whole-group-joins-by-one-link-the-team` While a whole group joins by one link, the team can still look up players (later)
 - `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next)
 - `paper-and-purpur-show-the-text-of-maintenance` Paper and Purpur show the text of maintenance to everyone who tries to join (next)
+- `two-bans-in-a-row-that-the-game-never-answered` Two bans in a row that the game never answered: both are taken back (later)
 
 ## 2. Phase 2: Hosting panel expansion
 
