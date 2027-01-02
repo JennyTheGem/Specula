@@ -4,8 +4,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, dev } from "../api";
 import App from "../App";
+import { setClock } from "../clock";
 import i18n from "../i18n";
 import { useStore } from "../store";
+import { LocaleContext } from "./beyond/settings/locale";
+import MaintenanceNote from "./MaintenanceNote";
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -19,6 +22,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  setClock(Date.now());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -36,6 +40,12 @@ const ask = async () => {
   const dialog = within(await screen.findByRole("dialog"));
   return { dialog, names: await dialog.findByRole("combobox", { name: /Players who can join/ }) };
 };
+
+test.each([60_000, -600_000])("with the backend %i ms ahead of this device it started a moment ago, and not in a minute", (off) => {
+  setClock(Date.now() + off);
+  const { container } = render(<LocaleContext value={{ locale: "en" }}><MaintenanceNote since={Date.now() + off} always={{ operators: true, admins: true }} /></LocaleContext>);
+  expect(container.textContent).toMatch(/Turned on \d+ seconds? ago/);
+});
 
 test("the question starts in the field for the names, also when it had to load twice", async () => {
   open("admin");

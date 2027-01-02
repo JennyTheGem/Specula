@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { api, type PublicStatus } from "../api";
+import { happenedAt } from "../clock";
 import DrawnIcon from "./beyond/icons/DrawnIcon";
 import { compass, flag, fullscreen, server as serverIcon, wrench } from "./beyond/icons/plain";
 import Button from "./beyond/primitives/button";
@@ -26,6 +27,8 @@ export default function StatusView({ id, status, preview }: { id: string; status
   const fill = (text: string) => text.replaceAll("{server}", () => name);
   const named = t(maintenance ? "maintenance.isOn" : online ? "statusPage.nameOnline" : "statusPage.nameOffline", { name });
   const heading = useRef<HTMLHeadingElement>(null);
+  // The preview's time is this device's own.
+  const at = useMemo(() => (since === undefined || preview ? since : happenedAt(since)), [since, preview]);
   // The link that led here is gone, or the map that had the focus.
   useEffect(() => {
     if (!preview && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
@@ -57,9 +60,9 @@ export default function StatusView({ id, status, preview }: { id: string; status
               t(online ? "maintenance.public" : "maintenance.publicOff")
             ) : !online ? (
               t("statusPage.cannotJoin")
-            ) : since !== undefined ? (
+            ) : at !== undefined ? (
               <>
-                {t("since.online")} <RelativeTime date={since} />
+                {t("since.online")} <RelativeTime date={at} />
               </>
             ) : null}
           </p>

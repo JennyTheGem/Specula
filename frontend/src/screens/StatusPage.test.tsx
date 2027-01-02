@@ -7,6 +7,9 @@ import { api, type Server } from "../api";
 import { DEFAULT_MAP_PAGE } from "../api/mapPage";
 import { SAMPLE_ICON } from "../api/sampleIcon";
 import { DEFAULT_STATUS_PAGE, publicStatus } from "../api/statusPage";
+import { setClock } from "../clock";
+import { LocaleContext } from "../components/beyond/settings/locale";
+import StatusView from "../components/StatusView";
 import i18n from "../i18n";
 import { setLook } from "../look";
 import { usePublicAccent } from "../publicAccent";
@@ -22,6 +25,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  setClock(Date.now());
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -192,6 +196,22 @@ test("Try again asks once more, and the focus goes to the name when it works", a
   const heading = await screen.findByRole("heading", { name: "Survival" });
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+});
+
+test.each([60_000, -600_000])("with the backend %i ms ahead of this device it runs since a moment ago, and not in a minute", async (off) => {
+  setClock(Date.now() + off);
+  const status = (await api.status("survival"))!;
+  vi.spyOn(api, "status").mockResolvedValue({ ...status, since: Date.now() + off });
+  open("/status/survival");
+  await screen.findByRole("heading", { name: "Survival" });
+  expect(document.querySelector(".statusLead__more")!.textContent).toMatch(/^Started \d+ seconds? ago$/);
+});
+
+test("the preview's time is this device's own, whatever the backend's clock says", async () => {
+  setClock(Date.now() - 600_000);
+  const status = (await api.status("survival"))!;
+  render(<LocaleContext value={{ locale: "en" }}><MemoryRouter><StatusView preview id="survival" status={{ ...status, since: Date.now() - 300_000 }} /></MemoryRouter></LocaleContext>);
+  expect(document.querySelector(".statusLead__more")!.textContent).toBe("Started 5 minutes ago");
 });
 
 test("own texts replace the heading, whatever the server is called", async () => {
