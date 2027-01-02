@@ -17,11 +17,11 @@ const nextPolls = () => new Promise((resolve) => setTimeout(resolve, 80));
 
 /** Specula starts while survival runs, and hears over a real line who plays. says: what list answers now. plugins: it knows minecraft:. rule: what gamerule answers. */
 async function playing(first: string | Promise<string> = list("Alex"), { plugins = false, rule = (_: string): string => "" } = {}) {
-  const world = { says: first, plugins };
+  const world = { says: first as typeof first | (() => string), plugins };
   const line = await fakeRcon({
     answer(command) {
       if (command.startsWith("minecraft:") && !world.plugins) return UNKNOWN;
-      if (/^(minecraft:)?list uuids$/.test(command)) return world.says;
+      if (/^(minecraft:)?list uuids$/.test(command)) return typeof world.says === "function" ? world.says() : world.says;
       return command.includes("gamerule") ? rule(command) : "ok";
     },
   });
@@ -295,8 +295,8 @@ test("everyone who was seen is kept with their last name and the first and last 
   at(62_000);
   game.says = list("Alexandra", "Kim");
   await expect.poll(() => seen(parts.db)).toEqual([[id(0), "Alexandra", 1000, 62_000], [id(1), "Kim", 62_000, 62_000]]);
-  game.says = list();
-  at(500_000);
+  // With the answer itself, or one that is still on its way counts for then.
+  game.says = () => (at(500_000), list());
   await expect.poll(now).toEqual(["online", true]);
   expect(seen(parts.db)).toEqual([[id(0), "Alexandra", 1000, 62_000], [id(1), "Kim", 62_000, 62_000]]);
 });
