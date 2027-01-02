@@ -1,7 +1,7 @@
 import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LEAST_MEMORY } from "../../../shared/newServer.ts";
+import { LEAST_MEMORY, OWN_MEMORY } from "../../../shared/newServer.ts";
 import type { NewServer, ServerType, SetupInfo } from "../api";
 import { isUnsafe, useVersionPick } from "../versionPick";
 import Alert from "./beyond/primitives/alert";
@@ -21,7 +21,7 @@ type Props = {
 
 type MemoryProps = Pick<ComponentProps<typeof Field>, "layout"> & { host: SetupInfo; value: number; others: number; onChange: (gb: number) => void };
 
-/** The memory limit, and a warning once all servers together may use more than there is. */
+/** The memory limit, and a warning once all servers together leave too little for Specula and the system. */
 export function MemoryField({ host, value, others, onChange, layout }: MemoryProps) {
   const { t } = useTranslation();
   const planned = value + others;
@@ -30,7 +30,7 @@ export function MemoryField({ host, value, others, onChange, layout }: MemoryPro
       <Field label={t("setup.memory")} hint={t("setup.total", { used: planned, total: host.hostMemory })} layout={layout}>
         <Slider value={value} min={LEAST_MEMORY} max={host.hostMemory} step={1} variant="classic" tone="accent" format={(gb) => t("setup.gb", { value: gb })} onValueChange={onChange} />
       </Field>
-      <Alert tone="warning" open={planned > host.hostMemory}>
+      <Alert tone="warning" open={planned + OWN_MEMORY > host.hostMemory}>
         {t("setup.tooMuch")}
       </Alert>
     </>

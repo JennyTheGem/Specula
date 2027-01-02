@@ -573,7 +573,7 @@
     "memory": "Memory limit",
     "gb": "{{value}} GB",
     "total": "{{used}} of {{total}} GB planned",
-    "tooMuch": "Together the servers may use more memory than this machine has. If they all fill up, one can be shut down by the system.",
+    "tooMuch": "Together the servers may use more memory than this machine has left. Specula and the system need 1.5 GB for themselves. If all servers fill up, the system can shut one down.",
     "eula": "Minecraft's terms (EULA)",
     "eulaAccept": "I accept them",
     "eulaRead": "Read the terms",

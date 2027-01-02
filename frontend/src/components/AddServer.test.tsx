@@ -2,12 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { api, ApiError, dev, type ServerSettings } from "../api";
+import { api, ApiError, dev, type ServerSettings, type SetupInfo } from "../api";
 import App from "../App";
 import i18n from "../i18n";
 import { useStore } from "../store";
 import { toast } from "./beyond/primitives/toast";
 import { getToasts } from "./beyond/primitives/toast/toastQueue";
+import { MemoryField } from "./ServerFields";
 import RemoveSection from "./settings/RemoveSection";
 
 beforeEach(async () => {
@@ -37,6 +38,11 @@ test("a new server gets at least the memory it needs", async () => {
   await open("admin");
   await press("Add server");
   expect((await screen.findByRole("slider", { name: "Memory limit" })).getAttribute("aria-valuemin")).toBe("2");
+});
+
+test.each([[14, false], [15, true], [17, true]])("on a machine with 16 GB servers with %i GB together warn: %s, since Specula and the system need 1.5 GB", (planned, warns) => {
+  render(<MemoryField host={{ hostMemory: 16 } as SetupInfo} value={4} others={planned - 4} onChange={() => {}} />);
+  expect(screen.queryByText(/^Together the servers may use more memory/) !== null).toBe(warns);
 });
 
 const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });

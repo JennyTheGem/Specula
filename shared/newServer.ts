@@ -17,6 +17,8 @@ export function newServerId(name: string, wasUsed: (id: string) => boolean): str
 
 /** In GB. With less nothing is left beside the game for Java itself. */
 export const LEAST_MEMORY = 2;
+/** In GB, for Specula and the system beside all servers. */
+export const OWN_MEMORY = 1.5;
 
 /** Whether newServerId can have made it: at most 32 letters and a number. It becomes the name of a folder and of a container. */
 export const isServerId = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && /^[a-z\d]+(-[a-z\d]+)*$/.test(value) && !DEVICE.test(value);

@@ -573,7 +573,7 @@
     "memory": "Speicherlimit",
     "gb": "{{value}} GB",
     "total": "{{used}} von {{total}} GB verplant",
-    "tooMuch": "Zusammen dürfen die Server mehr Speicher nutzen, als dieser Rechner hat. Wenn alle voll sind, kann das System einen beenden.",
+    "tooMuch": "Zusammen dürfen die Server mehr Speicher nutzen, als auf diesem Rechner frei ist. Specula und das System brauchen selbst 1,5 GB. Wenn alle Server voll sind, kann das System einen beenden.",
     "eula": "Nutzungsbedingungen von Minecraft (EULA)",
     "eulaAccept": "Ich stimme zu",
     "eulaRead": "Bedingungen lesen",
