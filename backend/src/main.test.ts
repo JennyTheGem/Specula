@@ -39,6 +39,11 @@ async function run({ onTestFinished, expect }: Test, env: Record<string, string>
   return { port: port(), child, ended, folder, output: () => output };
 }
 
+const CODE = /^Setup code: ([A-Z2-9]{4}-[A-Z2-9]{4})\. /gm;
+const codesIn = (output: string) => [...output.matchAll(CODE)].map(([, code]) => code);
+/** The code is the last line of a start without an owner. Before it Specula still looks into its database. */
+const started = ({ expect }: Test, { output }: { output: () => string }) => expect.poll(() => codesIn(output()), LONG).toHaveLength(1);
+
 test("it answers, and ends within 5 s with the database closed, even with a connection that never ends", async (it) => {
   const { port, child, ended, folder, output } = await run(it);
   const health = async () => (await fetch(`http://127.0.0.1:${port}/api/health`)).json();
@@ -59,7 +64,9 @@ test("it answers, and ends within 5 s with the database closed, even with a conn
 }, 30_000);
 
 test("an open stream does not keep it from ending", async (it) => {
-  const { port, child, ended, folder, output } = await run(it);
+  const first = await run(it);
+  await started(it, first);
+  const { port, child, ended, folder, output } = first;
   const token = "a".repeat(43);
   const db = new Database(join(folder, "specula.db"));
   db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a')");
@@ -117,12 +124,9 @@ test.concurrent("the log has a line only for what failed, with the route and nev
   expect(output()).not.toMatch(/a-mark|aaaa/);
 }, 30_000);
 
-const CODE = /^Setup code: ([A-Z2-9]{4}-[A-Z2-9]{4})\. /gm;
-const codesIn = (output: string) => [...output.matchAll(CODE)].map(([, code]) => code);
-
 test.concurrent("each start says one new code in a line of its own, a failed one ends no code, and with an owner there is none", async (it) => {
   const first = await run(it);
-  await it.expect.poll(() => codesIn(first.output()), LONG).toHaveLength(1);
+  await started(it, first);
   const db = new Database(join(first.folder, "specula.db"));
   it.onTestFinished(() => void db.close());
   const hash = () => db.prepare("SELECT hash FROM setupCode").pluck().get();
@@ -144,6 +148,7 @@ test.concurrent("each start says one new code in a line of its own, a failed one
 
 test.concurrent("killed in the middle of a copy of its database, the next start tidies up and makes one", async (it) => {
   const first = await run(it);
+  await started(it, first);
   const db = new Database(join(first.folder, "specula.db"));
   db.exec("INSERT INTO accounts (id, name, hash, admin, ownPassword, createdAt) VALUES ('a', 'olivia', 'x', 1, 1, 0); INSERT INTO owner VALUES (1, 'a'); WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60000) INSERT INTO activity (at, kind, name, details) SELECT unixepoch() * 1000, 'setUp', 'olivia', hex(randomblob(60)) FROM n");
   db.close();

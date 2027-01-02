@@ -152,8 +152,14 @@ test.concurrent("while Specula runs it changes nothing, also when the running on
 }, 60_000);
 
 test.concurrent("while Specula runs on a broken database it changes nothing either", async (it) => {
-  const { path, file, all, run } = await open(it);
+  const { path, file, copy, all, run } = await open(it);
+  // Without a copy of today it makes one after it listens, while the files are compared.
+  const today = `specula-${new Date().toISOString().slice(0, 10)}.db`;
+  if (today !== NAME) copy(today);
   const { runs } = await specula(it, path);
+  // The start still writes for a moment after it listens.
+  let seen = "";
+  await it.expect.poll(() => seen === (seen = JSON.stringify(all("specula.db-shm"))), { interval: 500, timeout: 15_000 }).toBe(true);
   const handle = openSync(file, "r+");
   writeSync(handle, Buffer.alloc(4096, 7), 0, 4096, 0);
   closeSync(handle);
