@@ -1866,6 +1866,7 @@
       "declined": "Declined the join request from {{player}}",
       "backupMade": "Made a backup",
       "ownCopyFailed": "Copying Specula's own database failed",
+      "ownCopyPutBack": "Put an old copy of Specula's own database back",
       "backupDeleted": "Deleted the backup from {{when}}",
       "backupDownloaded": "Downloaded the backup from {{when}}",
       "backupRestored": "Restored the backup from {{when}}",

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { StartError } from "./config.ts";
-import { openDataFolder } from "./dataFolder.ts";
+import { holdBeside, holdDataFolder, openDataFolder } from "./dataFolder.ts";
 
 function folder(name = "specula-data-") {
   const top = realpathSync(mkdtempSync(join(tmpdir(), name)));
@@ -48,6 +48,15 @@ test("a folder with other things in it never gets a command, nor does a mistyped
   expect(() => openDataFolder(top, { user })).toThrow(/chown/);
 });
 
+test("without a database it still gets the command, when all in it is from Specula", () => {
+  const top = folder();
+  mkdirSync(join(top, "own-backups"));
+  for (const name of ["specula.lock", "specula.db-wal", "specula-kept-2027-01-02-103005.db", ".specula-copy-1-x"]) writeFileSync(join(top, name), "");
+  expect(() => openDataFolder(top, { user })).toThrow(/chown/);
+  writeFileSync(join(top, "specula-notes.txt"), "");
+  expect(() => openDataFolder(top, { user })).toThrow("Other files are in it too");
+});
+
 test("a path with a space or a quote stays one path in the command", () => {
   const top = folder("my 'own' data-");
   expect(() => openDataFolder(top, { user, inDocker: false })).toThrow(` '${top.replaceAll("'", "'\\''")}'", then start`);
@@ -64,8 +73,8 @@ test("behind a link the command names the folder itself, chown -R does not go in
 test.skipIf(!onLinux || process.getuid?.() === 0)("one without the right to write stops it, and the command it says gives it back", () => {
   const top = folder("my 'own' data-");
   openDataFolder(top);
-  writeFileSync(join(top, "specula.db"), "");
-  for (const [closed, mode] of [[top, 0o500], [top, 0], [join(top, "backups"), 0o500], [join(top, "servers"), 0o500], [join(top, "specula.db"), 0o400]] as const) {
+  for (const name of ["specula.db", "specula.lock"]) writeFileSync(join(top, name), "");
+  for (const [closed, mode] of [[top, 0o500], [top, 0], [join(top, "backups"), 0o500], [join(top, "servers"), 0o500], [join(top, "specula.db"), 0o400], [join(top, "specula.lock"), 0o400]] as const) {
     chmodSync(closed, mode);
     let said = "";
     try {
@@ -85,4 +94,28 @@ test("a file in the place of a folder stops it with one sentence", () => {
   writeFileSync(join(top, "servers"), "");
   expect(() => openDataFolder(top)).toThrow(/^Specula cannot write into its data folder [^\n]+ \(EEXIST\)\.$/);
   expect(existsSync(join(top, "backups"))).toBe(false);
+});
+
+test("a lock that cannot be used is one sentence, and a command makes none", () => {
+  const top = folder();
+  const lock = join(top, "specula.lock");
+  expect([holdBeside(top), existsSync(lock)]).toEqual([null, false]);
+  const no = /^Specula cannot use [^\n]+specula\.lock \(\w+\), so nothing was changed\. See whether you may write into that folder\. [^\n]+$/;
+  const refused = () => {
+    for (const hold of [() => holdDataFolder(top), () => holdDataFolder(top, true), () => holdBeside(top)]) {
+      expect(hold).toThrow(StartError);
+      expect(hold).toThrow(no);
+    }
+  };
+  mkdirSync(lock);
+  refused();
+  rmSync(lock, { recursive: true });
+  writeFileSync(lock, "no database ".repeat(100));
+  refused();
+  if (process.getuid?.() === 0) return;
+  writeFileSync(lock, "");
+  chmodSync(lock, 0o444);
+  refused();
+  expect(() => openDataFolder(top)).toThrow(/^Specula cannot write into its data folder /);
+  chmodSync(lock, 0o600);
 });

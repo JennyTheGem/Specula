@@ -92,6 +92,8 @@ The app speaks English and German.
 | Discord bot | Signs in, makes its channels and answers /whitelist with a private link to the sign-up page |
 | Docker setup | `npm run docker` starts the page, the backend and the Discord bot in locked-down containers, [docs/docker.md](docs/docker.md) says how. It has no HTTPS of its own yet |
 
+Something broke, or someone broke in? [When something went wrong](docs/when-something-went-wrong.md) says what to do.
+
 [goals.md](goals.md) is the full list of what I plan to build.
 
 ## Try it

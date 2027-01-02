@@ -502,6 +502,18 @@ function ready(db: Db, work: (db: Db) => void) {
   return db;
 }
 
+const madeOf = (db: Db) => JSON.stringify(db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").raw().all());
+/** Whether it has exactly what the steps make. A trigger that someone hid in it could open again what a command just closed. */
+export function isAsMade(db: Db) {
+  const own = new Database(":memory:");
+  try {
+    migrate(own, migrations);
+    return madeOf(own) === madeOf(db);
+  } finally {
+    own.close();
+  }
+}
+
 /** Runs the steps that are new, all or none. Foreign keys are off meanwhile, or building a table new would delete every row that points to it. So a step deletes such rows itself: one that points to nothing afterwards undoes everything. */
 export function migrate(db: Db, steps: string[]) {
   const version = db.pragma("user_version", { simple: true }) as number;

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestContext } from "vitest";
 import { openDb } from "../db.ts";
+import { PASSWORD } from "../testAccounts.ts";
+import { SECRET_KEY } from "../testParts.ts";
 
 /** What a test clears up with. Its own, since several run at the same moment. */
 export type Test = Pick<TestContext, "onTestFinished">;
@@ -16,7 +18,7 @@ export function folder({ onTestFinished }: Test) {
 }
 
 /** typed: what someone answers, null for nobody there. As a function it runs once the question is asked. */
-type Given = { DATA_DIR: string; ["SECRET_KEY"]?: string; typed?: string | null | (() => string) };
+type Given = { DATA_DIR: string; ["SECRET_KEY"]?: string; INIT_CWD?: string; typed?: string | null | (() => string) };
 
 /** The real command in a process of its own. */
 export async function runCommand(name: string, args: string[], { typed = null, ...env }: Given) {
@@ -37,6 +39,39 @@ export async function runCommand(name: string, args: string[], { typed = null, .
   if (typeof typed !== "function") answer(typed);
   const code = await new Promise((resolve) => child.once("close", resolve));
   return { code, output };
+}
+
+/** The real Specula in a process of its own, on a free port. Throws what it said when it ends before that. signIn gives olivia's cookies, for whom the password of the tests has to be set. */
+export async function specula({ onTestFinished }: Test, path: string) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../main.ts", import.meta.url))], {
+    env: { ...process.env, HOST: "", PORT: "0", PUBLISHED_ON: "", PUBLIC_URL: "", TRUSTED_PROXY: "", ALLOW_PLAIN_HTTP: "", DATA_DIR: path, SECRET_KEY, BOT_PORT: "0", BOT_HOST: "", ["BOT_SECRET"]: "", HELPER_SOCKET: "" },
+  });
+  let output = "";
+  const ended = new Promise((resolve) => child.once("close", resolve));
+  const end = async () => {
+    child.kill();
+    await ended;
+  };
+  onTestFinished(end);
+  const url = await new Promise<string>((resolve, reject) => {
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (text) => {
+        output += text;
+        const [, address] = /listening at (http:\/\/127\.0\.0\.1:\d+)/.exec(output) ?? [];
+        if (address) resolve(address);
+      });
+    void ended.then(() => reject(new Error(output)));
+  });
+  return {
+    url,
+    end,
+    runs: () => child.exitCode === null,
+    async signIn() {
+      const answer = await fetch(`${url}/api/session`, { method: "POST", headers: { origin: url, "x-specula": "1", "content-type": "application/json" }, body: JSON.stringify({ name: "olivia", password: PASSWORD }) });
+      return answer.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+    },
+    status: async (cookie: string) => (await fetch(`${url}/api/accounts`, { headers: { cookie } })).status,
+  };
 }
 
 /** Accounts for the commands: olivia is the owner, adam an admin, mira a moderator, --help nobody special. */

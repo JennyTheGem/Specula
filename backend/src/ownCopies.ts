@@ -80,19 +80,19 @@ const PROBLEMS: [CopyProblem, RegExp][] = [
   ["folder", /^(EACCES|EPERM|EROFS|ENOENT|ENOTDIR|EEXIST|EISDIR|SQLITE_CANTOPEN|SQLITE_READONLY|SQLITE_PERM)/],
   ["broken", /^(SQLITE_CORRUPT|SQLITE_NOTADB)/],
 ];
-const problemOf = (error: unknown) => {
+export const problemOf = (error: unknown) => {
   const { code = "" } = error as { code?: string };
   return PROBLEMS.find(([, codes]) => codes.test(code))?.[0] ?? "unknown";
 };
 
-const tablesOf = (db: Db) => new Set(db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all());
+export const tablesOf = (db: Db) => new Set(db.prepare<[], string>("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all());
 /** Deletes all rows of these tables. An older database does not have each of them. Inside a transaction, or nobody else has the file. */
 export function emptyTables(db: Db, ...which: ("door" | "twice")[]) {
   const there = tablesOf(db);
   for (const [table, what] of Object.entries(IN_COPY)) if (what !== "keep" && which.includes(what) && there.has(table)) db.exec(`DELETE FROM ${table}`);
 }
 /** Before there is one a copy is worth nothing, and would push out a good one. */
-const hasOwner = (db: Db) => tablesOf(db).has("owner") && db.prepare("SELECT 1 FROM owner").get() !== undefined;
+export const hasOwner = (db: Db) => tablesOf(db).has("owner") && db.prepare("SELECT 1 FROM owner").get() !== undefined;
 
 /** Throws a CopyError when it cannot be put back. Its version is left to who asks. */
 export function checkCopy(copy: Db) {
@@ -106,7 +106,7 @@ export function checkCopy(copy: Db) {
 }
 
 /** So that it is still there after a power cut. */
-function toDisk(path: string, flags: string) {
+export function toDisk(path: string, flags: string) {
   const file = openSync(path, flags);
   try {
     fsyncSync(file);
@@ -126,9 +126,13 @@ const remove = (path: string) => {
   }
 };
 
+/** A name for a file that is not good yet. What is left of one goes with tidy. */
+export const partIn = (folder: string) => join(folder, `.specula-copy-${process.pid}-${randomUUID()}`);
+export const removePart = (part: string) => ["", "-journal", "-wal", "-shm"].forEach((end) => remove(part + end));
+
 /** Writes one copy, or throws a CopyError and leaves everything as it was. The name is there only once the copy is good. version: false and no copy when the database has another one by now. It blocks until it is done. */
 export function writeCopy(source: Db, folder: string, name: string, at: number, version?: number): boolean {
-  const part = join(folder, `.specula-copy-${process.pid}-${randomUUID()}`);
+  const part = partIn(folder);
   try {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (statSync(folder).mode & 0o077) chmodSync(folder, 0o700);
@@ -157,7 +161,7 @@ export function writeCopy(source: Db, folder: string, name: string, at: number, 
   } catch (error) {
     throw error instanceof CopyError ? error : new CopyError(problemOf(error), error);
   } finally {
-    for (const end of ["", "-journal", "-wal", "-shm"]) remove(part + end);
+    removePart(part);
   }
 }
 
@@ -174,7 +178,7 @@ function isOld(path: string) {
   return made !== undefined && Math.abs(Date.now() - made.mtimeMs) > HOUR;
 }
 /** Deletes what a killed process left. Call it only while this one writes none: in Docker the last one had the same number. */
-function tidy(folder: string) {
+export function tidy(folder: string) {
   for (const name of readdirSync(folder)) {
     const pid = Number(PART.exec(name)?.[1]);
     if (pid && (pid === process.pid || !isRunning(pid) || isOld(join(folder, name)))) remove(join(folder, name));
@@ -305,6 +309,8 @@ export function createOwnCopies({ db, config, clock, sessions, live, log }: { db
     const name = nameOf(dayOf(now));
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     tidy(folder);
+    // What a killed restore-own left.
+    tidy(config.dataDir);
     const made = lstatSync(join(folder, name), { throwIfNoEntry: false });
     // One from later today was made while the clock was wrong.
     if (!made?.isFile() || made.mtimeMs > now + MINUTE) {

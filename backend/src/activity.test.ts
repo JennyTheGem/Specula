@@ -24,7 +24,7 @@ function filled(db = openDb(":memory:")) {
 
 const DEEDS: Deed[] = [
   ...(["setUp", "signIn", "signOut", "signInFailed", "passwordWrong", "triedTooOften", "otherSessionsEnded", "everyoneSignedOut", "passwordChanged", "minecraftNameRemoved", "playerForgotten", "serverAdded", "serverRemoved", "containerRemoved", "ownCopyFailed", "started", "startFailed", "restarted", "crashed", "staysDown", "maintenanceOff", "backupMade", "discordTokenSet", "discordTokenReplaced", "discordTokenRemoved"] as const).map((kind) => ({ kind })),
-  ...(["codeMissing", "twoFactorOn", "twoFactorAgain", "twoFactorOff", "recoveryCodesMade", "recoveryCodeUsed"] as const).map((kind) => ({ kind })),
+  ...(["codeMissing", "ownCopyPutBack", "twoFactorOn", "twoFactorAgain", "twoFactorOff", "recoveryCodesMade", "recoveryCodeUsed"] as const).map((kind) => ({ kind })),
   { kind: "stopped", unclean: true },
   { kind: "sessionEnded", browser: "Edge", system: null },
   ...(["accountRemoved", "handedOver", "ownerGiven", "ownerTaken", "ownerGivenUp", "twoFactorReset"] as const).map((kind) => ({ kind, account: "jonas" })),

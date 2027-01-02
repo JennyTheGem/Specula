@@ -71,6 +71,9 @@ The links only open on this computer. A phone or a friend cannot use them.
 | New password for an account | `docker compose exec backend npm run reset-password <name>` |
 | Go on without the old `SECRET_KEY` | `docker compose stop backend`, then `docker compose run --rm backend npm run forget-secrets`, then `npm run docker` |
 | Sign everyone out and end all links | `docker compose exec backend npm run end-sessions` |
+| Put an old copy of the database back | `docker compose stop backend`, then `docker compose run --rm backend npm run restore-own` lists the copies, the same with `<file>` behind it puts one back, then `npm run docker` |
+
+Specula does not start, or someone broke in? [When something went wrong](when-something-went-wrong.md) says what to do.
 
 Changed something in `.env`? Run `npm run docker`. `docker compose restart`, or stop and start, keep the old values.
 

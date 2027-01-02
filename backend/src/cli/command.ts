@@ -6,19 +6,14 @@ import { isUserName } from "../../../shared/access.ts";
 import type { Account } from "../../../shared/contract.ts";
 import { accountOf } from "../auth/gate.ts";
 import { readConfig, StartError, type Config } from "../config.ts";
+import { holdBeside } from "../dataFolder.ts";
 import { openExisting, type Db } from "../db.ts";
 
-/** Runs work with the database that is there and prints its answer. What can be expected to go wrong is one sentence and exit 1. wrongUse: the sentence when it was typed wrong, then nothing runs. */
-export async function command(work: (db: Db, config: Config) => string | Promise<string>, wrongUse: string | null = null) {
+/** Runs work and prints its answer. What can be expected to go wrong is one sentence and exit 1. wrongUse: the sentence when it was typed wrong, then nothing runs. */
+export async function run(work: (config: Config) => string | Promise<string>, wrongUse: string | null = null) {
   try {
     if (wrongUse !== null) throw new StartError(wrongUse);
-    const config = readConfig(process.env);
-    const db = openExisting(resolve(config.dataDir, "specula.db"));
-    try {
-      console.log(await work(db, config));
-    } finally {
-      db.close();
-    }
+    console.log(await work(readConfig(process.env)));
   } catch (error) {
     process.exitCode = 1;
     if (error instanceof StartError) console.error(error.message);
@@ -26,6 +21,20 @@ export async function command(work: (db: Db, config: Config) => string | Promise
     else throw error;
   }
 }
+
+/** The same with the database that is there. */
+export const command = (work: (db: Db, config: Config) => string | Promise<string>, wrongUse: string | null = null) =>
+  run(async (config) => {
+    const hold = holdBeside(config.dataDir);
+    let db: Db | undefined;
+    try {
+      db = openExisting(resolve(config.dataDir, "specula.db"));
+      return await work(db, config);
+    } finally {
+      db?.close();
+      hold?.close();
+    }
+  }, wrongUse);
 
 /** Only a typed yes counts, nobody there is a no. */
 export async function sure(question: string) {

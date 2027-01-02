@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { buildApp } from "./app.ts";
 import { buildDoor } from "./bot/door.ts";
 import { readConfig, StartError } from "./config.ts";
-import { openDataFolder } from "./dataFolder.ts";
+import { holdDataFolder, openDataFolder } from "./dataFolder.ts";
 import { openDb } from "./db.ts";
 import { LOGGER } from "./http/shield.ts";
 import { completeServers } from "./newServer.ts";
@@ -15,9 +15,10 @@ const LONGEST_END = 4500;
 function start() {
   const config = readConfig(process.env);
   openDataFolder(config.dataDir);
+  const hold = holdDataFolder(config.dataDir);
   const db = openDb(join(config.dataDir, "specula.db"));
   const parts = createParts({ config, db });
-  return { config, db, parts, app: buildApp(parts, { logger: LOGGER }), door: buildDoor(parts, { logger: LOGGER }) };
+  return { config, db, hold, parts, app: buildApp(parts, { logger: LOGGER }), door: buildDoor(parts, { logger: LOGGER }) };
 }
 
 const notHere = (name: string) => (error: NodeJS.ErrnoException) => {
@@ -25,9 +26,10 @@ const notHere = (name: string) => (error: NodeJS.ErrnoException) => {
 };
 
 try {
-  const { config, db, parts, app, door } = start();
+  const { config, db, hold, parts, app, door } = start();
   const leave = (code: number) => {
     db.close();
+    hold.close();
     process.exit(code);
   };
   for (const signal of ["SIGINT", "SIGTERM"] as const) {

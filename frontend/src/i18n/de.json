@@ -1866,6 +1866,7 @@
       "declined": "Beitrittsanfrage von {{player}} abgelehnt",
       "backupMade": "Backup erstellt",
       "ownCopyFailed": "Specula konnte seine eigene Datenbank nicht kopieren",
+      "ownCopyPutBack": "Alte Kopie von Speculas eigener Datenbank zurückgespielt",
       "backupDeleted": "Backup vom {{when}} gelöscht",
       "backupDownloaded": "Backup vom {{when}} heruntergeladen",
       "backupRestored": "Backup vom {{when}} wiederhergestellt",
