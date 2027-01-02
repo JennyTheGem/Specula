@@ -73,6 +73,8 @@ test("once the time is over it says any moment, also when it was over before the
   await open("admin");
   crash(-90_000);
   expect(timer()).toBe("Starts any moment");
+  // A new note, or it counts from the last tick of the old one.
+  crash(null);
   crash(700);
   expect(timer()).toBe("Starts in 0:01");
   await waitFor(() => expect(timer()).toBe("Starts any moment"), { timeout: 2000 });
