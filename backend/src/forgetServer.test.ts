@@ -34,6 +34,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO joinAnswers (tokenHash, server, request, uuid, name, at) VALUES (zeroblob(32), 'one', 1, 'u', 'Mossfox', 0), (randomblob(32), 'one-2', 2, 'u', 'Mossfox', 0);
     INSERT INTO joinRequests (server, uuid, name, at) VALUES ('one', 'u', 'Mossfox', 0), ('one-2', 'u', 'Mossfox', 0);
     INSERT INTO secrets VALUES ('rconPassword one', x'00'), ('rconPassword one-2', x'00');
+    INSERT INTO backups (server, number, at, bytes) VALUES ('one', 3, 0, 9);
     INSERT INTO activity (at, kind, name, server, serverName, details) VALUES (0, 'serverAdded', 'server', 'one', 'One', '{}')`);
   forgetServer(db, "one", 7);
   expect(db.prepare("SELECT id, removedAt, online FROM servers ORDER BY id").raw().all()).toEqual([["one", 7, null], ["one-2", null, "[2]"]]);
@@ -45,6 +46,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
+  expect(db.prepare("SELECT server, number FROM backups").raw().all()).toEqual([["one", 3]]);
 });
 
 test("only serverControl.ts calls the Docker helper", () => {

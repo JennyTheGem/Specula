@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { versionChange } from "../../../shared/minecraftVersions.ts";
 import { isHeld, isStopped, run } from "../actions";
 import { api, type Backup, type Server } from "../api";
-import { backupTime } from "../backups";
+import { backupSize, backupTime } from "../backups";
 import { modKind } from "../mods";
 import { useRunning, useStore } from "../store";
 import { askSure } from "../sure";
@@ -24,7 +24,6 @@ export default function BackupsPane({ server }: { server: Server }) {
   const running = useRunning();
   const keyOf = (backup: Backup) => `${id}/backup:${backup.id}`;
   const when = (at: number) => backupTime(at, i18n.resolvedLanguage);
-  const size = (gb: number) => gb.toLocaleString(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
 
   const held = isHeld(server);
   const whyId = useId();
@@ -128,7 +127,7 @@ export default function BackupsPane({ server }: { server: Server }) {
                     <ListRow
                       className="playerRow backupRow"
                       title={when(backup.at)}
-                      description={t(backup.automatic ? "backups.automatic" : "backups.manual", { size: size(backup.size) })}
+                      description={t(backup.automatic ? "backups.automatic" : "backups.manual", { size: backupSize(backup.size, i18n.resolvedLanguage) })}
                       showActions="always"
                       actionsLabel={when(backup.at)}
                       actions={

@@ -54,6 +54,7 @@ try {
   } else console.log('BOT_SECRET is empty, so the Discord bot cannot connect. "npm run make-key" adds one.');
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
+  parts.backups.begin();
   void parts.whitelist.begin();
   void parts.bans.begin();
   void parts.operators.begin();

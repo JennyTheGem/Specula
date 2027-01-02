@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Backup } from "./api";
-import { backupsAfter } from "./backups";
+import { backupsAfter, backupSize } from "./backups";
 
 const HOUR = 60 * 60_000;
 const NOW = Date.UTC(2026, 11, 27, 12);
@@ -13,6 +13,12 @@ const press = (backups: Backup[], times: number, keep: number) => {
   for (let i = times; i > 0; i--) backups = backupsAfter(made(i / 60), backups, keep);
   return backups;
 };
+
+test("a small backup has its size in MB, and none has 0", () => {
+  const sizes = [0, 3 / 1024, 0.4, 1023 / 1024, 1023.6 / 1024, 1.44, 12];
+  expect(sizes.map((size) => backupSize(size, "en"))).toEqual(["1 MB", "3 MB", "410 MB", "1023 MB", "1 GB", "1.4 GB", "12 GB"]);
+  expect(backupSize(1.44, "de")).toBe("1,4 GB");
+});
 
 test("pressing the button again and again costs one old backup at most", () => {
   const old = nightly(7);

@@ -421,6 +421,23 @@ export const migrations = [
   ALTER TABLE servers ADD COLUMN crashTries INTEGER NOT NULL DEFAULT 0 CHECK (crashTries >= 0);
   ALTER TABLE servers ADD COLUMN nextTryAt INTEGER;
   `,
+  // One row for each file in data/backups, see backups.ts. lastBackup is the highest number a server ever gave. type and version: what it ran, null when nobody knows. found: nobody here wrote it, the file was just there, so it is never deleted by itself. inDoubt: it may be broken. leftOut: links, pipes and what could not be read.
+  `
+  ALTER TABLE servers ADD COLUMN lastBackup INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE backups (
+    server TEXT NOT NULL REFERENCES servers (id),
+    number INTEGER NOT NULL CHECK (number > 0),
+    at INTEGER NOT NULL,
+    bytes INTEGER NOT NULL CHECK (bytes >= 0),
+    automatic INTEGER NOT NULL DEFAULT 0 CHECK (automatic IN (0, 1)),
+    type TEXT,
+    version TEXT CHECK ((version IS NULL) = (type IS NULL)),
+    found INTEGER NOT NULL DEFAULT 0 CHECK (found IN (0, 1)),
+    inDoubt INTEGER NOT NULL DEFAULT 0 CHECK (inDoubt IN (0, 1)),
+    leftOut INTEGER NOT NULL DEFAULT 0 CHECK (leftOut >= 0),
+    PRIMARY KEY (server, number)
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

@@ -36,8 +36,9 @@ function nextPort({ db, config }: Parts) {
   throw new Refusal("portsFull");
 }
 
-/** Makes the folder of a new server, then work writes its row in a change. When that throws the folder goes again, so no row is without one. When Specula ends in between, an empty folder is left and nothing else. */
-export async function withFolder<T>({ db, config }: Parts, name: string, work: (id: string) => T): Promise<T> {
+/** Makes the folder of a new server, then work writes its row in a change. When that throws the folder goes again, so no row is without one. When Specula ends in between, an empty folder is left and nothing else. Backups of an earlier server with this id are in its list right away. */
+export async function withFolder<T>(parts: Parts, name: string, work: (id: string) => T): Promise<T> {
+  const { db, config, backups } = parts;
   const known = db.prepare<[string]>("SELECT 1 FROM servers WHERE id = ?");
   for (;;) {
     // A folder that is there holds the world of another one.
@@ -50,12 +51,15 @@ export async function withFolder<T>({ db, config }: Parts, name: string, work: (
       if (error instanceof ServerFolderError && error.problem === "taken") continue;
       throw error;
     }
+    let made: T;
     try {
-      return work(id);
+      made = work(id);
     } catch (error) {
       await files.undoCreate();
       throw error;
     }
+    backups.begin(id);
+    return made;
   }
 }
 

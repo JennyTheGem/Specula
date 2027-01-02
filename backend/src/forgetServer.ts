@@ -21,6 +21,8 @@ export const ABOUT_SERVERS: Record<string, string | null> = {
   activity: null,
   // The bot needs these rows to delete the channel in Discord.
   botChannels: null,
+  // As their files.
+  backups: null,
 };
 
 /** Removes a server from the database, inside the change that decided it. Its row stays, so that its id never comes back. World and backups stay too. */

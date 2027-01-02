@@ -5,7 +5,7 @@ import type { ShownState } from "../../shared/bot.ts";
 import { typedText } from "../../shared/commandText.ts";
 import { isOpenLink } from "../../shared/joinLinks.ts";
 import { isServerName, MAX_REASON } from "../../shared/playerName.ts";
-import type { Ban, DiscordBan, JoinLink, JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
+import type { Backup, Ban, DiscordBan, JoinLink, JoinRequest, Player as Online, SavedCommand, Server, ServerState, Trouble } from "../../shared/server.ts";
 import { plain } from "../../shared/text.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
@@ -53,6 +53,11 @@ export const linksOf = (db: Db, server: string, now: number): JoinLink[] =>
     .all(server)
     .filter((link) => isOpenLink(link, now))
     .map((link) => ({ ...link, direct: link.direct === 1 }));
+
+/** The newest first, by number: the clock can have been set back. */
+const backupsOf = (db: Db, server: string) =>
+  db.prepare<[string], { number: number; at: number; bytes: number; automatic: number; type: ServerType | null; version: string | null }>("SELECT number, at, bytes, automatic, type, version FROM backups WHERE server = ? ORDER BY number DESC").all(server)
+    .map(({ number, at, bytes, automatic, type, version }): Backup => ({ id: String(number), at, size: bytes / 2 ** 30, automatic: automatic === 1, ran: type !== null && version !== null ? { type, version } : null }));
 
 /** As in its file, the newest first. */
 export const whitelistOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM whitelist WHERE server = ? ORDER BY rowid DESC").all(id);
@@ -103,7 +108,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -131,7 +136,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   reports: null,
   discordBans: null,
   discordNames,
-  backups: [],
+  backups,
   backingUp: false,
   restoring: null,
   restored: null,
@@ -148,7 +153,7 @@ type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);
   const banned = bansOf(db, row.id, SHOWN_BANS);
-  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, bannedOf(banned), operatorsOf(db, row.id), discordNamesOf(db, row.id, whitelist, banned), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
+  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, bannedOf(banned), operatorsOf(db, row.id), discordNamesOf(db, row.id, whitelist, banned), requestsOf(db, row.id), linksOf(db, row.id, clock()), backupsOf(db, row.id), config);
 }
 /** Every server that was not removed, the oldest first. */
 export const allServers = (known: Known): Server[] => known.db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(known, row));

@@ -4,6 +4,7 @@ import { ADDRESS_NAMES, createLimits, createNames, LINK_NAMES, type Limits, type
 import { createPasswords, type Passwords, type ScryptSettings } from "./auth/passwords.ts";
 import { createSessions, type Sessions } from "./auth/sessions.ts";
 import { createBot, type Bot } from "./bot/bot.ts";
+import { createBackups, type Backups } from "./backups.ts";
 import { createBans, type Bans } from "./bans.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
@@ -52,6 +53,8 @@ export type Parts = {
   mojang: Mojang;
   /** The faces of players. */
   skins: Skins;
+  /** The files in data/backups. */
+  backups: Backups;
   /** Who may join each server. */
   whitelist: Whitelist;
   /** Who may not. */
@@ -72,6 +75,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
   const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
+  const backups = given.backups ?? createBackups({ config, db, clock, sessions, live });
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
   const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);
@@ -99,6 +103,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     outside,
     mojang,
     skins,
+    backups,
     whitelist,
     bans,
     operators,
