@@ -1,0 +1,41 @@
+# Once a week, one pull request for each group, nothing younger than a week. Security updates wait for neither.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: chore }
+    # Stays with the oldest Node in "engines".
+    ignore:
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+    groups:
+      packages: { patterns: ["*"] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: chore }
+    groups:
+      actions: { patterns: ["*"] }
+
+  # The Dockerfile, the next one is compose.yaml.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: chore }
+    # A new major Node is a step by hand, together with check.yml.
+    ignore:
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+    groups:
+      image: { patterns: ["*"] }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: chore }
+    groups:
+      compose: { patterns: ["*"] }

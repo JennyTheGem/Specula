@@ -101,7 +101,7 @@ You need [Node](https://nodejs.org) 22.18 or newer.
 ```bash
 git clone https://github.com/JennyTheGem/Specula.git
 cd Specula
-npm install
+npm ci
 npm run dev
 ```
 

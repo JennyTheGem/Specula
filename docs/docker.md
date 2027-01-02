@@ -18,7 +18,7 @@ cd Specula
 npm run docker
 ```
 
-You need no `npm install`. The first start takes a few minutes. It makes the missing keys in `.env`, builds the image and starts everything. Keep a copy of `.env`: without its `SECRET_KEY` the stored tokens are lost.
+You need no `npm ci`. The first start takes a few minutes. It makes the missing keys in `.env`, builds the image and starts everything. Keep a copy of `.env`: without its `SECRET_KEY` the stored tokens are lost.
 
 PowerShell says that scripts are disabled? Use `npm.cmd run docker`.
 
