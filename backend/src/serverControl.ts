@@ -27,13 +27,15 @@ import { notePlayers } from "./whoPlays.ts";
 type Helper = Pick<DockerHelper, "list" | "state" | "logs"> & { create(wanted: Wanted): Promise<unknown> } & Record<"start" | "stop" | "remove" | "join", (id: string) => Promise<unknown>>;
 /** In ms. When Specula starts, the next server waits until this one is up or failed, but not longer than most, and then a little more: a small machine cannot start all at once. */
 const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
+/** In ms. waits: how long after a crash each new try comes, there is no other one after the last. calm: online for so long, it starts from the first one again. */
+const CRASH = { waits: [10_000, 30_000, 60_000], calm: 10 * 60_000 };
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
-export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
+export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; crash?: typeof CRASH; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
 
 /** How often a start goes out while nobody knows what became of it. */
 const STARTS = 3;
 
-type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; port: number | null; shouldRun: number; state: State };
+type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null };
 export type PowerAction = "start" | "stop" | "restart";
 
 /** Nobody knows whether it was done. */
@@ -91,9 +93,9 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
   { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators">,
-  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, rconPort = 25575, watch: times }: ControlOptions = {},
+  { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
-  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state FROM servers WHERE id = ? AND removedAt IS NULL");
+  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
 
   const closed = new AbortController();
@@ -136,12 +138,12 @@ export function createServerControl(
     if (!kept) throw new Error("This server is not there any more.");
     return kept;
   }
-  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
+  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
   /** Who is saved can be from before Specula started. */
   const forgetPlayers = db.prepare("UPDATE servers SET online = NULL WHERE id = ?");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is. fresh: what it ran with and who played does not count any more. Who plays on one that is starting counts only once it is up. */
-  function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed" }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean } = {}) {
-    if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh) }).changes) return;
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. Who plays on one that is starting counts only once it is up. */
+  function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed", tries = null, nextTryAt = null }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean; tries?: number | null; nextTryAt?: number | null } = {}) {
+    if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh), tries, nextTryAt }).changes) return;
     live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
     if (!isMoving(state)) void operators.look(id);
   }
@@ -195,6 +197,7 @@ export function createServerControl(
         if (row.get(id)?.state !== "starting") return;
         if (!heard) forgetPlayers.run(id);
         put(id, "online", { trouble, since });
+        calmDown(id);
         if (deed) log.add(by, deed, id);
         // Changes that came while it started.
         void whitelist.look(id);
@@ -207,8 +210,8 @@ export function createServerControl(
           if (!kept) return;
           // Someone wanted it off, only Docker did not manage it back then.
           if (!kept.shouldRun) return hasStopped(id, "server", isClean(now, kept.state === "online"));
-          put(id, "crashed", { shouldRun: false });
-          log.add(deed && kept.state === "starting" ? by : "server", { kind: deed && kept.state === "starting" ? "startFailed" : "crashed" }, id);
+          const failed = deed !== null && kept.state === "starting";
+          hasCrashed(id, kept, failed ? by : "server", failed ? "startFailed" : "crashed");
         });
         watched.delete(id);
       },
@@ -220,6 +223,49 @@ export function createServerControl(
   function hasStopped(id: string, by: By, clean: boolean) {
     put(id, "offline", { trouble: clean ? null : "unclean" });
     log.add(by, { kind: "stopped", ...unclean(clean) }, id);
+  }
+
+  /** One for each server: the wait for the next try, or for the end of the count while it is online. What is saved decides once it is over, so one that is out of date does nothing. */
+  const timers = new Map<string, NodeJS.Timeout>();
+  function later(id: string, ms: number, work: () => Promise<unknown>) {
+    clearTimeout(timers.get(id));
+    timers.set(id, setTimeout(() => {
+      timers.delete(id);
+      if (isThere(id)) void attempt(id, "Start again after a crash", work);
+    }, ms).unref());
+  }
+  /** It ended while it should run, or a new try did not work. Inside a change. Every crash comes through here: kind is what the log says of the first one. */
+  function hasCrashed(id: string, { restartAfterCrash, crashTries: tries }: Kept, by: By, kind: "crashed" | "startFailed", trouble: Trouble | null = null) {
+    const wait = restartAfterCrash ? crash.waits[tries] : undefined;
+    const due = clock() + (wait ?? 0);
+    put(id, "crashed", wait === undefined ? { trouble, shouldRun: false } : { trouble, nextTryAt: due });
+    if (wait !== undefined) sessions.after(() => later(id, wait, () => tryAgain(id, due)));
+    if (!tries) log.add(by, { kind }, id);
+    else if (wait === undefined) log.add("server", { kind: "staysDown" }, id);
+  }
+  /** The try that is saved for due, unless someone ended that wait. Until Docker answers it still counts as waiting, so it can be stopped or started. */
+  async function tryAgain(id: string, due: number) {
+    const isDue = () => row.get(id)?.nextTryAt === due;
+    if (!isDue()) return;
+    await known(id);
+    const work = async () => {
+      let goes = false;
+      await written(id, () => {
+        goes = isDue();
+        if (goes) put(id, "starting", { tries: keptOf(id).crashTries + 1 });
+      });
+      if (goes) await run(id, "server", null);
+    };
+    await alone(id, work).catch((error: unknown) => {
+      if (!(error instanceof Refusal && error.code === "busy")) throw error;
+      // Such as a removal that can still fail.
+      later(id, again.first, () => tryAgain(id, due));
+    });
+  }
+  /** It is online, so the count ends soon. */
+  function calmDown(id: string) {
+    if (!row.get(id)?.crashTries) return;
+    later(id, crash.calm, () => written(id, () => db.prepare("UPDATE servers SET crashTries = 0 WHERE id = ? AND state = 'online'").run(id)));
   }
 
   async function make(wanted: Wanted) {
@@ -309,8 +355,11 @@ export function createServerControl(
       if (error instanceof Closed || closed.signal.aborted) return;
       say(`Start the server ${id}: ${String(error)}`);
       const why = troubleOf(error);
-      // Started by itself and nobody could ask Docker: the next start of Specula tries again.
       await written(id, () => {
+        const kept = keptOf(id);
+        // A new try after a crash, or one that Specula's own start made in the middle of them.
+        if (by === "server" && kept.crashTries) return hasCrashed(id, kept, by, "crashed", why);
+        // Started by itself and nobody could ask Docker: the next start of Specula tries again.
         put(id, "offline", { trouble: why, shouldRun: by === "server" && why === "noDocker" ? undefined : false });
         log.add(by, { kind: "startFailed" }, id);
       });
@@ -375,7 +424,7 @@ export function createServerControl(
   /** put, for when Specula starts: with a full disk the rest still goes on. */
   const note = (...what: Parameters<typeof put>) => attempt(what[0], "Write the state of the server", async () => put(...what));
   /** What is saved of every server, the oldest first. */
-  const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state"> & { id: string }>("SELECT id, shouldRun, state FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
+  const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state" | "crashTries" | "nextTryAt"> & { id: string }>("SELECT id, shouldRun, state, crashTries, nextTryAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
 
   /** After a start of Specula or of the machine: follows what runs, finishes what broke off and starts what should run and does not. */
   async function comeBack(running: Set<string>) {
@@ -413,11 +462,18 @@ export function createServerControl(
         if (!shouldRun && isMoving(state)) return pickUp(id, false, "stopping", () => stop(id, "server", state === "stopping"));
       }),
     );
+    // One that waits after a crash waits on, but never longer: the clock can have been set back.
+    const turns = now.filter(({ id, shouldRun, crashTries, nextTryAt }) => {
+      if (!shouldRun || running.has(id)) return false;
+      const left = nextTryAt === null ? 0 : Math.min(nextTryAt - clock(), crash.waits[crashTries] ?? 0);
+      if (left > 0) later(id, left, () => tryAgain(id, nextTryAt!));
+      return left <= 0;
+    });
     // One that Docker tells nothing about keeps no other one from its turn.
     await Promise.race([others, nap(waits.most)]);
-    for (const { id, state } of now.filter(({ id, shouldRun }) => shouldRun && !running.has(id))) {
+    for (const { id, state, nextTryAt } of turns) {
       let begun = false;
-      void (state === "stopping" ? restart(id) : pickUp(id, true, "starting", () => run(id, "server", { kind: "started" }))).then(() => (begun = true));
+      void (nextTryAt !== null ? attempt(id, "Start again after a crash", () => tryAgain(id, nextTryAt)) : state === "stopping" ? restart(id) : pickUp(id, true, "starting", () => run(id, "server", { kind: "started" }))).then(() => (begun = true));
       for (let waited = 0; waited < waits.most && !closed.signal.aborted && (!begun || row.get(id)?.state === "starting"); waited += waits.look) await nap(waits.look);
       await nap(waits.gap);
       if (closed.signal.aborted) return;
@@ -467,6 +523,7 @@ export function createServerControl(
     close() {
       closed.abort();
       for (const id of [...watched.keys()]) unwatch(id);
+      for (const timer of timers.values()) clearTimeout(timer);
     },
 
     /**
@@ -481,9 +538,9 @@ export function createServerControl(
         if (action === "start" && state === "online") return { state };
         if (action === "stop") {
           if (state === "offline" || state === "crashed") {
-            // How it ended stays. Only one that would come back changes.
+            // How it ended stays. Only one that would come back changes, also one that waits for a new try.
             if (shouldRun) {
-              db.prepare("UPDATE servers SET shouldRun = 0 WHERE id = ?").run(id);
+              db.prepare("UPDATE servers SET shouldRun = 0, crashTries = 0, nextTryAt = NULL WHERE id = ?").run(id);
               log.add(by, { kind: "stopped" }, id);
             }
             return { state };
@@ -501,6 +558,18 @@ export function createServerControl(
       });
       if (begun.work) alone(id, begun.work).catch((error: unknown) => closed.signal.aborted || say(`${action} ${id}: ${String(error)}`));
       return begun.state;
+    },
+
+    /** The switch. Off also ends a wait for the next try, and on brings nothing back that stays down. ask as for power. */
+    restartAfterCrash(id: string, on: boolean, ask: () => Account) {
+      sessions.change(() => {
+        const by = ask();
+        if (Boolean(keptOf(id).restartAfterCrash) === on) return;
+        db.prepare("UPDATE servers SET restartAfterCrash = ?, shouldRun = iif(nextTryAt IS NULL, shouldRun, 0), crashTries = 0, nextTryAt = NULL WHERE id = ?").run(Number(on), id);
+        log.add(by, { kind: "crashRestart", on }, id);
+        live.send({ type: "settings", serverId: id });
+        live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+      });
     },
 
     /**

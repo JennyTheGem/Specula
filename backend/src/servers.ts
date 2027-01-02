@@ -16,7 +16,7 @@ import { readSettings, type Settings } from "./settings.ts";
 import { shownPlaying } from "./whoPlays.ts";
 
 type Ran = { game: GameSettings; version: string };
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; ranWith: string | null; online: string | null };
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; ranWith: string | null; online: string | null };
 
 /** Whether something that is saved only counts from the next start on. */
 function waits(ran: Ran, game: GameSettings, version: string) {
@@ -103,7 +103,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -115,8 +115,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   state,
   since: stateSince ?? createdAt,
   trouble,
-  // Nothing does that yet.
-  restartAfterCrash: false,
+  restartAfterCrash: restartAfterCrash === 1,
   restartNeeded: ran !== null && waits(ran, game, version),
   maxPlayers: (ran?.game ?? game).maxPlayers,
   memory: { used: 0, limit: memory },
@@ -143,7 +142,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online FROM servers WHERE removedAt IS NULL";
+const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, ranWith, online FROM servers WHERE removedAt IS NULL";
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);

@@ -62,7 +62,7 @@ const SURVIVAL: Server = {
   state: "offline",
   since: 0,
   trouble: null,
-  restartAfterCrash: false,
+  restartAfterCrash: true,
   restartNeeded: false,
   maxPlayers: 20,
   memory: { used: 0, limit: 4 },

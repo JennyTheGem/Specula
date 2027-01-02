@@ -415,6 +415,12 @@ export const migrations = [
   `,
   // Whether a link of the team lets in at once.
   "ALTER TABLE joinLinks ADD COLUMN direct INTEGER NOT NULL DEFAULT 0 CHECK (direct = 0 OR (direct = 1 AND maker IS NOT NULL))",
+  // restartAfterCrash: its switch. crashTries: how many new tries began since it crashed. nextTryAt: when the next one is due, null while none is waited for.
+  `
+  ALTER TABLE servers ADD COLUMN restartAfterCrash INTEGER NOT NULL DEFAULT 1 CHECK (restartAfterCrash IN (0, 1));
+  ALTER TABLE servers ADD COLUMN crashTries INTEGER NOT NULL DEFAULT 0 CHECK (crashTries >= 0);
+  ALTER TABLE servers ADD COLUMN nextTryAt INTEGER;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

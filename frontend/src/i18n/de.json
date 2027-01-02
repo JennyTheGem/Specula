@@ -1804,6 +1804,7 @@
       "stopped": "Server gestoppt",
       "restarted": "Server neu gestartet",
       "crashed": "Server abgestürzt",
+      "staysDown": "Server immer wieder abgestürzt, er bleibt aus",
       "maintenanceOn": "Wartung eingeschaltet",
       "maintenanceChanged": "Wartung geändert",
       "maintenanceOff": "Wartung ausgeschaltet",

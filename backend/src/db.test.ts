@@ -119,6 +119,15 @@ test("a server from before is off and stays off, and no other state fits", () =>
   for (const wrong of ["state = 'paused'", "state = NULL", "shouldRun = 2"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`)).toThrow(/constraint/);
 });
 
+test("a server from before starts again after a crash, and waits for no try", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN restartAfterCrash"))));
+  db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('one', 'One', 'Vanilla', '1.21.11', 2, 7)");
+  migrate(db, migrations);
+  expect(db.prepare("SELECT restartAfterCrash, crashTries, nextTryAt FROM servers").raw().get()).toEqual([1, 0, null]);
+  for (const wrong of ["restartAfterCrash = 2", "restartAfterCrash = NULL", "crashTries = -1"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`)).toThrow(/constraint/);
+});
+
 test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {
   const db = empty();
   const at = migrations.findIndex((sql) => sql.includes("newRoles"));

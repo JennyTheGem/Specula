@@ -1804,6 +1804,7 @@
       "stopped": "Stopped the server",
       "restarted": "Restarted the server",
       "crashed": "The server crashed",
+      "staysDown": "The server kept crashing and stays down",
       "maintenanceOn": "Turned on maintenance",
       "maintenanceChanged": "Changed maintenance",
       "maintenanceOff": "Turned off maintenance",

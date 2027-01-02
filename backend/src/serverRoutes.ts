@@ -9,6 +9,7 @@ import { serverNow } from "./servers.ts";
 /** How many commands a session may send in so many ms. */
 const COMMANDS = { most: 10, time: 1000 };
 const COMMAND = { type: "object", additionalProperties: false, required: ["command"], properties: { command: { type: "string" } } };
+const SWITCH = { type: "object", additionalProperties: false, required: ["on"], properties: { on: { type: "boolean" } } };
 
 /** Counts in memory. The function throws when this session has to wait. */
 function commandLimit({ steady }: Pick<Parts, "steady">) {
@@ -54,6 +55,12 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
     // It takes minutes, so this only says that it has begun.
     app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => ({ state: control.power(request.params.server, action, () => askAgain(parts, request).account) }));
   }
+
+  /** Whether it starts again by itself after a crash. */
+  app.put<{ Params: { server: string }; Body: { on: boolean } }>("/api/servers/:server/restartAfterCrash", { config: { access: { right: "manage" } }, schema: { body: SWITCH } }, async (request, reply) => {
+    control.restartAfterCrash(request.params.server, request.body.on, () => askAgain(parts, request).account);
+    return reply.code(204).send();
+  });
 
   /** As it was typed: one slash in front goes. */
   app.post<{ Params: { server: string }; Body: { command: string } }>("/api/servers/:server/command", { config: { access: { right: "manage" } }, schema: { body: COMMAND } }, async (request, reply) => {

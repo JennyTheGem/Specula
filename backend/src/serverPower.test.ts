@@ -184,8 +184,9 @@ test("a restart is a stop and then a start, with its wish kept, and never looks 
   stream.stream.destroy();
 });
 
-test("a server that ends by itself is crashed and stays down, one that never came up did not start", async () => {
-  const { as, docker, until, now, log, mute, game } = await powered();
+test("with the switch off a server that ends by itself is crashed and stays down, one that never came up did not start", async () => {
+  const { as, docker, until, now, log, mute, game, parts } = await powered();
+  parts.db.exec("UPDATE servers SET restartAfterCrash = 0");
   const page = await as("adam");
   await page.call(...POWER("start"));
   await until("online");
@@ -210,6 +211,7 @@ test("a stop of one that is off hides nothing of how it ended, and only keeps on
   const { as, docker, until, now, log, parts } = await powered();
   const page = await as("adam");
   const since = () => parts.db.prepare("SELECT stateSince FROM servers WHERE id = 'survival'").pluck().get();
+  parts.db.exec("UPDATE servers SET restartAfterCrash = 0");
   await page.call(...POWER("start"));
   await until("online");
   docker.end("survival", 1);
@@ -397,7 +399,7 @@ test("an end that could not be written is written as soon as that works", async 
   await expect.poll(() => said).toEqual(["Watch survival: SqliteError: disk full"]);
   parts.db.exec("DROP TRIGGER isFull");
   await until("crashed");
-  expect([now(), log()]).toEqual([["crashed", 0, null], ["started adam", "crashed server"]]);
+  expect([now(), log()]).toEqual([["crashed", 1, null], ["started adam", "crashed server"]]);
 });
 
 test("one whose end could not be written and that someone stops then is not followed any more", async () => {
