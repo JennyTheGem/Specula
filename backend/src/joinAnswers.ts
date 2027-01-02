@@ -53,6 +53,13 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
       tell();
       return null;
     };
+    let asks: Asked | null = null;
+    /** The ban can still be only in the file of the game: of the player, or of one they came in with. */
+    const inGame = async () => {
+      // Whoever sends the form again meanwhile has a new request.
+      const asked = (asks = openRequest(db, server, id) ?? asks);
+      if (asked) await bans.refuse(server, [asked.uuid, ...db.prepare<[string, string | null], string>("SELECT uuid FROM discordNames WHERE server = ? AND discordId = ?").pluck().all(server, asked.discordId)]);
+    };
     let isIn = false;
     const decline = () => {
       const { account } = askAgain(parts, request);
@@ -82,7 +89,7 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
     // Or taken them off.
     if (asked && listed(asked.uuid)) await whitelist.look(server);
     // Declining waits too, or someone could be declined while they are being put on the list.
-    await (request.body.accept ? whitelist.change(server, accept, came) : whitelist.between(server, decline, came));
+    await (request.body.accept ? whitelist.change(server, accept, came, inGame) : whitelist.between(server, decline, came));
     if (isIn) throw new Refusal("gone");
     return reply.code(204).send();
   });

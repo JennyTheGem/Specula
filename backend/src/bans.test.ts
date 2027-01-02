@@ -1360,6 +1360,45 @@ test("a ban that comes while the game puts someone on the whitelist by hand coun
   expect([await added, db.prepare("SELECT name FROM whitelist").all(), log()]).toEqual([refused(409, "banned"), [], []]);
 });
 
+test("a ban in the game counts while an accept or a player added by hand waits for the whitelist, and while the game is asked", async () => {
+  for (const when of ["waits", "asked"]) for (const how of ["accept", "accept of someone who asks again meanwhile", "by hand", "accept of someone with a banned player", "accept of someone on the list"]) {
+    const isOn = how.endsWith("on the list");
+    // That one never asks the game, and before its turn a request that went is gone.
+    if ((isOn && when === "asked") || (how.endsWith("meanwhile") && when === "waits")) continue;
+    const { as, start, game, db, put, pathOf } = await filled({ lists: { ...LISTS, most: 2000, waits: 5000 } });
+    db.prepare("INSERT INTO settings (server, section, value) VALUES ('survival', 'discord', ?)").run(JSON.stringify({ ...DEFAULT_SERVER_DISCORD, guild: "100000000000000001", joins: true }));
+    db.prepare("INSERT INTO discordNames (server, uuid, name, discordId, discordName) VALUES ('survival', ?, 'TinkerTom', '1', 'mo.ss')").run(TOM);
+    if (isOn) {
+      put([fox], "whitelist.json");
+      db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES ('survival', ?, 'Mossfox')").run(FOX);
+    }
+    await start();
+    const mira = await as("mira");
+    const id = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES ('survival', ?, 'Mossfox', '1', 'mo.ss', ?)").run(FOX, Date.now()).lastInsertRowid;
+    const listed = () => db.prepare("SELECT name FROM whitelist").pluck().all();
+    const add = (name: string) => mira.call("PUT", `/api/servers/survival/whitelist/${name}`);
+    const work = () => (how === "by hand" ? add("Mossfox") : mira.call("POST", `/api/servers/survival/requests/${id}`, { accept: true }));
+    game.deafTo = /^whitelist/;
+    const other = when === "waits" ? add("lena_baut") : null;
+    if (other) await expect.poll(() => existsSync(pathOf("whitelist.json")) && readFileSync(pathOf("whitelist.json"), "utf8")).toContain("lena_baut");
+    const reads = vi.mocked(readBans).mock.calls.length;
+    const answer = work();
+    if (other) {
+      // The read before its turn is over.
+      await expect.poll(() => vi.mocked(readBans).mock.calls.length).toBeGreaterThan(reads);
+      await new Promise((done) => setTimeout(done, 100));
+    } else await expect.poll(() => existsSync(pathOf("whitelist.json"))).toBe(true);
+    if (how.endsWith("meanwhile")) db.prepare("UPDATE joinRequests SET id = id + 1").run();
+    game.run(how.endsWith("banned player") ? "ban TinkerTom" : "ban Mossfox", "Server");
+    game.deafTo = null;
+    game.run("whitelist reload");
+    const kept = [...(other ? ["lena_baut"] : []), ...(isOn ? ["Mossfox"] : [])].sort();
+    expect([when, how, await answer, await other]).toEqual([when, how, refused(409, "banned"), other && DONE]);
+    expect([when, how, listed().sort(), JSON.parse(readFileSync(pathOf("whitelist.json"), "utf8")).map((one: Entry) => one.name).sort(), messagesNow(db, Date.now())]).toEqual([when, how, kept, kept, []]);
+    await expect.poll(() => [...game.listed].sort()).toEqual(kept);
+  }
+}, 20_000);
+
 test("many answers at once read the bans once, and one for a request that is not there never does, so a ban gets its turn", async () => {
   const { as, put, db, parts } = await filled();
   const [mira, jonas] = [await as("mira"), await as("jonas")];

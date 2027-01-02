@@ -1,4 +1,5 @@
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { DEFAULT_SERVER_DISCORD } from "../../shared/serverDiscord.ts";
 import { forgetServer } from "./forgetServer.ts";
 import { serverNow } from "./servers.ts";
 import { filled as withGame, FOX, fox, LENA, lena, NEW, QUICK, TOM, tom } from "./testGame.ts";
@@ -241,6 +242,65 @@ test("whoever loses the right or the session while the game works changes nothin
     accepts.go();
     expect([String(change), ((await accepts.ends) as [number])[0]]).toEqual([String(change), status]);
     expect([all.asks(), all.rows(), all.file(), all.names(), all.log()]).toEqual([[id], [], [], [], []]);
+  }
+});
+
+test("they also come off again when the game writes its own list in that moment, with someone an operator put on it", async () => {
+  const cases: [number, (all: Awaited<ReturnType<typeof filled>>) => unknown][] = [
+    [404, ({ db }) => db.exec("DELETE FROM roles")],
+    [409, ({ ban }) => ban(fox)],
+    [204, () => {}],
+  ];
+  for (const [status, change] of cases) {
+    const all = await filled(PATIENT);
+    const { as, start, game, put, ask, asks, rows, file, names, log, db, parts } = all;
+    await start();
+    const jonas = await as("jonas");
+    const id = ask(fox, 1);
+    const accepts = await all.later(() => jonas.call(...answer(id)));
+    await change(all);
+    put([fox, tom]);
+    // Once more, between the look and the write that takes them off.
+    if (status !== 204) meanwhile.push(() => put([fox, tom, lena]));
+    accepts.go();
+    game.deaf = false;
+    expect([status, ((await accepts.ends) as [number])[0]]).toEqual([status, status]);
+    await parts.whitelist.look("survival");
+    const left = status === 204 ? [fox, tom] : [tom, lena];
+    expect([status, rows().map((row) => (row as string[])[1]), file().sort((a, b) => a.uuid.localeCompare(b.uuid)), names().length, log().length]).toEqual([status, left.map(({ uuid }) => uuid), left, status === 204 ? 1 : 0, status === 204 ? 1 : 0]);
+    expect([status, asks(), db.prepare("SELECT count(*) FROM playerMessages").pluck().get()]).toEqual([status, status === 204 ? [] : [id], 0]);
+    await expect.poll(() => [...game.names].sort()).toEqual(left.map(({ name }) => name).sort());
+  }
+});
+
+test("the same when the game never answers and writes its list all the same: nobody stays on it or hears that they are in", async () => {
+  const cases: [number, "accept" | "by hand", (all: Awaited<ReturnType<typeof filled>>) => unknown][] = [
+    [404, "accept", ({ db }) => db.exec("DELETE FROM roles")],
+    [409, "accept", ({ ban }) => ban(fox)],
+    [409, "by hand", ({ ban }) => ban(fox)],
+    [204, "accept", () => {}],
+  ];
+  for (const [status, how, change] of cases) {
+    const all = await filled({ lists: { ...QUICK.lists, most: 1000, waits: 15_000 } });
+    const { as, start, game, rcon, put, ask, asks, rows, file, log, db, parts } = all;
+    db.prepare("INSERT INTO settings (server, section, value) VALUES ('survival', 'discord', ?)").run(JSON.stringify({ ...DEFAULT_SERVER_DISCORD, guild: "100000000000000001", joins: true }));
+    await start();
+    const page = await as(how === "accept" ? "jonas" : "mira");
+    const id = ask(fox, 1);
+    game.ran.length = 0;
+    game.mute = true;
+    const ends = how === "accept" ? page.call(...answer(id)) : page.call("PUT", "/api/servers/survival/whitelist/Mossfox");
+    await expect.poll(() => game.ran, { timeout: 4000 }).toContain("whitelist reload");
+    await change(all);
+    put([fox, tom]);
+    expect([status, how, ((await ends) as unknown[])[0]]).toEqual([status, how, status]);
+    game.mute = false;
+    rcon.cut();
+    await parts.whitelist.look("survival");
+    const isIn = status === 204;
+    const left = isIn ? [FOX, TOM] : [TOM];
+    expect([status, how, rows().map((row) => (row as string[])[1]), file().map((one) => one.uuid).sort(), log().length, asks()]).toEqual([status, how, left, left, isIn ? 1 : 0, isIn ? [] : [id]]);
+    expect([status, how, db.prepare("SELECT name, accepted FROM playerMessages").raw().all()]).toEqual([status, how, isIn ? [["Mossfox", 1]] : []]);
   }
 });
 

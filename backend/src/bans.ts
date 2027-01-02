@@ -392,6 +392,16 @@ export function createBans(
       coming.set(id, mine);
       return mine;
     },
+    /** Throws when the file has a ban of one of these now. It waits for no turn and changes nothing, so a change of the whitelist can ask. A file that says nothing refuses nobody: SQLite counts then. Neither does a ban of Specula on its way, as in adopt. */
+    async refuse(id: string, uuids: string[]) {
+      const all = await entriesOf(id).catch((error: unknown) => (once(id, error), null));
+      const tries = triesOf.all(id);
+      const isBanned = (uuid: string) => {
+        const entry = all?.get(uuid);
+        return entry !== undefined && (entry.expires === null || entry.expires > clock()) && !isStray(tries.find((one) => one.uuid === uuid), rowOf.get(id, uuid), entry);
+      };
+      if (uuids.some(isBanned)) throw new Refusal("banned");
+    },
     /** Compares all servers, now and every 10 seconds. */
     begin: () => begin((id) => look(id, true)),
     close,

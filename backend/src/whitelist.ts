@@ -87,8 +87,8 @@ export function createWhitelist(
 
   /** Over the file with this mark only, else it throws "changed". */
   const write = (id: string, over: string) => writeWhitelist(filesOf(id), whitelistOf(db, id), over);
-  /** Takes over what changed in the file. counts is false when that says nothing: it is missing or broken, or empty and the game does not say so too. It reads the file every time: a mod can change it and set the old time again. */
-  async function follow(id: string): Promise<{ counts: boolean; mark: string }> {
+  /** Takes over what changed in the file. counts is false when that says nothing: it is missing or broken, or empty and the game does not say so too. It reads the file every time: a mod can change it and set the old time again. by: the change that asks, which closes the requests for its player by itself, once it may. */
+  async function follow(id: string, by?: Edit): Promise<{ counts: boolean; mark: string }> {
     const file = await readWhitelist(filesOf(id));
     const { mark } = file;
     if (file.state === "broken") broken.set(id, { mark, until: steady() + times.broken });
@@ -101,16 +101,16 @@ export function createWhitelist(
     sessions.change(() => {
       const before = new Set(whitelistOf(db, id).map(({ uuid }) => uuid));
       if (!adopt(id, file.entries)) return;
-      closeRequests(db, id, file.entries.flatMap(({ uuid }) => (before.has(uuid) ? [] : uuid)), clock());
+      closeRequests(db, id, file.entries.flatMap(({ uuid, name }) => (before.has(uuid) || (uuid === by?.uuid && name === by.name) ? [] : uuid)), clock());
       tell(id);
     });
     return { counts: true, mark };
   }
   /** Writes the list of SQLite where the file says nothing, or over what Specula wrote, given by its mark. True when the file of someone else counts instead. */
-  async function mend(id: string, wrote: string | null = null): Promise<boolean> {
+  async function mend(id: string, wrote: string | null = null, by?: Edit): Promise<boolean> {
     for (let tries = 1, over = wrote; ; tries++) {
       if (over === null) {
-        const { counts, mark } = await follow(id);
+        const { counts, mark } = await follow(id, by);
         if (counts) return true;
         if (!whitelistOf(db, id).length) return false;
         over = mark;
@@ -146,17 +146,37 @@ export function createWhitelist(
       tell(id);
     });
   /** The same in the file, when it is still the one this change wrote. What someone did in the game meanwhile stays, also with this player: then it is true. */
-  async function takeBack(id: string, uuid: string, was: { row: number; name: string } | undefined, wrote: string | null) {
+  async function takeBack(id: string, edit: Edit, was: { row: number; name: string } | undefined, wrote: string | null) {
     due.add(id);
     let theirs = false;
     try {
-      undo(id, uuid, was);
-      theirs = await mend(id, wrote);
+      undo(id, edit.uuid, was);
+      theirs = await mend(id, wrote, edit);
     } catch (error) {
       once(id, error);
     }
     void look(id);
     return theirs;
+  }
+  /** Takes off who came on with this change and was refused after the game had them. By then the game can have written them itself, together with someone an operator put on, so the newest list counts without this one. */
+  async function takeOff(id: string, edit: Edit) {
+    due.add(id);
+    try {
+      for (let tries = 1; ; tries++) {
+        const { mark } = await follow(id, edit);
+        try {
+          // SQLite after it, or the next try would take them for someone new.
+          await writeWhitelist(filesOf(id), withPlayer(whitelistOf(db, id), edit.uuid, null), mark);
+          break;
+        } catch (error) {
+          if (!isChanged(error) || tries === TRIES) throw error;
+        }
+      }
+      undo(id, edit.uuid, undefined);
+    } catch (error) {
+      once(id, error);
+    }
+    void look(id);
   }
 
   return {
@@ -183,13 +203,14 @@ export function createWhitelist(
     /**
      * Puts a player on the list of a server or takes them off: SQLite, file, command, check. Comes back once the game has it, or at once when the server is not up.
      * begin runs inside sessions.change, after every wait, and again when someone else changed the file meanwhile: it asks for the right, throws to refuse, and gives null when there is nothing to do.
-     * Did it not work, all is as before and it throws. came: when the request did, by steady.
+     * Did it not work, all is as before and it throws. came: when the request did, by steady. check: what takes reading a file, before begin and before it is done. It throws to refuse.
      */
-    change(id: string, begin: () => Edit | null, came = steady()): Promise<void> {
+    change(id: string, begin: () => Edit | null, came = steady(), check?: () => Promise<void>): Promise<void> {
       return inTurn(id, async () => {
         for (let tries = 1; ; tries++) {
           if (steady() - came > times.waits) throw new Refusal("busy");
           const { mark } = await follow(id);
+          await check?.();
           const begun = sessions.change(() => {
             const edit = begin();
             if (!edit) return null;
@@ -204,27 +225,39 @@ export function createWhitelist(
           });
           if (!begun) return;
           const { edit, open, before } = begun;
-          const finish = () =>
+          const finish = async () => {
+            await check?.();
             sessions.change(() => {
               if (!isThere(id)) return;
               edit.done();
               tell(id);
             });
+          };
           let wrote: string | null = null;
+          let isThrough = false;
           try {
             wrote = await write(id, mark).catch((error: unknown) => {
               throw error instanceof RangeError ? new Refusal("full") : error;
             });
             if (open && !(await took(id, open, edit.name ?? before?.name ?? ""))) throw new Refusal("notTaken");
-            return finish();
+            isThrough = true;
+            return await finish();
           } catch (error) {
+            if (isThrough && !before) {
+              await takeOff(id, edit);
+              throw error;
+            }
             if (isChanged(error) && tries < TRIES) {
               undo(id, edit.uuid, before);
               continue;
             }
-            const theirs = await takeBack(id, edit.uuid, before, wrote);
-            // Someone did the same in the game meanwhile, so it stands.
-            if (theirs && isThere(id) && (rowOf.get(id, edit.uuid)?.name ?? null) === edit.name) return finish();
+            const theirs = await takeBack(id, edit, before, wrote);
+            // Someone did the same in the game meanwhile, or the game wrote it and never answered. So it stands, but not when it is refused now.
+            if (theirs && isThere(id) && (rowOf.get(id, edit.uuid)?.name ?? null) === edit.name)
+              return await finish().catch(async (refused: unknown) => {
+                if (!before) await takeOff(id, edit);
+                throw refused;
+              });
             throw isChanged(error) ? new Refusal("busy") : error;
           }
         }
@@ -282,16 +315,17 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
       if (nameProblem(parts, { server }, player) === "refused") throw new Refusal("banned");
     };
     const begin = () => {
-      const { account } = askAgain(parts, request);
+      askAgain(parts, request);
       check();
       return putOn(parts, server, player, () => {
         // The game can have taken seconds.
+        const { account } = askAgain(parts, request);
         check();
         closeRequests(db, server, [player.uuid], clock());
         logged(account, "listed", player.name, server)();
       });
     };
-    await whitelist.change(server, begin, came);
+    await whitelist.change(server, begin, came, () => bans.refuse(server, [player.uuid]));
     return reply.code(204).send();
   });
 

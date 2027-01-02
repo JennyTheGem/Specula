@@ -148,6 +148,23 @@ test("the right counts again after the lookup and after the wait, and only on th
   expect(rows()).toEqual([["survival", FOX, "Mossfox"]]);
 });
 
+test("whoever loses the right or the session while the game is asked gets nobody onto the list", async () => {
+  for (const [table, status] of [["roles", 404], ["sessions", 401]] as const) {
+    const { as, start, file, rows, log, game, db } = await filled({ lists: { ...QUICK.lists, most: 4000, waits: 15_000 } });
+    await start();
+    const mira = await as("mira");
+    game.ran.length = 0;
+    game.deaf = true;
+    const added = mira.call(...PUT("Mossfox"));
+    await expect.poll(() => game.ran, { timeout: 4000 }).toContain("whitelist list");
+    db.exec(`DELETE FROM ${table}`);
+    game.names = ["Mossfox"];
+    game.deaf = false;
+    expect([((await added) as unknown[])[0], rows(), file(), log()]).toEqual([status, [], [], []]);
+    await expect.poll(() => game.names).toEqual([]);
+  }
+});
+
 test("two changes at the same moment both count, and one that waited too long is refused", async () => {
   const { as, start, file, game, rows } = await filled();
   await start();
