@@ -528,7 +528,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Left: teleport and game mode, now a goal of their own (teleport-and-game-mode)."
+      "note": "Kick, ban, unban and the whitelist work on a real server since 0.30.0, taking operator away since 0.31.4. Teleport and game mode get no buttons (owner, 2027-01-02), the console does both."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -2572,7 +2572,7 @@
       "section": 1,
       "title": "squaremap as a second map, picked per server",
       "body": "BlueMap is 3D and heavier, squaremap is flat and made to be light. Each server picks one or none, so the map setting is a choice from the start and not a switch.",
-      "phase": "later",
+      "phase": "maybe",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -2589,7 +2589,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-02"
     },
     {
       "id": "minecraft-name-follows-a-rename",
@@ -3078,7 +3078,7 @@
       "section": 1,
       "title": "World rules in extra dimensions on Paper",
       "body": "Paper keeps its rules for each dimension. A dimension from a datapack or plugin is not one of the three Specula sets, so PvP and command blocks stay on there although the page says off. Seen on a real Paper server on 2027-01-01.",
-      "phase": "later",
+      "phase": "maybe",
       "status": "planned",
       "size": "S",
       "pointers": {
@@ -3093,7 +3093,7 @@
         ]
       },
       "created": "2027-01-01",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02"
     },
     {
       "id": "saving-the-minecraft-name-and-ending-sessions",
@@ -3519,6 +3519,7 @@
       "body": "On a real install the page of a player and the chart of when people play still say that they are not built (player, playHours and forgetPlayer in frontend/src/api/real.ts). The pages themselves are finished on sample data.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T15:27:30.110Z",
       "size": "L",
       "scope": [
         "backend",
@@ -3624,8 +3625,7 @@
       "title": "Teleport a player to another one, and change their game mode",
       "body": "Left from the player list. Both are commands that take a name, for players who are online. Only admins get them: they can type the same in the console already, so nobody gets anything new.",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-02T15:13:37.397Z",
+      "status": "dropped",
       "size": "M",
       "scope": [
         "backend",
@@ -3646,6 +3646,45 @@
           "Vanilla 1.20.1 and the newest Vanilla and Paper: both work, and a name that is not online is refused.",
           "A moderator and a helper get 403 and do not see the entries.",
           "Teleport to themselves or to someone who just left: refused, nothing in the log."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "note": "Decided by the owner on 2027-01-02: no buttons for it, admins type tp and gamemode in the console."
+    },
+    {
+      "id": "eight-more-tests-of-the-bot-s-channels-look-too",
+      "section": 1,
+      "title": "Eight more tests of the bot's channels look too early on a busy computer",
+      "body": "Seen on 2027-01-02 with every answer of the made up Discord 25 ms late: 8 of 72 go red, each waits for a fixed time of the stopped clock while the answer is still on its way. Examples: a status channel nobody wants any more while Discord makes it does not stay; a limit of Discord is waited for, and nothing is there twice; an answer that takes longer than 15 seconds is waited for. Only the tests, as far as known the bot does the right thing.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "bot/src/channels.test.ts"
+        ],
+        "check": [
+          "The whole file is green with every answer 25 ms late, and not slower than before."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-sign-up-page-says-when-the-server-is-under",
+      "section": 1,
+      "title": "The sign-up page says when the server is under maintenance to someone who is on the whitelist already",
+      "body": "Someone on the whitelist types /whitelist during maintenance, sends the form and reads only that they are on the whitelist already. They do not learn why they cannot join.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/components/JoinForm.tsx"
+        ],
+        "how": [
+          "Only to someone who is in, as decided in docs/agents/join.md, like the answer page does it already (joinedLater)."
         ]
       },
       "created": "2027-01-02",
@@ -3726,9 +3765,10 @@
       "section": 2,
       "title": "Customizable dashboard layout/widgets (rearrange/add/remove panels)",
       "phase": "later",
-      "status": "planned",
+      "status": "dropped",
       "created": "2026-12-26",
-      "updated": "2026-12-26"
+      "updated": "2027-01-02",
+      "note": "Decided by the owner on 2027-01-02: lots of work, and the pages already have a clear layout."
     },
     {
       "id": "world-import",
@@ -3906,7 +3946,7 @@
       "section": 2,
       "title": "Server events on the status page and in Discord",
       "body": "A build contest on Saturday at 18:00 is announced by hand in several places today. Players should see on the status page what comes next.",
-      "phase": "later",
+      "phase": "wayLater",
       "status": "planned",
       "size": "M",
       "pointers": {
@@ -3929,7 +3969,7 @@
         ]
       },
       "created": "2026-12-30",
-      "updated": "2026-12-30"
+      "updated": "2027-01-02"
     },
     {
       "id": "leaderboard",
@@ -4212,7 +4252,7 @@
       "section": 2,
       "title": "Tell me when it is back: one Discord message when the server is online again",
       "body": "Who finds the server offline tries again and again or asks in the chat. A button below the answer of /server sends them one message when they can play.",
-      "phase": "later",
+      "phase": "maybe",
       "status": "planned",
       "size": "S",
       "scope": [
@@ -4238,7 +4278,7 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2026-12-31"
+      "updated": "2027-01-02"
     },
     {
       "id": "discord-role-for-players",

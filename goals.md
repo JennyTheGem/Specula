@@ -53,13 +53,11 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `admin-action-audit-log` Backend: the activity log (later)
 - `github-settings-that-are-still-open` GitHub settings that are still open (next)
 - `open-sign-up-page` Open sign-up page: one fixed address where anyone can ask to join (later)
-- `squaremap-as-a-second-map` squaremap as a second map, picked per server (later)
 - `minecraft-name-follows-a-rename` An admin's Minecraft name follows a rename by itself (later)
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (later)
 - `backend-server-icon` Backend: a server's icon has its own address (later)
 - `backend-operators` Backend: operators from Minecraft's own list (later)
-- `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 - `saving-the-minecraft-name-and-ending-sessions` Saving the Minecraft name and ending sessions also say which account they are for (later)
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
 - `npm-run-files-opens-the-folder-with-the` npm run openFiles opens the folder with the Minecraft servers (later)
@@ -73,24 +71,24 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-status-channel-in-discord-shows-maintenance` The status channel in Discord shows maintenance (next, working on)
 - `two-operators-with-the-same-name-taking-one` Two operators with the same name: taking one away after a lost answer can hit the other (later)
 - `while-a-whole-group-joins-by-one-link-the-team` While a whole group joins by one link, the team can still look up players (later)
-- `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next)
+- `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next, working on)
 - `paper-and-purpur-show-the-text-of-maintenance` Paper and Purpur show the text of maintenance to everyone who tries to join (next)
 - `two-bans-in-a-row-that-the-game-never-answered` Two bans in a row that the game never answered: both are taken back (later)
 - `tests-that-change-a-server-only-in-the-page-can` Tests that change a server only in the page can be red on a slow computer (later)
-- `teleport-and-game-mode` Teleport a player to another one, and change their game mode (now, working on)
+- `eight-more-tests-of-the-bot-s-channels-look-too` Eight more tests of the bot's channels look too early on a busy computer (later)
+- `the-sign-up-page-says-when-the-server-is-under` The sign-up page says when the server is under maintenance to someone who is on the whitelist already (later)
+- Plus 2 maybe: `upgo list --section 1 --phase maybe`
 
 ## 2. Phase 2: Hosting panel expansion
 
 - `server-properties-editor` server.properties editor (later)
 - `scoped-file-manager-configs-mods-only-server` Scoped file manager (configs/mods only, server-side path scoping against traversal) (later)
 - `performance-monitoring-tps-ram-cpu` Performance monitoring (TPS/RAM/CPU) (later)
-- `customizable-dashboard-layout-widgets-rearrange` Customizable dashboard layout/widgets (rearrange/add/remove panels) (later)
 - `world-import` World import: bring your own world (later)
 - `modpacks` Modpacks: pick one and the server installs it (later)
 - `scheduled-commands` Scheduled commands (later)
 - `server-templates-or-cloning` Copy a server, or save it as a template (later)
 - `player-warnings-and-notes` Warnings and notes on a player (later)
-- `server-events` Server events on the status page and in Discord (later)
 - `leaderboard` Leaderboard on the status page (later)
 - `resource-pack-upload` Resource pack: upload one and players get it when they join (later)
 - `owner-alerts` Alerts for the owner by Discord message, if wanted (later)
@@ -98,7 +96,6 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `report-page` Backend: the report page (later)
 - `join-requests-in-discord` Accept or decline join requests in Discord, if wanted (later)
 - `server-command-in-discord` /server in Discord: is it online, who plays, how to join (later)
-- `tell-me-when-it-is-back` Tell me when it is back: one Discord message when the server is online again (later)
 - `players-who-left-discord` See which players on the whitelist left the Discord server (later)
 - `tell-players-in-discord-before-a-restart-or` Tell players in Discord before a restart or maintenance (later)
 - `banned-players-can-ask-once-for-another-chance` Banned players can ask once for another chance (later)
@@ -115,7 +112,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `ask-for-a-second-minecraft-account` Ask for a second Minecraft account (later)
 - `a-short-text-with-a-decline-if-the-team-wants` A short text with a decline, if the team wants (later)
 - `a-player-s-page-shows-who-invited-them-and-who` A player's page shows who invited them and who they invited (later)
-- Plus 4 maybe: `upgo list --section 2 --phase maybe`
+- Plus 1 way later, 5 maybe: `upgo list --section 2 --phase wayLater,maybe`
 
 ## 3. Phase 3: Stretch
 
