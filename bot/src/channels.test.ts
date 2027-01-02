@@ -790,14 +790,16 @@ test.each([[30, 25_000, 10_000], [1200, 19 * MINUTE, 2 * MINUTE]])("when Discord
   const id = it.idOf("status");
   it.discord.refuse = ({ path }) => (path.endsWith(id) ? { ...LONG_LIMIT, retryAfter } : undefined);
   await it.news({ ...servers, ...playing(1) });
+  await it.becomes(it.names, ["🟢 survival: 1/20"]);
   it.discord.refuse = () => undefined;
   const rest = { creative: { guild: ONE, log: false, state: "online" as const, players: 9 } };
   await it.news({ ...playing(2), ...rest, lobby: { guild: TWO } });
-  expect([it.names(), it.made().at(-1)]).toEqual([["🟢 survival: 1/20", "🟢 creative: 9/20"], "2 🔴 lobby: offline"]);
+  // The three channels of the lobby are made one after the other.
+  await it.becomes(() => [it.names(), it.made().at(-1)], [["🟢 survival: 1/20", "🟢 creative: 9/20"], "2 🔴 lobby: offline"]);
   await it.news({ ...playing(3), ...rest }, before);
-  expect([it.names().length, it.deleted().length]).toEqual([2, 1]);
+  await it.becomes(() => [it.names().length, it.deleted().length], [2, 1]);
   await it.drift(after, 1000);
-  expect([it.names().slice(2), count(it.log)]).toEqual([["🟢 survival: 3/20"], []]);
+  await it.becomes(() => [it.names().slice(2), count(it.log)], [["🟢 survival: 3/20"], []]);
 });
 
 test.each<[string, object]>([
