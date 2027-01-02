@@ -1,6 +1,6 @@
 import { LogController, type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { addressForm } from "../auth/limits.ts";
-import type { Config } from "../config.ts";
+import { opensHere, type Config } from "../config.ts";
 import type { Parts } from "../parts.ts";
 import { Refusal } from "./errors.ts";
 
@@ -77,8 +77,10 @@ export function shield(app: FastifyInstance, { config, steady }: Parts) {
   const headers = headersOf(config);
   const hosts = publicUrl && [new URL(publicUrl).host, `${new URL(publicUrl).hostname}:${https ? 443 : 80}`];
   const isOurs = (host = "") => (hosts ? hosts.includes(host.toLowerCase()) : /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(host));
-  /** Only the last one is from our proxy, the ones before it anyone can send. Without a public address there is no proxy, only this computer or a tunnel. */
-  const forwarded = ({ headers }: FastifyRequest) => publicUrl && addressForm(String(headers["x-forwarded-for"] ?? "").split(",").at(-1)!);
+  /** Without an address for others there is no proxy, only this computer or a tunnel. */
+  const hasProxy = publicUrl !== null && !opensHere(publicUrl);
+  /** Only the last one is from our proxy, the ones before it anyone can send. */
+  const forwarded = ({ headers }: FastifyRequest) => hasProxy && addressForm(String(headers["x-forwarded-for"] ?? "").split(",").at(-1)!);
   let toldMissing = false;
   let toldRefused = -Infinity;
 
@@ -107,7 +109,7 @@ export function shield(app: FastifyInstance, { config, steady }: Parts) {
         }
         refuse();
       }
-      if (publicUrl && !toldMissing && !forwarded(request)) {
+      if (hasProxy && !toldMissing && !forwarded(request)) {
         toldMissing = true;
         request.log.warn("The proxy sent no usable X-Forwarded-For, so everyone behind it counts as one address.");
       }

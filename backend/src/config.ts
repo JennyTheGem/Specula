@@ -23,7 +23,7 @@ export type Config = {
   publicUrl: string | null;
   /** Whether publicUrl is https: decides cookie names, Secure and HSTS. */
   https: boolean;
-  /** The one address that may connect, in the form of addressForm. With a publicUrl the address it forwards counts. */
+  /** The one address that may connect, in the form of addressForm. The address it forwards counts with a publicUrl that is not opensHere. */
   trustedProxy: string | null;
   allowPlainHttp: boolean;
   /** As it was typed, empty when it is missing. Only secretBox.ts checks it. */
@@ -41,6 +41,12 @@ export type Config = {
 
 /** Whether only this computer reaches it. An address without the brackets of a URL. */
 const staysHere = (host: string) => host === "localhost" || /^(127\..*|::1)$/.test(addressForm(host));
+
+/** Whether a PUBLIC_URL leads to this computer only. There is no proxy with people behind it then, so nobody's word about an address counts. scripts/docker.mjs asks it too. */
+export function opensHere(publicUrl: string) {
+  const url = URL.canParse(publicUrl) ? new URL(publicUrl) : null;
+  return url !== null && url.href === `${url.origin}/` && url.protocol === "http:" && staysHere(url.hostname.replace(/^\[|\]$/g, ""));
+}
 
 /** Whether it is every address of this machine. */
 const isAnywhere = (host: string) => ["0.0.0.0", "::"].includes(addressForm(host));
@@ -74,7 +80,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (allowPlainHttp && (!url || https)) throw new StartError("ALLOW_PLAIN_HTTP=yes needs a PUBLIC_URL that starts with http://.");
   if (!https && !allowPlainHttp) {
     if (!staysHere(publishedOn)) throw new StartError("Specula would be open to others without encryption: set a PUBLIC_URL that starts with https://, or keep PUBLISHED_ON (or HOST) at 127.0.0.1.");
-    if (url && !staysHere(url.hostname.replace(/^\[|\]$/g, ""))) throw new StartError("PUBLIC_URL has to start with https://, or ALLOW_PLAIN_HTTP=yes lets passwords travel without encryption.");
+    if (url && !opensHere(url.href)) throw new StartError("PUBLIC_URL has to start with https://, or ALLOW_PLAIN_HTTP=yes lets passwords travel without encryption.");
   }
 
   const proxy = read("TRUSTED_PROXY");

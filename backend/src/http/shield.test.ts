@@ -124,6 +124,26 @@ test("one address may connect without a public address too, and then nobody's wo
   expect(lines.join()).not.toContain("X-Forwarded-For");
 });
 
+test.each(["http://localhost:9000", "http://127.0.0.1:9000", "http://[::1]:9000"])("with %s as the public address nobody's word about an address counts, and nobody is told to send one", async (url) => {
+  const { ask, reached, lines } = shielded(readConfig({ PUBLIC_URL: url, TRUSTED_PROXY: PROXY, SECRET_KEY }));
+  const send = (headers: InjectOptions["headers"], remoteAddress = PROXY) => ask({ method: "POST", url: "/api/change", remoteAddress, headers: { ...OWN, ...JSON_, host: new URL(url).host, origin: url, ...headers }, payload: "{}" });
+  for (const forwarded of ["203.0.113.7", "203.0.113.8, 203.0.113.9", "evil", undefined]) expect(await send({ "x-forwarded-for": forwarded })).toBe(200);
+  expect(reached.splice(0)).toEqual(Array(4).fill(PROXY));
+  expect(lines).toEqual([]);
+  // Who may call stays as it is.
+  expect(await send({}, "203.0.113.66")).toBe(403);
+  for (const headers of [{ host: "localhost:9001" }, { host: "evil.example.org" }, { origin: "http://localhost:9001" }, { "x-forwarded-host": "evil.example.org" }]) expect(await send(headers), JSON.stringify(headers)).toBe(403);
+  expect(reached).toEqual([]);
+});
+
+test("a name that only looks like this computer has a proxy, and its word counts", async () => {
+  for (const name of ["localhost.example.org", "localhost."]) {
+    const { ask, reached } = shielded(readConfig({ PUBLIC_URL: `http://${name}`, ALLOW_PLAIN_HTTP: "yes", TRUSTED_PROXY: PROXY, SECRET_KEY }));
+    expect(await ask({ url: "/api/open", remoteAddress: PROXY, headers: { host: name, "x-forwarded-for": "203.0.113.7" } })).toBe(200);
+    expect(reached).toEqual(["203.0.113.7"]);
+  }
+});
+
 test("the address stays known when the browser is gone before the answer", async () => {
   const parts = testParts();
   const app = Fastify(shieldOptions(parts.config));

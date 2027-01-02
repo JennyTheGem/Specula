@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, onTestFinished, test } from "vitest";
 
@@ -13,9 +13,9 @@ const CONFIG = "docker compose config --format json";
 const INFO = "docker info --format {{.OperatingSystem}}";
 
 /** What Compose makes of all its files, with this address for the backend and as many bots. */
-const compose = (address, scale = 1) => ({ status: 0, stdout: JSON.stringify({ services: { backend: { environment: { PUBLIC_URL: address } }, bot: { scale }, proxy: {} }, networks: { bot: { name: "specula_bot", ipam: { config: [{ subnet: "192.0.2.0/24" }] } } } }) });
+const compose = (address, scale = 1) => ({ status: 0, stdout: JSON.stringify({ services: { backend: { environment: { PUBLIC_URL: address } }, entrance: { ports: [{ host_ip: "127.0.0.1", target: 8080, published: "8090" }] }, bot: { scale }, proxy: {} }, networks: { bot: { name: "specula_bot", ipam: { config: [{ subnet: "192.0.2.0/24" }] } } } }) });
 const RUNS = { status: 0, stdout: "running 2027-01-02T10:00:00.1Z\n" };
-const UP = "docker compose up --detach --build --wait backend proxy";
+const UP = "docker compose up --detach --build --wait backend entrance proxy";
 const BOT_UP = "docker compose up --detach --no-deps bot";
 
 /** A made up docker in the process of the script, which takes itself for Linux, so DATA_FOLDER works on Windows too. bot has what the looks at the bot find, one after the other, how starting it ends, and network what Docker says about its network. */
@@ -30,8 +30,10 @@ syncBuiltinESMExports();`)}`;
 function start(config, info, env = "", bot = {}) {
   const folder = mkdtempSync(join(tmpdir(), "specula-start-"));
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
-  mkdirSync(join(folder, "scripts"));
-  for (const name of ["docker.mjs", "make-key.mjs"]) copyFileSync(fileURLToPath(new URL(name, import.meta.url)), join(folder, "scripts", name));
+  for (const name of ["scripts/docker.mjs", "scripts/make-key.mjs", "backend/src/config.ts", "backend/src/auth/limits.ts", "backend/src/docker/settings.ts"]) {
+    mkdirSync(dirname(join(folder, name)), { recursive: true });
+    copyFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(folder, name));
+  }
   writeFileSync(join(folder, ".env"), `${env}DATA_FOLDER=./data\n`);
   const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(PUBLIC_URL|DATA_FOLDER|PORT|DISCORD_BOT)$/i.test(name)));
   const { status, stdout, stderr } = spawnSync(process.execPath, ["--import", fake(config, info, bot), join(folder, "scripts", "docker.mjs")], { env: own, encoding: "utf8" });
@@ -41,9 +43,22 @@ function start(config, info, env = "", bot = {}) {
 
 const started = expect.arrayContaining([expect.stringMatching(/^docker compose up /)]);
 
-test("with Docker Desktop a PUBLIC_URL stops it before anything is made or started, wherever Compose has it from", () => {
-  const stderr = "PUBLIC_URL does not work with Docker Desktop: leave it empty in .env (or compose.override.yaml), then Specula works on this computer.\n";
-  expect(start(compose(ADDRESS), DESKTOP)).toEqual({ status: 1, stderr, asked: [CONFIG, INFO], made: false });
+test.each([ADDRESS, "https://localhost:8090", "http://localhost.example.org:8090", "http://localhost.:8090", "http://127.0.0.1.example.org:8090", "http://a@localhost:8090", "localhost:8090", "http://localhost", "http://localhost:8080", "http://[::1]:8090", "http://127.0.0.2:8090"])("with Docker Desktop PUBLIC_URL=%s stops it before anything is made or started, wherever Compose has it from", (address) => {
+  const stderr = "With Docker Desktop PUBLIC_URL can only be an address of this computer with the port of Specula: write PUBLIC_URL=http://localhost:8090 in .env (or compose.override.yaml), or leave it empty.\n";
+  expect(start(compose(address), DESKTOP)).toEqual({ status: 1, stderr, asked: [CONFIG, INFO], made: false });
+});
+
+test.each([[{ target: 8080 }], [{ target: 8080, published: "8090-8099" }], [{ target: 8080, published: "0" }], undefined])("with Docker Desktop and no fixed port (%j) no PUBLIC_URL can be right, and none is proposed", (ports) => {
+  const config = JSON.parse(compose("http://localhost:8080").stdout);
+  config.services.entrance.ports = ports;
+  const stderr = "With Docker Desktop PUBLIC_URL needs a fixed port for Specula, and PORT in .env or compose.override.yaml gives it none: leave PUBLIC_URL empty.\n";
+  expect(start({ status: 0, stdout: JSON.stringify(config) }, DESKTOP)).toEqual({ status: 1, stderr, asked: [CONFIG, INFO], made: false });
+});
+
+test.each(["http://localhost:8090", "http://127.0.0.1:8090"])("with Docker Desktop PUBLIC_URL=%s goes on", (address) => {
+  const { status, stderr, asked, runsOn } = start(compose(address), DESKTOP);
+  expect([status, stderr, asked.slice(0, 2), runsOn]).toEqual([0, "", [CONFIG, INFO], address]);
+  expect(asked).toEqual(started);
 });
 
 test("on Docker Engine a PUBLIC_URL goes on", () => {

@@ -35,14 +35,15 @@ async function skipPause<T>(answer: Promise<T>) {
 /** A fresh install that waits for its code. at turns both clocks, from: where the calls come from. */
 function fresh({ config, ...given }: Parameters<typeof testParts>[0] = {}) {
   let time = 1_800_000_000_000;
-  const parts = testParts({ clock: () => time, steady: () => time, config: { publicUrl: "http://localhost:8080", trustedProxy: "127.0.0.1", dataDir: testFolder(), ...config }, ...given });
+  const parts = testParts({ clock: () => time, steady: () => time, config: { publicUrl: "http://localhost:8080", dataDir: testFolder(), ...config }, ...given });
   const app = buildApp(parts);
   const code = startSetup(parts)!;
   const send = async (typed: string, from = "192.0.2.1", cookies = new Map<string, string>()) => {
     const answer = await app.inject({
       method: "POST",
       url: "/api/setup/code",
-      headers: { host: "localhost:8080", origin: "http://localhost:8080", "x-specula": "1", "x-forwarded-for": from, cookie: [...cookies].map((pair) => pair.join("=")).join("; ") },
+      remoteAddress: from,
+      headers: { host: "localhost:8080", origin: "http://localhost:8080", "x-specula": "1", cookie: [...cookies].map((pair) => pair.join("=")).join("; ") },
       payload: { code: typed },
     });
     for (const { name, value } of answer.cookies) cookies.set(name, value);

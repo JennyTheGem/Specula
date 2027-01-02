@@ -23,11 +23,18 @@ function ask(problem, ...args) {
 /** The services and networks as Compose reads them, also from compose.override.yaml. */
 const settingsNow = () => JSON.parse(ask("Docker cannot read Specula's settings, the lines above say why.", "compose", "config", "--format", "json"));
 
-/** The PUBLIC_URL the backend will get. With Docker Desktop, which there is for Linux too, every call of a container looks like one of this computer: a mod could claim any address and get past the limit on password tries. */
-function publicAddress(services) {
-  const address = services.backend.environment?.PUBLIC_URL;
-  if (address && ask("Docker does not answer: start it, or see the lines above, then try again.", "info", "--format", "{{.OperatingSystem}}").includes("Docker Desktop"))
-    throw new Error("PUBLIC_URL does not work with Docker Desktop: leave it empty in .env (or compose.override.yaml), then Specula works on this computer.");
+/** The PUBLIC_URL the backend will get. With Docker Desktop, which there is for Linux too, every call of a container looks like one of this computer: a mod could claim any address and get past the limit on password tries. Only with an address of this computer the backend believes none. */
+async function publicAddress({ backend, entrance }) {
+  const address = backend.environment?.PUBLIC_URL;
+  if (address && ask("Docker does not answer: start it, or see the lines above, then try again.", "info", "--format", "{{.OperatingSystem}}").includes("Docker Desktop")) {
+    // Only here: an older Node cannot read it.
+    const { opensHere } = await import("../backend/src/config.ts");
+    const ports = (entrance?.ports ?? []).map(({ published }) => Number(published)).filter((port) => port > 0);
+    if (!ports.length) throw new Error("With Docker Desktop PUBLIC_URL needs a fixed port for Specula, and PORT in .env or compose.override.yaml gives it none: leave PUBLIC_URL empty.");
+    // compose.yaml publishes it on 127.0.0.1 only, so [::1] and 127.0.0.2 would open nothing.
+    if (!opensHere(address) || !["localhost", "127.0.0.1"].includes(new URL(address).hostname) || !ports.includes(Number(new URL(address).port || 80)))
+      throw new Error(`With Docker Desktop PUBLIC_URL can only be an address of this computer with the port of Specula: write PUBLIC_URL=http://localhost:${ports[0]} in .env (or compose.override.yaml), or leave it empty.`);
+  }
   return address;
 }
 
@@ -62,7 +69,7 @@ async function run() {
   if (DATA_FOLDER && process.platform !== "linux") throw new Error("DATA_FOLDER is only for Linux. Leave it empty in .env, then Docker Desktop keeps the data.");
   if (!/^[01]?$/.test(DISCORD_BOT ?? "")) throw new Error("DISCORD_BOT in .env can only be 0 or 1: write DISCORD_BOT=0 to turn the Discord bot off, or leave it empty to have it.");
   const { services, networks } = settingsNow();
-  const address = publicAddress(services);
+  const address = await publicAddress(services);
   // Docker gives a folder that is still empty to the user Specula runs as.
   if (DATA_FOLDER) mkdirSync(resolve(ROOT, DATA_FOLDER.replace(/^~(?=\/|$)/, () => homedir())), { recursive: true, mode: 0o700 });
 

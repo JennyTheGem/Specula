@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { readConfig, StartError } from "./config.ts";
+import { opensHere, readConfig, StartError } from "./config.ts";
 
 const URL_ = "https://specula.example.org";
 const PROXY = "192.0.2.1";
@@ -61,6 +61,12 @@ test.each([
   ["a port of the servers that it only has inside its container", { PORT: "8080", PUBLISHED_PORT: "9000", SERVER_PORTS: "8000-8100" }, { port: 8080 }],
   ["IPv6 of this computer", { HOST: "::1" }, { host: "::1", publishedOn: "::1" }],
 ])("%s runs", (_, env, config) => expect(readConfig(env)).toMatchObject(config));
+
+/** What people could type as the address of this computer, as new URL reads it, and what only looks like it. */
+test.each([
+  ...["http://localhost:8080", "http://localhost", "HTTP://LOCALHOST:8080/", " http://localhost:8080 ", "http://127.0.0.1:8080", "http://127.0.0.2", "http://127.1", "http://0x7f.1", "http://2130706433", "http://127.0.0.1.", "http://[::1]:8080", "http://[0:0:0:0:0:0:0:1]", "http://[::ffff:127.0.0.1]"].map((address) => [address, true] as const),
+  ...["https://localhost:8080", "https://127.0.0.1", "http://localhost.", "http://localhost.example.org", "http://x.localhost", "http://127.0.0.1.example.org", "http://127.0.0.1%2eexample.org", "http://127.example.org", "http://a@localhost:8080", "http://localhost:8080@example.org", "http://localhost/panel", "http://localhost/?a", "http://0.0.0.0", "http://[::]", "http://[::2]", "http://192.0.2.7", "http://specula.example.org", "ws://localhost", "localhost:8080", ""].map((address) => [address, false] as const),
+])("%s opens on this computer only: %s", (address, here) => expect(opensHere(address)).toBe(here));
 
 test(".env.example has every name that is read", () => {
   const read = new Set<string>();
