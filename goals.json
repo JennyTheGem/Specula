@@ -457,6 +457,7 @@
       "body": "A bad mod must not reach the backups, and half a backup must never look like a whole one. A crash in the middle must not leave the server off. A broken or empty world must not push out the good backups.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T17:05:36.729Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -476,7 +477,8 @@
           "The call answers at once and the end comes with the live data. Server keeps the last failure (when and why) until a backup works, also for planned ones. The log gets the kind backupFailed.",
           "A download address has a random token of 128 bits, stored as a hash with session, server and backup. It works once, only with the cookie of that session, and has to be opened within 60 seconds. The route sets exposeHeadRoute: false, or a HEAD uses it up. Every refusal is the same 404.",
           "The download is sent as an attachment (application/gzip) with its length, no-store and no ranges. The question before it says in both languages: the world, the mods and their settings are in it, and mods can keep passwords there.",
-          "Deleting removes the file first and the row after. Type and version of the server are noted with each backup."
+          "Deleting removes the file first and the row after. Type and version of the server are noted with each backup.",
+          "After an older copy of the database was put back: a file without a row counts as in doubt, never as a good one, and is never cleaned up by itself. lastBackup never goes below the highest number in the folder, so no number is given twice. A row fits a file only when number and bytes fit, else it is a new one in doubt."
         ],
         "check": [
           "End Specula in the middle of a backup: after its start no .part file is there, the list has only whole ones, and the server runs again.",
@@ -485,7 +487,8 @@
           "A backup of a real server, unpacked: the RCON password is in no file. From inside a Minecraft container the backups cannot be seen.",
           "HEAD, then GET: the file comes. Second GET, no cookie, another admin's session, after 61 seconds: 404.",
           "Start with an empty database: the files are still there and in the list.",
-          "A link, a pipe and a file nobody may read in a real world: the backup leaves them out, and the page says how many could not be read."
+          "A link, a pipe and a file nobody may read in a real world: the backup leaves them out, and the page says how many could not be read.",
+          "Put an older database copy back with newer backup files in the folder: nothing is deleted by itself, no number comes twice, and the new files say that they are in doubt."
         ]
       },
       "created": "2026-12-26",
@@ -1975,7 +1978,8 @@
           "npm run end-sessions ends all sessions, known browsers and open links of everyone. For a whole VPS that was put back, and after a break-in.",
           "One docs page, When something went wrong. Copy data/own-backups to another machine and keep .env in another place, together they open the bot token and the RCON passwords.",
           "The same page for after a break-in, in this order: take Specula off the net, end-sessions, new password for the owner, remove unknown accounts and operators in the game, new bot token at Discord, new keys (delete the lines SECRET_KEY and BOT_SECRET, run the install line, forget-secrets), worlds from before that day. If someone has a copy of the disk: also a new password for everyone, and everyone sets up two-factor again. If the machine itself was taken over, only a new one is safe.",
-          "For restore-own (found 2027-01-02): a copy keeps servers.shouldRun and nextTryAt, so a server that was stopped after the copy would start again: put back means off. A backup file newer than the copy gets a row without inDoubt (backups.ts begin), and a backup number can be given twice."
+          "For restore-own (found 2027-01-02): a copy keeps servers.shouldRun and nextTryAt, so a server that was stopped after the copy would start again: put back means off. A backup file newer than the copy gets a row without inDoubt (backups.ts begin), and a backup number can be given twice.",
+          "Maintenance and restore-own (bot-lead, 2027-01-02): during maintenance the game's whitelist.json has only the guests and the real list is in SQLite. So whether maintenance is on, and its real list, come from the present database when it can be read, never from the copy. When it cannot be read, the lists of the copy are written to the game once at the next start instead of being read from it."
         ],
         "check": [
           "A copy made right after a change has that change in it. A plain file copy fails this test.",
@@ -1983,7 +1987,8 @@
           "A start whose update fails 20 times in a row: the 7 daily copies are still there.",
           "restore-own while Specula runs, with a cut file, and with a file of a newer version: refused, nothing changed.",
           "After end-sessions no old cookie works, and all accounts and roles are still there.",
-          "On Linux the copies have the rights 600."
+          "On Linux the copies have the rights 600.",
+          "A copy from before maintenance, put back while it is on, and the other way round: the guests never become the real whitelist, and nobody who was on it is lost."
         ]
       },
       "created": "2026-12-28",
@@ -3419,8 +3424,7 @@
       "title": "Backend: maintenance, also while the server is off",
       "body": "The page has the maintenance switch on sample data only, on a real install it does nothing. Asked for by the owner on 2027-01-02: the server does not have to be on for it.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T13:28:13.194Z",
+      "status": "done",
       "size": "L",
       "scope": [
         "backend",
@@ -3441,12 +3445,15 @@
           "The rest as in the section Maintenance of docs/agents/server-pages.md."
         ],
         "check": [
+          "On a real server: turn it on while the server is off, start it, and only the picked players and those who can always join get in. Turn it off while it is off, start it, and the old whitelist is back.",
+          "Turn it on and off while the server runs, and once with Specula restarted in between.",
           "Remove someone in the game, turn maintenance on and off: still removed.",
           "Kill the backend after each step of starting and ending maintenance: the real whitelist is complete every time."
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Maintenance works on real servers, also while they are off, and the real whitelist comes back after it. Tried on a real Paper and Vanilla 1.20.1, and with the backend killed at each step."
     },
     {
       "id": "the-status-channel-in-discord-shows-maintenance",
@@ -3454,8 +3461,7 @@
       "title": "The status channel in Discord shows maintenance",
       "body": "Asked for by the owner on 2027-01-02. Today the channel says online with the number of players, or offline.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T14:26:51.580Z",
+      "status": "done",
       "size": "S",
       "scope": [
         "backend",
@@ -3480,7 +3486,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "The status channel says maintenance within seconds, and who is accepted during it hears that they can join after it. Tried with a made up Discord."
     },
     {
       "id": "two-operators-with-the-same-name-taking-one",
@@ -3554,7 +3561,7 @@
       "title": "Paper and Purpur show the text of maintenance to everyone who tries to join",
       "body": "Minecraft answers with its own whitelist line. Only Paper and Purpur can swap it. Until this is built the form says for every type that only kicked players read the text.",
       "phase": "next",
-      "status": "planned",
+      "status": "dropped",
       "size": "S",
       "scope": [
         "backend",
@@ -3573,7 +3580,8 @@
         ]
       },
       "created": "2027-01-02",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "Decided by the owner on 2027-01-02: Minecraft's own whitelist message is enough for who tries to join. Only kicked players read the own text, on every server type."
     },
     {
       "id": "two-bans-in-a-row-that-the-game-never-answered",
