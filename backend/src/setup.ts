@@ -6,6 +6,7 @@ import { offeredVersions, SERVER_TYPES } from "../../shared/minecraftVersions.ts
 import { isBotToken } from "../../shared/text.ts";
 import { accountOf, askSetupAgain, isSetUp } from "./auth/gate.ts";
 import { answerFor, bodyOf, tryOnce, TYPED } from "./auth/signIn.ts";
+import { LIMITS, needRoom } from "./disk.ts";
 import { Refusal } from "./http/errors.ts";
 import { checkNewServer, hostCores, hostMemory, NEW_SERVER, serverMemory, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
@@ -83,6 +84,7 @@ export function setup(app: FastifyInstance, parts: Parts) {
     const { user, password, discordToken, server } = request.body;
     if (!isUserName(user) || (discordToken && !isBotToken(discordToken))) throw new Refusal("invalid");
     const row = checkNewServer(db, server);
+    needRoom(parts.disk, LIMITS.server);
     const problem = passwords.problem(password, user);
     if (problem) throw new Refusal(problem);
     // One at a time for the whole setup.

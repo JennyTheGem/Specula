@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { NewServer } from "../../shared/contract.ts";
 import { askAgain } from "./auth/gate.ts";
+import { LIMITS, needRoom } from "./disk.ts";
 import { Refusal } from "./http/errors.ts";
 import { checkNewServer, NEW_SERVER, withFolder, writeServer } from "./newServer.ts";
 import type { Parts } from "./parts.ts";
@@ -35,6 +36,7 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
   app.post<{ Body: NewServer }>("/api/servers", { config: { access: "admin" }, schema: { body: NEW_SERVER } }, async (request, reply) => {
     const values = request.body;
     checkNewServer(db, values);
+    needRoom(parts.disk, LIMITS.server);
     await withFolder(parts, values.name, (id) =>
       sessions.change(() => {
         const { account } = askAgain(parts, request);

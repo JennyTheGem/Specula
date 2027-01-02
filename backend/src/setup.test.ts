@@ -6,6 +6,7 @@ import { offeredVersions, SERVER_TYPES, TABLE } from "../../shared/minecraftVers
 import { SETUP_LETTERS } from "../../shared/setupCode.ts";
 import { buildApp } from "./app.ts";
 import { migrate, migrations } from "./db.ts";
+import { createDisk } from "./disk.ts";
 import { MOST_SLOW, startSetup } from "./setup.ts";
 import { browser, filledApp, openLimits, PASSWORD } from "./testAccounts.ts";
 import { testFolder, testParts } from "./testParts.ts";
@@ -271,6 +272,22 @@ test("an error on the way leaves nothing behind, and the setup can be sent again
   expect([written(parts), folders(parts)]).toEqual([NOTHING, []]);
   parts.log.add = add;
   expect((await page.send("POST", "/api/setup", VALUES)).statusCode).toBe(200);
+});
+
+test("the first server needs its room too, and nothing is left when it has none", async () => {
+  const space = { free: 2.5 * 1024 ** 3 - 4096 };
+  const disk = createDisk(testFolder(), { every: 5, size: 1, look: async () => ({ bsize: 4096, blocks: 1e9, bavail: space.free / 4096, files: 0, ffree: 0 }) });
+  onTestFinished(disk.close);
+  disk.begin();
+  await disk.looked();
+  const { parts, accepted } = fresh({ disk });
+  const page = await accepted();
+  const hash = vi.spyOn(parts.passwords, "hash");
+  expect(await page.call("POST", "/api/setup", VALUES)).toEqual([409, { error: "noRoom", missing: 4096 }]);
+  expect([written(parts), folders(parts), hash.mock.calls.length]).toEqual([NOTHING, [], 0]);
+  space.free += 4096;
+  await expect.poll(disk.free).toBe(space.free);
+  expect((await page.call("POST", "/api/setup", VALUES))[0]).toBe(200);
 });
 
 test("without the code the setup saves nothing, and what is wrong is refused before scrypt", async () => {

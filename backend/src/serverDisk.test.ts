@@ -399,6 +399,20 @@ test("Specula that ends in the middle goes on with the stop at its next start", 
   expect(parts.db.prepare("SELECT count(*) FROM activity WHERE kind = 'diskKeptOff'").pluck().get()).toBe(0);
 });
 
+test("a new server needs half a GB and 2 GB more, and leaves nothing when it is refused", async () => {
+  const { page, set, dataDir, parts } = await onDisk();
+  const count = () => parts.db.prepare("SELECT count(*) FROM servers").pluck().get();
+  const add = (name: string) => page.call("POST", "/api/servers", { name, type: "Paper", version: "1.21.11", memory: 2 });
+  const before = count();
+  await set(2.5 * GB - 4096);
+  expect(await add("Sky Block")).toEqual(noRoom(4096));
+  await set(0.9 * GB);
+  expect((await add("Sky Block"))[1]).toMatchObject({ error: "noRoom" });
+  expect([count(), existsSync(join(dataDir, "servers", "sky-block"))]).toEqual([before, false]);
+  await set(2.5 * GB);
+  expect(await add("Sky Block")).toEqual([204, ""]);
+});
+
 test("with its switch off a server runs on under 1 GB and stops only when the disk is full, and nobody else may turn it", async () => {
   const { page, as, online, set, until, now, log, parts } = await onDisk();
   const SWITCH = ["PUT", "/api/servers/survival/stopOnLowDisk"] as const;
