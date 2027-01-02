@@ -100,8 +100,8 @@ async function filled({ lists = LISTS } = {}) {
   const docker = pretend({}, "127.0.0.1");
   const helper = { ...docker.helper, start: async (id: string) => (game.load(), await docker.helper.start(id)) };
   const said: string[] = [];
-  const time = { ahead: 0 };
-  const given = { config: { dataDir }, mojang: { playerCalled, nameOf }, clock: () => Date.now() + time.ahead, docker: { ...QUICK, lists, helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
+  const time = { ahead: 0, passed: 0 };
+  const given = { config: { dataDir }, mojang: { playerCalled, nameOf }, clock: () => Date.now() + time.ahead, steady: () => performance.now() + time.passed, docker: { ...QUICK, lists, helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
   const all = await filledApp(given);
   const { parts } = all;
   const { db } = parts;
@@ -617,8 +617,10 @@ test("a name the game never knows ends in a refusal before the page gives up, af
   expect([file(), rows(), log(), tries()]).toEqual([...before, 0]);
 }, 20_000);
 
+/** For a test that is about answers that come: none is late on a slow computer. */
+const PATIENT = { ...LISTS, most: 10_000, waits: 10_000 };
 test("what an operator does while the game does not know the name stays, also the same ban in the console of Specula", async () => {
-  const { as, start, game, rows, file, tries, parts, log } = await filled();
+  const { as, start, game, rows, file, tries, parts, log, time } = await filled({ lists: PATIENT });
   await start();
   const mira = await as("mira");
   const once = (what: () => void) => () => ((game.before = game.listing = null), what());
@@ -647,9 +649,10 @@ test("what an operator does while the game does not know the name stays, also th
   game.before = once(() => game.run("ban Mossfox"));
   expect(await mira.ban("Mossfox", { lasts: HOUR })).toEqual(refused(503, "notTaken"));
   await forEver(1);
-  await mira.unban("Mossfox");
+  expect(await mira.unban("Mossfox")).toEqual(DONE);
   game.ran.length = 0;
   game.lost = Array(1000).fill(NOBODY);
+  game.before = () => void (time.passed += 4000);
   game.listing = once(() => game.run("ban Mossfox"));
   expect(await mira.ban("Mossfox", { lasts: HOUR })).toEqual(refused(503, "notTaken"));
   await parts.bans.look("survival");
@@ -661,13 +664,14 @@ test("what an operator does while the game does not know the name stays, also th
 });
 
 test("an operator's ban between two names the game does not know stays theirs", async () => {
-  const { as, start, put, game, file, parts } = await filled();
+  const { as, start, put, game, file, parts, time } = await filled({ lists: PATIENT });
   put([{ uuid: TOM, name: "OldTom" }], "whitelist.json");
   await start();
   const mira = await as("mira");
   const real = vi.mocked(readBans).getMockImplementation()!;
   onTestFinished(() => void vi.mocked(readBans).mockImplementation(real));
   game.lost = Array(1000).fill(NOBODY);
+  game.before = () => void (time.passed += 4000);
   let last = 0;
   vi.mocked(readBans).mockImplementation((...files) => {
     // One look between two tries, so the second in a row is for the next name.
