@@ -71,6 +71,8 @@ The links only open on this computer. A phone or a friend cannot use them.
 | New password for an account | `docker compose exec backend npm run reset-password <name>` |
 | Go on without the old `SECRET_KEY` | `docker compose stop backend`, then `docker compose run --rm backend npm run forget-secrets`, then `npm run docker` |
 
+Changed something in `.env`? Run `npm run docker`. `docker compose restart`, or stop and start, keep the old values.
+
 After a restart of the machine Specula starts by itself, unless you stopped it before.
 
 ## Where your worlds are
