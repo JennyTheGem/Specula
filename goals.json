@@ -292,6 +292,7 @@
       "body": "A crashed server starts again by itself, with a switch per server. One that crashes at every start would do that forever and slow down all others. Minecraft can end with exit code 0 after a crash too, so the code says nothing.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T11:46:53.126Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -314,7 +315,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2026-12-28"
+      "updated": "2027-01-02"
     },
     {
       "id": "whitelist-flow",
@@ -323,6 +324,7 @@
       "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "now",
       "status": "partial",
+      "working": "2027-01-02T11:47:50.675Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -394,7 +396,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "The bot makes its category and channels and deletes only its own status channels (0.19.79), the Discord page works on the real backend and the invite asks for the four rights (0.20.10), the page warns while anyone can add the bot and same names show their id (0.24.3), the status channel's name follows the server (0.25.0). On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. Open, both only on the real Discord: the renaming while a server runs, and a second account that cannot add the bot."
+      "note": "The bot makes its category and channels and deletes only its own status channels (0.19.79), the Discord page works on the real backend and the invite asks for the four rights (0.20.10), the page warns while anyone can add the bot and same names show their id (0.24.3), the status channel's name follows the server (0.25.0). On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. On 2027-01-02 the owner saw its name change to online when the server started. The number of players follows up to 10 minutes later, Discord allows two renames in that time. Open, only on the real Discord: a second account that cannot add the bot."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -496,7 +498,6 @@
       "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-02T00:15:27.142Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -527,7 +528,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. 0.27.7: the backend bans and unbans for real, by id, also for a time, with the server on or off, and takes over what operators ban in the game. An empty or broken ban list is written again before a start. Tried on Paper and Vanilla, newest and 1.20.1. Kick is built and in review. Still open: the buttons on the page for ban, unban and kick, then teleport, gamemode, and everything about maintenance."
+      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. 0.27.7: the backend bans and unbans for real, by id, also for a time, with the server on or off, and takes over what operators ban in the game. An empty or broken ban list is written again before a start. 0.28.6: the backend kicks for real. All tried on Paper and Vanilla, newest and 1.20.1. Still open: the button for kick on the page, then teleport, gamemode, and everything about maintenance."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -1511,8 +1512,8 @@
         "specula:discord-page-set-change-and-check-the-bot-and"
       ],
       "created": "2026-12-27",
-      "updated": "2027-01-01",
-      "note": "On main: the backend half (0.19.14), the bot itself (0.19.37), the routes for the bot and its token (0.19.73), channels (0.19.79), the Discord page (0.20.10) and join links (0.21.8). A real token works: the bot is online in a real Discord server. Left: a token that was reset, changes of the bot's own roles and login limits on the real Discord, and the bot in Docker."
+      "updated": "2027-01-02",
+      "note": "On main: the backend half (0.19.14), the bot itself (0.19.37), the routes for the bot and its token (0.19.73), channels (0.19.79), the Discord page (0.20.10), join links (0.21.8) and the bot in Docker by default (0.27.5), where GitHub's Docker job checks that it holds no SECRET_KEY and that another container gets nothing from its door. A real token works: the bot is online in a real Discord server. Left, only on the real Discord: a token that was reset, changes of the bot's own roles and login limits."
     },
     {
       "id": "security-review-of-everything-built-so-far",
@@ -1916,6 +1917,7 @@
       "body": "One server that writes without end, or many backups, can fill the disk. Then no world can be saved and nobody can sign in, and an admin cannot even delete a backup, because typing the password again has to be written too. Memory and CPU get limits in the plan, the disk and the logs of the containers have none.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T12:04:28.628Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -1944,7 +1946,7 @@
         ]
       },
       "created": "2026-12-28",
-      "updated": "2026-12-28"
+      "updated": "2027-01-02"
     },
     {
       "id": "specula-copies-its-own-database",
@@ -3046,7 +3048,8 @@
         ]
       },
       "created": "2026-12-31",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "0.28.6: who is operator comes from ops.json every 10 seconds, after each command and at start and stop, with faces, only for whoever manages that server. The backend takes operator away by id, with the server on or off. Tried on Vanilla 1.12.2, 1.20.1 and newest, Paper 1.20.1 and newest. Left: the button on the page."
     },
     {
       "id": "the-server-s-icon-shows-on-its-public-pages-too",
@@ -3356,6 +3359,117 @@
         ],
         "check": [
           "A broken banned-players.json without known bans: the page names it."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "specula-ends-while-the-game-is-asked-the-player",
+      "section": 1,
+      "title": "Specula ends while the game is asked: the player is in, but nothing says so",
+      "body": "Someone is being put on the whitelist by an invite link or an accept, and Specula ends in these seconds. Then they are on the list without a used place of the link, a log entry or an answer page, and sending again only says that they are on it. Needs a mark in the database before the game is asked, and a clean up at the next start.",
+      "phase": "later",
+      "status": "planned",
+      "size": "M",
+      "pointers": {
+        "files": [
+          "backend/src/joinDirect.ts,backend/src/joinAnswers.ts"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "maintenance-form-says-who-reads-the-text",
+      "section": 1,
+      "title": "Maintenance form says on every type who reads the text",
+      "body": "Specula gets no mod of its own (decided 2027-01-02), so on Fabric, Quilt, NeoForge and Forge people who try to join always see Minecraft's own whitelist text, as on Vanilla. The form still promises them the maintenance text.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "frontend/src/components/MaintenanceForm.tsx",
+          "frontend/src/i18n/en.json",
+          "frontend/src/i18n/de.json"
+        ],
+        "how": [
+          "The hint maintenance.vanillaHint shows for every type except Paper and Purpur, and for an own jar. Its text no longer names Vanilla.",
+          "Paper and Purpur read their text only at the start. Find out on a real server whether a running one can take a new text. If not, their hint says so too."
+        ],
+        "check": [
+          "The form of a Fabric, a Vanilla and a Paper server, in English and German: each says who really reads the text."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "backend-maintenance-also-while-the-server-is-off",
+      "section": 1,
+      "title": "Backend: maintenance, also while the server is off",
+      "body": "The page has the maintenance switch on sample data only, on a real install it does nothing. Asked for by the owner on 2027-01-02: the server does not have to be on for it.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "docs/agents/server-pages.md",
+          "frontend/src/components/MaintenanceSwitch.tsx"
+        ],
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle"
+        ],
+        "how": [
+          "Decided 2027-01-02: maintenance can be turned on, changed and turned off whether the server is online, offline or crashed. Turning it on never starts or stops the server.",
+          "While the server is off everything is written into its files before the next start. While it starts or stops, the change waits or is refused as busy.",
+          "All pages show maintenance first, also while the server is off. The status page says it too, never that the server crashed.",
+          "The rest as in the section Maintenance of docs/agents/server-pages.md."
+        ],
+        "check": [
+          "On a real server: turn it on while the server is off, start it, and only the picked players and those who can always join get in. Turn it off while it is off, start it, and the old whitelist is back.",
+          "Turn it on and off while the server runs, and once with Specula restarted in between."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-status-channel-in-discord-shows-maintenance",
+      "section": 1,
+      "title": "The status channel in Discord shows maintenance",
+      "body": "Asked for by the owner on 2027-01-02. Today the channel says online with the number of players, or offline.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend",
+        "bot"
+      ],
+      "pointers": {
+        "files": [
+          "bot/src/names.ts",
+          "shared/bot.ts"
+        ],
+        "depends": [
+          "backend-maintenance-also-while-the-server-is"
+        ],
+        "how": [
+          "The name is '🟠 survival: maintenance' for as long as maintenance is on, whether the server is online, offline or crashed. No number of players meanwhile.",
+          "Turned off, it says at once what is true then: the number of players, online or offline.",
+          "It counts as one of the changes that come at once, like online and offline, since Discord allows two new names in 10 minutes.",
+          "The longest ending is longer than before, so the room for the server's name in nameWith has to follow."
+        ],
+        "check": [
+          "With a made up Discord: on and off while the server is online, offline and crashed, and a start during maintenance changes nothing in the name."
         ]
       },
       "created": "2027-01-02",
@@ -4968,6 +5082,17 @@
       },
       "created": "2026-12-31",
       "updated": "2026-12-31"
+    },
+    {
+      "id": "own-mod-or-plugin-on-the-server",
+      "section": 3,
+      "title": "A mod or plugin of our own on the Minecraft servers",
+      "body": "Ideas were: the maintenance text on Fabric and Forge, /link and /report in the game, a chat bridge, instant events, inventories, lag details.",
+      "phase": "maybe",
+      "status": "dropped",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "note": "Too much upkeep: it needs work for every loader and every new Minecraft version. What needs one is left out."
     }
   ]
 }
