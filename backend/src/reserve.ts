@@ -15,11 +15,19 @@ const LEFT = 60_000;
 
 const fill = promisify(randomFill<Buffer>);
 
+const partsOf = (dataDir: string) => [RESERVE, RESERVE_FILE].flatMap((name) => {
+  const file = join(dataDir, name);
+  const found = lstatSync(file, { throwIfNoEntry: false });
+  return found?.isFile() ? [{ file, size: found.size }] : [];
+});
+/** In bytes, what giving it back would free. */
+export const reserveSize = (dataDir: string) => partsOf(dataDir).reduce((sum, { size }) => sum + size, 0);
+
 /** Gives the room back. False when there was none to give. A link or a folder in its place stays. */
 export function dropReserve(dataDir: string) {
-  const files = [RESERVE, RESERVE_FILE].map((name) => join(dataDir, name)).filter((file) => lstatSync(file, { throwIfNoEntry: false })?.isFile());
-  for (const file of files) unlinkSync(file);
-  return files.length > 0;
+  const parts = partsOf(dataDir);
+  for (const { file } of parts) unlinkSync(file);
+  return parts.length > 0;
 }
 
 /** Makes it, when it is not there whole. Random bytes: a file of zeros takes no room on some disks. */

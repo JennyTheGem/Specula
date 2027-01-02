@@ -475,13 +475,13 @@ function lockFile(file: string) {
   for (const each of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(each)) chmodSync(each, 0o600);
 }
 
-/** Before an update it makes a copy, and without one it throws a StartError and changes nothing. Tests give other steps. */
-export function openDb(file: string, steps = migrations): Db {
+/** Before an update it makes a copy, and without one it throws a StartError and changes nothing. Tests give other steps and another disk. */
+export function openDb(file: string, steps = migrations, look?: Parameters<typeof copyBeforeUpdate>[2]): Db {
   if (file !== ":memory:") lockFile(file);
   return ready(new Database(file), (db) => {
     configure(db);
     const version = db.pragma("user_version", { simple: true }) as number;
-    if (file !== ":memory:" && version < steps.length) copyBeforeUpdate(db, version);
+    if (file !== ":memory:" && version < steps.length) copyBeforeUpdate(db, version, look);
     migrate(db, steps);
   });
 }

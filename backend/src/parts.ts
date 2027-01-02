@@ -99,7 +99,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined: (id) => maintenance.joined(id) }, docker);
   const kicks = given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker);
   const maintenance: Maintenance = given.maintenance ?? createMaintenance({ db, config, clock, steady, live, log, whitelist, kicks });
-  const ownCopies: OwnCopies = given.ownCopies ?? createOwnCopies({ db, config, clock, sessions, live, log });
+  const ownCopies: OwnCopies = given.ownCopies ?? createOwnCopies({ db, config, clock, sessions, live, log, disk });
   return {
     clock,
     steady,

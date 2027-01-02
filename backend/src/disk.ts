@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { DiskLevel } from "../../shared/server.ts";
 import { Refusal } from "./http/errors.ts";
 import type { Clock } from "./parts.ts";
-import { dropReserve, makeReserve, RESERVE_SIZE } from "./reserve.ts";
+import { dropReserve, makeReserve, RESERVE_SIZE, reserveSize } from "./reserve.ts";
 
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
@@ -60,6 +60,17 @@ export function levelOf({ free, files }: Room, before: DiskLevel): DiskLevel {
 export function needRoom(disk: Disk, bytes: number) {
   const room = disk.fits(bytes);
   if (!room.fits) throw new Refusal("noRoom", undefined, undefined, room.missing);
+}
+
+/** Whether so much is free, before anyone looks at the disk. Gives the reserve back when that makes it enough, and only then. Nobody can tell: yes, or Specula would never start. */
+export function canFree(dataDir: string, bytes: number, look: (path: string) => Stats = statfsSync) {
+  let free: number;
+  try {
+    ({ free } = roomOf(look(dataDir)));
+  } catch {
+    return true;
+  }
+  return free >= bytes || (free + reserveSize(dataDir) >= bytes && dropReserve(dataDir));
 }
 
 /** Before anything else at a start: on a full disk the database cannot even be opened. */

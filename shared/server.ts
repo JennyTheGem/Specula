@@ -111,7 +111,7 @@ export type DiskSpace = { level: DiskLevel; free: number; servers: { id: string;
 
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
 
-/** Why Specula could not copy its own database. full: no room on the disk. folder: it may not write there. broken: the database is damaged. */
+/** Why Specula could not copy its own database. full: no room on the disk, 2 GB have to stay free. folder: it may not write there. broken: the database is damaged. */
 export type CopyProblem = "full" | "folder" | "broken" | "unknown";
 
 export type ServerEvent =

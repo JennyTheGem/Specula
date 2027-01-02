@@ -8,8 +8,10 @@ import { buildApp } from "./app.ts";
 import { createSessions } from "./auth/sessions.ts";
 import { StartError } from "./config.ts";
 import { migrate, migrations, openDb, type Db } from "./db.ts";
+import { createDisk, LIMITS, type Disk } from "./disk.ts";
 import type { Live } from "./live.ts";
-import { BEFORE_UPDATE, checkCopy, COPY_FOLDER, CopyError, createOwnCopies, IN_COPY, writeCopy } from "./ownCopies.ts";
+import { RESERVE } from "./reserve.ts";
+import { BEFORE_UPDATE, checkCopy, COPY_FOLDER, copyBeforeUpdate, CopyError, createOwnCopies, IN_COPY, writeCopy } from "./ownCopies.ts";
 import { browser, filledApp } from "./testAccounts.ts";
 import { testFolder, testParts } from "./testParts.ts";
 
@@ -40,12 +42,13 @@ function damage(path: string, from: number, size: number) {
   closeSync(file);
 }
 const MANY = "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO activity (at, kind, name, details) SELECT i, 'setUp', 'olivia', '{}' FROM n";
+const ROOMY: Pick<Disk, "looked" | "fits"> = { looked: async () => {}, fits: () => ({ fits: true }) };
 /** The daily copies with a clock to move. */
-function daily({ db, top }: Pick<ReturnType<typeof onDisk>, "db" | "top">, options: Parameters<typeof createOwnCopies>[1] = {}, live: Pick<Live, "send"> = { send() {} }) {
+function daily({ db, top }: Pick<ReturnType<typeof onDisk>, "db" | "top">, options: Parameters<typeof createOwnCopies>[1] = {}, live: Pick<Live, "send"> = { send() {} }, disk: Pick<Disk, "looked" | "fits"> = ROOMY) {
   const time = { now: MAY };
   // An older database fits no other part.
   const others = { sessions: createSessions(openDb(":memory:"), Date.now), live, log: { add: () => 0, kicked() {} } };
-  const all = createOwnCopies({ ...others, db, config: testParts({ config: { dataDir: top } }).config, clock: () => time.now }, options);
+  const all = createOwnCopies({ ...others, disk, db, config: testParts({ config: { dataDir: top } }).config, clock: () => time.now }, options);
   onTestFinished(() => all.close());
   return { ...all, time };
 }
@@ -243,6 +246,114 @@ test("when one fails the good ones are all still there, no half file is left, an
   await copies.look();
   expect([on.names(), copies.problem()]).toEqual([[...good.slice(1), day(copies.time.now)], null]);
 }, 60_000);
+
+/** What is free, in bytes. */
+const disk = (free: number) => ({ type: 0, bsize: 1, blocks: 1e12, bfree: free, bavail: free, files: 0, ffree: 0 });
+const sizeOf = ({ file, db }: Pick<ReturnType<typeof onDisk>, "file" | "db">) => (db.pragma("wal_checkpoint(TRUNCATE)"), statSync(file).size);
+
+test("the daily one leaves 2 GB free, also at the start before anyone looked, and comes once there is room", async () => {
+  const on = onDisk();
+  let free = LIMITS.keep + sizeOf(on) - 1;
+  const watched = createDisk(on.top, { every: 5, size: 1, look: async () => disk(free) });
+  onTestFinished(watched.close);
+  const copies = daily(on, {}, undefined, watched);
+  watched.begin();
+  await copies.look();
+  expect([copies.problem(), on.names()]).toEqual(["full", []]);
+  free++;
+  await expect.poll(watched.free).toBe(free);
+  await copies.look();
+  expect([copies.problem(), on.names()]).toEqual([null, [day(MAY)]]);
+  // The one of today is there, so it needs no room.
+  free = LIMITS.full;
+  await expect.poll(watched.isShort).toBe(true);
+  await copies.look();
+  expect(copies.problem()).toBeNull();
+  copies.time.now += DAY;
+  await copies.look();
+  expect([copies.problem(), on.names()]).toEqual(["full", [day(MAY)]]);
+});
+
+test("one that waits for the first look at the disk does not begin after Specula stopped", async () => {
+  const on = onDisk();
+  let go = () => {};
+  const copies = daily(on, {}, undefined, { ...ROOMY, looked: () => new Promise((resolve) => (go = resolve)) });
+  const looking = copies.look();
+  await copies.close();
+  go();
+  await looking;
+  expect([copies.problem(), existsSync(join(on.copies, day(MAY)))]).toEqual([null, false]);
+});
+
+test("an update goes on with 1.5 GB free, needs twice the database and 100 MB, and changes nothing without them", () => {
+  const on = onDisk();
+  const needed = 2 * sizeOf(on) + 100 * 1024 ** 2;
+  on.db.close();
+  const update = (free: () => number) => () => openDb(on.file, [...migrations, "UPDATE accounts SET name = 'after'"], () => disk(free())).close();
+  const now = () => {
+    const db = new Database(on.file, { readonly: true });
+    const found = [db.pragma("user_version", { simple: true }), db.prepare("SELECT name FROM accounts").pluck().get()];
+    db.close();
+    return [...found, on.names()];
+  };
+  const before = readFileSync(on.file);
+  expect(update(() => needed - 1)).toThrow(StartError);
+  expect(update(() => needed - 1)).toThrow(/^Specula could not copy its database into [^\n]+ before the update, so nothing was changed, and the disk has too little room, 10[12] MB have to be free: make room, then start Specula again\.$/);
+  expect([now(), readFileSync(on.file).equals(before)]).toEqual([[migrations.length, "olivia", []], true]);
+  // The last one: a disk that does not tell holds up no update.
+  for (const free of [() => needed, () => 1.5 * 1024 ** 3, () => raise("EIO")]) {
+    update(free)();
+    expect(now()).toEqual([migrations.length + 1, "after", [BEFORE_UPDATE]]);
+    rmSync(join(on.copies, BEFORE_UPDATE));
+    writeFileSync(on.file, before);
+  }
+});
+
+test("the reserve goes for the copy before an update when that makes it enough, and only then", () => {
+  const on = onDisk();
+  const needed = 2 * sizeOf(on) + 100 * 1024 ** 2;
+  const reserve = join(on.top, RESERVE);
+  writeFileSync(reserve, "x".repeat(8192));
+  const update = (free: number) => () => copyBeforeUpdate(on.db, migrations.length, () => disk(free));
+  const now = () => [existsSync(reserve), on.names()];
+  expect(update(needed - 8193)).toThrow(/has too little room/);
+  expect(now()).toEqual([true, []]);
+  update(needed)();
+  expect(now()).toEqual([true, [BEFORE_UPDATE]]);
+  rmSync(join(on.copies, BEFORE_UPDATE));
+  update(needed - 8192)();
+  expect(now()).toEqual([false, [BEFORE_UPDATE]]);
+});
+
+test("a copy before an update that finds the disk full is tried once more without the reserve", () => {
+  const on = onDisk();
+  const reserve = join(on.top, RESERVE);
+  const { prepare } = on.db;
+  let tries = 0;
+  let isFull = () => existsSync(reserve);
+  vi.spyOn(on.db, "prepare").mockImplementation((sql: string) => (sql.startsWith("VACUUM") && (tries++, isFull()) ? raise("SQLITE_FULL") : prepare.call(on.db, sql)) as never);
+  writeFileSync(reserve, "x");
+  copyBeforeUpdate(on.db, migrations.length);
+  expect([tries, existsSync(reserve), on.names()]).toEqual([2, false, [BEFORE_UPDATE]]);
+  rmSync(join(on.copies, BEFORE_UPDATE));
+  isFull = () => true;
+  for (const made of [true, false]) {
+    if (made) writeFileSync(reserve, "x");
+    tries = 0;
+    expect(() => copyBeforeUpdate(on.db, migrations.length)).toThrow(/has too little room/);
+    expect([tries, on.names()]).toEqual([made ? 2 : 1, []]);
+  }
+});
+
+test("what the -wal holds counts too before an update", () => {
+  const on = onDisk();
+  on.db.exec(MANY);
+  const all = statSync(on.file).size + statSync(`${on.file}-wal`).size;
+  expect(statSync(`${on.file}-wal`).size).toBeGreaterThan(50_000);
+  const update = (free: number) => () => copyBeforeUpdate(on.db, migrations.length, () => disk(free));
+  expect(update(2 * all + 100 * 1024 ** 2 - 1)).toThrow(StartError);
+  expect(update(2 * all + 100 * 1024 ** 2)).not.toThrow();
+});
 
 test("only who manages all servers hears that one failed, until one works, and the log has it once", async () => {
   const on = onDisk({ owner: false });
@@ -547,7 +658,7 @@ test("two processes at once on one folder lose nothing that is good", async () =
   const url = (name: string) => JSON.stringify(new URL(name, import.meta.url).href);
   const code = `import { openDb } from ${url("db.ts")}; import { createOwnCopies } from ${url("ownCopies.ts")};
     const db = openDb(${JSON.stringify(on.file)}); let now = ${MAY};
-    const copies = createOwnCopies({ db, config: { dataDir: ${JSON.stringify(on.top)} }, clock: () => now, sessions: { change: (work) => work() }, live: { send() {} }, log: { add() {} } });
+    const copies = createOwnCopies({ db, config: { dataDir: ${JSON.stringify(on.top)} }, clock: () => now, sessions: { change: (work) => work() }, live: { send() {} }, log: { add() {} }, disk: { looked: async () => {}, fits: () => ({ fits: true }) } });
     for (let i = 0; i < 12; i++, now += ${DAY}) await copies.look();
     await copies.close(); db.close();`;
   const ends = [0, 1].map(() => {

@@ -9,6 +9,7 @@ import type { ActivityLog } from "./activity.ts";
 import type { Sessions } from "./auth/sessions.ts";
 import { StartError, type Config } from "./config.ts";
 import type { Db } from "./db.ts";
+import { canFree, withRoom, type Disk } from "./disk.ts";
 import type { Live } from "./live.ts";
 import type { Clock } from "./parts.ts";
 
@@ -16,6 +17,7 @@ export const COPY_FOLDER = "own-backups";
 export const BEFORE_UPDATE = "specula-before-update.db";
 const MOST = 7;
 const DAY = 86_400_000;
+const MB = 1024 ** 2;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -71,9 +73,12 @@ export const IN_COPY: Record<string, "keep" | "door" | "twice"> = {
 
 export class CopyError extends Error {
   problem: CopyProblem;
+  /** That of the cause, so that withRoom sees a full disk. */
+  code?: string;
   constructor(problem: CopyProblem, cause?: unknown) {
     super(cause instanceof Error ? cause.message : problem, { cause });
     this.problem = problem;
+    this.code = (cause as { code?: string } | undefined)?.code;
   }
 }
 const PROBLEMS: [CopyProblem, RegExp][] = [
@@ -94,6 +99,11 @@ export function emptyTables(db: Db, ...which: ("door" | "twice")[]) {
 }
 /** Before there is one a copy is worth nothing, and would push out a good one. */
 export const hasOwner = (db: Db) => tablesOf(db).has("owner") && db.prepare("SELECT 1 FROM owner").get() !== undefined;
+
+/** In bytes. A copy takes no more. */
+const sizeOf = (db: Db) => (db.pragma("page_count", { simple: true }) as number) * (db.pragma("page_size", { simple: true }) as number);
+/** What has to be free before an update, for the copy and the update itself. Less than the 2 GB of everything else: a start that stops keeps everyone out. */
+const neededFor = (file: string) => 2 * [file, `${file}-wal`].reduce((sum, one) => sum + (statSync(one, { throwIfNoEntry: false })?.size ?? 0), 0) + 100 * MB;
 
 /** Throws a CopyError when it cannot be put back. Its version is left to who asks. */
 export function checkCopy(copy: Db) {
@@ -186,23 +196,26 @@ export function tidy(folder: string) {
   }
 }
 
-const IN_WORDS: Record<Exclude<CopyProblem, "unknown">, string> = {
-  full: "the disk is full: make room",
+const IN_WORDS: Record<Exclude<CopyProblem, "unknown" | "full">, string> = {
   folder: "it may not write there: give it the right to write into that folder",
   broken: "the database is damaged: put a good copy in its place",
 };
 /** Before an update of the database: no copy, no update. Throws a StartError. */
-export function copyBeforeUpdate(db: Db, version: number) {
+export function copyBeforeUpdate(db: Db, version: number, look?: Parameters<typeof canFree>[2]) {
   if (!hasOwner(db)) return;
-  const folder = join(dirname(db.name), COPY_FOLDER);
+  const dataDir = dirname(db.name);
+  const folder = join(dataDir, COPY_FOLDER);
+  const needed = neededFor(db.name);
   try {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     tidy(folder);
+    if (!canFree(dataDir, needed, look)) throw new CopyError("full");
     // The clock can be years behind at a start. Dated so, this one would go at once.
-    writeCopy(db, folder, BEFORE_UPDATE, Math.max(Date.now(), lastGood(folder)), version);
+    withRoom(dataDir, () => writeCopy(db, folder, BEFORE_UPDATE, Math.max(Date.now(), lastGood(folder)), version));
   } catch (error) {
     const problem = error instanceof CopyError ? error.problem : problemOf(error);
-    throw new StartError(`Specula could not copy its database into ${folder} before the update, so nothing was changed, and ${problem === "unknown" ? `the error was "${(error as Error).message}": see what it is about` : IN_WORDS[problem]}, then start Specula again.`, { cause: error });
+    const words = problem === "unknown" ? `the error was "${(error as Error).message}": see what it is about` : problem === "full" ? `the disk has too little room, ${Math.ceil(needed / MB)} MB have to be free: make room` : IN_WORDS[problem];
+    throw new StartError(`Specula could not copy its database into ${folder} before the update, so nothing was changed, and ${words}, then start Specula again.`, { cause: error });
   }
 }
 
@@ -268,7 +281,7 @@ export type OwnCopies = {
 };
 
 /** One copy a day. It looks again and again: a timer for a whole day is wrong after the machine slept, and the copy of a day when Specula was off comes at the start. */
-export function createOwnCopies({ db, config, clock, sessions, live, log }: { db: Db; config: Config; clock: Clock; sessions: Sessions; live: Pick<Live, "send">; log: ActivityLog }, { every = 15 * MINUTE, write = inThread }: { every?: number; write?: Writer } = {}): OwnCopies {
+export function createOwnCopies({ db, config, clock, sessions, live, log, disk }: { db: Db; config: Config; clock: Clock; sessions: Sessions; live: Pick<Live, "send">; log: ActivityLog; disk: Pick<Disk, "looked" | "fits"> }, { every = 15 * MINUTE, write = inThread }: { every?: number; write?: Writer } = {}): OwnCopies {
   const folder = join(config.dataDir, COPY_FOLDER);
   let problem: CopyProblem | null = null;
   /** What the open pages heard last, undefined when that is not sure. */
@@ -315,7 +328,10 @@ export function createOwnCopies({ db, config, clock, sessions, live, log }: { db
     const made = lstatSync(join(folder, name), { throwIfNoEntry: false });
     // One from later today was made while the clock was wrong.
     if (!made?.isFile() || made.mtimeMs > now + MINUTE) {
-      // Whether the disk has room for it is asked here: throw new CopyError("full").
+      // At the start nobody has looked at the disk yet.
+      await disk.looked();
+      if (closed) return;
+      if (!disk.fits(sizeOf(db)).fits) throw new CopyError("full", new Error("the disk has too little room, 2 GB have to stay free"));
       job = write({ file: db.name, folder, name, at: now });
       await job.done;
     }
