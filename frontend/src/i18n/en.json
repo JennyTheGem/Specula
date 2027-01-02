@@ -973,6 +973,7 @@
       "requestBanned": "Banned player asks",
       "faster": "Someone is faster",
       "crash": "Crashes",
+      "outOfMemory": "Out of memory",
       "staysDown": "Crashes for good",
       "online": "Back online",
       "restartNeeded": "Needs a restart",

@@ -973,6 +973,7 @@
       "requestBanned": "Gebannter fragt an",
       "faster": "Jemand schneller",
       "crash": "Stürzt ab",
+      "outOfMemory": "RAM ist voll",
       "staysDown": "Bleibt abgestürzt",
       "online": "Wieder online",
       "restartNeeded": "Neustart nötig",

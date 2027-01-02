@@ -332,6 +332,8 @@ export function createSample(changed = () => {}) {
   const writing = new Map<string, Promise<void>>();
   const cores = new Map<string, number | null>([["survival", 4]]);
   const keeps = new Map<string, number>();
+  /** The memory limit each had when it crashed last. */
+  const crashedWith = new Map<string, number>();
   // Someone chose to keep fewer: the next backup makes it so.
   const fewer = new Set<string>();
   const moves = new Map<string, { to: "online" | "offline"; done: Promise<void> }>();
@@ -691,6 +693,7 @@ export function createSample(changed = () => {}) {
     const cameOnline = server.state === "online" && old.state !== "online";
     const { nextTryAt, deed } = crashes.follow(old, server);
     server.nextTryAt = nextTryAt;
+    if (server.state === "crashed" && old.state !== "crashed") crashedWith.set(id, server.memory.limit);
     players.follow(id, old.online, server.online);
     hours.follow(server);
     const rebanned = server.banned !== old.banned;
@@ -790,7 +793,10 @@ export function createSample(changed = () => {}) {
       // Only now: it can have waited for a stop.
       notRestoring(id);
       if (versionChange(get(id).world, settingsOf(id).general) === "older") throw new TooOldError();
-      change(id, { ...takeWaiting(id), state: "starting", since: Date.now() });
+      const taken = takeWaiting(id);
+      const more = (taken.memory ?? get(id).memory).limit > (crashedWith.get(id) ?? Infinity);
+      // That it ran out of memory stays when it starts again by itself, unless it has more now.
+      change(id, { ...taken, ...((more || (by && by !== "server")) && { trouble: null }), state: "starting", since: Date.now() });
       const { type, version } = get(id);
       log(id, line(`Loading Minecraft ${version} with ${type}`, "info", "main"));
       await wait(STEP);
@@ -816,7 +822,7 @@ export function createSample(changed = () => {}) {
   };
   const halt = (id: string, by?: By) =>
     move(id, "offline", async () => {
-      change(id, { state: "stopping", since: Date.now(), map: null });
+      change(id, { state: "stopping", since: Date.now(), trouble: null, map: null });
       log(id, line("Stopping the server"), line("Saving players"));
       await wait(STEP);
       log(id, line("Saving worlds"));

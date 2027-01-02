@@ -129,3 +129,57 @@ test("the dev tools crash one for good", () => {
   run(get());
   expect(get()).toMatchObject({ state: "crashed", restartAfterCrash: true, nextTryAt: null });
 });
+
+test("the dev tools let one run out of memory: it says so until someone starts it, also after a try of its own", async () => {
+  const { api, dev } = createSampleDev();
+  const logs: string[] = [];
+  api.connect((event) => void (event.type === "log" && event.serverId === "survival" && logs.push(...event.lines.map(({ level }) => level))));
+  const get = () => dev.servers().find(({ id }) => id === "survival")!;
+  logs.length = 0;
+  const now = () => [get().state, get().trouble, get().nextTryAt !== null];
+  const { outOfMemory, crash } = dev.triggers;
+
+  outOfMemory.run(get());
+  expect([now(), outOfMemory.when(get()), logs]).toEqual([["crashed", "outOfMemory", true], false, ["warn"]]);
+  await vi.advanceTimersByTimeAsync(WAITS[0] + BOOT);
+  expect(now()).toEqual(["online", "outOfMemory", false]);
+  void api.restart("survival");
+  await vi.advanceTimersByTimeAsync(2 * BOOT);
+  expect(now()).toEqual(["online", null, false]);
+
+  await api.setRestartAfterCrash("survival", false);
+  outOfMemory.run(get());
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  expect(now()).toEqual(["crashed", "outOfMemory", false]);
+  void api.start("survival");
+  await vi.advanceTimersByTimeAsync(BOOT);
+  expect(now()).toEqual(["online", null, false]);
+  outOfMemory.run(get());
+  dev.triggers.online.run(get());
+  await vi.advanceTimersByTimeAsync(BOOT);
+  crash.run(get());
+  expect(now()).toEqual(["crashed", null, false]);
+});
+
+test.each(["after it ran out", "before, while it ran"])("with more memory it starts again and no longer says it ran out: saved %s", async (when) => {
+  const { api, dev } = createSampleDev();
+  const get = () => dev.servers().find(({ id }) => id === "survival")!;
+  const { limit } = get().memory;
+  const save = async (memory: number) => {
+    void api.saveSettings("survival", { general: { memory } });
+    await vi.advanceTimersByTimeAsync(400);
+  };
+
+  if (when.startsWith("before")) await save(limit + 2);
+  dev.triggers.outOfMemory.run(get());
+  if (when.startsWith("after")) await save(limit + 2);
+  expect(get()).toMatchObject({ state: "crashed", trouble: "outOfMemory" });
+  await vi.advanceTimersByTimeAsync(WAITS[0] + BOOT);
+  expect(get()).toMatchObject({ state: "online", trouble: null, memory: { limit: limit + 2 } });
+
+  // Less than it had is no help.
+  dev.triggers.outOfMemory.run(get());
+  await save(limit);
+  await vi.advanceTimersByTimeAsync(WAITS[1] + BOOT);
+  expect(get()).toMatchObject({ state: "online", trouble: "outOfMemory", memory: { limit } });
+});

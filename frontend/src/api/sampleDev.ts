@@ -123,10 +123,11 @@ export function createSampleDev() {
 
   const idle = (name: string) => !sample.hands.servers().some(({ online }) => online.some((p) => p.name.toLowerCase() === name.toLowerCase()));
 
-  const crash = ({ id, memory }: Server) => {
-    sample.hands.log(id, ...crashLines());
-    sample.hands.change(id, { state: "crashed", since: Date.now(), online: [], cpu: 0, map: null, memory: { ...memory, used: 0 } });
+  const crash = ({ id, memory }: Server, lines = crashLines(), trouble: Server["trouble"] = null) => {
+    sample.hands.log(id, ...lines);
+    sample.hands.change(id, { state: "crashed", since: Date.now(), trouble, online: [], cpu: 0, map: null, memory: { ...memory, used: 0 } });
   };
+  const lag = () => line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn");
 
   /** What can happen to a server, and when. */
   const triggers = {
@@ -200,7 +201,7 @@ export function createSampleDev() {
     channelGone: { when: ({ id }: Server) => sample.hands.hasChannel(id), run: ({ id }: Server) => sample.hands.loseChannel(id) },
     roleStep: { when: () => true, run: ({ id }: Server) => sample.hands.stepRole(id) },
     rolesOff: { when: () => true, run: () => sample.hands.allowRoles() },
-    lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, line("Can't keep up! Is the server overloaded? Running 5012ms or 100 ticks behind", "warn")) },
+    lag: { when: running, run: ({ id }: Server) => sample.hands.log(id, lag()) },
     error: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, line("Failed to save chunk [12, -7]", "error", "IO-Worker-3")) },
     lines: { when: () => true, run: ({ id }: Server) => sample.hands.log(id, ...Array.from({ length: 200 }, (_, i) => line(`Saved chunk ${i + 1} of 200`))) },
     load: { when: running, run: ({ id, memory }: Server) => sample.hands.change(id, { cpu: 97, memory: { ...memory, used: memory.limit * 0.95 } }) },
@@ -215,7 +216,9 @@ export function createSampleDev() {
     },
     copyFails: { when: () => true, run: () => sample.hands.failCopy() },
     accent: { when: () => true, run: ({ id, accent }: Server) => sample.hands.change(id, { accent: ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length] }) },
-    crash: { when: running, run: crash },
+    crash: { when: running, run: (server: Server) => crash(server) },
+    /** The system ends it from outside, so its log just breaks off. */
+    outOfMemory: { when: running, run: (server: Server) => crash(server, [lag()], "outOfMemory") },
     /** As if the third new try failed too. */
     staysDown: {
       when: (server: Server) => running(server) && server.restartAfterCrash,
