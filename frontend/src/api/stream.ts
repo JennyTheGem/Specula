@@ -1,7 +1,7 @@
 import type { Api, ServerEvent } from "./types";
 
 /** Every kind of event there is. The type asks for a new one. */
-const TYPES: Record<ServerEvent["type"], true> = { server: true, log: true, removed: true, settings: true, sessions: true, activity: true, calls: true, skins: true, discord: true, owner: true, ownCopy: true, accounts: true, password: true, minecraftName: true, ended: true, ready: true, lost: true };
+const TYPES: Record<ServerEvent["type"], true> = { server: true, log: true, removed: true, settings: true, sessions: true, activity: true, calls: true, skins: true, discord: true, owner: true, ownCopy: true, accounts: true, disk: true, password: true, minecraftName: true, ended: true, ready: true, lost: true };
 /** So long the first event may take. */
 export const FIRST = 30_000;
 

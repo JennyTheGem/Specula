@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import type { Account } from "../../shared/contract.ts";
-import type { CopyProblem, LogLine, ServerEvent } from "../../shared/server.ts";
+import type { CopyProblem, DiskSpace, LogLine, ServerEvent } from "../../shared/server.ts";
 import { eventFor } from "../../shared/visible.ts";
 import { accountOf } from "./auth/gate.ts";
 import type { Sessions } from "./auth/sessions.ts";
@@ -61,7 +61,7 @@ export function finish({ out, response }: Pick<Stream, "out" | "response">) {
 const textOf = (event: ServerEvent) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** The live data of every open page. Who may hear an event is read when it is sent, never kept. */
-export function createLive({ db, config, clock, sessions, logs, ownCopy }: { db: Db; config: Config; clock: Clock; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail">; ownCopy: () => CopyProblem | null }): Live {
+export function createLive({ db, config, clock, sessions, logs, ownCopy, space }: { db: Db; config: Config; clock: Clock; sessions: Sessions; logs: Pick<ServerLogs, "flush" | "tail">; ownCopy: () => CopyProblem | null; space: () => DiskSpace | null }): Live {
   const streams = new Set<Stream>();
   const listeners: (() => void)[] = [];
   let timer: NodeJS.Timeout | undefined;
@@ -198,12 +198,14 @@ export function createLive({ db, config, clock, sessions, logs, ownCopy }: { db:
       const servers = allServers({ db, config, clock });
       const each = Math.min(FIRST_LOG.each, FIRST_LOG.all / servers.length);
       const problem = ownCopy();
+      const disk = space();
       const all: ServerEvent[] = [
         ...servers.map((server) => ({ type: "server" as const, server })),
         ...servers.map(({ id }) => ({ type: "log" as const, serverId: id, lines: logs.tail(id, each) })).filter(({ lines }) => lines.length),
         { type: "owner", id: ownerNow()! },
         { type: "skins", on: readCalls(db).skins },
         ...(problem ? [{ type: "ownCopy" as const, problem }] : []),
+        ...(disk ? [{ type: "disk" as const, disk }] : []),
         { type: "password", own: true },
         { type: "minecraftName", name: account.minecraftName ?? null },
         { type: "ready" },

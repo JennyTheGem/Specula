@@ -10,7 +10,7 @@ import { text } from "node:stream/consumers";
 import { afterAll, expect, onTestFinished, test } from "vitest";
 import { isServerId, newServerId } from "../../shared/newServer.ts";
 import type { Pause } from "./openSafely.ts";
-import { hasServerFolder, isFileName, mapOf, MAX_ENTRIES, MAX_FILE, serverFiles, ServerFolderError, textOf } from "./serverFiles.ts";
+import { folderSize, hasServerFolder, isFileName, mapOf, MAX_ENTRIES, MAX_FILE, serverFiles, ServerFolderError, textOf } from "./serverFiles.ts";
 
 const linux = process.platform === "linux";
 const base = mkdtempSync(join(tmpdir(), "specula-files-"));
@@ -47,6 +47,58 @@ function fresh(pause?: Pause) {
   };
   return { data, top, outside, put, files: serverFiles(data, "survival", pause) };
 }
+
+test("the size of a folder is what all below it takes, and a link leads nowhere", async () => {
+  const { top, outside, put } = fresh();
+  const size = (folder = top) => folderSize(folder, new AbortController().signal);
+  const empty = await size();
+  const block = Buffer.alloc(300_000, "x");
+  put(["a.bin"], block);
+  put(["world", "region", "b.bin"], block);
+  const both = (await size()) - empty;
+  expect(both).toBeGreaterThanOrEqual(600_000);
+  expect(both).toBeLessThan(700_000);
+  writeFileSync(join(outside, "big.bin"), Buffer.alloc(2_000_000, "x"));
+  linkFolder(outside, join(top, "world", "link"));
+  expect((await size()) - empty).toBeLessThan(700_000);
+  // Neither one in its own place.
+  linkFolder(outside, join(top, "..", "swapped"));
+  expect([await size(join(top, "..", "swapped")), await size(join(top, "none")), await size(join(top, "a.bin"))]).toEqual([0, 0, 0]);
+});
+
+test("counting a folder ends when it is told to", async () => {
+  const { top, put } = fresh();
+  for (let i = 0; i < 300; i++) put([`${i}.txt`], "x");
+  let asked = 0;
+  const signal = { throwIfAborted() { if (++asked > 10) throw new Error("the end"); } } as AbortSignal;
+  await expect(folderSize(top, signal)).rejects.toThrow("the end");
+  // Not one file more.
+  expect(asked).toBeLessThan(15);
+});
+
+withLinks(`a link to a file counts itself only${LINKS}`, async () => {
+  const { top, outside } = fresh();
+  writeFileSync(join(outside, "big.bin"), Buffer.alloc(2_000_000, "x"));
+  symlinkSync(join(outside, "big.bin"), join(top, "link"));
+  expect(await folderSize(top, new AbortController().signal)).toBeLessThan(100_000);
+});
+
+onLinux(`a folder that is swapped for a link while it is counted leads nowhere else${LINUX}`, async () => {
+  const { top, outside, put } = fresh();
+  writeFileSync(join(outside, "big.bin"), Buffer.alloc(2_000_000, "x"));
+  put(["world", "region"], Buffer.alloc(300_000, "x"));
+  let looks = 0;
+  const size = await folderSize(top, new AbortController().signal, (moment) => {
+    if (moment !== "read" || ++looks !== 2) return;
+    renameSync(join(top, "world"), join(top, "real"));
+    symlinkSync(outside, join(top, "world"));
+  });
+  expect(looks).toBe(2);
+  // The folder that was opened, and only that.
+  expect(size).toBeGreaterThanOrEqual(300_000);
+  expect(size).toBeLessThan(700_000);
+});
+
 const linkFolder = (to: string, at: string) => symlinkSync(to, at, "junction");
 const no = (why: string) => ({ state: "unusable", why });
 const problem = (problem: string) => expect.objectContaining({ constructor: ServerFolderError, problem });

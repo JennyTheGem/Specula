@@ -9,6 +9,7 @@ import { createBans, type Bans } from "./bans.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db.ts";
 import { createDisk, type Disk } from "./disk.ts";
+import { createSpace, type Space } from "./diskSpace.ts";
 import { createServerControl, type ControlOptions, type ServerControl } from "./serverControl.ts";
 import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createKicks, type Kicks } from "./kicks.ts";
@@ -46,6 +47,8 @@ export type Parts = {
   secrets: SecretBox;
   /** How full the disk with all data is. */
   disk: Disk;
+  /** The same for the pages, with the size of each server. */
+  space: Space;
   log: ActivityLog;
   /** What the Minecraft servers write. */
   logs: ServerLogs;
@@ -83,7 +86,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const sessions = given.sessions ?? createSessions(db, clock, disk.failed);
   const secrets = given.secrets ?? openSecretBox(db, config.secretKey);
   const logs = given.logs ?? createServerLogs((serverId, lines) => live.send({ type: "log", serverId, lines }));
-  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem() });
+  const live: Live = given.live ?? createLive({ db, config, clock, sessions, logs, ownCopy: () => ownCopies.problem(), space: () => space.now() });
+  const space: Space = given.space ?? createSpace({ db, config, disk, send: live.send });
   const log = given.log ?? createActivityLog(db, clock, () => live.send({ type: "activity" }));
   const backups = given.backups ?? createBackups({ config, db, clock, sessions, live, log });
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
@@ -110,6 +114,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     sessions,
     secrets,
     disk,
+    space,
     log,
     logs,
     live,

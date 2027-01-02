@@ -70,6 +70,7 @@ const EVENTS: Record<ServerEvent["type"], "all" | "managers" | Right> = {
   discord: "managers",
   owner: "manage",
   ownCopy: "manage",
+  disk: "manage",
   accounts: "manage",
   password: "all",
   minecraftName: "manage",

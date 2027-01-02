@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { can, type Right } from "./access";
-import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type CodeNeeded, type CopyProblem, type LogLine, type Server, type ServerEvent, type Session, type Typed } from "./api";
+import { api, MustChangePasswordError, onMustChangePassword, onSignedOut, type CodeNeeded, type CopyProblem, type DiskSpace, type LogLine, type Server, type ServerEvent, type Session, type Typed } from "./api";
 import { lay, type Change } from "./waiting";
 
 /** late: it takes long enough to show it where nothing was pressed. */
@@ -44,6 +44,8 @@ type State = {
   accountsChanged: number;
   /** Why Specula could not copy its own database, null when it could. Only overall admins hear it. */
   ownCopy: CopyProblem | null;
+  /** How full the disk is, null while nobody told. Only overall admins hear it. */
+  disk: DiskSpace | null;
   /** The last session was ended from elsewhere. The sign in page says so. */
   ended: boolean;
   /** The password of this account was right, and its code is next. until is on performance.now(). */
@@ -52,7 +54,7 @@ type State = {
   confirmedUntil: number;
 };
 
-const EMPTY = { servers: [], real: [], waiting: [], loaded: false, logs: {}, ownCopy: null };
+const EMPTY = { servers: [], real: [], waiting: [], loaded: false, logs: {}, ownCopy: null, disk: null };
 
 export const useStore = create<State>(() => ({ session: null, ...EMPTY, running: {}, turns: new Map(), lost: false, connects: 0, connecting: false, settingsChanged: 0, sessionsChanged: 0, activityChanged: 0, callsChanged: 0, skins: true, discordChanged: 0, ownerChanged: 0, accountsChanged: 0, ended: false, codeStep: null, confirmedUntil: 0 }));
 
@@ -99,6 +101,7 @@ export function applyEvent(event: ServerEvent) {
     if (event.type === "discord") return { discordChanged: s.discordChanged + 1 };
     if (event.type === "owner") return { ownerChanged: s.ownerChanged + 1, session: withOwner(s.session, event.id) };
     if (event.type === "ownCopy") return { ownCopy: event.problem };
+    if (event.type === "disk") return { disk: event.disk };
     if (event.type === "accounts") return { accountsChanged: s.accountsChanged + 1 };
     if (event.type === "password") return { session: s.session?.status === "signedIn" ? { ...s.session, account: { ...s.session.account, ownPassword: event.own } } : s.session };
     if (event.type === "minecraftName") return { session: withMinecraftName(s.session, event.name) };

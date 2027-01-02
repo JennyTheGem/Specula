@@ -136,6 +136,41 @@ function folderOf(dataDir: string, id: string) {
   return join(resolve(dataDir), "servers", id);
 }
 
+/** How many bytes a folder takes on the disk with all in it, 0 without one. Links count themselves and are never followed. One file call at a time: four would hold all of Node's threads, and passwords need one. Of one with very many files it is only a part. Throws the reason of the signal. */
+export async function folderSize(folder: string, signal: AbortSignal, pause?: Pause): Promise<number> {
+  const stats = await lstat(folder).catch(() => null);
+  if (!stats?.isDirectory()) return 0;
+  const top = await realpath(folder);
+  let bytes = 0;
+  let seen = 0;
+  async function walk(names: Name[]) {
+    const opened = await openSafely(top, names, pause, Math.max(0, names.length - 1));
+    if (opened.state !== "open") return;
+    try {
+      if (!opened.folder) return;
+      await pause?.("read");
+      // Through what is open, so that a folder swapped for a link leads nowhere else.
+      const at = onLinux ? `/proc/self/fd/${opened.handle.fd}` : join(top, ...names.map(String));
+      for await (const { name } of await opendir(at, { encoding: (onLinux ? "buffer" : "utf8") as BufferEncoding })) {
+        signal.throwIfAborted();
+        if (++seen > MAX_WALK) return;
+        const entry = await lstat(onLinux ? Buffer.concat([Buffer.from(`${at}/`), name as unknown as Buffer]) : join(at, name)).catch(() => null);
+        bytes += (entry?.blocks ?? 0) * 512;
+        if (entry?.isDirectory() && names.length < MAX_DEPTH) await walk([...names, name]);
+      }
+    } catch (error) {
+      // Such as a folder that is gone again. What could be counted counts.
+      signal.throwIfAborted();
+      if (!codeOf(error)) throw error;
+    } finally {
+      await opened.handle.close();
+    }
+  }
+  signal.throwIfAborted();
+  await walk([]);
+  return bytes;
+}
+
 /** Whether anything has the place of this server's folder. */
 export const hasServerFolder = (dataDir: string, id: string) => lstatSync(folderOf(dataDir, id), { throwIfNoEntry: false }) !== undefined;
 

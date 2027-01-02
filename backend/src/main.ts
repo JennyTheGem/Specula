@@ -59,6 +59,7 @@ try {
   // Only now: a start that finds its port taken must not end the code of the one that runs.
   const code = startSetup(parts);
   parts.disk.begin();
+  parts.space.begin();
   parts.backups.begin();
   void parts.whitelist.begin();
   void parts.bans.begin();

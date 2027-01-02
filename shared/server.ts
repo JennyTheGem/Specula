@@ -104,6 +104,9 @@ export type Server = {
 /** How much room the disk with all data has. low: admins are told. stop: too little for a server to run on. full: nearly nothing can be written. */
 export type DiskLevel = "fine" | "low" | "stop" | "full";
 
+/** The disk with all data, in bytes. servers: what the folder of each one and its backups take, only of those that were counted already. */
+export type DiskSpace = { level: DiskLevel; free: number; servers: { id: string; world: number; backups: number }[] };
+
 export type LogLine = { level: "debug" | "info" | "warn" | "error"; message: string; time: string; source: string };
 
 /** Why Specula could not copy its own database. full: no room on the disk. folder: it may not write there. broken: the database is damaged. */
@@ -129,6 +132,8 @@ export type ServerEvent =
   | { type: "owner"; id: string }
   /** Specula could not copy its own database, null once a copy worked. Sent at the start while there is a problem. Overall admins only. */
   | { type: "ownCopy"; problem: CopyProblem | null }
+  /** At the start, with every change while there is little room, and once the sizes were counted. Overall admins only. */
+  | { type: "disk"; disk: DiskSpace }
   /** An account was added, changed or removed, load them again. Overall admins only. */
   | { type: "accounts" }
   /** Account.ownPassword of this account, to nobody else. Also sent at the start, so a reconnect never misses it. */

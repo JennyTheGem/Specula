@@ -10,6 +10,7 @@ import { backupRoutes } from "./backupRoutes.ts";
 import { bans } from "./bans.ts";
 import { calls } from "./calls.ts";
 import { discord } from "./discord.ts";
+import { diskSpace } from "./diskSpace.ts";
 import { errors } from "./http/errors.ts";
 import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
@@ -60,6 +61,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   serverSettings(app, parts);
   discord(app, parts);
   calls(app, parts);
+  diskSpace(app, parts);
   faces(app, parts);
   serverRoutes(app, parts);
   backupRoutes(app, parts);
