@@ -146,9 +146,9 @@ test("the address is the public one when there is one", async () => {
   expect(made.json().address).toMatch(/^https:\/\/specula\.example\.org\/join\/[\w-]{43}$/);
 });
 
-test("every value of a link is checked, one that lets in at once is refused, and 20 can be open for each server", async () => {
+test("every value of a link is checked, and 20 can be open for each server", async () => {
   const { adam, make, links, kinds, rows } = await filled();
-  const wrong: object[] = [{ lasts: 5 }, { lasts: "3600000" }, { lasts: 0, uses: null }, { lasts: null }, { lasts: null, uses: 50 }, { lasts: undefined }, { lasts: [HOUR] }, { lasts: 1.5 }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: undefined }, { uses: -1 }, { uses: false }, { uses: [2] }, { direct: 1 }, { direct: undefined }, { direct: null }, { direct: true }, { direct: true, note: "off" }, { note: "" }, { note: true }, { note: null }, { note: undefined }, { note: ["off"] }, { note: "Required" }, { extra: 1 }, { id: "mine" }, ...["n".repeat(41), "two\nlines", "a\u0007b", "\u200b\u2060", "\ud800", "\u202eForum", " ", "Forum ", 5, null, undefined, ["Forum"]].map((name) => ({ name }))];
+  const wrong: object[] = [{ lasts: 5 }, { lasts: "3600000" }, { lasts: 0, uses: null }, { lasts: null }, { lasts: null, uses: 50 }, { lasts: undefined }, { lasts: [HOUR] }, { lasts: 1.5 }, { uses: 0 }, { uses: 51 }, { uses: 1.5 }, { uses: "3" }, { uses: undefined }, { uses: -1 }, { uses: false }, { uses: [2] }, { direct: 1 }, { direct: undefined }, { direct: null }, { direct: true }, { note: "" }, { note: true }, { note: null }, { note: undefined }, { note: ["off"] }, { note: "Required" }, { extra: 1 }, { id: "mine" }, ...["n".repeat(41), "two\nlines", "a\u0007b", "\u200b\u2060", "\ud800", "\u202eForum", " ", "Forum ", 5, null, undefined, ["Forum"]].map((name) => ({ name }))];
   for (const one of wrong) expect([one, await adam.call("POST", LINKS, { ...USUAL, ...one })]).toEqual([one, [400, { error: "invalid" }]]);
   for (const body of ["", "[]", "null", "{"]) expect([body, (await adam.call("POST", LINKS, body))[0]]).toEqual([body, 400]);
   expect([rows(), kinds()]).toEqual([[], []]);

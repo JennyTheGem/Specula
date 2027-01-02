@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { run } from "../actions";
-import { api, ApiError, isSample, type JoinLink, type JoinNote, type LinkPlan, type MadeInvite, type Server } from "../api";
+import { api, ApiError, type JoinLink, type JoinNote, type LinkPlan, type MadeInvite, type Server } from "../api";
 import { JOIN_NOTES } from "../api/joinPage";
 import { spanText } from "../banTime";
 import { LINK_TIMES, linkName, MAX_LINK_NAME, MAX_LINKS, MAX_USES, USUAL_LINK } from "../joinLinks";
@@ -113,15 +113,12 @@ function NewLink({ plan, change, full, busy, first, make, close }: FormProps) {
       <Field label={t("links.name")} hint={t("links.nameHint")}>
         <Input value={plan.name} maxLength={MAX_LINK_NAME} autoComplete="off" onChange={(event) => change({ name: event.target.value })} />
       </Field>
-      {/* The backend has only links that ask. */}
-      {isSample && (
-        <Field label={t("links.kind")} hint={t(plan.direct ? "links.directHint" : "links.asksHint")}>
-          <Button.Group type="switcher" tone="field" value={plan.direct ? "direct" : "asks"} onValueChange={(value) => change({ direct: value === "direct" })}>
-            <Button value="asks">{t("links.asks")}</Button>
-            <Button value="direct">{t("links.direct")}</Button>
-          </Button.Group>
-        </Field>
-      )}
+      <Field label={t("links.kind")} hint={t(plan.direct ? "links.directHint" : "links.asksHint")}>
+        <Button.Group type="switcher" tone="field" value={plan.direct ? "direct" : "asks"} onValueChange={(value) => change({ direct: value === "direct" })}>
+          <Button value="asks">{t("links.asks")}</Button>
+          <Button value="direct">{t("links.direct")}</Button>
+        </Button.Group>
+      </Field>
       {!plan.direct && (
         <Field label={t("links.note")} layout="inline">
           <Select value={plan.note} options={JOIN_NOTES.map((value) => ({ value, label: t(`joinPage.notes.${value}`) }))} onValueChange={(note) => change({ note: note as JoinNote })} />

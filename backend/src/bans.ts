@@ -51,7 +51,7 @@ export function createBans(
   line: Line,
   options?: ListOptions,
 ) {
-  const { times, say, once, stateOf, isThere, openLine, inTurn, ask, isClosed, close, begin } = createGameLists({ db }, line, "Bans", options);
+  const { times, say, once, stateOf, isThere, openLine, isBusy, inTurn, ask, isClosed, close, begin } = createGameLists({ db }, line, "Bans", options);
   const save = db.prepare(`INSERT INTO bans (server, uuid, name, reason, source, created, expires, until, discord) VALUES (@server, @uuid, @name, @reason, @source, @created, @expires, @until, @discord)
     ON CONFLICT DO UPDATE SET name = excluded.name, reason = excluded.reason, source = excluded.source, created = excluded.created, expires = excluded.expires, until = excluded.until, discord = excluded.discord`);
   const drop = db.prepare("DELETE FROM bans WHERE server = ? AND uuid = ?");
@@ -380,6 +380,8 @@ export function createBans(
 
   return {
     look,
+    /** Whether a ban is being made or lifted there, or the list looked at. */
+    isBusy,
     /** Takes over what the file says now, and never fails: for whoever is about to come onto the whitelist. Never in a turn of the whitelist: a ban waits for that one in its own. All who wait share one, or many calls keep a ban from its turn. */
     read(id: string): Promise<void> {
       const mine: Promise<void> =

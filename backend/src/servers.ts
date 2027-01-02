@@ -46,13 +46,13 @@ const requestsOf = (db: Db, server: string) =>
   db.prepare<[string], { id: number; name: string; discord: string | null; at: number; note: string | null }>("SELECT id, name, discordName AS discord, at, note FROM joinRequests WHERE server = ? ORDER BY id DESC").all(server)
     .map(({ id, note, ...request }): JoinRequest => ({ id: String(id), ...request, ...(note !== null && { note }) }));
 
-/** The open links the team made for a server, the newest first. All of them only ask for now. */
+/** The open links the team made for a server, the newest first. */
 export const linksOf = (db: Db, server: string, now: number): JoinLink[] =>
   db
-    .prepare<[string], Omit<JoinLink, "direct">>('SELECT joinLinks.id, joinLinks.name, accounts.name AS "by", joinLinks.createdAt AS at, until, uses, used, note FROM joinLinks JOIN accounts ON accounts.id = maker WHERE server = ? ORDER BY joinLinks.rowid DESC')
+    .prepare<[string], Omit<JoinLink, "direct"> & { direct: number }>('SELECT joinLinks.id, joinLinks.name, accounts.name AS "by", joinLinks.createdAt AS at, until, uses, used, direct, note FROM joinLinks JOIN accounts ON accounts.id = maker WHERE server = ? ORDER BY joinLinks.rowid DESC')
     .all(server)
     .filter((link) => isOpenLink(link, now))
-    .map((link) => ({ ...link, direct: false }));
+    .map((link) => ({ ...link, direct: link.direct === 1 }));
 
 /** As in its file, the newest first. */
 export const whitelistOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM whitelist WHERE server = ? ORDER BY rowid DESC").all(id);

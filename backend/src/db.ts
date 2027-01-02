@@ -413,6 +413,8 @@ export const migrations = [
   CREATE INDEX operatorsByName ON operators (name);
   CREATE INDEX operatorsByPlayer ON operators (uuid);
   `,
+  // Whether a link of the team lets in at once.
+  "ALTER TABLE joinLinks ADD COLUMN direct INTEGER NOT NULL DEFAULT 0 CHECK (direct = 0 OR (direct = 1 AND maker IS NOT NULL))",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

@@ -48,6 +48,7 @@ export function createGameLists({ db }: Pick<Parts, "db">, line: Line, what: str
       const open = stateOf.get(id) === "online" ? line(id) : null;
       return open?.blocked === null ? open : null;
     },
+    isBusy: (id: string) => turns.has(id),
     /** One at a time for each id, such as that of a server. */
     inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
       const mine = (turns.get(id) ?? Promise.resolve()).then(work);

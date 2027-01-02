@@ -14,18 +14,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("on the real backend a new link only asks, and nothing offers the other kind", async () => {
+test("on the real backend both kinds are offered, and what is sent is right", async () => {
   await i18n.changeLanguage("en");
   const send = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ id: "l1", address: "https://specula.example.org/join/abc" })));
   vi.stubGlobal("fetch", send);
   render(<InviteLinks server={{ id: "one", joinNote: "required" } as Server} links={[]} />);
   fireEvent.click(screen.getByRole("button", { name: "Invite links" }));
-  expect(screen.queryByText("Joins at once")).toBeNull();
-  expect(screen.queryByText("Whoever has the link")).toBeNull();
+  expect(screen.getByRole("radio", { name: "Asks first" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Make link" }));
   expect(await screen.findByDisplayValue("https://specula.example.org/join/abc")).toBeTruthy();
-  const [address, init] = send.mock.lastCall!;
-  expect([address, init?.method, JSON.parse(String(init?.body))]).toEqual(["/api/servers/one/links", "POST", { name: "", lasts: 7 * 86_400_000, uses: 1, direct: false, note: "required" }]);
+  const sent = () => {
+    const [address, init] = send.mock.lastCall!;
+    return [address, init?.method, JSON.parse(String(init?.body))];
+  };
+  const plan = { name: "", lasts: 7 * 86_400_000, uses: 1, direct: false, note: "required" };
+  expect(sent()).toEqual(["/api/servers/one/links", "POST", plan]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Joins at once" }));
+  fireEvent.click(screen.getByRole("button", { name: "Make link" }));
+  await screen.findByDisplayValue("https://specula.example.org/join/abc");
+  expect(sent()).toEqual(["/api/servers/one/links", "POST", { ...plan, direct: true, note: "off" }]);
 });
 
 test.each([["full", 409, undefined], ["linksOff", 409, undefined], ["failed", 500, "Try again"]])("refused with %s, making or ending a link offers only what can help", async (error, status, button) => {

@@ -126,20 +126,20 @@ function clearOld(parts: Parts) {
   });
 }
 
-/** id and note are those of a link of the team and null for one from Discord, guild the other way round. */
-export type OpenLink = Person & { guild: string | null; player: string | null; language: Language; until: number | null; id: string | null; note: JoinNote | null };
+/** id and note are those of a link of the team and null for one from Discord, guild the other way round. direct: it lets in at once. */
+export type OpenLink = Person & { guild: string | null; player: string | null; language: Language; until: number | null; id: string | null; note: JoinNote | null; direct: boolean };
 
 /** A link as it is now, or why it does not work. */
 export function openLink(parts: Parts, token: string): OpenLink | "expired" | "used" {
   const { db, clock } = parts;
-  const link = db.prepare<[object], OpenLink & { used: number; uses: number | null }>(`SELECT server, guild, discordId, discordName, player, language, until, used, uses, id, note FROM joinLinks WHERE tokenHash = @hash AND NOT ${OVER}`).get({ hash: hashOf(token), now: clock() });
+  const link = db.prepare<[object], Omit<OpenLink, "direct"> & { direct: number; used: number; uses: number | null }>(`SELECT server, guild, discordId, discordName, player, language, until, used, uses, id, note, direct FROM joinLinks WHERE tokenHash = @hash AND NOT ${OVER}`).get({ hash: hashOf(token), now: clock() });
   // Unknown, ended, over and switched off are the same answer.
   if (!link) return "expired";
   const byTeam = link.id !== null;
   if (byTeam ? !readSettings(db, link.server).join.links : problemOf(db, link.server, link.guild)) return "expired";
   if (link.used >= (byTeam ? (link.uses ?? Infinity) : 1)) return "used";
   // Made before they were declined.
-  return declinedFor(parts, link) > 0 ? "expired" : link;
+  return declinedFor(parts, link) > 0 ? "expired" : { ...link, direct: link.direct === 1 };
 }
 
 /** Inside a change: its request went through, and until its time is over it says so. */
@@ -156,7 +156,7 @@ function inviteOf(parts: Parts, token: string): Invite {
   const { name, accent, icon } = serverNow(parts, link.server);
   const { look, note, texts } = readSettings(db, link.server).join;
   const expiresIn = link.id === null ? Math.min(link.until! - now, LINK_LASTS) : null;
-  return { status: "open", server: name, accent, icon, discord: link.discordName, player: link.player, direct: false, expiresIn, page: { look: publicLook(look), note: link.note ?? note, texts } };
+  return { status: "open", server: name, accent, icon, discord: link.discordName, player: link.player, direct: link.direct, expiresIn, page: { look: publicLook(look), note: link.note ?? note, texts } };
 }
 
 export function joinLinks(app: FastifyInstance, parts: Parts) {

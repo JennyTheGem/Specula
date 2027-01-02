@@ -80,6 +80,28 @@ test("servers from before get the loader of their version, and one without a lin
   expect(() => db.exec("UPDATE servers SET loader = ''")).toThrow(/constraint/);
 });
 
+test("links from before still ask, and only one of the team can let in at once", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN direct"))));
+  addAccount(db, "a", "mira");
+  db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('survival', 'Survival', 'Fabric', '1.21.11', 4, 0)");
+  db.exec("INSERT INTO joinLinks (tokenHash, server, createdAt, until, id, name, uses, used, note, maker) VALUES (randomblob(32), 'survival', 1, 9, 'team', 'Forum', 5, 2, 'required', 'a')");
+  db.exec("INSERT INTO joinLinks (tokenHash, server, createdAt, until, guild, discordId, discordName, player) VALUES (randomblob(32), 'survival', 1, 9, '1', '2', 'mossy', 'Mossfox')");
+  db.exec(`UPDATE joinLinks SET language = 'de' WHERE guild = '1';
+    INSERT INTO bans (server, uuid, name, source, until) VALUES ('survival', '${"1".repeat(36)}', 'Mossfox', 'Rcon', 7);
+    INSERT INTO banTries VALUES ('survival', '${"1".repeat(36)}', 'x');
+    INSERT INTO joinRequests (server, uuid, name, discordId, discordName, language, at) VALUES ('survival', '${"2".repeat(36)}', 'TinkerTom', '3', 'tinker', 'de', 5);
+    INSERT INTO playerMessages (server, discordId, uuid, name, accepted, language, at) VALUES ('survival', '4', '${"3".repeat(36)}', 'lena_baut', 1, 'de', 6)`);
+  const rows = () => Object.fromEntries(["joinLinks", "bans", "banTries", "joinRequests", "playerMessages"].map((table) => [table, db.prepare<[], object>(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
+  const before = rows();
+  // The one right before.
+  expect(version(db)).toBe(migrations.length - 1);
+  migrate(db, migrations);
+  expect(rows()).toEqual({ ...before, joinLinks: before.joinLinks.map((row) => ({ ...row, direct: 0 })) });
+  for (const wrong of ["direct = 1 WHERE id IS NULL", "direct = 2", "direct = NULL"]) expect(() => db.exec(`UPDATE joinLinks SET ${wrong}`), wrong).toThrow(/constraint/i);
+  db.exec("UPDATE joinLinks SET direct = 1 WHERE id = 'team'");
+});
+
 test("a server with less memory than one needs gets that much, and every other one keeps its own", () => {
   const db = empty();
   migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.startsWith("UPDATE servers SET memory"))));

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { expect, onTestFinished, vi } from "vitest";
 import { samePlayer } from "../../shared/playerName.ts";
 import { Refusal } from "./http/errors.ts";
@@ -22,8 +23,16 @@ export const QUICK = { again: { first: 5, longest: 20 }, watch: { soon: 5, look:
 export async function filled({ lists = QUICK.lists } = {}) {
   const dataDir = testFolder();
   // eslint-disable-next-line no-restricted-syntax -- here the test is the game
-  const pathOf = (server = "survival") => join(dataDir, "servers", server, "whitelist.json");
+  const pathOf = (server = "survival", file = "whitelist.json") => join(dataDir, "servers", server, file);
+  const bansOf = () => pathOf("survival", "banned-players.json");
+  const bans = () => (existsSync(bansOf()) ? (JSON.parse(readFileSync(bansOf(), "utf8")) as { uuid: string; name: string }[]) : []);
+  /** Somebody bans them in the game, or it does what Specula sent. */
+  const banIn = ({ uuid, name }: { uuid: string; name: string }, reason = "", source = "Server") => writeFileSync(bansOf(), JSON.stringify([...bans(), { uuid, name, created: "2027-01-01 10:00:00 +0000", source, expires: "forever", reason }]));
   const game = { names: [] as string[], deaf: false, mute: false, old: false, team: "", ran: [] as string[],
+    /** In ms before each answer. */
+    slow: 0,
+    /** Whether it does what it is told about bans. */
+    bans: true,
     /** Who plays. */
     online: [] as Player[],
     /** Paper: it knows minecraft: before a command, and a plugin takes over the whitelist without it. */
@@ -62,6 +71,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const rcon = await fakeRcon({
     async instead(socket, { id, type, text }) {
       if (type === 3) return void socket.write(rconPacket(id, 2, "")), true;
+      if (game.slow) await sleep(game.slow);
       const own = game.plugins ? text.replace(/^minecraft:/, "") : text;
       if (own === "list uuids") {
         const says = game.says === undefined ? `There are ${game.online.length} of a max of 20 players online: ${game.online.map((one) => `${one.name} (${one.uuid})`).join(", ")}` : game.says;
@@ -75,6 +85,9 @@ export async function filled({ lists = QUICK.lists } = {}) {
         await game.after();
         return void (game.mute || socket.write(rconPacket(id, 0, answer))), true;
       }
+      const [, who, why] = /^ban (\S+) ?(.*)$/s.exec(game.plugins && own === text ? "" : own) ?? [];
+      const banned = who && game.bans && players.get(who.toLowerCase());
+      if (banned) return banIn(banned, why, "Rcon"), void socket.write(rconPacket(id, 0, `Banned ${who}: ${why}`)), true;
       if (!own.startsWith("whitelist") || (game.plugins && own === text)) return void socket.write(rconPacket(id, 0, "No")), true;
       game.ran.push(text);
       if (game.mute) return true;
@@ -112,7 +125,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const stateIs = (state: string, id = "survival") => expect.poll(() => db.prepare("SELECT state FROM servers WHERE id = ?").pluck().get(id), { timeout: 4000 }).toBe(state);
   const owner = { name: "olivia" } as never;
   return {
-    ...all, db, given, docker, rcon, game, players, playerCalled, nameOf, said, pathOf, opsPath, stateIs,
+    ...all, db, given, docker, rcon, game, banIn, bans, players, playerCalled, nameOf, said, pathOf, opsPath, stateIs,
     as: async (name: string) => {
       const page = all.open();
       await page.signIn(name);
@@ -123,7 +136,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
     start: async () => (parts.control.power("survival", "start", () => owner), await stateIs("online"), await parts.whitelist.look("survival")),
     stop: async () => (parts.control.power("survival", "stop", () => owner), await stateIs("offline")),
     file: (server?: string) => JSON.parse(readFileSync(pathOf(server), "utf8")) as { uuid: string; name: string }[],
-    put: (entries: unknown, server?: string) => writeFileSync(pathOf(server), typeof entries === "string" ? entries : JSON.stringify(entries)),
+    put: (entries: unknown, server?: string, file?: string) => writeFileSync(pathOf(server, file), typeof entries === "string" ? entries : JSON.stringify(entries)),
     rows: () => db.prepare("SELECT server, uuid, name FROM whitelist ORDER BY rowid").raw().all(),
     log: () => db.prepare("SELECT kind, name, details FROM activity WHERE kind LIKE '%listed' ORDER BY id").raw().all().map((one) => (one as string[]).join(" ")),
   };

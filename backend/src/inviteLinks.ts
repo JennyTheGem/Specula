@@ -41,11 +41,10 @@ export function inviteLinks(app: FastifyInstance, parts: Parts) {
     return sessions.change(() => {
       const { account } = askAgain(parts, request);
       const { name, lasts, uses, direct, note } = plan;
-      // Nothing puts people on the whitelist yet.
-      if (!isLinkPlan(plan) || direct) throw new Refusal("invalid");
+      if (!isLinkPlan(plan)) throw new Refusal("invalid");
       if (open(server).length >= MAX_LINKS) throw new Refusal("full");
       const [id, token, now] = [randomUUID(), newToken(), clock()];
-      db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt, until, id, name, uses, note, maker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(hashOf(token), server, now, lasts === null ? null : now + lasts, id, name, uses, note, account.id);
+      db.prepare("INSERT INTO joinLinks (tokenHash, server, createdAt, until, id, name, uses, direct, note, maker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(hashOf(token), server, now, lasts === null ? null : now + lasts, id, name, uses, Number(direct), note, account.id);
       tell(server);
       log.add(account, { kind: "linkMade", direct, uses, lasts }, server);
       // Without a public address it is this computer, and the shield let only its own page through.

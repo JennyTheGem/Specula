@@ -154,22 +154,24 @@ export function createWhitelist(
       theirs = await mend(id, wrote, edit);
     } catch (error) {
       once(id, error);
+      // The file can still have them, and the next look would take them for someone new.
+      if (!was) await takeOff(id, edit);
     }
     void look(id);
     return theirs;
   }
-  /** Takes off who came on with this change and was refused after the game had them. By then the game can have written them itself, together with someone an operator put on, so the newest list counts without this one. */
+  /** Takes off who came on with this change and was refused after the game had them, or could not be taken back. By then the game can have written them itself, together with someone an operator put on, so the newest list counts without this one. */
   async function takeOff(id: string, edit: Edit) {
     due.add(id);
     try {
       for (let tries = 1; ; tries++) {
         const { mark } = await follow(id, edit);
         try {
-          // SQLite after it, or the next try would take them for someone new.
+          // SQLite after it, or the next try would take them for someone new. Does no try work, they stay in both.
           await writeWhitelist(filesOf(id), withPlayer(whitelistOf(db, id), edit.uuid, null), mark);
           break;
         } catch (error) {
-          if (!isChanged(error) || tries === TRIES) throw error;
+          if (tries === TRIES) throw error;
         }
       }
       undo(id, edit.uuid, undefined);
@@ -189,6 +191,10 @@ export function createWhitelist(
         (ids) => ids.forEach((id) => due.add(id)),
       ),
     close,
+    /** Strangers wait for each other before they get into the line of a server, so only one of them is ever ahead of the team. */
+    strangers: (id: string, work: () => Promise<void>) => inTurn(`strangers of ${id}`, work),
+    /** In ms. Less than the team waits, so each has an answer before the page gives up. */
+    strangersWait: (times.waits * 2) / 3,
 
     /** Runs work inside sessions.change while nobody is being put on this list or taken off it. came: as for change. */
     between: (id: string, work: () => void, came = steady()): Promise<void> =>

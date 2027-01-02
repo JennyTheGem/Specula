@@ -10,27 +10,28 @@ import { object } from "./bot/state.ts";
 import type { Db } from "./db.ts";
 import { newToken } from "./http/cookies.ts";
 import { Refusal } from "./http/errors.ts";
+import { letIn } from "./joinDirect.ts";
 import { askProblem, endLink, hashOf, isFull, nameProblem, openLink, personKey, useUp, type OpenLink } from "./joinLinks.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow, whitelistOf } from "./servers.ts";
 import { readSettings } from "./settings.ts";
 
-type Form = { name: string; note: string };
+export type Form = { name: string; note: string };
 /** Who came by a link of the team gets the token of the page that tells them more. */
-type Sent = FormAnswer | { answer: string };
+export type Sent = FormAnswer | { answer: string };
 /** The longest note fits, also with every letter escaped. */
 const FORM = { bodyLimit: 4096, schema: { body: object({ name: { type: "string" }, note: { type: "string" } }) } };
 
 /** Everything that is asked before the name, as it is now. Else the answer, which uses nothing up and tells nothing about the name. */
-function read(parts: Parts, token: string, { name, note }: Form): (OpenLink & { written: string | null }) | FormAnswer {
+export function read(parts: Parts, token: string, { name, note }: Form): (OpenLink & { written: string | null }) | FormAnswer {
   const link = openLink(parts, token);
   if (typeof link === "string") return link;
   if (!isPlayerName(name)) throw new Refusal("invalid");
   const needs = link.note ?? readSettings(parts.db, link.server).join.note;
   const written = needs === "off" ? "" : tidyNote(note);
   if (needs === "required" && !written) return "note";
-  return isFull(parts.db, link) ? "later" : { ...link, written: written || null };
+  return !link.direct && isFull(parts.db, link) ? "later" : { ...link, written: written || null };
 }
 
 /** After the lookup, which can take seconds: everything is read again in the same change that keeps the request. */
@@ -61,8 +62,9 @@ function countName({ linkNames, addressNames }: Parts, link: string, address: st
   return () => counted.forEach((giveBack) => giveBack?.());
 }
 
-async function send(parts: Parts, token: string, form: Form, address: string): Promise<Sent> {
-  const { db, names, mojang, sessions } = parts;
+async function send(parts: Parts, token: string, form: Form, address: string, warn: (error: unknown) => void): Promise<Sent> {
+  const { db, names, mojang, sessions, steady } = parts;
+  const came = steady();
   const link = read(parts, token, form);
   if (typeof link === "string") return link;
   const person = personKey(link);
@@ -73,8 +75,8 @@ async function send(parts: Parts, token: string, form: Form, address: string): P
   // After the last name the link of a person is over, also once an older name does not count any more.
   const endAfterLast = () => void (!byTeam && names.waitOf(person) > 0 && sessions.change(() => endLink(db, token)));
   try {
-    const answer = askProblem(parts, link, form) ?? keep(parts, token, await mojang.playerCalled(form.name), form.note);
-    if (answer === "later" || answer === "note") giveBack();
+    const answer = link.direct ? await letIn(parts, token, link.server, form, came, warn) : askProblem(parts, link, form) ?? keep(parts, token, await mojang.playerCalled(form.name), form.note);
+    if ((answer === "later" && !link.direct) || answer === "note") giveBack();
     if (answer !== "sent") endAfterLast();
     return answer;
   } catch (error) {
@@ -131,10 +133,11 @@ function answerOf(parts: Parts, token: string): JoinAnswer | null {
 
 /** The sign-up form of a link and the page after it, for strangers. */
 export function joinRequests(app: FastifyInstance, parts: Parts) {
-  app.post<{ Params: { token: string }; Body: Form }>("/api/join/:token", { config: { access: "public" }, ...FORM }, async ({ params, body, address }, reply) =>
+  app.post<{ Params: { token: string }; Body: Form }>("/api/join/:token", { config: { access: "public" }, ...FORM }, async (request, reply) => {
+    const { params, body, address } = request;
     // Fastify would send the word alone as plain text.
-    reply.type("application/json; charset=utf-8").send(JSON.stringify(await send(parts, params.token, body, address))),
-  );
+    return reply.type("application/json; charset=utf-8").send(JSON.stringify(await send(parts, params.token, body, address, (err) => request.log.error({ err, req: request }))));
+  });
 
   // Fastify would send nothing at all for null.
   app.get<{ Params: { token: string } }>("/api/join/answer/:token", { config: { access: "public" } }, async ({ params }, reply) => reply.type("application/json; charset=utf-8").send(JSON.stringify(answerOf(parts, params.token))));

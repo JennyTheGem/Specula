@@ -83,7 +83,27 @@ form.linkPart {
 
 /* It takes the room of the note, less the longer hint above. */
 .linkUses--direct {
-  min-block-size: calc(var(--usual) + var(--control) + var(--between) - 1lh);
+  min-block-size: calc(var(--usual) + var(--control) + var(--between) - 1lh + var(--above, 0px));
+}
+
+/* On a narrow phone the note's label is above its choice. */
+@media (max-width: 22.85rem) {
+  .linkUses--direct {
+    --above: calc(1lh + var(--gap-sm));
+  }
+}
+
+/* The English hint needs one line more there, the German one is as long as the other there. */
+@media (max-width: 20.54rem) {
+  .linkUses--direct:lang(en) {
+    --above: var(--gap-sm);
+  }
+}
+
+@media (min-width: 20.96rem) and (max-width: 21.86rem) {
+  .linkUses--direct:lang(de) {
+    --above: calc(2lh + var(--gap-sm));
+  }
 }
 
 @media (pointer: coarse) {
