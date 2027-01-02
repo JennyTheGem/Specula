@@ -74,6 +74,8 @@ export function createBans(
   const known = new Map<string, string>();
   /** Whom the game did not let free, by server and id, until the next try. */
   const stuck = new Map<string, number>();
+  /** The read whose turn is still to come. */
+  const coming = new Map<string, Promise<void>>();
 
   const put = (id: string, row: BanRow) => void save.run({ server: id, ...row });
   function free(id: string, uuid: string) {
@@ -378,6 +380,18 @@ export function createBans(
 
   return {
     look,
+    /** Takes over what the file says now, and never fails: for whoever is about to come onto the whitelist. Never in a turn of the whitelist: a ban waits for that one in its own. All who wait share one, or many calls keep a ban from its turn. */
+    read(id: string): Promise<void> {
+      const mine: Promise<void> =
+        coming.get(id) ??
+        inTurn(id, async () => {
+          if (coming.get(id) === mine) coming.delete(id);
+          known.delete(id);
+          await follow(id);
+        }).catch((error: unknown) => once(id, error));
+      coming.set(id, mine);
+      return mine;
+    },
     /** Compares all servers, now and every 10 seconds. */
     begin: () => begin((id) => look(id, true)),
     close,
@@ -393,6 +407,8 @@ export function createBans(
     async change(id: string, begin: () => BanEdit | null, came = steady()): Promise<void> {
       while (stateOf(id) === "starting" && steady() - came < times.waits) await sleep(times.often, undefined, { ref: false });
       const by = came + times.waits + 2 * times.most;
+      // Who asks from now on reads after this one.
+      coming.delete(id);
       return inTurn(id, async () => {
         known.delete(id);
         for (let tries = 1; ; tries++) {

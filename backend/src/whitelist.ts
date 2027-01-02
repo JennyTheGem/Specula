@@ -5,6 +5,7 @@ import { isPlayerName, isServerName, samePlayer } from "../../shared/playerName.
 import { askAgain } from "./auth/gate.ts";
 import { createGameLists, isChanged, TRIES, type Line, type ListOptions } from "./gameLists.ts";
 import { Refusal } from "./http/errors.ts";
+import { nameProblem } from "./joinLinks.ts";
 import { closeRequests } from "./joinRequests.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
@@ -242,7 +243,7 @@ const BACK = 10 * 60_000;
 
 /** For whoever has the right for players on that server. */
 export function whitelist(app: FastifyInstance, parts: Parts) {
-  const { db, clock, sessions, live, log, mojang, steady, whitelist } = parts;
+  const { db, clock, sessions, live, log, mojang, steady, whitelist, bans } = parts;
   type Route = { Params: { server: string; player: string }; Querystring: { back?: string } };
   /** Who was taken off a moment ago. Mojang can know someone else by that name today. */
   const off = new Map<string, Player & { at: number }>();
@@ -267,15 +268,25 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
         if (one && sure && closeRequests(db, server, [one.uuid], clock())) live.send({ type: "server", server: serverNow(parts, server) });
         return one !== undefined;
       });
-    // Someone can have taken them off in the game just now.
-    if (isOn(false)) await whitelist.look(server);
+    // Someone can have banned them in the game just now, or taken them off.
+    if (isOn(false)) {
+      await bans.read(server);
+      await whitelist.look(server);
+    }
     if (isOn(true)) return reply.code(204).send();
     forgetOld();
     const player = request.query.back !== undefined ? off.get(keyOf(server, typed)) : await mojang.playerCalled(typed, request.me!.account.id);
     if (!player) throw new Refusal("unknown");
+    await bans.read(server);
+    const check = () => {
+      if (nameProblem(parts, { server }, player) === "refused") throw new Refusal("banned");
+    };
     const begin = () => {
       const { account } = askAgain(parts, request);
+      check();
       return putOn(parts, server, player, () => {
+        // The game can have taken seconds.
+        check();
         closeRequests(db, server, [player.uuid], clock());
         logged(account, "listed", player.name, server)();
       });

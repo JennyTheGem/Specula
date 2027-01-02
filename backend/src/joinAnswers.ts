@@ -20,7 +20,7 @@ function keepPerson(db: Db, server: string, { uuid, name, discordId, discordName
 
 /** Accepting and declining a request to join, for whoever has the right to answer there. */
 export function joinAnswers(app: FastifyInstance, parts: Parts) {
-  const { db, clock, steady, log, live, whitelist } = parts;
+  const { db, clock, steady, log, live, whitelist, bans } = parts;
   type Route = { Params: { server: string; request: string }; Body: { accept: boolean } };
 
   app.post<Route>("/api/servers/:server/requests/:request", { config: { access: { right: "answer" } }, schema: { body: object({ accept: { type: "boolean" } }) } }, async (request, reply) => {
@@ -75,8 +75,11 @@ export function joinAnswers(app: FastifyInstance, parts: Parts) {
       tell();
     };
 
+    if (!openRequest(db, server, id)) throw new Refusal("gone");
+    // Someone can have banned them in the game just now. Declining reads it too, so that two answers stay in their order.
+    await bans.read(server);
     const asked = request.body.accept ? null : openRequest(db, server, id);
-    // Someone can have taken them off in the game just now.
+    // Or taken them off.
     if (asked && listed(asked.uuid)) await whitelist.look(server);
     // Declining waits too, or someone could be declined while they are being put on the list.
     await (request.body.accept ? whitelist.change(server, accept, came) : whitelist.between(server, decline, came));

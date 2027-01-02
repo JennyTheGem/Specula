@@ -1260,8 +1260,8 @@ test("whoever is accepted and banned at the same moment ends banned and not on t
     expect([order, banned, rows(), file().map(({ uuid }) => uuid), tries()]).toEqual([order, DONE, ["Mossfox"], [FOX], 0]);
     expect([order, db.prepare("SELECT name FROM whitelist").all(), game.listed, mira.seen().whitelist, mira.seen().requests, db.prepare("SELECT id FROM joinRequests").all()]).toEqual([order, [], [], [], [], []]);
     // And nobody gets in after it, neither the player nor who came in with them.
-    expect([order, await accept(ask("2", { ...fox, name: "Birke" }))]).toEqual([order, refused(409, "banned")]);
-    if (db.prepare("SELECT 1 FROM discordNames").get()) expect([order, await accept(ask("1", lena))]).toEqual([order, refused(409, "banned")]);
+    expect([order, await accept(ask("2", { ...fox, name: "Birke" }))]).toEqual([order, refused(410, "gone")]);
+    if (db.prepare("SELECT 1 FROM discordNames").get()) expect([order, await accept(ask("1", lena))]).toEqual([order, refused(410, "gone")]);
   }
 }, 20_000);
 
@@ -1303,4 +1303,115 @@ test("half a character in a reason or a source is no change at each look", async
   await parts.bans.look("survival");
   await expect.poll(() => mira.banned().length).toBe(2);
   expect(mira.stream.heard().length).toBe(before + 1);
+});
+
+test("whoever was banned in the game a moment ago does not come onto the whitelist: not by an accept, by hand, or by Undo", async () => {
+  const { as, start, put, file, game, db } = await filled();
+  db.prepare("INSERT INTO settings (server, section, value) VALUES ('survival', 'discord', ?)").run(JSON.stringify({ ...DEFAULT_SERVER_DISCORD, guild: "100000000000000001", joins: true }));
+  const mira = await as("mira");
+  const ask = ({ uuid, name }: typeof fox) => String(db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES ('survival', ?, ?, '1', 'mo.ss', ?)").run(uuid, name, Date.now()).lastInsertRowid);
+  const answer = (id: string, accept: boolean) => mira.call("POST", `/api/servers/survival/requests/${id}`, { accept });
+  const byHand = (name: string, more = "") => mira.call("PUT", `/api/servers/survival/whitelist/${name}${more}`);
+  const listed = () => db.prepare("SELECT name FROM whitelist ORDER BY name").pluck().all();
+  const free = () => (put([]), db.exec("DELETE FROM bans"));
+  for (const on of [false, true]) {
+    if (on) await start();
+    const ban = (who: typeof fox) => (on ? void game.run(`ban ${who.name}`, "Server") : put([op(who)]));
+    const id = ask(fox);
+    ban(fox);
+    expect([on, await answer(id, true), listed(), messagesNow(db, Date.now())]).toEqual([on, refused(410, "gone"), [], []]);
+    expect([on, file().length, mira.banned(), mira.seen().requests]).toEqual([on, 1, ["Mossfox"], []]);
+    expect([await byHand("TinkerTom"), await mira.call("DELETE", "/api/servers/survival/whitelist/TinkerTom")]).toEqual([DONE, DONE]);
+    ban(tom);
+    // So nothing is even tried.
+    game.deafTo = /^whitelist/;
+    expect([on, await byHand("TinkerTom"), await byHand("TinkerTom", "?back=1"), listed()]).toEqual([on, refused(409, "banned"), refused(409, "banned"), []]);
+    game.deafTo = null;
+    if (!on) free();
+  }
+  expect(db.prepare("SELECT kind FROM activity WHERE kind = 'accepted'").all()).toEqual([]);
+});
+
+test("whoever is on the whitelist and was banned in the game a moment ago does not hear that they are in", async () => {
+  for (const how of ["declined", "by hand"]) {
+    const { as, put, db } = await filled();
+    db.prepare("INSERT INTO settings (server, section, value) VALUES ('survival', 'discord', ?)").run(JSON.stringify({ ...DEFAULT_SERVER_DISCORD, guild: "100000000000000001", joins: true }));
+    const mira = await as("mira");
+    // As after an end of Specula in the middle of an accept.
+    db.prepare("INSERT INTO whitelist (server, uuid, name) VALUES ('survival', ?, 'Mossfox')").run(FOX);
+    put([fox], "whitelist.json");
+    const id = db.prepare("INSERT INTO joinRequests (server, uuid, name, discordId, discordName, at) VALUES ('survival', ?, 'Mossfox', '1', 'mo.ss', ?)").run(FOX, Date.now()).lastInsertRowid;
+    put([op(fox)]);
+    expect([how, await (how === "declined" ? mira.call("POST", `/api/servers/survival/requests/${id}`, { accept: false }) : mira.call("PUT", "/api/servers/survival/whitelist/Mossfox"))]).toEqual([how, how === "declined" ? refused(410, "gone") : DONE]);
+    expect([how, db.prepare("SELECT count(*) FROM playerMessages").pluck().get(), db.prepare("SELECT count(*) FROM joinRequests").pluck().get()]).toEqual([how, 0, 0]);
+  }
+});
+
+test("a ban that comes while the game puts someone on the whitelist by hand counts", async () => {
+  const { as, start, game, db, pathOf, log } = await filled({ lists: { ...LISTS, most: 2000, waits: 5000 } });
+  await start();
+  const mira = await as("mira");
+  game.deafTo = /^whitelist/;
+  const added = mira.call("PUT", "/api/servers/survival/whitelist/Mossfox");
+  await expect.poll(() => existsSync(pathOf("whitelist.json"))).toBe(true);
+  db.prepare("INSERT INTO bans (server, uuid, name, source, created) VALUES ('survival', ?, 'Mossfox', 'Server', 0)").run(FOX);
+  game.deafTo = null;
+  game.listed = ["Mossfox"];
+  expect([await added, db.prepare("SELECT name FROM whitelist").all(), log()]).toEqual([refused(409, "banned"), [], []]);
+});
+
+test("many answers at once read the bans once, and one for a request that is not there never does, so a ban gets its turn", async () => {
+  const { as, put, db, parts } = await filled();
+  const [mira, jonas] = [await as("mira"), await as("jonas")];
+  const id = String(db.prepare("INSERT INTO joinRequests (server, uuid, name, at) VALUES ('survival', ?, 'Mossfox', ?)").run(FOX, Date.now()).lastInsertRowid);
+  put([op(tom)]);
+  await parts.bans.look("survival");
+  const reads = vi.mocked(readBans).mock.calls;
+  const decline = (request: string) => jonas.call("POST", `/api/servers/survival/requests/${request}`, { accept: false });
+  const many = async (request: string) => {
+    const before = reads.length;
+    const answers = await Promise.all(Array.from({ length: 30 }, () => decline(request)));
+    return [answers.map((one) => (one as unknown[])[0]).sort().slice(0, 2), reads.length - before] as const;
+  };
+  expect(await many("99999")).toEqual([[410, 410], 0]);
+  const [answers, count] = await many(id);
+  expect(answers).toEqual([204, 410]);
+  // One that runs, one that waits, maybe one right after it.
+  expect(count).toBeLessThan(5);
+  // The next one reads again.
+  put([op(tom), op(fox)]);
+  expect(await mira.call("PUT", "/api/servers/survival/whitelist/Mossfox")).toEqual(refused(409, "banned"));
+});
+
+test("an accept after a ban waits for it, also when others wait for the list of bans already", async () => {
+  const { as, start, game, db } = await filled({ lists: { ...LISTS, most: 1000, waits: 5000 } });
+  await start();
+  const [mira, jonas] = [await as("mira"), await as("jonas")];
+  const ask = ({ uuid, name }: typeof fox) => db.prepare("INSERT INTO joinRequests (server, uuid, name, at) VALUES ('survival', ?, ?, ?)").run(uuid, name, Date.now()).lastInsertRowid;
+  const answer = (id: unknown, accept: boolean) => jonas.call("POST", `/api/servers/survival/requests/${id}`, { accept });
+  const [first, second] = [ask(fox), ask(tom)];
+  const soon = () => new Promise((done) => setTimeout(done, 50));
+  game.deafTo = /^ban lena/;
+  // The game takes a moment for the second ban.
+  game.before = () => void (game.ran.filter((one) => one.startsWith("ban TinkerTom")).length === 1 && (game.lost = Array(10).fill("That player does not exist")));
+  const holds = mira.ban("lena_baut");
+  await expect.poll(() => game.ran.length).toBe(1);
+  const declined = answer(first, false);
+  await soon();
+  const banned = mira.ban("TinkerTom", { lasts: HOUR });
+  await soon();
+  expect([await answer(second, true), await holds, await declined, await banned]).toEqual([refused(410, "gone"), refused(503, "notTaken"), DONE, DONE]);
+  expect(db.prepare("SELECT name FROM whitelist").all()).toEqual([]);
+});
+
+test("a ban read for an accept and lifted in the game before the next look is gone there too", async () => {
+  const { as, put, parts, rows } = await filled();
+  const mira = await as("mira");
+  put([op(tom)]);
+  await parts.bans.look("survival");
+  put([op(tom), op(fox)]);
+  expect(await mira.call("PUT", "/api/servers/survival/whitelist/Mossfox")).toEqual(refused(409, "banned"));
+  put([op(tom)]);
+  void parts.bans.begin();
+  await expect.poll(rows).toEqual(["TinkerTom"]);
 });
