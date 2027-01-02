@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { MAX_ENTRIES, textOf, type serverFiles } from "./serverFiles.ts";
 
-/** Minecraft's own whitelist.json, banned-players.json and ops.json, by id. What the game does with a strange entry was looked up in 1.21.11. */
+/** Minecraft's own whitelist.json, banned-players.json and ops.json, by id, and usercache.json. What the game does with a strange entry was looked up in 1.21.11. */
 
 const WHITELIST = "whitelist.json";
 const BANS = "banned-players.json";
@@ -16,6 +16,8 @@ export type Whitelisted = { uuid: string; name: string };
  * created is null when the file has no readable one, the game then takes the time of each start. expires is null for a ban without an end. reason is null when there is none.
  */
 export type Banned = Whitelisted & { created: number | null; source: string; expires: number | null; reason: string | null };
+/** level: from 0 to 4, what they may do. entry: all there is of them in the file, which belongs to the game. */
+export type Operator = Whitelisted & { level: number; entry: object };
 /**
  * "missing" and "broken" are never an empty list: write nothing back that was made from one.
  * leftOut: entries without a name or an id, the game ignores them too. mark: compare it with whitelistMark, bansMark or operatorsMark.
@@ -72,6 +74,12 @@ function banOf(entry: object): Parsed<Banned> {
   return Number.isNaN(ban.created) || Number.isNaN(ban.expires) ? null : ban;
 }
 
+function operatorOf(entry: object): Parsed<Operator> {
+  const player = playerOf(entry);
+  const level = Object.hasOwn(entry, "level") ? Number((entry as { level: unknown }).level) : 0;
+  return player && { ...player, level, entry };
+}
+
 /** The last one of an id counts, as in the game. */
 const byId = <T extends Whitelisted>(entries: T[]) => [...new Map(entries.map((entry) => [entry.uuid, entry])).values()];
 
@@ -108,7 +116,7 @@ async function writePlayers(files: Files, name: string, entries: Whitelisted[], 
 /** All of these throw a ServerFolderError when the server's folder is gone. */
 export const readWhitelist = (files: Files): Promise<PlayerList<Whitelisted>> => readPlayers(files, WHITELIST, playerOf);
 export const readBans = (files: Files): Promise<PlayerList<Banned>> => readPlayers(files, BANS, banOf);
-export const readOperators = (files: Files): Promise<PlayerList<Whitelisted>> => readPlayers(files, OPERATORS, playerOf);
+export const readOperators = (files: Files): Promise<PlayerList<Operator>> => readPlayers(files, OPERATORS, operatorOf);
 
 /**
  * Both write the whole list and give its mark. Give was, the mark of the list that this one was made from: when the game or another change was faster, nothing is written and it throws a ServerFolderError "changed". Then read again. Without was that change is lost.
@@ -130,6 +138,21 @@ export const writeBans = async (files: Files, entries: Banned[], was?: string): 
     })),
     was,
   );
+
+/** As the two above, with each entry as it was read. */
+export const writeOperators = (files: Files, entries: Operator[], was: string): Promise<string> => files.write(OPERATORS, JSON.stringify(entries.map(({ entry }) => entry), null, 2), { max: MAX_LIST, was });
+
+/** Whom the game takes for a name without asking Mojang: the id, by the name in small letters. It keeps each for a month. Empty when the file says nothing. */
+export async function readKnownNames(files: Files, now: number): Promise<Map<string, string>> {
+  const { file } = await files.readMarkedList(["usercache.json"], (value) => {
+    const player = typeof value === "object" && value !== null ? playerOf(value) : null;
+    const { expiresOn } = (value ?? {}) as { expiresOn?: unknown };
+    const until = typeof expiresOn === "string" ? timeOf(expiresOn) : null;
+    return !player || (until !== null && until <= now) ? undefined : player;
+  });
+  // The first one of a name counts.
+  return new Map(file.state === "read" ? file.value.reverse().map(({ uuid, name }) => [name.toLowerCase(), uuid]) : []);
+}
 
 /** Puts a broken list beside itself before a new one takes its place, for whoever wants to look what was in it. False without a copy: nobody can read it, it is too long, or nobody else knows its bans and it has more than signs in it. */
 export async function keepBroken(files: Files, others: boolean): Promise<boolean> {

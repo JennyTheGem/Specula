@@ -40,6 +40,11 @@ export async function filled({ lists = QUICK.lists } = {}) {
   /** The game writes the file before it answers. */
   const saveOps = (answer: string) => (writeFileSync(opsPath(), JSON.stringify([...game.operators.values()], null, 2)), answer);
   const op = (command: string, name: string) => {
+    // Minecraft 1.12 looks a deop up in its list, by the name that stands there.
+    if (game.old && command === "deop") {
+      const one = [...game.operators.values()].find((one) => samePlayer(one.name, name));
+      return one && game.operators.delete(one.uuid) ? saveOps(`De-opped ${name}`) : `Could not de-op ${name}`;
+    }
     const player = game.cache.get(name.toLowerCase()) ?? players.get(name.toLowerCase());
     if (!player) return "That player does not exist";
     if (command === "deop") return game.operators.delete(player.uuid) ? saveOps(`Made ${player.name} no longer a server operator`) : "Nothing changed. The player is not an operator";
@@ -50,9 +55,9 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const about = (command: string, name: string, reason?: string) => {
     if (command !== "kick") return op(command, name);
     const player = game.online.find((one) => samePlayer(one.name, name));
-    if (!player) return "No player was found";
+    if (!player) return game.old ? `Player '${name}' cannot be found` : "No player was found";
     game.online = game.online.filter((one) => one !== player);
-    return `Kicked ${game.team}${player.name}: ${reason ?? "Kicked by an operator"}`;
+    return game.old ? `Kicked ${player.name} from the game` : `Kicked ${game.team}${player.name}: ${reason ?? "Kicked by an operator"}`;
   };
   const rcon = await fakeRcon({
     async instead(socket, { id, type, text }) {

@@ -32,6 +32,9 @@ function checked(saved: SavedGame) {
   };
 }
 
+/** What /op gives. */
+export const OP_LEVEL = 3;
+
 /** The whole text of server.properties. Every line Specula knows is in it, none is left to Minecraft's default. */
 export function serverProperties({ game, version, ownJar, maintenance }: StartsWith, rconPassword: string): string {
   // Any other would silently leave lines out.
@@ -47,7 +50,7 @@ export function serverProperties({ game, version, ownJar, maintenance }: StartsW
     "online-mode": true,
     "server-port": 25565,
     "level-name": "world",
-    "op-permission-level": 3,
+    "op-permission-level": OP_LEVEL,
     "function-permission-level": 2,
     "enable-rcon": true,
     "rcon.port": 25575,

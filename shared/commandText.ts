@@ -46,7 +46,7 @@ export function tellAll(text: string) {
  * from: "typed" by a person, or a name the "server" gave, which can be .Steve.
  */
 export function playerCommand(command: "kick" | "ban", name: string, from: "typed" | "server", reason: string): string;
-export function playerCommand(command: "pardon" | "whitelist add" | "whitelist remove" | "deop", name: string, from: "typed" | "server"): string;
+export function playerCommand(command: "pardon" | "whitelist add" | "whitelist remove" | "op" | "deop", name: string, from: "typed" | "server"): string;
 export function playerCommand(command: string, name: string, from: "typed" | "server", reason = "") {
   if (!(from === "server" ? isServerName : isPlayerName)(name)) throw new Error("Not a player name");
   return `${command} ${name} ${safeText(reason)}`.trimEnd();

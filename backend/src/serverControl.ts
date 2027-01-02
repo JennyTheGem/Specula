@@ -245,6 +245,8 @@ export function createServerControl(
     if (!fits) await make(wanted);
     await whitelist.beforeStart(id);
     await bans.beforeStart(id);
+    // Also waits for one who is being taken off the list.
+    await operators.look(id);
     keptOf(id);
     const saved = savedStart(db, id);
     await prepareStart({ config, db, secrets }, id, saved);

@@ -182,3 +182,11 @@ test("many kicks at once leave room for what an admin sends", async () => {
   expect(ended.filter(([status]) => status !== 204)).toEqual(Array(40 - ended.filter(([status]) => status === 204).length).fill(refused(503, "busy")));
   expect(await mira.kick(game.online[0].name)).toEqual(DONE);
 });
+
+test("Minecraft 1.12 says in its own words that nobody plays there", async () => {
+  const { as, game, log } = await filled();
+  const mira = await as("mira");
+  game.old = true;
+  game.before = () => void (game.online = []);
+  expect([await mira.kick("Mossfox"), log()]).toEqual([refused(409, "offline"), []]);
+});
