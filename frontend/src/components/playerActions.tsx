@@ -5,11 +5,11 @@ import { useShallow } from "zustand/react/shallow";
 
 import { can } from "../access";
 import { copy, instant, isStopped, playerKey, run } from "../actions";
-import { api, ApiError, type JoinRequest, type Report, type Server } from "../api";
+import { api, ApiError, type JoinRequest, type PlayerInfo, type Report, type Server } from "../api";
 import { spanText } from "../banTime";
 import i18n from "../i18n";
 import { answered, listed } from "../joinRequests";
-import { onlyAsOperator, openTo } from "../maintenance";
+import { mayJoin, onlyAsOperator, openTo } from "../maintenance";
 import { deopLock, operatorOn } from "../operators";
 import { isPlayerName, isServerName, MAX_REASON, playerPath, samePlayer } from "../playerName";
 import { isUnsure, mayHaveWorked } from "../problem";
@@ -90,6 +90,9 @@ const refused = (text: string, name: string, server = "", own?: Map<unknown, Pro
 };
 const hopeless = (error: unknown) => error instanceof ApiError && ["noSuchPlayer", "unknown", "invalid", "forbidden", "banned", "offline"].includes(error.code);
 
+/** What a list of the server calls the player of a page, null when they are not on it. */
+export const calledIn = ({ name, as }: Pick<PlayerInfo, "name" | "as">, list: keyof NonNullable<PlayerInfo["as"]>) => (as?.[list] === undefined ? name : as[list]);
+
 /** In ms. An answer takes 30 seconds at most, so two bans whose ends are further apart are not the same. */
 const SAME_END = 60_000;
 
@@ -165,20 +168,22 @@ export function usePlayer(server: Server) {
     return { send, failed: (error: unknown) => (unread(error) ? `${text}. ${i18n.t("players.problem.bansUnread", { name: server.name })}` : say(error)), hopeless: (error: unknown) => unread(error) || hopeless(error) };
   };
 
-  const ban = async (from: Element, name: string) => {
-    const person = discordOf(name);
+  const ban = async (from: Element, name: string, page?: PlayerInfo) => {
+    const known = discordOf(name);
+    // Someone else can have this name in Discord, and below on the list.
+    const person = page && page.discord !== known ? undefined : known;
     const answer = await askBan({ name, ...(person && discordBans && { discord: { name: person, server: discordBans } }) });
     if (!answer) return;
     const { reason, lasts, inDiscord } = answer;
     const done = lasts === null ? t("players.bannedDone", { name }) : t("bans.done", { name, time: spanText(lasts, i18n.resolvedLanguage) });
     const work = async () => {
       try {
-        await api.ban(id, name, reason.trim(), lasts, inDiscord);
+        await (page ? api.ban(id, name, reason.trim(), lasts, inDiscord, true) : api.ban(id, name, reason.trim(), lasts, inDiscord));
       } catch (error) {
         // Only the answer got lost, when the ban is there. Someone else's can end at another time.
         const now = useStore.getState().real.find((one) => one.id === id)?.banned.find((one) => samePlayer(one.player, name));
         const isMine = now && (now.until === null || lasts === null ? now.until === lasts : Math.abs(now.until - Date.now() - lasts) < SAME_END);
-        if (!isUnsure(error) || !isMine) throw error;
+        if (!isUnsure(error) || !isMine || page?.as?.banned === null) throw error;
       }
     };
     const { send: once, ...refusal } = banRefused(t("players.banFailed", { name }), name, work);
@@ -187,24 +192,26 @@ export function usePlayer(server: Server) {
     await send(from);
   };
 
-  const unban = (from: Element, name: string) =>
+  /** as: what the list calls them, when that is another name. */
+  const unban = (from: Element, name: string, as = name) =>
     void instant(
       id,
       {
         key: playerKey(name),
-        apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, name)) ? { banned: now.filter((ban) => !samePlayer(ban.player, name)) } : null),
-        done: t(banned.some((ban) => samePlayer(ban.player, name) && ban.discord === "done") ? "bans.unbannedBoth" : "players.unbanned", { name }),
-        ...banRefused(t("players.unbanFailed", { name }), name, () => api.unban(id, name)),
+        apply: ({ banned: now }) => (now.some((ban) => samePlayer(ban.player, as)) ? { banned: now.filter((ban) => !samePlayer(ban.player, as)) } : null),
+        done: t(banned.some((ban) => samePlayer(ban.player, as) && ban.discord === "done") ? "bans.unbannedBoth" : "players.unbanned", { name }),
+        ...banRefused(t("players.unbanFailed", { name }), name, () => api.unban(id, as)),
       },
       from,
     );
 
-  /** back: for Undo. then: once it worked, also by Try again. */
-  const allow = (name: string, { back, then }: { back?: boolean; then?: () => void } = {}) =>
+  /** back: for Undo. then: once it worked, also by Try again. page: from their page. */
+  const allow = (name: string, { back, then, page }: { back?: boolean; then?: () => void; page?: PlayerInfo } = {}) =>
     void instant(id, {
       key: playerKey(name),
-      apply: (now) => (now.whitelist.some((other) => samePlayer(other, name)) && !now.requests.some((request) => samePlayer(request.name, name)) ? null : listed(now, name)),
-      send: () => api.allow(id, name, back),
+      // Is someone else there under this name, only the answer says whether it worked.
+      apply: (now) => (page?.as?.whitelist === null ? {} : now.whitelist.some((other) => samePlayer(other, name)) && !now.requests.some((request) => samePlayer(request.name, name)) ? null : listed(now, name)),
+      send: () => (page ? api.allow(id, name, false, true) : api.allow(id, name, back)),
       done: () => {
         then?.();
         // As Mojang writes it.
@@ -215,23 +222,23 @@ export function usePlayer(server: Server) {
       hopeless,
     });
 
-  const remove = (from: Element, name: string) =>
+  const remove = (from: Element, name: string, as = name) =>
     void instant(
       id,
       {
         key: playerKey(name),
-        apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, name)) ? { whitelist: now.filter((other) => !samePlayer(other, name)) } : null),
-        send: () => api.disallow(id, name),
+        apply: ({ whitelist: now }) => (now.some((other) => samePlayer(other, as)) ? { whitelist: now.filter((other) => !samePlayer(other, as)) } : null),
+        send: () => api.disallow(id, as),
         done: t("players.removed", { name }),
         failed: refused(t("players.removeFailed", { name }), name, server.name, FOR_WHITELIST),
         hopeless,
         // An id, or the name of a Bedrock player: the backend takes neither.
-        undo: isPlayerName(name) ? () => allow(name, { back: true }) : undefined,
+        undo: isPlayerName(as) ? () => allow(as, { back: true }) : undefined,
       },
       from,
     );
 
-  const deop = async (from: Element, name: string): Promise<void> => {
+  const deop = async (from: Element, name: string, as = name): Promise<void> => {
     const key = `${id}/${playerKey(name)}`;
     const now = () => useStore.getState().real.find((one) => one.id === id);
     const still = t("operators.failed", { name });
@@ -245,9 +252,9 @@ export function usePlayer(server: Server) {
       const read = async () => {
         const rules = await api.maintenance(id);
         const server = now();
-        out = Boolean(server?.maintenance && onlyAsOperator(rules, server.banned, name));
+        out = Boolean(server?.maintenance && onlyAsOperator(rules, server.banned, as) && !mayJoin({ ...rules, operators: [] }, server.banned, name));
       };
-      if (!(await run(key, "deop", read, { failed: () => lock() ?? still, again: () => deop(from, name) }))) return;
+      if (!(await run(key, "deop", read, { failed: () => lock() ?? still, again: () => deop(from, name, as) }))) return;
       // It asks only where it was pressed.
       if (accountId() !== by || location.pathname !== page) return;
     }
@@ -262,17 +269,17 @@ export function usePlayer(server: Server) {
     const { send: once, unread } = watchOff(async () => {
       before = now()?.operators ?? [];
       try {
-        await api.deop(id, name);
+        await api.deop(id, as);
       } catch (error) {
         // It is so anyway: only the answer got lost, or someone else did it. A new name there can be theirs, so far shown by an id.
         const server = now();
-        if (!server || !can(accountNow(), id, "manage") || operatorOn([server], name).length || server.operators.some((one) => !before.includes(one))) throw error;
+        if (!server || !can(accountNow(), id, "manage") || operatorOn([server], as).length || server.operators.some((one) => !before.includes(one))) throw error;
       }
     });
-    const ofTwo = () => isServerName(name) && before.some((one) => !isServerName(one));
+    const ofTwo = () => isServerName(as) && before.some((one) => !isServerName(one));
     const failed = (error: unknown) => {
       if (unread(error)) return `${still}. ${t("operators.unread", { name: server.name })}`;
-      const say = refused(still, name, server.name, ofTwo() ? FOR_DEOP_OF_TWO : isServerName(name) ? FOR_DEOP : FOR_DEOP_BY_ID);
+      const say = refused(still, name, server.name, ofTwo() ? FOR_DEOP_OF_TWO : isServerName(as) ? FOR_DEOP : FOR_DEOP_BY_ID);
       return (hopeless(error) ? null : lock()) ?? say(error);
     };
     // Once they are gone the other one is shown by this name, and a second try would hit that one.
@@ -285,25 +292,26 @@ export function usePlayer(server: Server) {
   const discordOf = (name: string) => discordNames.find((d) => samePlayer(d.player, name))?.discord;
 
   /** Null for someone who is no operator. Only who manages the server gets to know who is one. */
-  const deopAct = (name: string): Act | null => {
-    if (!operatorOn([server], name).length) return null;
+  const deopAct = (name: string, as = name): Act | null => {
+    if (!operatorOn([server], as).length) return null;
     const now = runs(name);
     const mine = now?.act === "deop";
     const why = mine ? undefined : (deopLock(server) ?? undefined);
-    return { id: "deop", label: t("operators.take"), icon: shieldUser, runs: mine, off: why !== undefined || Boolean(now?.late && !mine), why, run: (from) => void deop(from, name) };
+    return { id: "deop", label: t("operators.take"), icon: shieldUser, runs: mine, off: why !== undefined || Boolean(now?.late && !mine), why, run: (from) => void deop(from, name, as) };
   };
 
   /** Whitelist, kick, ban, always in this order. */
-  const acts = (name: string): [Act, Act, Act] => {
-    const out = banned.some((ban) => samePlayer(ban.player, name));
+  const acts = (name: string, page?: PlayerInfo): [Act, Act, Act] => {
+    const [listedAs, bannedAs] = page ? [calledIn(page, "whitelist"), calledIn(page, "banned")] : [name, name];
+    const out = bannedAs !== null && banned.some((ban) => samePlayer(ban.player, bannedAs));
     const now = runs(name);
     const act = (one: Act): Act => ({ ...one, runs: now?.act === one.id, off: one.off || Boolean(now?.late && now.act !== one.id) });
     return [
-      whitelist.some((other) => samePlayer(other, name))
-        ? act({ id: "remove", label: t("menu.disallow"), icon: close, run: (from) => remove(from, name) })
-        : act({ id: "allow", label: t("menu.allow"), icon: userAdd, off: out, run: () => allow(name) }),
+      listedAs !== null && whitelist.some((other) => samePlayer(other, listedAs))
+        ? act({ id: "remove", label: t("menu.disallow"), icon: close, run: (from) => remove(from, name, listedAs) })
+        : act({ id: "allow", label: t("menu.allow"), icon: userAdd, off: out, run: () => allow(name, { page }) }),
       act({ id: "kick", label: t("players.kick"), icon: userRemove, off: state !== "online" || !online.some((p) => samePlayer(p.name, name)), run: (from) => void kick(from, name) }),
-      act(out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => unban(from, name) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, off: !isServerName(name), why: isServerName(name) ? undefined : t("players.problem.onlyId"), run: (from) => void ban(from, name) }),
+      act(out ? { id: "unban", label: t("players.unban"), icon: undo, run: (from) => unban(from, name, bannedAs) } : { id: "ban", label: t("players.ban"), icon: block, danger: true, off: !isServerName(name), why: isServerName(name) ? undefined : t("players.problem.onlyId"), run: (from) => void ban(from, name, page) }),
     ];
   };
 

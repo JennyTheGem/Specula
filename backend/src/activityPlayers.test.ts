@@ -48,5 +48,5 @@ test("every deed about a player keeps their id, also under another name, and it 
   const [status, page] = (await olivia.call("GET", "/api/activity")) as unknown as [number, ActivityPage];
   expect([status, page.entries.length]).toEqual([200, db.prepare("SELECT count(*) FROM activity").pluck().get()]);
   for (const id of [TOM, LENA]) expect(JSON.stringify(page)).not.toContain(id);
-  expect(page.entries.find((entry) => entry.kind === "kicked")).toEqual({ id: expect.any(String), at: expect.any(Number), by: expect.any(Object), kind: "kicked", player: "Lena2", reason: "", server: expect.any(Object) });
+  expect(page.entries.find((entry) => entry.kind === "kicked")).toEqual({ id: expect.any(String), at: expect.any(Number), by: expect.any(Object), kind: "kicked", player: "Lena2", reason: "", server: expect.any(Object), playerThere: true });
 });

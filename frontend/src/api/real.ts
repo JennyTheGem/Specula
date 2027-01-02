@@ -79,12 +79,13 @@ export const createRealApi = (): Api => ({
   startMaintenance: async (id, changes, kick) => call("PUT", path`/api/servers/${id}/maintenance`, { ...changes, kick }),
   endMaintenance: async (id) => call("DELETE", path`/api/servers/${id}/maintenance`),
 
-  allow: async (id, player, back) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : "")),
+  allow: async (id, player, back, page) => call("PUT", path`/api/servers/${id}/whitelist/${player}` + (back ? "?back=1" : page ? "?page=1" : "")),
   disallow: async (id, player) => call("DELETE", path`/api/servers/${id}/whitelist/${player}`),
   kick: async (id, player, reason) => call("POST", path`/api/servers/${id}/players/${player}/kick`, { reason }),
-  ban: async (id, player, reason, lasts = null, inDiscord = null) => call("PUT", path`/api/servers/${id}/bans/${player}`, { reason, lasts, inDiscord }),
+  ban: async (id, player, reason, lasts = null, inDiscord = null, page) => call("PUT", path`/api/servers/${id}/bans/${player}` + (page ? "?page=1" : ""), { reason, lasts, inDiscord }),
   unban: async (id, player) => call("DELETE", path`/api/servers/${id}/bans/${player}`),
   deop: async (id, player) => call("DELETE", path`/api/servers/${id}/operators/${player}`),
+  player: async (id, name) => call("GET", path`/api/servers/${id}/players/${name}`),
   playHours: async (id) => call("GET", path`/api/servers/${id}/playHours`),
   answerRequest: async (id, requestId, accept) => call("POST", path`/api/servers/${id}/requests/${requestId}`, { accept }),
 
@@ -108,7 +109,6 @@ export const createRealApi = (): Api => ({
   plan: notBuilt,
   cancelPlan: notBuilt,
   announce: notBuilt,
-  player: notBuilt,
   forgetPlayer: notBuilt,
   uploadMod: notBuilt,
   switchMod: notBuilt,

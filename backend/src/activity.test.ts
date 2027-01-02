@@ -244,7 +244,7 @@ test("an admin reads what happened, newest first, with the names of then", async
       { id: id(0), at: time.now, by: adam, server: null, kind: "accountChanged", account: "mira", parts: ["role"] },
       { id: id(1), at: time.now - MINUTE, by: { id: "z", name: "Zoe" }, server: { id: "survival", name: "Other" }, kind: "started" },
       { id: id(2), at: time.now - 2 * MINUTE, by: "unknown", server: null, kind: "signInFailed", count: 1 },
-      { id: id(3), at: time.now - 3 * MINUTE, by: mira, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox" },
+      { id: id(3), at: time.now - 3 * MINUTE, by: mira, server: { id: "survival", name: "survival" }, kind: "accepted", player: "Mossfox", playerThere: false },
     ],
     more: false,
     people: [

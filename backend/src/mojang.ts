@@ -1,4 +1,5 @@
 import { isPlayerName, samePlayer } from "../../shared/playerName.ts";
+import type { Db } from "./db.ts";
 import { Refusal } from "./http/errors.ts";
 import { OutsideError, type Outside } from "./outside.ts";
 import type { Clock } from "./parts.ts";
@@ -52,6 +53,24 @@ export function createMojang(outside: Outside, steady: Clock): Mojang {
       const player = await look(uuid.replaceAll("-", ""), by);
       if (player.uuid !== uuid) throw new Refusal("mojangDown");
       return player.name;
+    },
+  };
+}
+
+/** Whoever was seen on a server is known by the name that Mojang gives for them now. */
+export function noteNames(db: Db, mojang: Mojang): Mojang {
+  // Through the servers, so that the key finds them.
+  const save = db.prepare("UPDATE seenPlayers SET nameBefore = name, name = @name WHERE server IN (SELECT id FROM servers) AND uuid = @uuid AND name <> @name");
+  return {
+    async playerCalled(...asked) {
+      const player = await mojang.playerCalled(...asked);
+      save.run(player);
+      return player;
+    },
+    async nameOf(uuid, by) {
+      const name = await mojang.nameOf(uuid, by);
+      save.run({ uuid, name });
+      return name;
     },
   };
 }

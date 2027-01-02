@@ -3,6 +3,7 @@ import { ACTIVITY_GROUPS, ACTIVITY_PAGE, COUNT_FOR, COUNTED, GROUP_OF, inOrder, 
 import { commandText, unlinked } from "../../shared/activityText.ts";
 import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
+import { createPlayerFinder } from "./playerPage.ts";
 
 export type ActivityLog = {
   /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Wrong passwords of ten minutes are one entry per account that counts them, apart for the sign in and for open sessions, and failed sign ins with unknown names are one for all. player is the id of the one it is about: names change. Gives the id of the entry. */
@@ -110,13 +111,24 @@ const ASKED = {
   },
 };
 type Asked = { server?: string; person?: string; groups?: string; before?: string };
-type Row = { id: number; at: number; kind: ActivityKind; account: string | null; name: string; server: string | null; serverName: string | null; details: string; count: number | null };
+type Row = { id: number; at: number; kind: ActivityKind; account: string | null; name: string; server: string | null; serverName: string | null; details: string; count: number | null; player: string | null };
 
-/** Nobody knows yet which players have a page, so playerThere is left out. */
-const shown = ({ id, at, kind, account, name, server, serverName, details, count }: Row) =>
-  ({ ...JSON.parse(details), ...(count !== null && { count }), kind, id: String(id), at, by: account === null ? name : { id: account, name }, server: server === null ? null : { id: server, name: serverName } }) as Activity;
+/** leads: whether the name in this entry leads to a page of the one it is about. */
+const shown = ({ id, at, kind, account, name, server, serverName, details, count, player }: Row, leads: (server: string, name: string, player: string | null) => boolean) => {
+  const deed = JSON.parse(details) as { player?: string };
+  return { ...deed, ...(deed.player !== undefined && { playerThere: server !== null && leads(server, deed.player, player) }), ...(count !== null && { count }), kind, id: String(id), at, by: account === null ? name : { id: account, name }, server: server === null ? null : { id: server, name: serverName } } as Activity;
+};
 
-function pageOf(db: Db, since: number, { server, person, groups, before }: Asked): ActivityPage {
+function pageOf({ db, clock }: Pick<Parts, "db" | "clock">, { server, person, groups, before }: Asked): ActivityPage {
+  const since = clock() - KEPT;
+  const find = createPlayerFinder({ db, clock });
+  const found = new Map<string, string | null>();
+  const leads = (server: string, name: string, player: string | null) => {
+    const key = `${server}/${name}`;
+    if (!found.has(key)) found.set(key, find(server, name, "manage"));
+    const uuid = found.get(key)!;
+    return uuid !== null && (player === null || player === uuid);
+  };
   const kinds = groups !== undefined && Object.entries(GROUP_OF).flatMap(([kind, group]) => (groups.split(",").includes(group) ? [`'${kind}'`] : []));
   const rules = [
     // The plus keeps SQLite from sorting by time first.
@@ -126,10 +138,10 @@ function pageOf(db: Db, since: number, { server, person, groups, before }: Asked
     person !== undefined && "account = @person",
     kinds && `kind IN (${kinds.join()})`,
   ].filter(Boolean);
-  const found = db.prepare<[object], Row>(`SELECT * FROM activity WHERE ${rules.join(" AND ")} ORDER BY id DESC LIMIT ${ACTIVITY_PAGE + 1}`).all({ since, before: Number(before), server, person });
+  const rows = db.prepare<[object], Row>(`SELECT * FROM activity WHERE ${rules.join(" AND ")} ORDER BY id DESC LIMIT ${ACTIVITY_PAGE + 1}`).all({ since, before: Number(before), server, person });
   return {
-    entries: found.slice(0, ACTIVITY_PAGE).map(shown),
-    more: found.length > ACTIVITY_PAGE,
+    entries: rows.slice(0, ACTIVITY_PAGE).map((row) => shown(row, leads)),
+    more: rows.length > ACTIVITY_PAGE,
     // The name is that of the newest entry, as for the servers.
     people: inOrder(
       db
@@ -141,6 +153,6 @@ function pageOf(db: Db, since: number, { server, person, groups, before }: Asked
   };
 }
 
-export function activity(app: FastifyInstance, { db, clock }: Parts) {
-  app.get<{ Querystring: Asked }>("/api/activity", { config: { access: "admin" }, schema: ASKED }, async ({ query }) => pageOf(db, clock() - KEPT, query));
+export function activity(app: FastifyInstance, parts: Parts) {
+  app.get<{ Querystring: Asked }>("/api/activity", { config: { access: "admin" }, schema: ASKED }, async ({ query }) => pageOf(parts, query));
 }

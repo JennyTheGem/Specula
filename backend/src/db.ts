@@ -483,6 +483,14 @@ export const migrations = [
   ALTER TABLE activity ADD COLUMN player TEXT;
   CREATE INDEX activityByKind ON activity (server, kind) WHERE server IS NOT NULL;
   `,
+  // Whom a name means, see playerPage.ts. nameBefore is what they were called before name, null when that is not known.
+  `
+  ALTER TABLE seenPlayers ADD COLUMN nameBefore TEXT;
+  CREATE INDEX seenPlayersByNameBefore ON seenPlayers (server, nameBefore COLLATE NOCASE) WHERE nameBefore IS NOT NULL;
+  CREATE INDEX seenPlayersByName ON seenPlayers (server, name COLLATE NOCASE);
+  CREATE INDEX discordNamesByName ON discordNames (server, name COLLATE NOCASE);
+  CREATE INDEX activityByPlayerName ON activity (server, (details ->> '$.player') COLLATE NOCASE) WHERE player IS NOT NULL;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

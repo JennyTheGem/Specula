@@ -33,7 +33,7 @@ test.each([
       expect(played.days.at(-1)!.day).toBe(today);
       expect(new Set(played.days.map((d) => d.day)).size).toBe(14);
       expect(sum(played.days)).toBeGreaterThan(0);
-      expect(sum(played.days)).toBeLessThanOrEqual(played.playtime);
+      expect(sum(played.days)).toBeLessThanOrEqual(played.playtime!);
       expect(Math.max(...played.days.map((d) => d.playtime))).toBeLessThanOrEqual(DAY);
       expect(played.lastSeen === Date.now()).toBe(online.some((p) => p.name === name));
       expect(played.firstSeen).toBeLessThan(played.lastSeen);

@@ -12,6 +12,7 @@ import { closeRequests } from "./joinRequests.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { bansHash, bansMark, gameReadsBans, keepBroken, readBans, writeBans, type Banned, type PlayerList } from "./playerLists.ts";
+import { createPlayerFinder, pageRight } from "./playerPage.ts";
 import { RconError, type Rcon } from "./rcon.ts";
 import { MAX_ENTRIES, serverFiles } from "./serverFiles.ts";
 import { BAN_ROWS, bansOf, NO_REASON, serverNow, shownPlayers, whitelistOf, type BanRow } from "./servers.ts";
@@ -504,13 +505,15 @@ type Body = { reason: string; lasts: number | null; inDiscord: { name: string; s
 /** For whoever has the right for players on that server. */
 export function bans(app: FastifyInstance, parts: Parts) {
   const { db, sessions, log, live, mojang, steady, bans } = parts;
-  type Route = { Params: { server: string; player: string } };
+  type Route = { Params: { server: string; player: string }; Querystring: { page?: string } };
   const access = { access: { right: "players" } } as const;
+  const find = createPlayerFinder(parts);
   const shown = (list: Player[], name: string) => {
     const at = shownPlayers(list).find((one) => samePlayer(one.shown, name));
     return at && { uuid: at.uuid, name: at.shown };
   };
 
+  /** With ?page it is the one whose page has this name, whoever else is on a list under it. */
   app.put<Route & { Body: Body }>("/api/servers/:server/bans/:player", { config: access, ...BAN }, async (request, reply) => {
     const came = steady();
     const { params: { server, player: typed }, body: { lasts, inDiscord } } = request;
@@ -518,12 +521,14 @@ export function bans(app: FastifyInstance, parts: Parts) {
     if (!isServerName(typed) || !isBanTime(lasts)) throw new Refusal("invalid");
     const isForEver = (row: BanRow | undefined) => row !== undefined && row.until === null && row.expires === null;
     const [played, listed, banned, stays] = sessions.change(() => {
-      askAgain(parts, request);
+      const { account } = askAgain(parts, request);
       const all = bansOf(db, server);
       const at = shown(all, typed);
       const listed = shown(whitelistOf(db, server), typed);
       // Whoever plays under that name is meant, not someone on a list who had it before. Mojang knows no .Steve, so the last one who was there counts.
       const plays = shown(shownPlaying(db.prepare<[string], Parameters<typeof shownPlaying>[0]>("SELECT state, online FROM servers WHERE id = ?").get(server)!) ?? [], typed);
+      const meant = request.query.page === undefined ? null : find(server, typed, pageRight(account, server));
+      if (meant !== null) return [plays?.uuid === meant ? plays : undefined, { uuid: meant, name: typed }, undefined, false];
       const left = () => (listed || at || isPlayerName(typed) ? undefined : db.prepare<[string, string], Player>("SELECT uuid, name FROM seenPlayers WHERE server = ? AND name = ? COLLATE NOCASE ORDER BY lastSeen DESC LIMIT 1").get(server, typed));
       return [plays ?? left(), listed, at, isForEver(all.find(({ uuid }) => uuid === at?.uuid))];
     });

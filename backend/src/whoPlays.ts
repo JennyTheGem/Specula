@@ -34,7 +34,7 @@ function saveSeen(db: Db, server: string, listed: Listed[], at: number, before: 
   const stayed = new Map(before.map(({ uuid, joinedAt }) => [uuid, joinedAt]));
   const visits = visitWriter(db, server, at);
   const find = db.prepare<[string, string], { name: string; lastSeen: number }>("SELECT name, lastSeen FROM seenPlayers WHERE server = ? AND uuid = ?");
-  const update = db.prepare("UPDATE seenPlayers SET name = ?, lastSeen = ? WHERE server = ? AND uuid = ?");
+  const update = db.prepare("UPDATE seenPlayers SET nameBefore = iif(name = @name, nameBefore, name), name = @name, lastSeen = @at WHERE server = @server AND uuid = @uuid");
   const add = db.prepare("INSERT INTO seenPlayers (server, uuid, name, firstSeen, lastSeen) VALUES (?, ?, ?, ?, ?)");
   let left: number | null = null;
   for (const { uuid, name } of listed) {
@@ -42,7 +42,7 @@ function saveSeen(db: Db, server: string, listed: Listed[], at: number, before: 
     if (seen) {
       // Not with every answer. The clock can be set back.
       const isDue = seen.name !== name || Math.abs(at - seen.lastSeen) >= MINUTE;
-      if (isDue) update.run(name, at, server, uuid);
+      if (isDue) update.run({ name, at, server, uuid });
       if (isDue || !stayed.has(uuid)) visits.here(uuid, stayed.get(uuid) ?? at);
       if (!stayed.has(uuid)) needsFace(uuid);
       continue;

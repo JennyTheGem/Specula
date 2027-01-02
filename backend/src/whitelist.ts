@@ -11,6 +11,7 @@ import { guestsOf, planOf, savePlan } from "./maintenance.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 import { readWhitelist, whitelistMark, writeWhitelist } from "./playerLists.ts";
+import { createPlayerFinder, pageRight } from "./playerPage.ts";
 import type { Rcon } from "./rcon.ts";
 import { MAX_ENTRIES, serverFiles } from "./serverFiles.ts";
 import { serverNow, shownPlayers, whitelistOf } from "./servers.ts";
@@ -410,7 +411,8 @@ const BACK = 10 * 60_000;
 /** For whoever has the right for players on that server. */
 export function whitelist(app: FastifyInstance, parts: Parts) {
   const { db, clock, sessions, live, log, mojang, steady, whitelist, bans } = parts;
-  type Route = { Params: { server: string; player: string }; Querystring: { back?: string } };
+  type Route = { Params: { server: string; player: string }; Querystring: { back?: string; page?: string } };
+  const find = createPlayerFinder(parts);
   /** Who was taken off a moment ago. Mojang can know someone else by that name today. */
   const off = new Map<string, Player & { at: number }>();
   const keyOf = (server: string, name: string) => `${server}/${name.toLowerCase()}`;
@@ -421,15 +423,17 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
   const shown = (server: string, name: string) => shownPlayers(whitelistOf(db, server)).find((one) => samePlayer(one.shown, name));
   const logged = (account: Account, kind: "listed" | "unlisted", { uuid, name }: Player, server: string) => () => log.add(account, { kind, player: name }, server, uuid);
 
-  /** With ?back it is the one who was taken off under this name, never looked up. */
+  /** With ?back it is the one who was taken off under this name, never looked up. With ?page the one whose page has this name, under the name they have today. */
   app.put<Route>("/api/servers/:server/whitelist/:player", access, async (request, reply) => {
     const came = steady();
     const { server, player: typed } = request.params;
     if (!isPlayerName(typed)) throw new Refusal("invalid");
+    let meant: string | null = null;
     const isOn = (sure: boolean) =>
       sessions.change(() => {
-        askAgain(parts, request);
-        const one = shown(server, typed);
+        const { account } = askAgain(parts, request);
+        if (request.query.page !== undefined) meant ??= find(server, typed, pageRight(account, server));
+        const one = meant === null ? shown(server, typed) : whitelistOf(db, server).find(({ uuid }) => uuid === meant);
         // Specula can have ended before an accept was through.
         if (one && sure && closeRequests(db, server, [one.uuid], clock())) live.send({ type: "server", server: serverNow(parts, server) });
         return one !== undefined;
@@ -441,7 +445,8 @@ export function whitelist(app: FastifyInstance, parts: Parts) {
     }
     if (isOn(true)) return reply.code(204).send();
     forgetOld();
-    const player = request.query.back !== undefined ? off.get(keyOf(server, typed)) : await mojang.playerCalled(typed, request.me!.account.id);
+    const by = request.me!.account.id;
+    const player = request.query.back !== undefined ? off.get(keyOf(server, typed)) : meant === null ? await mojang.playerCalled(typed, by) : { uuid: meant as string, name: await mojang.nameOf(meant, by) };
     if (!player) throw new Refusal("unknown");
     await bans.read(server);
     const check = () => {

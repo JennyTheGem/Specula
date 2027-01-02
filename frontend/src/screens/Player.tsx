@@ -15,7 +15,7 @@ import CopyText from "../components/beyond/text/copyText";
 import Failed from "../components/Failed";
 import Loading, { LoadingPane } from "../components/Loading";
 import Pane from "../components/Pane";
-import { onlyOnce, useForget, usePlayer, useReport, useRequest, useWaits } from "../components/playerActions";
+import { calledIn, onlyOnce, useForget, usePlayer, useReport, useRequest, useWaits } from "../components/playerActions";
 import PlayDays from "../components/PlayDays";
 import PlayerFace from "../components/PlayerFace";
 import { ReportedBy } from "../components/ReportWho";
@@ -135,7 +135,7 @@ function Marks({ marks }: { marks: PlayerMark[] }) {
                 <p className="meta">
                   <RelativeTime date={at} threshold={WEEK} />, {t("player.by", { name: by })}
                 </p>
-                {action === "ban" && !lifted && (
+                {action === "ban" && lifted === null && (
                   <p className="meta">
                     <TimeLeft until={until ?? null} />
                   </p>
@@ -168,30 +168,38 @@ function Stats({ name, played }: Pick<PlayerInfo, "name" | "played">) {
   const number = (value: number, options?: Intl.NumberFormatOptions) => value.toLocaleString(i18n.resolvedLanguage, options);
   const { playtime, visits, deaths, mobs, blocks, distance, days } = played;
   const lately = days.reduce((sum, day) => sum + day.playtime, 0);
-  const facts: Record<(typeof FACTS)[number], string> = {
-    playtime: time(playtime),
-    visits: number(visits),
-    deaths: number(deaths),
-    mobs: number(mobs),
-    blocks: number(blocks),
-    distance: distance < 1000 ? number(distance, { style: "unit", unit: "meter" }) : number(distance / 1000, { style: "unit", unit: "kilometer", maximumFractionDigits: 1 }),
+  const facts: Record<(typeof FACTS)[number], string | null> = {
+    playtime: playtime === null ? null : time(playtime),
+    visits: visits === null ? null : number(visits),
+    deaths: deaths === null ? null : number(deaths),
+    mobs: mobs === null ? null : number(mobs),
+    blocks: blocks === null ? null : number(blocks),
+    distance: distance === null ? null : distance < 1000 ? number(distance, { style: "unit", unit: "meter" }) : number(distance / 1000, { style: "unit", unit: "kilometer", maximumFractionDigits: 1 }),
   };
+  const known = FACTS.filter((key) => facts[key] !== null);
   return (
     <>
-      <Pane fill={false} title={t("player.days")} note={lately > 0 ? t("player.daysNote", { count: days.length, time: time(lately) }) : undefined}>
-        <div className="playerPart">
-          <PlayDays days={days} />
-        </div>
-      </Pane>
-      <Pane fill={false} title={t("player.stats")} note={t("player.statsNote")}>
-        <dl className="playerFacts">
-          {FACTS.map((key) => (
-            <div key={key}>
-              <dt>{t(`player.${key}`)}</dt>
-              <dd>{facts[key]}</dd>
-            </div>
-          ))}
-        </dl>
+      {/* They were there on days that nobody noted. */}
+      {visits !== null && (
+        <Pane fill={false} title={t("player.days")} note={lately > 0 ? t("player.daysNote", { count: days.length, time: time(lately) }) : undefined}>
+          <div className="playerPart">
+            <PlayDays days={days} />
+          </div>
+        </Pane>
+      )}
+      <Pane fill={false} title={t("player.stats")} note={known.length ? t("player.statsNote") : undefined}>
+        {known.length ? (
+          <dl className="playerFacts">
+            {known.map((key) => (
+              <div key={key}>
+                <dt>{t(`player.${key}`)}</dt>
+                <dd>{facts[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="pane__empty">{t("player.notCounted")}</p>
+        )}
       </Pane>
     </>
   );
@@ -218,18 +226,20 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
   const id = useId();
   const { name, discord, played, marks } = player;
   const { allowed, acts, deopAct } = usePlayer(server);
-  const operator = deopAct(name);
+  const [listedAs, bannedAs, operatorAs] = [calledIn(player, "whitelist"), calledIn(player, "banned"), calledIn(player, "operators")];
+  const operator = operatorAs === null ? null : deopAct(name, operatorAs);
   const isOperator = operator !== null;
-  const buttons = allowed ? [...acts(name), ...(operator ? [operator] : [])] : [];
+  const buttons = allowed ? [...acts(name, player), ...(operator ? [operator] : [])] : [];
   const whyId = useId();
   const here = server.online.find((p) => samePlayer(p.name, name));
-  const ban = server.banned.find((one) => samePlayer(one.player, name));
+  const isOn = (list: string[], as: string | null) => as !== null && list.some((other) => samePlayer(other, as));
+  const ban = bannedAs === null ? undefined : server.banned.find((one) => samePlayer(one.player, bannedAs));
   const banned = ban !== undefined;
-  const white = server.whitelist.some((other) => samePlayer(other, name));
+  const white = isOn(server.whitelist, listedAs);
   const real = useRealServer(server.id) ?? server;
   const change = useWaiting(server.id, playerKey(name));
-  const listed = useMine(white, real.whitelist.some((other) => samePlayer(other, name)), change) ?? player.listed;
-  const lifted = useMine(!banned, !real.banned.some((ban) => samePlayer(ban.player, name)), change);
+  const listed = useMine(white, isOn(real.whitelist, listedAs), change) ?? player.listed;
+  const lifted = useMine(!banned, !isOn(real.banned.map((one) => one.player), bannedAs), change);
   const heading = useRef<HTMLHeadingElement>(null);
   useTitle(name, server.name);
   const fresh = old === undefined;
@@ -331,7 +341,7 @@ function Known({ server, player, requests, old, forget, ...retry }: { server: Se
           <Asked key={request.id} server={server} request={request} />
         ))}
         {reports.length > 0 && <Reports server={server} reports={reports} />}
-        {marks && <Marks marks={lifted ? marks.map((mark) => (mark.action === "ban" && !mark.lifted ? { ...mark, lifted } : mark)) : marks} />}
+        {marks && <Marks marks={lifted ? marks.map((mark) => (mark.action === "ban" && mark.lifted === null ? { ...mark, lifted } : mark)) : marks} />}
       </div>
       <div className="column">
         <Stats name={name} played={played} />
@@ -454,15 +464,18 @@ function LoadingPlayer({ server }: { server?: Server }) {
 
 function View({ server, name }: { server: Server; name: string }) {
   const { id } = server;
-  const is = (other: string) => samePlayer(other, name);
+  const [shown, setShown] = useState<PlayerInfo>();
+  // The address can have a name from before.
+  const is = (other: string) => samePlayer(other, name) || (shown !== undefined && samePlayer(other, shown.name));
   // Someone from Discord and someone with a link can ask under the same name.
   const asks = server.requests.filter((r) => is(r.name));
   // What a live event can change here. Only what is true: a change that waits is not in the answer yet.
   const { state, online, whitelist, banned, operators, requests, reports, discordNames } = useRealServer(id) ?? server;
-  const ban = banned.find((b) => is(b.player));
-  const changed = [state, online.find((p) => is(p.name))?.joinedAt, whitelist.some(is), operators.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player) || typedBy(r, name)).map((r) => r.id), discordNames.some((known) => is(known.player)), useCan(id)("players"), useStore((s) => s.activityChanged)].join(" ");
+  const bannedAs = shown && calledIn(shown, "banned");
+  const ban = banned.find((b) => (bannedAs ? samePlayer(b.player, bannedAs) : is(b.player)));
+  // Someone with a new name can come onto a list under that one.
+  const changed = [state, whitelist.length, banned.length, operators.length, ...online.filter((p) => is(p.name)).map((p) => p.joinedAt), whitelist.some(is), operators.some(is), ban && String(ban.until), ...requests.filter((r) => is(r.name)).map((r) => r.id), ...(reports ?? []).filter((r) => is(r.player) || typedBy(r, name)).map((r) => r.id), discordNames.some((known) => is(known.player)), useCan(id)("players"), useStore((s) => s.activityChanged)].join(" ");
   const { data: player, failed, at, again, trying } = useLive(useCallback(() => api.player(id, name), [id, name]), changed);
-  const [shown, setShown] = useState<PlayerInfo>();
   if (player && player !== shown) setShown(player);
 
   const navigate = useNavigate();

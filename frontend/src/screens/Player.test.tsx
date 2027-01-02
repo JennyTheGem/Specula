@@ -18,6 +18,8 @@ beforeEach(async () => {
   vi.spyOn(Math, "random").mockReturnValue(0.99);
   await i18n.changeLanguage("en");
   dev!.reset();
+  // So that a test alone can ask the sample before it opens a page.
+  localStorage.setItem("specula-sample-session", "admin");
   toast.clear();
   useStore.setState({ session: null, servers: [], loaded: false });
 });
@@ -124,6 +126,119 @@ test("the page follows what happens: kicked, banned, unbanned", async () => {
   expect(button("Add to whitelist").getAttribute("aria-disabled")).toBeNull();
 });
 
+test("under a name from before the page asks again when the player leaves", async () => {
+  const player = (await api.player("survival", "Mossfox"))!;
+  const asked = vi.spyOn(api, "player").mockResolvedValue(player);
+  open("mira", "/players/OldFox");
+  await title("Mossfox");
+  // Once more, now that the name of today is known.
+  await waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+  await act(async () => dev!.triggers.leave.run(dev!.servers()[0]));
+  await waitFor(() => expect(asked).toHaveBeenCalledTimes(3));
+});
+
+test("under a name from before the request with the new one is there", async () => {
+  vi.spyOn(api, "player").mockResolvedValue(await api.player("survival", "redstone_rike"));
+  open("mira", "/players/OldRike");
+  await title("redstone_rike");
+  await screen.findByRole("button", { name: "Accept" });
+});
+
+test("what a list calls them counts: under another name it is them, and someone else with theirs is not", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const asked = vi.spyOn(api, "player").mockResolvedValue({ ...player, name: "Berta", as: { whitelist: "Kupferkessel", banned: "xX_griefer_Xx" } });
+  const [unban, disallow, ban, allow] = [vi.spyOn(api, "unban"), vi.spyOn(api, "disallow"), vi.spyOn(api, "ban").mockResolvedValue(), vi.spyOn(api, "allow").mockResolvedValue()];
+  const head = () => document.querySelector(".playerHead .bad")?.textContent;
+  open("mira", "/players/Berta");
+  await title("Berta");
+  expect(head()).toMatch(/^Banned/);
+  expect(listed()).toMatch(/\d{4}/);
+  fireEvent.click(button("Unban"));
+  expect(head()).toBeUndefined();
+  await screen.findByText(/^Berta is no longer banned/);
+  fireEvent.click(button("Remove from whitelist"));
+  expect(fact("Whitelist")).toBe("Not on it");
+  expect([unban.mock.calls, disallow.mock.calls]).toEqual([[["survival", "xX_griefer_Xx"]], [["survival", "Kupferkessel"]]]);
+  cleanup();
+
+  dev!.reset();
+  asked.mockResolvedValue({ ...player, name: "xX_griefer_Xx", as: { banned: null } });
+  open("mira", "/players/xX_griefer_Xx");
+  await title("xX_griefer_Xx");
+  expect(head()).toBeUndefined();
+  await act(async () => void fireEvent.click(button("Add to whitelist")));
+  expect(allow).toHaveBeenCalledWith("survival", "xX_griefer_Xx", false, true);
+  fireEvent.click(button("Ban"));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Ban" }));
+  await waitFor(() => expect(ban).toHaveBeenCalledWith("survival", "xX_griefer_Xx", "", null, null, true));
+});
+
+test("with someone else on the lists under this name nothing counts as done that failed, and their person in Discord is not offered", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const asked = vi.spyOn(api, "player").mockResolvedValue({ ...player, name: "Mossfox", discord: null, as: { whitelist: null } });
+  const allow = vi.spyOn(api, "allow").mockRejectedValue(new ApiError("mojangDown"));
+  vi.spyOn(api, "ban").mockRejectedValue(new ApiError("late"));
+  open("mira", "/players/Mossfox");
+  await title("Mossfox");
+  fireEvent.click(button("Add to whitelist"));
+  await screen.findByText(/^Mossfox was not added to the whitelist/);
+  expect(allow).toHaveBeenCalledTimes(1);
+  cleanup();
+
+  dev!.reset();
+  toast.clear();
+  const [theirs] = dev!.servers()[0].banned;
+  asked.mockResolvedValue({ ...player, name: theirs.player, as: { banned: null } });
+  open("mira", `/players/${theirs.player}`);
+  await title(theirs.player);
+  applyEvent({ type: "server", server: { ...dev!.servers()[0], banned: [{ ...theirs, until: null }] } });
+  fireEvent.click(button("Ban"));
+  const question = within(await screen.findByRole("alertdialog"));
+  expect(question.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(question.getByRole("button", { name: "Ban" }));
+  await screen.findByText(/^No answer about xX_griefer_Xx/);
+});
+
+test("during maintenance the question says when an operator under another name would be locked out", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const [operator] = dev!.servers()[0].operators;
+  const rules = { players: [] as string[], message: "", always: { operators: true, admins: false }, operators: [operator], admins: [], language: "en" as const };
+  vi.spyOn(api, "player").mockResolvedValue({ ...player, name: "Berta", as: { operators: operator } });
+  const asked = vi.spyOn(api, "maintenance").mockResolvedValue(rules);
+  dev!.triggers.maintenance.run(dev!.servers()[0]);
+  open("admin", "/players/Berta");
+  await title("Berta");
+  const warns = async () => {
+    fireEvent.click(button("Take operator away"));
+    const question = await screen.findByRole("alertdialog");
+    const text = question.textContent;
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    return text!.includes("During maintenance Berta then no longer gets in");
+  };
+  expect(await warns()).toBe(true);
+  asked.mockResolvedValue({ ...rules, players: ["Berta"] });
+  expect(await warns()).toBe(false);
+});
+
+test("an operator under another name is taken away by that one, and the question has the name of the page", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const [operator] = dev!.servers()[0].operators;
+  const asked = vi.spyOn(api, "player").mockResolvedValue({ ...player, name: "Berta", as: { operators: operator } });
+  const deop = vi.spyOn(api, "deop");
+  open("admin", "/players/Berta");
+  await title("Berta");
+  fireEvent.click(button("Take operator away"));
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Take operator away from Berta?" })).getByRole("button", { name: "Take away" }));
+  await waitFor(() => expect(deop).toHaveBeenCalledWith("survival", operator));
+  cleanup();
+  dev!.reset();
+  asked.mockResolvedValue({ ...player, name: operator, as: { operators: null } });
+  open("admin", `/players/${operator}`);
+  await title(operator);
+  expect(screen.queryByRole("button", { name: "Take operator away" })).toBeNull();
+});
+
 test("a double click takes a player off the whitelist, and does not press the button that takes its place", async () => {
   open("mira", "/players/Kupferkessel");
   await title("Kupferkessel");
@@ -144,6 +259,34 @@ test("the chart is a table for those who cannot see it, with the days without pl
   const table = screen.getByRole("table", { name: "Playtime per day" });
   expect(within(table).getAllByRole("row")).toHaveLength(15);
   expect(within(table).getAllByText("Not played").length).toBeGreaterThan(0);
+});
+
+test("what nobody knows is left out: numbers without a file of Minecraft, and how an old ban ended", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const ban = { action: "ban", at: Date.now(), by: "mira", reason: "" } as const;
+  vi.spyOn(api, "player").mockResolvedValue({ ...player, played: { ...player.played!, deaths: null, mobs: null, blocks: null, distance: null }, marks: [{ ...ban, until: null, lifted: null }, { ...ban, at: 1 }] });
+  open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  const facts = screen.getByRole("heading", { name: "Stats" }).closest("section")!.querySelectorAll("dt");
+  expect([...facts].map((one) => one.textContent)).toEqual(["Total playtime", "Visits"]);
+  const marks = [...screen.getByRole("heading", { name: "Kicks and bans" }).closest("section")!.querySelectorAll("li")].map((one) => one.querySelectorAll(".meta").length);
+  expect(marks).toEqual([2, 1]);
+});
+
+test("someone who was not there since visits are noted: no number that nobody counted, and no day without play", async () => {
+  const player = (await api.player("survival", "Kupferkessel"))!;
+  const played = { ...player.played!, playtime: null, visits: null, deaths: null, mobs: null, blocks: null, distance: null };
+  const asked = vi.spyOn(api, "player").mockResolvedValue({ ...player, played });
+  open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  const stats = () => screen.getByRole("heading", { name: "Stats" }).closest("section")!;
+  expect(stats().textContent).toBe("StatsPlaytime and stats start with the next visit.");
+  expect(screen.queryByRole("heading", { name: "Playtime per day" })).toBeNull();
+  cleanup();
+  asked.mockResolvedValue({ ...player, played: { ...played, playtime: 7_200_000, deaths: 2 } });
+  open("admin", "/players/Kupferkessel");
+  await title("Kupferkessel");
+  expect([...stats().querySelectorAll("dt")].map((one) => one.textContent)).toEqual(["Total playtime", "Deaths"]);
 });
 
 test("a helper sees no whitelist, bans, Discord name or actions", async () => {

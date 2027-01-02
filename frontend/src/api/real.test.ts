@@ -6,7 +6,7 @@ import { typed } from "./testOwn";
 import type { Api, SetupValues } from "./types";
 
 const NOT_BUILT = [
-  "announce", "cancelPlan", "closeReport", "createBackup", "forgetPlayer", "plan", "player", "removeMod",
+  "announce", "cancelPlan", "closeReport", "createBackup", "forgetPlayer", "plan", "removeMod",
   "report", "restoreBackup", "switchMod", "uploadBackground", "uploadMod",
 ];
 
@@ -64,6 +64,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["removeDiscordToken", () => api.removeDiscordToken(), "DELETE", "/api/discord/token"],
   ["settings", () => api.settings("a/b"), "GET", "/api/servers/a%2Fb/settings"],
   ["saveSettings", () => api.saveSettings("one", { join: { note: "off" } }), "PATCH", "/api/servers/one/settings", { join: { note: "off" } }],
+  ["player", () => api.player("a/b", "Mossfox"), "GET", "/api/servers/a%2Fb/players/Mossfox"],
   ["playHours", () => api.playHours("a/b"), "GET", "/api/servers/a%2Fb/playHours"],
   ["setRestartAfterCrash", () => api.setRestartAfterCrash("a/b", false), "PUT", "/api/servers/a%2Fb/restartAfterCrash", { on: false }],
   ["maintenance", () => api.maintenance("a/b"), "GET", "/api/servers/a%2Fb/maintenance"],
@@ -80,6 +81,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["requestJoin", () => api.requestJoin("a/b?c", "Mossfox", "Hi"), "POST", "/api/join/a%2Fb%3Fc", { name: "Mossfox", note: "Hi" }],
   ["allow", () => api.allow("a/b", "Mossfox"), "PUT", "/api/servers/a%2Fb/whitelist/Mossfox"],
   ["allow back", () => api.allow("one", "Mossfox", true), "PUT", "/api/servers/one/whitelist/Mossfox?back=1"],
+  ["allow from a page", () => api.allow("one", "Mossfox", false, true), "PUT", "/api/servers/one/whitelist/Mossfox?page=1"],
   ["disallow", () => api.disallow("one", "a/b"), "DELETE", "/api/servers/one/whitelist/a%2Fb"],
   ["joinAnswer", () => api.joinAnswer("a/b?c"), "GET", "/api/join/answer/a%2Fb%3Fc"],
   ["makeLink", () => api.makeLink("a/b", { name: "", lasts: null, uses: null, direct: false, note: "off" }), "POST", "/api/servers/a%2Fb/links", { name: "", lasts: null, uses: null, direct: false, note: "off" }],
@@ -88,6 +90,7 @@ const calls: [name: string, work: () => Promise<unknown>, method: string, addres
   ["ban", () => api.ban("one", "Mossfox", "", 3_600_000, { name: "moss.f", server: "Mossfox & Friends" }), "PUT", "/api/servers/one/bans/Mossfox", { reason: "", lasts: 3_600_000, inDiscord: { name: "moss.f", server: "Mossfox & Friends" } }],
   // Forever, and not in Discord.
   ["ban", () => api.ban("one", ".Steve", "Griefing"), "PUT", "/api/servers/one/bans/.Steve", { reason: "Griefing", lasts: null, inDiscord: null }],
+  ["ban from a page", () => api.ban("one", "Mossfox", "", null, null, true), "PUT", "/api/servers/one/bans/Mossfox?page=1", { reason: "", lasts: null, inDiscord: null }],
   ["unban", () => api.unban("one", ".Steve"), "DELETE", "/api/servers/one/bans/.Steve"],
   ["deop", () => api.deop("a/b", ".Steve"), "DELETE", "/api/servers/a%2Fb/operators/.Steve"],
   ["answerRequest", () => api.answerRequest("one", "r/1", true), "POST", "/api/servers/one/requests/r%2F1", { accept: true }],

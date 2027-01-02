@@ -15,7 +15,7 @@ import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createKicks, type Kicks } from "./kicks.ts";
 import { createLive, type Live } from "./live.ts";
 import { createMaintenance, type Maintenance } from "./maintenance.ts";
-import { createMojang, type Mojang } from "./mojang.ts";
+import { createMojang, noteNames, type Mojang } from "./mojang.ts";
 import { createOperators, type Operators } from "./operators.ts";
 import { createOutside, type Outside } from "./outside.ts";
 import { createOwnCopies, type OwnCopies } from "./ownCopies.ts";
@@ -94,7 +94,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const bot = given.bot ?? createBot({ db, config, sessions, secrets, clock });
   const skins = given.skins ?? createSkins({ db, config, clock, sessions, outside });
   const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);
-  const mojang = given.mojang ?? createMojang(outside, steady);
+  const mojang = noteNames(db, given.mojang ?? createMojang(outside, steady));
   const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
   const operators = given.operators ?? createOperators({ config, db, clock, steady, sessions, live, skins, mojang }, (id) => control.ownLine(id), docker);
   const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined: (id) => maintenance.joined(id) }, docker);

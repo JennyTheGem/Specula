@@ -3,6 +3,7 @@ import type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession
 import type { LinkPlan, MadeInvite } from "../../../shared/joinLinks.ts";
 import type { JoinAnswer } from "../../../shared/joinPage.ts";
 import type { FormAnswer } from "../../../shared/joinRequests.ts";
+import type { PlayerInfo } from "../../../shared/playerPage.ts";
 import type { Server, ServerEvent } from "../../../shared/server.ts";
 import type { Announce, PlannedAction } from "../countdown";
 import type { AlwaysJoin, Maintenance, MaintenancePlan } from "../maintenance";
@@ -23,6 +24,7 @@ export type { Access, AccessChanges, Account, CodeNeeded, NewServer, OpenSession
 export type { LinkPlan, MadeInvite } from "../../../shared/joinLinks.ts";
 export type { JoinAnswer } from "../../../shared/joinPage.ts";
 export type { Backup, Ban, CopyProblem, DiscordBan, DiskSpace, JoinLink, JoinNote, JoinRequest, LogLine, Player, Report, SavedCommand, Server, ServerEvent, ServerState } from "../../../shared/server.ts";
+export type { PlayerInfo, PlayerMark } from "../../../shared/playerPage.ts";
 export type { Invite, JoinPage, MapPage, Media, PublicMap, PublicStatus, StatusPage };
 export type { PageLook } from "./pageLook";
 export type { PublicReportPage, ReportPage, TypedReport } from "./reportPage";
@@ -32,36 +34,6 @@ export type Typed = { password: string; code: string | null };
 /** clockOff: how many ms the clocks of this device and of the backend differ. */
 export type WrongCode = { status: "wrong"; clockOff: number };
 
-/** A kick or a ban that happened. The reason can be empty. until and lifted are for bans: lifted is null while it lasts, its by is null when the time ran out. */
-export type PlayerMark = { action: "kick" | "ban"; at: number; by: string; reason: string; until?: number | null; lifted?: { at: number; by: string | null } | null };
-/** One player on one server. Lengths of time in ms. */
-export type PlayerInfo = {
-  /** Spelled as in the game. */
-  name: string;
-  /** Null when it is not known. Missing without the right for players, unless their join request came from Discord and is open. */
-  discord?: string | null;
-  /** Null for someone who never joined. */
-  played: {
-    firstSeen: number;
-    /** Now, for someone who is online. */
-    lastSeen: number;
-    playtime: number;
-    visits: number;
-    /** The last 14 days, today last. A day is YYYY-MM-DD in the time zone of the host. */
-    days: { day: string; playtime: number }[];
-    deaths: number;
-    mobs: number;
-    blocks: number;
-    /** In blocks, a block is a metre. */
-    distance: number;
-  } | null;
-  /** Since when they are on the whitelist and who put them there, null when they are not or nobody knows. link: they came by a direct invite link that this person made. Missing without the right for players, as marks. */
-  listed?: { at: number; by: string; link?: true } | null;
-  /** Newest first. */
-  marks?: PlayerMark[];
-  /** forgetPlayer finds nothing: at most a running ban is kept about them, on any server. Someone who is only an operator has it too. Only overall admins get it, it tells of other servers. */
-  onlyBan?: true;
-};
 /** Whom and where a question named. */
 export type DiscordPerson = { name: string; server: string };
 /** Only who manages the server loads and changes them. One key per section of the page. */
@@ -188,12 +160,12 @@ export type Api = {
   playHours(id: string): Promise<PlayHours>;
   /** The reason of these two can be empty. It becomes one line of at most 200 characters, which the thrown out player reads. Both, unban and answerRequest fail with busy, noLine or notTaken as allow does, and then all is as before. A kick fails with offline when the player is not there any more, and with noAnswer when they can be out or not. */
   kick(id: string, player: string, reason: string): Promise<void>;
-  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. inDiscord: also bans the person discordNames has for the player, for as long. It is what the question named and only a check: when that is not who and where any more, only the ban in the game counts and Ban.discord is failed. Answers before the bot did it. Banning again without it leaves the one in Discord. */
-  ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null): Promise<void>;
+  /** lasts is one of BAN_TIMES, left out or null is forever, which also takes them off the whitelist. Banning someone again replaces the ban, forever twice changes nothing. Closes the open requests of that name and of the Discord person behind it. inDiscord: also bans the person discordNames has for the player, for as long. It is what the question named and only a check: when that is not who and where any more, only the ban in the game counts and Ban.discord is failed. Answers before the bot did it. Banning again without it leaves the one in Discord. page: the one whose page has this name, also when someone else is on a list under it or Mojang knows someone else by it today. */
+  ban(id: string, player: string, reason: string, lasts?: number | null, inDiscord?: DiscordPerson | null, page?: boolean): Promise<void>;
   /** Also lifts the ban in Discord that came with it, once the bot can, unless a ban on another server still needs it. */
   unban(id: string, player: string): Promise<void>;
-  /** Closes the open requests of that name. Both settle once the server has the new list, or once it is saved while it is off or starts. Fails with banned while a ban lasts for the name, with noSuchPlayer, wait or mojangDown when Mojang gives no player, and both with busy, noLine or notTaken: then the list is as before. back: the one who was just taken off under this name, also when Mojang knows someone else by it today. Fails with unknown when that is too long ago. */
-  allow(id: string, player: string, back?: boolean): Promise<void>;
+  /** Closes the open requests of that name. Both settle once the server has the new list, or once it is saved while it is off or starts. Fails with banned while a ban lasts for the name, with noSuchPlayer, wait or mojangDown when Mojang gives no player, and both with busy, noLine or notTaken: then the list is as before. back: the one who was just taken off under this name, also when Mojang knows someone else by it today. Fails with unknown when that is too long ago. page: as for ban, they come onto the list by the name they have today. */
+  allow(id: string, player: string, back?: boolean, page?: boolean): Promise<void>;
   /** player as in Server.whitelist. */
   disallow(id: string, player: string): Promise<void>;
   /** Takes operator in the game away, also from the last one. Needs the right to manage. Someone who is none changes nothing. Fails with busy while the server starts, stops or gets a backup back, with noLine, and with notTaken when the server did not do it or its ops.json cannot be read. Nothing here makes someone an operator, that is /op in the console. */
