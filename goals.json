@@ -120,7 +120,8 @@
           "Decided 2027-01-02: on Linux a new install keeps its data in the folder by default, so the worlds are in data/servers/. The line writes DATA_FOLDER=./data into .env, but only when it makes that .env itself: an install that is already there keeps what it has, or it would start with an empty folder and its worlds would seem gone.",
           "With Docker Desktop, which there is for Linux too, DATA_FOLDER stays empty. Docker itself says which one it is, as in scripts/docker.mjs.",
           "At its end the line says where the worlds are, and that the folder needs sudo because the accounts lie in it too.",
-          "README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer: with it nobody else reaches Specula (decided 2027-01-02)."
+          "README and docs/docker.md recommend Linux for a VPS, and say that Docker Desktop is for your own computer: with it nobody else reaches Specula (decided 2027-01-02).",
+          "The time zone: npm run docker hands the one of the computer to Compose (scripts/docker.mjs). The line runs in a container, where it is UTC, so the host's zone has to be handed in, and it writes TZ into the .env it makes, since no script runs at later starts."
         ],
         "check": [
           "In CI on Linux: an empty folder, the line, docker compose up. /api/health answers, .env has mode 600 and the folder's owner, data/ has mode 700, no process is root (later only the Docker helper). Running the line again changes no key.",
@@ -937,12 +938,11 @@
       "title": "No passwords over plain HTTP",
       "body": "By default Specula listens only on the machine itself. Sign in and setup from outside need HTTPS (the Caddy profile or an own proxy), or an SSH tunnel for the first setup. Opening it over plain HTTP from outside is a setting in .env with a clear warning in the app. Replaces: reachable over plain HTTP at the VPS's IP:port.",
       "phase": "next",
-      "status": "planned",
-      "working": "2027-01-02T19:00:10.644Z",
+      "status": "done",
       "size": "M",
       "created": "2026-12-27",
       "updated": "2027-01-02",
-      "note": "Backend part done 2026-12-27: it refuses to start open without https unless ALLOW_PLAIN_HTTP=yes. Left: the warning in the app, comes with the real pages."
+      "note": "Live in 0.32.18. Without HTTPS a warning stands above the password fields of sign in and setup, and above the list of servers for admins of all servers. The backend refuses to start open without HTTPS unless ALLOW_PLAIN_HTTP=yes. Not heard with a real screen reader."
     },
     {
       "id": "protection-against-password-guessing",
@@ -3531,7 +3531,7 @@
       "title": "Backend: a player's page and when people play",
       "body": "On a real install the page of a player and the chart of when people play still say that they are not built (player, playHours and forgetPlayer in frontend/src/api/real.ts). The pages themselves are finished on sample data.",
       "phase": "next",
-      "status": "planned",
+      "status": "partial",
       "working": "2027-01-02T15:27:30.110Z",
       "size": "L",
       "scope": [
@@ -3799,6 +3799,7 @@
       "body": "Asked for by the owner on 2027-01-02: 100 times as fast, without making the tests worse or breaking anything. It goes on until it is proven that nothing more is possible.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-02T20:04:38.224Z",
       "size": "L",
       "scope": [
         "backend",
@@ -3895,6 +3896,7 @@
       "body": "The backend watches the disk and stops servers in time, but the page has nothing for it yet. Under 5 GB nobody sees a warning, the switch of each server has no place, and a start that the disk refuses has no words of its own.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T19:51:03.747Z",
       "size": "S",
       "scope": [
         "frontend"
@@ -3928,6 +3930,56 @@
       "pointers": {
         "check": [
           "Data on a disk of its own and a full disk of the machine: admins are told, and a new image is refused with a reason."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "a-line-of-env-with-only-spaces-behind-the-is",
+      "section": 1,
+      "title": "A line of .env with only spaces behind the = is read as Docker reads it",
+      "body": "Node's parseEnv takes the next line as the value after 'SECRET_KEY=  ' with spaces at the end. With BOT_SECRET on the next line npm run docker and npm run dev then make a new BOT_SECRET and SECRET_KEY stays empty. DATA_FOLDER, PORT and DISCORD_BOT are read the same way.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "scripts/make-key.mjs",
+          "scripts/docker.mjs"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "backend-the-public-status-page-with-uptime",
+      "section": 1,
+      "title": "Backend: the public status page with uptime",
+      "body": "The page and its settings are built but only run on sample data. On a real server nothing is stored, nothing is measured and a stranger gets no answer. Wanted next by the owner on 2027-01-02. The rules are in docs/agents/public-pages.md.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2027-01-02T20:17:59.371Z",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "how": [
+          "Settings: the section status is stored per server like the others, off at first, checked as checkStatusPage does. Rules both sides need move to shared. A part missing in old settings gets its default.",
+          "Public answer without a session: only the parts that are on. Off or unknown answers the same. A crash is only offline. No map yet means null, the report part stays out until its page is built.",
+          "Uptime: the hour rows of the play hours also get seconds online, offline and under maintenance. Before an hour is deleted it is added to one row per server and day in the time zone of the host, kept 90 days. Specula off means not measured.",
+          "The answer of a server is built at most once in 5 seconds and shared by all strangers, only for servers that exist, and thrown away at once when its settings change. This is the open half of public-pages-have-a-limit-for-strangers.",
+          "The icon reaches strangers only while the page is on. Uploading an own background stays its own goal, backgrounds-are-uploaded-safely.",
+          "Two or more commits: settings, uptime with its migration, public answer with the page. A security review for the branch, it is a public page."
+        ],
+        "check": [
+          "Off: the address answers exactly like an unknown server. On: each part that is switched off is missing in the answer itself, not only on the page.",
+          "A crash, a stop and maintenance: a stranger sees offline, offline and maintenance, no time and no reason.",
+          "100 calls within 5 seconds build the answer once. Switched off: the very next call finds nothing.",
+          "Minutes per day are right over midnight, over a change of the clock, after a restart of Specula, and after the hours are deleted.",
+          "Clicked through on a real backend: switch it on, open it signed out, a player joins, the page follows without a reload."
         ]
       },
       "created": "2027-01-02",
