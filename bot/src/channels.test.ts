@@ -51,6 +51,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
     /** kind and server of each stored id. */
     stored: new Map<string, { guild: string; server: string | null; kind: string; application: string }>(),
     told: [] as OwnReport[],
+    messages: [] as Wanted["messages"],
     answer: null as Kept | null,
     application: APP,
     token: TOKEN as string | null,
@@ -65,7 +66,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
         const { state = "offline", players = null, maxPlayers = 20 } = it.servers[server];
         return { server, state, players, maxPlayers };
       });
-      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states, messages: [] };
+      return { token: it.token, tokenSetAt: it.tokenSetAt, channels, remove: mine.filter(([id, { kind }]) => kind === "status" && !channels.some((one) => one.id === id)).map(([id, { guild }]) => ({ id, guild })), own: mine.map(([id]) => id), whitelist: [], states, messages: it.messages };
     },
     /** opened: as after a new connection to the backend. */
     send(opened = true) {
@@ -122,7 +123,7 @@ async function started(servers: Record<string, Server> = { survival: { guild: ON
     });
     return "kept";
   };
-  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep, link: async () => null }, { rest: { ...discord.options.rest, makeRequest } });
+  const make = () => createDiscord({ tell: (report) => void (report && reports.push(report)), keep, link: async () => null, told: async () => "kept", isOpen: () => true }, { rest: { ...discord.options.rest, makeRequest } });
   let bot = make();
   onTestFinished(async () => {
     const closed = bot.close();
@@ -498,7 +499,7 @@ test.each<["cut" | { status: number; code: number }]>([["cut"], [{ status: 500, 
   expect(count(it.log)).toHaveLength(1);
 });
 
-test("who joins and leaves never makes it try again what Discord did not answer, a new connection to the backend does", async () => {
+test("who joins and leaves or hears of their request never makes it try again what Discord did not answer, a new connection to the backend does", async () => {
   const it = await started();
   it.discord.refuse = () => "cut";
   it.send();
@@ -509,7 +510,12 @@ test("who joins and leaves never makes it try again what Discord did not answer,
     it.send(false);
     await it.pass(LOOK);
   }
-  expect([it.made().length, it.reports.length]).toEqual([1, told]);
+  for (const id of [1, 2]) {
+    it.messages = [{ id, discordId: testId(900 + id), server: "survival", player: "Mossfox", accepted: true, language: "en", askAgain: null }];
+    it.send(false);
+    await it.pass(LOOK);
+  }
+  expect([it.made().length, it.reports.length, it.discord.direct.length]).toEqual([1, told, 2]);
   it.discord.refuse = () => undefined;
   it.send();
   await it.settled();

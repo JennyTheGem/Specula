@@ -52,6 +52,18 @@ export const TEXTS = {
     en: "You tried too many names for **{server}**. You can ask again {when}.",
     de: "Du hast für **{server}** zu viele Namen ausprobiert. Anfragen kannst du wieder {when}.",
   },
+  isIn: {
+    en: "**{player}** is on the whitelist of **{server}** now. You can join.",
+    de: "**{player}** steht jetzt auf der Whitelist von **{server}**. Du kannst mitspielen.",
+  },
+  isDeclined: {
+    en: "Your request for **{server}** was declined. You can ask again after {when}.",
+    de: "Deine Anfrage bei **{server}** wurde abgelehnt. Du kannst ab {when} wieder anfragen.",
+  },
+  isDeclinedForNow: {
+    en: "Your request for **{server}** was declined. You can ask again with /whitelist.",
+    de: "Deine Anfrage bei **{server}** wurde abgelehnt. Du kannst mit /whitelist wieder anfragen.",
+  },
   failed: {
     en: "That did not work. Try again in a few minutes.",
     de: "Das hat nicht geklappt. Versuch es in ein paar Minuten noch einmal.",

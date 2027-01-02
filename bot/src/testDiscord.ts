@@ -63,7 +63,7 @@ type Refusal = { status: number; code: number; retryAfter?: number | null; globa
 type RawOption = { type: number; name: string; description: string; description_localizations?: Record<string, string> | null };
 /** A command of an application in one Discord server. */
 type RawCommand = { id: string; name: string; type: number; description: string; description_localizations?: Record<string, string> | null; default_member_permissions: string | null; options?: RawOption[]; nsfw?: boolean };
-type Message = { content: string; flags?: number; components?: { components: { custom_id: string; placeholder?: string; options: { label: string; value: string }[] }[] }[]; allowed_mentions?: object };
+type Message = { nonce?: string; enforce_nonce?: boolean; content: string; flags?: number; components?: { components: { custom_id: string; placeholder?: string; options: { label: string; value: string }[] }[] }[]; allowed_mentions?: object };
 /** One use of a command or a choice. message is what the person sees, thinking until there is one. */
 export type Use = { id: string; token: string; at: number; private: boolean; message: Message | "thinking" | null };
 /** typed: what they type after the command, when it takes something. */
@@ -121,6 +121,12 @@ export async function testDiscord(port = 0) {
     /** Discord servers that gave the application no scope for commands. */
     closed: new Set<string>(),
     uses: [] as Use[],
+    /** Every direct message that got to someone, by their id. */
+    direct: [] as ({ to: string } & Message)[],
+    /** Every call for one: the person whose channel is opened, or who is written to. */
+    directCalls: [] as string[],
+    /** The same as refuse, for those calls. After cut after and hang after it went out. */
+    refuseDirect: (_to: string, _what: "open" | "send"): Refusal | "cut" | "cut after" | "hang after" | undefined => undefined,
     /** Someone types a command that is there, or with a value picks that in a choice, whose id is name then. */
     use(guild: string, { locale = "en-US", typed, ...user }: Person, value?: string, name = "whitelist") {
       const application = it.applications.get(it.online()[0]) ?? testId(8);
@@ -207,6 +213,17 @@ export async function testDiscord(port = 0) {
     if (isFull || name.length < 1 || [...name].length > 100) return { status: 400, code: 50035 };
     return { ...it.add(guild.id, type === 0 ? name.toLowerCase().replace(/\s+/g, "-") : name, type, { parent_id, permission_overwrites }), guild_id: guild.id };
   }
+  /** What Discord's docs say about Create DM and Create Message, as far as the bot can run into it. The id of the channel is that of the person, one later. */
+  function direct({ path, body }: Call): object {
+    const to = personOf({ path, body });
+    if (path === "/users/@me/channels") return { id: String(BigInt(to) + 1n), type: 1, last_message_id: null, recipients: [{ id: to, username: "someone" }] };
+    const message = body as unknown as Message;
+    if (message.content.length < 1 || message.content.length > 2000 || (message.nonce?.length ?? 0) > 25) return INVALID;
+    const isTwice = message.enforce_nonce && it.direct.some(({ nonce }) => nonce === message.nonce);
+    if (!isTwice) it.direct.push({ to, ...message });
+    return { id: testId(8_000_000 + it.direct.length), channel_id: String(BigInt(to) + 1n), content: message.content };
+  }
+  const personOf = ({ path, body }: Pick<Call, "path" | "body">) => (path === "/users/@me/channels" ? (body as unknown as { recipient_id: string }).recipient_id : String(BigInt(path.split("/")[2]) - 1n));
   const INVALID: Refusal = { status: 400, code: 50035 };
   /** What Discord's docs say about the guild commands of an application, as far as the bot can run into it. */
   function command(token: string, { method, path, body }: Call, full: boolean): Refusal | object | null {
@@ -271,11 +288,18 @@ export async function testDiscord(port = 0) {
       const call: Call = { method: request.method ?? "", path, body: text ? JSON.parse(text) : null };
       const isAnswer = /^\/(interactions|webhooks)\//.test(path);
       const isCommand = path.startsWith("/applications/");
+      const isDirect = path === "/users/@me/channels" || (call.method === "POST" && /^\/channels\/\d+\/messages$/.test(path));
+      const what = path.startsWith("/users") ? "open" : "send";
       if (isCommand) it.commandCalls.push(`${call.method} ${path.split("/")[4]}`);
+      else if (isDirect) it.directCalls.push(`${what} ${personOf(call)}`);
       else if (!isAnswer) it.calls.push(call);
       if (!isAnswer && !it.bots.has(token)) return answer(401, { message: "401: Unauthorized", code: 0 });
-      const refused = isAnswer ? undefined : isCommand ? it.refuseCommand(call) : it.refuse(call);
-      const done = refused && refused !== "cut" ? refused : isAnswer ? respond(call) : isCommand ? command(token, call, query.includes("with_localizations=true")) : change(token, call);
+      const refusedDirect = isDirect ? it.refuseDirect(personOf(call), what) : undefined;
+      // It went out, only the answer never comes.
+      if (refusedDirect === "cut after" || refusedDirect === "hang after") direct(call);
+      if (refusedDirect === "hang after") return;
+      const refused = refusedDirect === "cut after" ? "cut" : isDirect ? refusedDirect : isAnswer ? undefined : isCommand ? it.refuseCommand(call) : it.refuse(call);
+      const done = refused && refused !== "cut" ? refused : isAnswer ? respond(call) : isCommand ? command(token, call, query.includes("with_localizations=true")) : isDirect ? (refused ? null : direct(call)) : change(token, call);
       if (it.slowAnswer) await wait(it.slowAnswer);
       if (refused === "cut") return void request.socket.destroy();
       if (done && "status" in done && done.status === 429) {

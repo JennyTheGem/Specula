@@ -20,6 +20,10 @@ export type Backend = {
   tell(report: BotReport | null): void;
   /** Says that the bot made or deleted a channel, until the backend answers or is away. */
   keep(report: OwnReport): Promise<Kept>;
+  /** Says that a message to a player went out or never can, in the same way. */
+  told(id: number): Promise<Kept>;
+  /** Whether its stream is open, so that what it wants is still true. */
+  isOpen(): boolean;
   /** Asks once for a join link. Null when the backend is away, slow or says something else. */
   link(wish: LinkWish): Promise<MadeLink | LinkRefusal | null>;
   close(): void;
@@ -117,6 +121,25 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
     telling = false;
   }
 
+  /** Until the backend answers or is away. */
+  async function deliver(path: string, what: object, about: string): Promise<Kept> {
+    let wait = 1;
+    while (isOpen) {
+      try {
+        const { status } = await put(path, JSON.stringify(what));
+        if (status === 204) return "kept";
+        // Nobody wants it any more, or the token is another one.
+        if (status === 400 || status === 409) return "refused";
+        throw failed(status);
+      } catch (error) {
+        if (wait === 1) writeError(`The backend did not take what the bot told about ${about}, it tries again`, error);
+        await sleep(wait);
+        wait = Math.min(2 * wait, LONGEST_WAIT);
+      }
+    }
+    return "lost";
+  }
+
   async function listen() {
     let wait = 1;
     // What the log said last, so that it says each thing once.
@@ -172,23 +195,9 @@ export function connectBackend({ secret, url }: Config, onWanted: (wanted: Wante
       report = next && JSON.stringify(next);
       void tellIt();
     },
-    async keep(report) {
-      let wait = 1;
-      while (isOpen) {
-        try {
-          const { status } = await put("channels", JSON.stringify(report));
-          if (status === 204) return "kept";
-          // Nobody wants it any more, or the token is another one.
-          if (status === 400 || status === 409) return "refused";
-          throw failed(status);
-        } catch (error) {
-          if (wait === 1) writeError("The backend did not take what the bot told about a channel, it tries again", error);
-          await sleep(wait);
-          wait = Math.min(2 * wait, LONGEST_WAIT);
-        }
-      }
-      return "lost";
-    },
+    keep: (report) => deliver("channels", report, "a channel"),
+    told: (id) => deliver("told", { id }, "a message"),
+    isOpen: () => isOpen,
     async link(wish) {
       try {
         const { answer, read } = await send("POST", "link", JSON.stringify(wish), LINK_WAIT);

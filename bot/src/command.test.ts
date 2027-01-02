@@ -35,7 +35,7 @@ async function started(whitelist: Wanted["whitelist"] = [at(ONE, "Survival")]) {
     open++;
     return DefaultRestOptions.makeRequest(...call).finally(() => open--);
   };
-  const make = () => createDiscord({ tell: () => {}, keep: async (): Promise<Kept> => "kept", link: (wish) => (wishes.push(wish), it.link(wish)) }, { rest: { ...discord.options.rest, makeRequest } });
+  const make = () => createDiscord({ tell: () => {}, keep: async (): Promise<Kept> => "kept", link: (wish) => (wishes.push(wish), it.link(wish)), told: async (): Promise<Kept> => "kept", isOpen: () => true }, { rest: { ...discord.options.rest, makeRequest } });
   let bot = make();
   let tokenSetAt = 1;
   onTestFinished(async () => {

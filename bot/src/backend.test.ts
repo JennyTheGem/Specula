@@ -258,6 +258,20 @@ test("a channel is told until the backend answers, and nobody knows when the str
   expect(it.logged().filter((line) => line.startsWith("The backend did not take"))).toHaveLength(2);
 });
 
+test("a message that went out is told the same way, and whether the stream is open can be asked", async () => {
+  const answers = [500, 204];
+  const it = await backend({ state: (response) => void response.writeHead(answers.shift() ?? 500).end() });
+  expect([it.bot.isOpen(), await it.bot.told(7), it.urls]).toEqual([false, "lost", []]);
+  await until(() => it.wanted.length);
+  const first = it.bot.told(7);
+  await it.pause(1000, () => it.bodies.length);
+  expect([it.bot.isOpen(), await first, it.told(), it.urls]).toEqual([true, "kept", [{ id: 7 }, { id: 7 }], ["/told", "/told"]]);
+  expect(it.logged().at(-1)).toBe("The backend did not take what the bot told about a message, it tries again (Error, status 500).");
+  it.stream = () => {};
+  it.streams[0].end();
+  await until(() => !it.bot.isOpen());
+});
+
 const WISH = { guild: "1".repeat(18), server: "survival", discordId: "2".repeat(18), discordName: "a-mark-of-a-person" };
 const LINK = { address: "https://specula.example.org/join/a-mark", server: "Survival", until: 1_800_000_000_000 };
 const says = (status: number, said: unknown): Answer => (response) => void response.writeHead(status, { "content-type": "application/json" }).end(typeof said === "string" ? said : JSON.stringify(said));

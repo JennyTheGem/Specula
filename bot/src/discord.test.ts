@@ -25,7 +25,7 @@ async function started(second = 1000) {
   });
   const told: (BotReport | null)[] = [];
   // The same twice in a row is no news, see backend.ts.
-  const { want, close } = createDiscord({ tell: (report) => void (JSON.stringify(report) === JSON.stringify(told.at(-1)) || told.push(report)), keep: async (): Promise<Kept> => "kept", link: async () => null }, discord.options, second);
+  const { want, close } = createDiscord({ tell: (report) => void (JSON.stringify(report) === JSON.stringify(told.at(-1)) || told.push(report)), keep: async (): Promise<Kept> => "kept", link: async () => null, told: async (): Promise<Kept> => "kept", isOpen: () => true }, discord.options, second);
   const bot = { close, want: (wanted: Pick<Wanted, "token" | "tokenSetAt"> & Partial<Wanted>) => want({ channels: [], remove: [], own: [], whitelist: [], states: [], messages: [], ...wanted }, true) };
   onTestFinished(async () => {
     await bot.close();
