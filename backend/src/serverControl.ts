@@ -90,7 +90,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans">,
+  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators">,
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
   const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -143,6 +143,7 @@ export function createServerControl(
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed" }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh) }).changes) return;
     live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+    if (!isMoving(state)) void operators.look(id);
   }
   const nap = (ms: number) => sleep(ms, undefined, { signal: closed.signal, ref: false }).catch(() => {});
   /** For how something ended, inside alone. A full disk would leave it on its way for good, so it tries until it is written. */
@@ -532,6 +533,9 @@ export function createServerControl(
         const refusal = notAnswered(error);
         logs.write(id, `${FAILED.get(refusal.code) ?? "No answer, it may have run"}: ${asTyped(command)}`, "Specula", "warn");
         throw refusal;
+      } finally {
+        // It can have been /op.
+        void operators.look(id);
       }
     },
 

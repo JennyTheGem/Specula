@@ -12,6 +12,7 @@ import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createKicks, type Kicks } from "./kicks.ts";
 import { createLive, type Live } from "./live.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
+import { createOperators, type Operators } from "./operators.ts";
 import { createOutside, type Outside } from "./outside.ts";
 import { openSecretBox, type SecretBox } from "./secretBox.ts";
 import { createSkins, type Skins } from "./skins.ts";
@@ -55,6 +56,8 @@ export type Parts = {
   whitelist: Whitelist;
   /** Who may not. */
   bans: Bans;
+  /** Who may use every command in the game. */
+  operators: Operators;
   /** The containers of the Minecraft servers. */
   control: ServerControl;
   /** Throws players out. */
@@ -74,7 +77,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const whitelist = given.whitelist ?? createWhitelist({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);
   const mojang = given.mojang ?? createMojang(outside, steady);
   const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
-  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans }, docker);
+  const operators = given.operators ?? createOperators({ config, db, clock, steady, sessions, live, skins }, (id) => control.ownLine(id), docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }, docker);
   return {
     clock,
     steady,
@@ -97,6 +101,7 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     skins,
     whitelist,
     bans,
+    operators,
     control,
     kicks: given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker),
   };

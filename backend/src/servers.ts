@@ -57,6 +57,9 @@ export const linksOf = (db: Db, server: string, now: number): JoinLink[] =>
 /** As in its file, the newest first. */
 export const whitelistOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM whitelist WHERE server = ? ORDER BY rowid DESC").all(id);
 
+/** By name: the game writes its file in no order. */
+export const operatorsOf = (db: Db, id: string) => db.prepare<[string], Player>("SELECT uuid, name FROM operators WHERE server = ? ORDER BY name, uuid").all(id);
+
 /** What a page calls each of them: the id for a name that is none, and for the older one of two with the same. */
 export function shownPlayers(list: Player[]) {
   const names = new Set<string>();
@@ -100,7 +103,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -121,7 +124,7 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   ...playersOf({ state, online }),
   whitelist: shownPlayers(whitelist).map(({ shown }) => shown),
   banned,
-  operators: [],
+  operators: shownPlayers(operators).map(({ shown }) => shown),
   requests,
   links: join.links ? links : null,
   joinNote: join.note,
@@ -145,7 +148,7 @@ type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);
   const banned = bansOf(db, row.id, SHOWN_BANS);
-  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, bannedOf(banned), discordNamesOf(db, row.id, whitelist, banned), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
+  return serverOf(row, readSettings(db, row.id), commandsOf(db, row.id), whitelist, bannedOf(banned), operatorsOf(db, row.id), discordNamesOf(db, row.id, whitelist, banned), requestsOf(db, row.id), linksOf(db, row.id, clock()), config);
 }
 /** Every server that was not removed, the oldest first. */
 export const allServers = (known: Known): Server[] => known.db.prepare<[], Row>(`${THERE} ORDER BY createdAt, rowid`).all().map((row) => readServer(known, row));

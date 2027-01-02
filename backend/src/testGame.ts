@@ -15,6 +15,7 @@ export const [FOX, TOM, LENA, NEW] = [1, 2, 3, 4].map(uuid);
 export const fox = { uuid: FOX, name: "Mossfox" };
 export const tom = { uuid: TOM, name: "TinkerTom" };
 export const lena = { uuid: LENA, name: "lena_baut" };
+export type Operator = Player & { level: number; bypassesPlayerLimit: boolean };
 export const QUICK = { again: { first: 5, longest: 20 }, watch: { soon: 5, look: 20, players: 60_000, rules: 60_000, longest: 60_000 }, pause: 5, tries: 1, lists: { look: 20, broken: 60_000, most: 300, often: 20, waits: 2000 } };
 
 /** The filled app with a Mojang that knows a few players, and a game that reads its file only for a reload. */
@@ -29,13 +30,26 @@ export async function filled({ lists = QUICK.lists } = {}) {
     plugins: false,
     /** What list uuids says instead, and null for no answer. */
     says: undefined as string | null | undefined,
+    /** ops.json as the game keeps it in memory, and whom it knows by a name before it asks Mojang. */
+    operators: new Map<string, Operator>(), cache: new Map<string, Player>(),
     /** Right before and after a command about a player ran. The answer waits for the second. */
     before: () => {}, after: (): unknown => undefined,
   };
   const list = () => (existsSync(pathOf()) ? (JSON.parse(readFileSync(pathOf(), "utf8")) as { name: string }[]) : []);
+  const opsPath = (server = "survival") => join(pathOf(server), "..", "ops.json");
+  /** The game writes the file before it answers. */
+  const saveOps = (answer: string) => (writeFileSync(opsPath(), JSON.stringify([...game.operators.values()], null, 2)), answer);
+  const op = (command: string, name: string) => {
+    const player = game.cache.get(name.toLowerCase()) ?? players.get(name.toLowerCase());
+    if (!player) return "That player does not exist";
+    if (command === "deop") return game.operators.delete(player.uuid) ? saveOps(`Made ${player.name} no longer a server operator`) : "Nothing changed. The player is not an operator";
+    if (game.operators.has(player.uuid)) return "Nothing changed. The player already is an operator";
+    game.operators.set(player.uuid, { ...player, level: 3, bypassesPlayerLimit: false });
+    return saveOps(`Made ${player.name} a server operator`);
+  };
   const about = (command: string, name: string, reason?: string) => {
+    if (command !== "kick") return op(command, name);
     const player = game.online.find((one) => samePlayer(one.name, name));
-    if (command !== "kick") return "Unknown or incomplete command, see below for error";
     if (!player) return "No player was found";
     game.online = game.online.filter((one) => one !== player);
     return `Kicked ${game.team}${player.name}: ${reason ?? "Kicked by an operator"}`;
@@ -48,7 +62,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
         const says = game.says === undefined ? `There are ${game.online.length} of a max of 20 players online: ${game.online.map((one) => `${one.name} (${one.uuid})`).join(", ")}` : game.says;
         return void (says !== null && socket.write(rconPacket(id, 0, says))), true;
       }
-      const [, command, name, reason] = /^(kick) (\S+)(?: (.*))?$/.exec(own) ?? [];
+      const [, command, name, reason] = /^(kick|op|deop) (\S+)(?: (.*))?$/.exec(own) ?? [];
       if (command) {
         game.ran.push(text);
         game.before();
@@ -74,19 +88,26 @@ export async function filled({ lists = QUICK.lists } = {}) {
     if (!player) throw new Refusal("noSuchPlayer");
     return player;
   });
+  const nameOf = vi.fn(async (id: string) => {
+    const player = [...players.values()].find((one) => one.uuid === id);
+    if (!player) throw new Refusal("noSuchPlayer");
+    return player.name;
+  });
   const docker = pretend({}, "127.0.0.1");
+  const load = () => (game.operators = new Map(existsSync(opsPath()) ? (JSON.parse(readFileSync(opsPath(), "utf8")) as Operator[]).map((one) => [one.uuid, one]) : []));
+  const helper = { ...docker.helper, start: async (id: string) => (load(), await docker.helper.start(id)) };
   const said: string[] = [];
-  const given = { config: { dataDir }, mojang: { playerCalled, nameOf: async () => "" }, docker: { ...QUICK, lists, helper: docker.helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
+  const given = { config: { dataDir }, mojang: { playerCalled, nameOf }, docker: { ...QUICK, lists, helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
   const all = await filledApp(given);
   const { parts } = all;
   const { db } = parts;
   db.exec("UPDATE servers SET port = 25570, loader = '0.20.1', installer = '2.0.1' WHERE id = 'survival'; INSERT INTO eula VALUES (1, 'x', 'olivia', 0)");
   for (const id of ["survival", "creative"]) await serverFiles(dataDir, id).create();
-  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.bans.close(), parts.kicks.close(), parts.live.close()));
+  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.bans.close(), parts.operators.close(), parts.kicks.close(), parts.live.close()));
   const stateIs = (state: string, id = "survival") => expect.poll(() => db.prepare("SELECT state FROM servers WHERE id = ?").pluck().get(id), { timeout: 4000 }).toBe(state);
   const owner = { name: "olivia" } as never;
   return {
-    ...all, db, given, docker, rcon, game, players, playerCalled, said, pathOf, stateIs,
+    ...all, db, given, docker, rcon, game, players, playerCalled, nameOf, said, pathOf, opsPath, stateIs,
     as: async (name: string) => {
       const page = all.open();
       await page.signIn(name);

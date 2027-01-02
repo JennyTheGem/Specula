@@ -402,6 +402,17 @@ export const migrations = [
     UNIQUE (server, discordId)
   ) STRICT;
   `,
+  // Who is operator in the game, see operators.ts. The name is the one in the game's file, which can be any text.
+  `
+  CREATE TABLE operators (
+    server TEXT NOT NULL REFERENCES servers (id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL CHECK (length(uuid) = 36),
+    name TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (server, uuid)
+  ) STRICT;
+  CREATE INDEX operatorsByName ON operators (name);
+  CREATE INDEX operatorsByPlayer ON operators (uuid);
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

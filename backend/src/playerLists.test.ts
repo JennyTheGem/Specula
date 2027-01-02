@@ -77,7 +77,7 @@ test("both lists are the same after writing, in the form the game writes", async
     ban({ uuid: STEVE, name: "", reason: "", source: "" }),
   ];
   await writeBans(files, bans);
-  expect(await readBans(files)).toEqual(read(bans));
+  expect(await readBans(files)).toEqual(read([{ ...bans[0]!, reason: bans[0]!.reason!.replace("\ud800", "\ufffd") }, ...bans.slice(1)]));
   const [first, second] = JSON.parse(readFileSync(join(top, "banned-players.json"), "utf8"));
   expect(first).toEqual({ uuid: MIRA, name: "mira_01", created: "2027-01-01 20:30:00 +0000", source: "Server", expires: "2027-06-01 00:00:00 +0000", reason: bans[0]!.reason });
   // The game stops at a null, so what is not there has no line.

@@ -107,7 +107,7 @@ async function filled({ lists = LISTS } = {}) {
   const { db } = parts;
   db.exec("UPDATE servers SET port = 25570, loader = '0.20.1', installer = '2.0.1' WHERE id = 'survival'; INSERT INTO eula VALUES (1, 'x', 'olivia', 0)");
   for (const id of ["survival", "creative"]) await serverFiles(dataDir, id).create();
-  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.bans.close(), parts.live.close()));
+  onTestFinished(() => (parts.control.close(), parts.whitelist.close(), parts.bans.close(), parts.operators.close(), parts.live.close()));
   const stateIs = (state: string) => expect.poll(() => db.prepare("SELECT state FROM servers WHERE id = 'survival'").pluck().get(), { timeout: 4000 }).toBe(state);
   const owner = { name: "olivia" } as never;
   return {
@@ -1289,3 +1289,18 @@ test("ten thousand bans: the pages get the newest, every one can be lifted, and 
   expect([await mira.ban("Mossfox"), file().length]).toEqual([DONE, 10_000]);
   expect(await mira.ban("TinkerTom")).toEqual(refused(409, "full"));
 }, 20_000);
+
+test("half a character in a reason or a source is no change at each look", async () => {
+  const { as, put, parts } = await filled();
+  const mira = await as("mira");
+  const half = op(lena, "bad \ud800", { source: "\udc00mod" });
+  put([half]);
+  await parts.bans.look("survival");
+  await expect.poll(() => mira.banned()).toEqual(["lena_baut"]);
+  const before = mira.stream.heard().length;
+  for (let i = 0; i < 3; i++) await parts.bans.look("survival");
+  put([half, op(tom)]);
+  await parts.bans.look("survival");
+  await expect.poll(() => mira.banned().length).toBe(2);
+  expect(mira.stream.heard().length).toBe(before + 1);
+});

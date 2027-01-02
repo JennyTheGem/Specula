@@ -55,7 +55,7 @@ export function createSkins({ db, config, clock, sessions, outside }: { db: Db; 
   const isThere = db.prepare("SELECT 1 FROM skins WHERE uuid = ?");
   const later = db.prepare("UPDATE skins SET nextAt = ? WHERE uuid = ?");
   const drop = db.prepare("DELETE FROM skins WHERE rowid = ?");
-  const NOBODYS = "NOT EXISTS (SELECT 1 FROM accounts WHERE minecraftUuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM whitelist WHERE uuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM bans WHERE uuid = skins.uuid)";
+  const NOBODYS = "NOT EXISTS (SELECT 1 FROM accounts WHERE minecraftUuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM whitelist WHERE uuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM bans WHERE uuid = skins.uuid) AND NOT EXISTS (SELECT 1 FROM operators WHERE uuid = skins.uuid)";
   const forget = db.prepare(`DELETE FROM skins WHERE neededAt < ? AND ${NOBODYS}`);
   // Through the servers, so that the key of seenPlayers finds them.
   const leave = db.prepare(`DELETE FROM skins WHERE uuid = ? AND ${NOBODYS} AND NOT EXISTS (SELECT 1 FROM seenPlayers WHERE server IN (SELECT id FROM servers) AND uuid = skins.uuid)`);
@@ -225,14 +225,15 @@ function textureIn(profile: Buffer, uuid: string): string | null {
   }
 }
 
-/** The player with this name, when whoever asks sees them somewhere. That is an admin's own player for the other overall admins, who is on a whitelist or banned for those with the right for players there, and who plays for everyone who sees that server. Later for strangers those that a public status page or map shows right now. */
+/** The player with this name, when whoever asks sees them somewhere. That is an admin's own player for the other overall admins, who is on a whitelist or banned for those with the right for players there, an operator for whoever manages that server, and who plays for everyone who sees that server. Later for strangers those that a public status page or map shows right now. */
 function visiblePlayer(db: Db, me: Me | null, name: string) {
   // While someone else knows the password they are a stranger.
   if (!me?.account.ownPassword) return null;
   const own = can(me.account, undefined, "manage") && db.prepare<[string], string>("SELECT minecraftUuid FROM accounts WHERE minecraftName = ?").pluck().get(name);
   // The newest, as the page shows it.
   const listed = db.prepare<[object], { server: string; uuid: string }>("SELECT * FROM (SELECT server, uuid FROM whitelist WHERE name = @name ORDER BY rowid DESC) UNION ALL SELECT * FROM (SELECT server, uuid FROM bans WHERE name = @name ORDER BY created DESC, rowid DESC)").all({ name });
-  const known = own || listed.find(({ server }) => can(me.account, server, "players"))?.uuid;
+  const operators = db.prepare<[string], { server: string; uuid: string }>("SELECT server, uuid FROM operators WHERE name = ? ORDER BY uuid").all(name);
+  const known = own || (listed.find(({ server }) => can(me.account, server, "players")) ?? operators.find(({ server }) => can(me.account, server, "manage")))?.uuid;
   const found = new Set(playingAs(db, name, (server) => can(me.account, server, "answer")));
   if (known) found.add(known);
   // The address has only the name. With two of them one would get the face of the other.

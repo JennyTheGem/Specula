@@ -56,6 +56,7 @@ try {
   const code = startSetup(parts);
   void parts.whitelist.begin();
   void parts.bans.begin();
+  void parts.operators.begin();
   parts.control.begin().catch((error: unknown) => console.error("Bring the servers back:", error));
   parts.skins.begin();
   if (code) console.log(`Setup code: ${code}. Type it on the first page of Specula to set it up. The next start makes a new one.`);

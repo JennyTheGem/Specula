@@ -24,7 +24,7 @@ export async function within<T>(most: number, work: Promise<T>): Promise<T | nul
   }
 }
 
-/** What the whitelists, the bans and the kicks of all servers share. what: how the log of the process calls it. */
+/** What the whitelists, the bans, the operators and the kicks of all servers share. what: how the log of the process calls it. */
 export function createGameLists({ db }: Pick<Parts, "db">, line: Line, what: string, { say = console.log, lists: times = LISTS }: ListOptions = {}) {
   const stateOf = db.prepare<[string], ServerState>("SELECT state FROM servers WHERE id = ? AND removedAt IS NULL").pluck();
   const all = db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck();

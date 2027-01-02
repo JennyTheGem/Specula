@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { MAX_ENTRIES, textOf, type serverFiles } from "./serverFiles.ts";
 
-/** Minecraft's own whitelist.json and banned-players.json, by id. What the game does with a strange entry was looked up in 1.21.11. */
+/** Minecraft's own whitelist.json, banned-players.json and ops.json, by id. What the game does with a strange entry was looked up in 1.21.11. */
 
 const WHITELIST = "whitelist.json";
 const BANS = "banned-players.json";
+const OPERATORS = "ops.json";
 /** 10,000 bans with long reasons. */
 const MAX_LIST = 5_000_000;
 
@@ -17,7 +18,7 @@ export type Whitelisted = { uuid: string; name: string };
 export type Banned = Whitelisted & { created: number | null; source: string; expires: number | null; reason: string | null };
 /**
  * "missing" and "broken" are never an empty list: write nothing back that was made from one.
- * leftOut: entries without a name or an id, the game ignores them too. mark: compare it with whitelistMark or bansMark.
+ * leftOut: entries without a name or an id, the game ignores them too. mark: compare it with whitelistMark, bansMark or operatorsMark.
  */
 export type PlayerList<T> = { state: "read"; entries: T[]; leftOut: number; mark: string } | { state: "missing" | "broken"; mark: string };
 
@@ -28,13 +29,16 @@ type Parsed<T> = T | null | undefined;
 const uuidOf = (text: string) =>
   /^([\da-f]{8})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{12})$/i.exec(text)?.slice(1).join("-").toLowerCase();
 
+/** SQLite keeps no half of a character, so a text with one would look new each time. */
+const whole = (text: string) => text.replace(/\p{Cs}/gu, "\ufffd");
+
 function playerOf(entry: object): Parsed<Whitelisted> {
   if (!Object.hasOwn(entry, "uuid") || !Object.hasOwn(entry, "name")) return undefined;
   const { uuid: id, name } = entry as Record<string, unknown>;
   if (typeof id !== "string" || typeof name !== "string") return null;
   const uuid = uuidOf(id);
   // With four dashes Java also takes shorter parts, such as 1-1-1-1-1, so it can count in the game.
-  return uuid ? { uuid, name } : id.split("-").length > 4 ? null : undefined;
+  return uuid ? { uuid, name: whole(name) } : id.split("-").length > 4 ? null : undefined;
 }
 
 const DATE = /^((?:19|[2-9]\d)\d\d-\d\d-\d\d) (\d\d(?::\d\d){2}) ([+-](?:[01]\d|2[0-3]))([0-5]\d)$/;
@@ -64,7 +68,7 @@ function banOf(entry: object): Parsed<Banned> {
   // Also null, the game stops at it.
   if (texts.some((text) => text !== undefined && typeof text !== "string")) return null;
   const [created, source = "(Unknown)", expires, reason = null] = texts;
-  const ban = { ...player, created: timeOf(created), source, expires: timeOf(expires), reason };
+  const ban = { ...player, created: timeOf(created), source: whole(source), expires: timeOf(expires), reason: reason && whole(reason) };
   return Number.isNaN(ban.created) || Number.isNaN(ban.expires) ? null : ban;
 }
 
@@ -104,6 +108,7 @@ async function writePlayers(files: Files, name: string, entries: Whitelisted[], 
 /** All of these throw a ServerFolderError when the server's folder is gone. */
 export const readWhitelist = (files: Files): Promise<PlayerList<Whitelisted>> => readPlayers(files, WHITELIST, playerOf);
 export const readBans = (files: Files): Promise<PlayerList<Banned>> => readPlayers(files, BANS, banOf);
+export const readOperators = (files: Files): Promise<PlayerList<Whitelisted>> => readPlayers(files, OPERATORS, playerOf);
 
 /**
  * Both write the whole list and give its mark. Give was, the mark of the list that this one was made from: when the game or another change was faster, nothing is written and it throws a ServerFolderError "changed". Then read again. Without was that change is lost.
@@ -151,6 +156,7 @@ export async function gameReadsBans(files: Files): Promise<boolean> {
 /** A cheap look: another mark than the one of the last read or write means that the file changed. */
 export const whitelistMark = (files: Files): Promise<string> => files.mark([WHITELIST]);
 export const bansMark = (files: Files): Promise<string> => files.mark([BANS]);
+export const operatorsMark = (files: Files): Promise<string> => files.mark([OPERATORS]);
 /** Cheaper than reading a long list, and it misses nothing. Null when nobody can read it. */
 export async function bansHash(files: Files): Promise<string | null> {
   const { file } = await files.readMarked([BANS], MAX_LIST);
