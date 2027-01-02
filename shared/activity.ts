@@ -52,7 +52,8 @@ export type Deed =
   | { kind: "accountChanged"; account: string; parts: AccountPart[]; role?: RoleNow }
   | { kind: "countdownPlanned"; action: PlannedAction; seconds: number }
   | { kind: "countdownCancelled"; action: PlannedAction }
-  | { kind: "crashRestart"; on: boolean }
+  /** diskStop: whether the server stops when the disk is nearly full. */
+  | { kind: "crashRestart" | "diskStop"; on: boolean }
   | { kind: "callSwitched"; call: Call; on: boolean }
   /** kicked: how many players had to leave. */
   | { kind: "maintenanceOn" | "maintenanceChanged"; kicked: number }
@@ -149,6 +150,7 @@ export const GROUP_OF: Record<ActivityKind, ActivityGroup> = {
   restoreFailed: "backups",
   settingsSaved: "settings",
   crashRestart: "settings",
+  diskStop: "settings",
   callSwitched: "settings",
   maintenanceOn: "server",
   maintenanceChanged: "server",

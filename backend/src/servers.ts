@@ -18,7 +18,7 @@ import { shownPlaying } from "./whoPlays.ts";
 /** memory in GB, cpu in cores or null for no limit. */
 export type Limits = { memory: number; cpu: number | null };
 type Ran = Limits & { game: GameSettings; version: string };
-type Row = Limits & { id: string; name: string; type: ServerType; version: string; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; ranWith: string | null; online: string | null; maintenance: number | null };
+type Row = Limits & { id: string; name: string; type: ServerType; version: string; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; stopOnLowDisk: number; ranWith: string | null; online: string | null; maintenance: number | null };
 
 /** Whether something that is saved only counts from the next start on. */
 function waits(ran: Ran, { game, version, memory, cpu }: Ran) {
@@ -112,7 +112,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, maintenance }: Row, { join, game, maintenance: always }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, stopOnLowDisk, ranWith, online, maintenance }: Row, { join, game, maintenance: always }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -126,6 +126,7 @@ const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state
   trouble,
   restartAfterCrash: restartAfterCrash === 1,
   nextTryAt,
+  stopOnLowDisk: stopOnLowDisk === 1,
   restartNeeded: ran !== null && waits(ran, { game, version, memory, cpu }),
   maxPlayers: (ran?.game ?? game).maxPlayers,
   memory: { used: 0, limit: (ran ?? { memory }).memory, saved: memory },
@@ -152,7 +153,7 @@ const serverOf = ({ id, name, type, version, memory, cpu, port, createdAt, state
   mods: null,
 });
 
-const THERE = `SELECT id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, ${SINCE} FROM servers WHERE removedAt IS NULL`;
+const THERE = `SELECT id, name, type, version, memory, cpu, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, stopOnLowDisk, ranWith, online, ${SINCE} FROM servers WHERE removedAt IS NULL`;
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);

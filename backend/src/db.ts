@@ -464,6 +464,8 @@ export const migrations = [
     PRIMARY KEY (server, at)
   ) STRICT;
   `,
+  // Whether it stops when the disk is nearly full.
+  "ALTER TABLE servers ADD COLUMN stopOnLowDisk INTEGER NOT NULL DEFAULT 1 CHECK (stopOnLowDisk IN (0, 1))",
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

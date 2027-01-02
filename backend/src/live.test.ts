@@ -64,6 +64,7 @@ const SURVIVAL: Server = {
   trouble: null,
   restartAfterCrash: true,
   nextTryAt: null,
+  stopOnLowDisk: true,
   restartNeeded: false,
   maxPlayers: 20,
   memory: { used: 0, limit: 4, saved: 4 },

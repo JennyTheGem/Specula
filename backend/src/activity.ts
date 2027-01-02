@@ -29,6 +29,7 @@ const FIELDS = new Map<ActivityKind, string[]>([
   ["countdownPlanned", ["action", "seconds"]],
   ["countdownCancelled", ["action"]],
   ["crashRestart", ["on"]],
+  ["diskStop", ["on"]],
   ["callSwitched", ["call", "on"]],
   ["maintenanceOn", ["kicked"]],
   ["maintenanceChanged", ["kicked"]],

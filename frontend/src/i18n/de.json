@@ -1843,6 +1843,8 @@
       "maintenanceOff": "Wartung ausgeschaltet",
       "crashRestartOn": "Neustart nach Absturz eingeschaltet",
       "crashRestartOff": "Neustart nach Absturz ausgeschaltet",
+      "diskStopOn": "Stopp bei fast voller Festplatte eingeschaltet",
+      "diskStopOff": "Stopp bei fast voller Festplatte ausgeschaltet",
       "skinsOn": "Skins von Mojang eingeschaltet",
       "skinsOff": "Skins von Mojang ausgeschaltet",
       "versionsOn": "Suche nach einer neuen Version eingeschaltet",

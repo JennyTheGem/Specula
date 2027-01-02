@@ -87,10 +87,50 @@ test("under 1 GB every server stops after a word in the chat, and none starts un
   await online("survival");
 });
 
+test("the console says why it stops, also of one that is still starting, and not when it stays on", async () => {
+  for (const silent of [false, true]) {
+    const { page, docker, set, until, logs, online } = await onDisk({ silent, docker: { room: { answer: 200, read: 200 } } });
+    const write = vi.spyOn(logs, "write");
+    const lines = () => write.mock.calls as unknown[][];
+    if (silent) {
+      await page.call(...POWER("start"));
+      await expect.poll(() => docker.there.get("survival")).toBe(true);
+    } else {
+      await online("survival", "creative");
+      await set(0.9 * GB);
+      expect((await page.call("PUT", "/api/servers/creative/stopOnLowDisk", { on: false }))[0]).toBe(204);
+    }
+    await set(0.9 * GB);
+    await until("offline");
+    await nap();
+    expect(lines()).toEqual([["survival", "This server stops now because its disk is nearly full.", "Specula", "warn"]]);
+  }
+});
+
 test("who may not start a server hears nothing of the disk", async () => {
   const { as, page } = await onDisk({ free: 0.9 * GB });
   for (const name of ["mira", "jonas"]) expect(await (await as(name)).call(...POWER("start"))).toEqual([403, { error: "forbidden" }]);
   expect((await page.call(...POWER("start")))[1]).toMatchObject({ error: "noRoom" });
+});
+
+test("an admin of one server does not hear how much is missing, that tells what is free on the whole disk", async () => {
+  const { as, page, fill, online, set } = await onDisk();
+  await fill.account("sasha", { roles: { survival: "admin" } });
+  const sasha = await as("sasha");
+  expect((await page.call("PUT", "/api/servers/survival/stopOnLowDisk", { on: false }))[0]).toBe(204);
+  const both = async () => {
+    for (const action of ["start", "restart"]) {
+      expect([action, ...(await sasha.call(...POWER(action)))]).toEqual([action, 409, { error: "noRoom" }]);
+      expect(await page.call(...POWER(action))).toEqual([409, { error: "noRoom", missing: expect.any(Number) }]);
+    }
+  };
+  await set(0.9 * GB);
+  await both();
+  await set(4 * GB);
+  await online("survival");
+  await set(0.9 * GB);
+  // One that runs on, too.
+  expect(await sasha.call(...POWER("restart"))).toEqual([409, { error: "noRoom" }]);
 });
 
 test("a server that is still starting stops too, without a word", async () => {
@@ -158,6 +198,25 @@ test("one that ran out of memory still says so when the disk keeps it off", asyn
   await set(0.9 * GB);
   await expect.poll(() => log().at(-1)).toBe("diskKeptOff server");
   expect(now()).toEqual(["crashed", 0, "outOfMemory"]);
+});
+
+test("whoever turns its switch off while the players read keeps it on, and room again does too", async () => {
+  for (const rescue of ["switch", "room"]) {
+    const { page, online, set, until, ran, now, log, docker } = await onDisk({ docker: { room: { answer: 200, read: 400 } } });
+    await online("survival", "creative");
+    await set(0.9 * GB);
+    await expect.poll(() => ran.filter((line) => CHAT.includes(line)).length).toBe(4);
+    if (rescue === "room") await set(2.5 * GB);
+    else {
+      expect((await page.call("PUT", "/api/servers/survival/stopOnLowDisk", { on: false }))[0]).toBe(204);
+      await until("offline", "creative");
+    }
+    await nap(500);
+    expect([rescue, now(), now("creative")[0], docker.asked.includes("stop survival"), entries(log()).includes("diskStopped server")]).toEqual([rescue, ["online", 1, null], rescue === "room" ? "online" : "offline", false, rescue === "switch"]);
+    // Nothing holds it.
+    expect((await page.call(...POWER("stop")))[1]).toEqual({ state: "stopping" });
+    await until("offline");
+  }
 });
 
 test("a start of Specula brings none back, and stops one that ran on", async () => {
@@ -338,4 +397,37 @@ test("Specula that ends in the middle goes on with the stop at its next start", 
   await until("offline");
   expect([now(), entries(log()), reserve()]).toEqual([["offline", 0, null], ["stopped server"], true]);
   expect(parts.db.prepare("SELECT count(*) FROM activity WHERE kind = 'diskKeptOff'").pluck().get()).toBe(0);
+});
+
+test("with its switch off a server runs on under 1 GB and stops only when the disk is full, and nobody else may turn it", async () => {
+  const { page, as, online, set, until, now, log, parts } = await onDisk();
+  const SWITCH = ["PUT", "/api/servers/survival/stopOnLowDisk"] as const;
+  const jonas = await as("jonas");
+  const [hers, his] = [await page.listen(), await jonas.listen()];
+  for (const name of ["mira", "jonas"]) expect(await (await as(name)).call(...SWITCH, { on: false })).toEqual([403, { error: "forbidden" }]);
+  for (const wrong of [{}, { on: "no" }, { on: 0 }, { on: false, more: 1 }]) expect(await page.call(...SWITCH, wrong)).toEqual([400, { error: "invalid" }]);
+  expect(await page.call("PUT", "/api/servers/old/stopOnLowDisk", { on: false })).toEqual([404, { error: "unknown" }]);
+  for (const on of [false, false]) expect(await page.call(...SWITCH, { on })).toEqual([204, ""]);
+  const shown = (heard: object[]) => heard.flatMap((event) => ("server" in event && (event.server as { id: string }).id === "survival" ? [(event.server as { stopOnLowDisk: boolean }).stopOnLowDisk] : []));
+  expect([log(), shown(hers.heard()), shown(his.heard())]).toEqual([['diskStop adam {"on":false}'], [true, false], [true, true]]);
+  await online("survival", "creative");
+  await set(0.9 * GB);
+  await until("offline", "creative");
+  await nap();
+  expect(now()).toEqual(["online", 1, null]);
+  // It starts again no more than the others.
+  expect((await page.call(...POWER("restart")))[1]).toMatchObject({ error: "noRoom" });
+  await set(40 * MB);
+  await until("offline");
+  expect(entries(log()).slice(1)).toEqual(["diskStopped server", "diskStopped server"]);
+
+  await set(4 * GB);
+  await online("survival");
+  await set(0.9 * GB);
+  await nap();
+  expect(now()[0]).toBe("online");
+  // On counts at once.
+  expect((await page.call(...SWITCH, { on: true }))[0]).toBe(204);
+  await until("offline");
+  parts.live.close();
 });

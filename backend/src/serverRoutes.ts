@@ -56,11 +56,13 @@ export function serverRoutes(app: FastifyInstance, parts: Parts) {
     app.post<{ Params: { server: string } }>(`/api/servers/:server/${action}`, { config: { access: { right: "manage" } } }, async (request) => ({ state: control.power(request.params.server, action, () => askAgain(parts, request).account) }));
   }
 
-  /** Whether it starts again by itself after a crash. */
-  app.put<{ Params: { server: string }; Body: { on: boolean } }>("/api/servers/:server/restartAfterCrash", { config: { access: { right: "manage" } }, schema: { body: SWITCH } }, async (request, reply) => {
-    control.restartAfterCrash(request.params.server, request.body.on, () => askAgain(parts, request).account);
-    return reply.code(204).send();
-  });
+  // Whether it starts again by itself after a crash, and whether it stops when the disk is nearly full.
+  for (const what of ["restartAfterCrash", "stopOnLowDisk"] as const) {
+    app.put<{ Params: { server: string }; Body: { on: boolean } }>(`/api/servers/:server/${what}`, { config: { access: { right: "manage" } }, schema: { body: SWITCH } }, async (request, reply) => {
+      control[what](request.params.server, request.body.on, () => askAgain(parts, request).account);
+      return reply.code(204).send();
+    });
+  }
 
   /** As it was typed: one slash in front goes. */
   app.post<{ Params: { server: string }; Body: { command: string } }>("/api/servers/:server/command", { config: { access: { right: "manage" } }, schema: { body: COMMAND } }, async (request, reply) => {

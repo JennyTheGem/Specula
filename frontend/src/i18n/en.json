@@ -1843,6 +1843,8 @@
       "maintenanceOff": "Turned off maintenance",
       "crashRestartOn": "Turned on restart after a crash",
       "crashRestartOff": "Turned off restart after a crash",
+      "diskStopOn": "Turned on stopping when the disk is nearly full",
+      "diskStopOff": "Turned off stopping when the disk is nearly full",
       "skinsOn": "Turned on skins from Mojang",
       "skinsOff": "Turned off skins from Mojang",
       "versionsOn": "Turned on looking for a new version",

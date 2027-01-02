@@ -26,6 +26,7 @@ const SERVER: Server = {
   trouble: "unclean",
   restartAfterCrash: true,
   nextTryAt: 9,
+  stopOnLowDisk: false,
   restartNeeded: true,
   maxPlayers: 20,
   memory: { used: 1, limit: 4, saved: 4 },
@@ -62,7 +63,7 @@ test("each role gets exactly the fields of its list, and the rest is empty", () 
   expect(filled(helper)).toEqual([...HELPER].sort());
   expect(filled(moderator)).toEqual([...MODERATOR].sort());
   expect(filled(admin)).toEqual(Object.keys(SERVER).sort());
-  const nothing = { world: null, operators: [], backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
+  const nothing = { stopOnLowDisk: true, world: null, operators: [], backups: [], backingUp: false, restoring: null, restored: null, commands: [], nextJob: null, mods: null };
   expect(serverFor(moderator, SERVER)).toEqual({ ...SERVER, ...nothing });
   expect(serverFor(helper, SERVER)).toEqual({ ...SERVER, ...nothing, whitelist: [], banned: [], links: [], joinNote: null, reports: null, discordBans: null, discordNames: [] });
   expect(serverFor(stranger, SERVER)).toBeNull();

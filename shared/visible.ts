@@ -22,6 +22,7 @@ const FIELDS: Fields = {
   trouble: "all",
   restartAfterCrash: "all",
   nextTryAt: "all",
+  stopOnLowDisk: ["manage", true],
   restartNeeded: "all",
   maxPlayers: "all",
   memory: "all",

@@ -140,6 +140,15 @@ test("a server from before has no CPU limit, and one that runs meanwhile waits f
   for (const wrong of ["cpu = 0", "cpu = -1", "cpu = 1.5", "cpu = 'x'"]) expect(() => db.exec(`UPDATE servers SET ${wrong}`), wrong).toThrow(/constraint|cannot store/);
 });
 
+test("a server from before stops when the disk is nearly full", () => {
+  const db = empty();
+  migrate(db, migrations.slice(0, migrations.findIndex((sql) => sql.includes("ADD COLUMN stopOnLowDisk"))));
+  db.exec("INSERT INTO servers (id, name, type, version, memory, createdAt) VALUES ('one', 'One', 'Vanilla', '1.21.11', 2, 7)");
+  migrate(db, migrations);
+  expect(db.prepare("SELECT stopOnLowDisk FROM servers").pluck().get()).toBe(1);
+  for (const wrong of ["2", "NULL"]) expect(() => db.exec(`UPDATE servers SET stopOnLowDisk = ${wrong}`)).toThrow(/constraint/);
+});
+
 test("the table of roles is built new for admins of a server, with every row, the index and what it refuses", () => {
   const db = empty();
   const at = migrations.findIndex((sql) => sql.includes("newRoles"));

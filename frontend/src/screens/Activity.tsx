@@ -72,6 +72,8 @@ function useWords() {
         return { text: t(`activity.did.countdownCancelled.${entry.action}`) };
       case "crashRestart":
         return { text: t(entry.on ? "activity.did.crashRestartOn" : "activity.did.crashRestartOff") };
+      case "diskStop":
+        return { text: t(entry.on ? "activity.did.diskStopOn" : "activity.did.diskStopOff") };
       case "callSwitched":
         return { text: t(`activity.did.${entry.call}${entry.on ? "On" : "Off"}`) };
       case "maintenanceOn":

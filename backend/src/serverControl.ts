@@ -35,15 +35,16 @@ const COME_BACK = { look: 1000, most: 2 * 60_000, gap: 3000 };
 const CRASH = { waits: [10_000, 30_000, 60_000], calm: 10 * 60_000 };
 /** In ms, when the disk has no room: how long the server may take to put the message into its chat, and how long the players have to read it. */
 const ROOM = { answer: 3000, read: 5000 };
+const NO_ROOM = "This server stops now because its disk is nearly full.";
 /** In the game's chat, for everyone. */
-const NO_ROOM = ["This server stops now because its disk is nearly full.", "Dieser Server stoppt jetzt, weil seine Festplatte fast voll ist."].map(tellAll);
+const NO_ROOM_CHAT = [NO_ROOM, "Dieser Server stoppt jetzt, weil seine Festplatte fast voll ist."].map(tellAll);
 /** Tests give their own helper, another port for RCON and shorter times. say writes one line into the log of the process. again: in ms, until Docker is asked again what became of a start or a stop. */
 export type ControlOptions = { helper?: Helper | null; say?: (line: string) => void; longestLook?: number; pause?: number; tries?: number; again?: { first: number; longest: number }; comeBack?: typeof COME_BACK; crash?: typeof CRASH; room?: typeof ROOM; rconPort?: number; watch?: typeof WATCH; lists?: typeof LISTS };
 
 /** How often a start goes out while nobody knows what became of it. */
 const STARTS = 3;
 
-type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; cpu: number | null; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null; trouble: Trouble | null };
+type Kept = { type: ServerType; version: string; loader: string | null; installer: string | null; memory: number; cpu: number | null; port: number | null; shouldRun: number; state: State; restartAfterCrash: number; crashTries: number; nextTryAt: number | null; trouble: Trouble | null; stopOnLowDisk: number };
 export type PowerAction = "start" | "stop" | "restart";
 
 /** Nobody knows whether it was done. */
@@ -108,7 +109,7 @@ export function createServerControl(
   { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, disk, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators" | "disk"> & { joined(id: string): void },
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, room = ROOM, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
-  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, cpu, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt, trouble FROM servers WHERE id = ? AND removedAt IS NULL");
+  const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, cpu, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt, trouble, stopOnLowDisk FROM servers WHERE id = ? AND removedAt IS NULL");
   const isThere = (id: string) => row.get(id) !== undefined;
 
   const closed = new AbortController();
@@ -452,7 +453,7 @@ export function createServerControl(
   /** Those that stop because the disk has no room, and when each stands still. */
   const leaving = new Map<string, Promise<void>>();
   const isUp = (state: State) => state === "online" || state === "starting";
-  const hasToStop = ({ state }: Pick<Kept, "state">) => disk.isShort() && isUp(state);
+  const hasToStop = ({ state, stopOnLowDisk }: Pick<Kept, "state" | "stopOnLowDisk">) => isUp(state) && (disk.level() === "full" || (disk.isShort() && stopOnLowDisk === 1));
   /** Stops all that have to, side by side, as if someone had pressed Stop. Needs no write before Docker is asked. Null when none runs. */
   function stopForRoom() {
     // When it is full, the one that is being stopped counts too.
@@ -472,6 +473,8 @@ export function createServerControl(
           const kept = keptOf(id);
           if (!hasToStop(kept)) return;
           const { state } = kept;
+          // Minecraft does not log what it was told to say.
+          logs.write(id, NO_ROOM, "Specula", "warn");
           await note(id, "stopping", { shouldRun: false });
           await stop(id, "server", state === "online", false, stands);
         });
@@ -488,7 +491,7 @@ export function createServerControl(
     const line = watched.get(id)?.ownLine();
     if (!line) return;
     // One that does not answer stops too.
-    await Promise.all(NO_ROOM.map((text) => line.send(text, room.answer))).catch(() => {});
+    await Promise.all(NO_ROOM_CHAT.map((text) => line.send(text, room.answer))).catch(() => {});
     if (disk.level() !== "full") await nap(room.read);
   }
   disk.beforeFull(stopForRoom);
@@ -517,7 +520,7 @@ export function createServerControl(
   /** put, for when Specula starts: with a full disk the rest still goes on. */
   const note = (...what: Parameters<typeof put>) => attempt(what[0], "Write the state of the server", async () => put(...what));
   /** What is saved of every server, the oldest first. */
-  const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state" | "crashTries" | "nextTryAt"> & { id: string }>("SELECT id, shouldRun, state, crashTries, nextTryAt FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
+  const all = () => db.prepare<[], Pick<Kept, "shouldRun" | "state" | "crashTries" | "nextTryAt" | "stopOnLowDisk"> & { id: string }>("SELECT id, shouldRun, state, crashTries, nextTryAt, stopOnLowDisk FROM servers WHERE removedAt IS NULL ORDER BY createdAt, rowid").all();
 
   /** After a start of Specula or of the machine: follows what runs, finishes what broke off and starts what should run and does not. */
   async function comeBack(running: Set<string>) {
@@ -668,7 +671,19 @@ export function createServerControl(
       return begun.state;
     },
 
-    /** The switch. Off also ends a wait for the next try, and on brings nothing back that stays down. ask as for power. */
+    /** The switch for a disk that is nearly full, on counts at once. ask as for power. */
+    stopOnLowDisk(id: string, on: boolean, ask: () => Account) {
+      sessions.change(() => {
+        const by = ask();
+        if (!db.prepare("UPDATE servers SET stopOnLowDisk = @on WHERE id = @id AND removedAt IS NULL AND stopOnLowDisk <> @on").run({ id, on: Number(on) }).changes) return;
+        log.add(by, { kind: "diskStop", on }, id);
+        live.send({ type: "settings", serverId: id });
+        live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+        sessions.after(() => void stopForRoom());
+      });
+    },
+
+    /** The switch for crashes. Off also ends a wait for the next try, and on brings nothing back that stays down. ask as for power. */
     restartAfterCrash(id: string, on: boolean, ask: () => Account) {
       sessions.change(() => {
         const by = ask();
