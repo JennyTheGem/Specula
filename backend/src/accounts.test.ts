@@ -36,7 +36,7 @@ async function filled(given: { limits?: Limits } = {}) {
       return right;
     },
   };
-  const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => void lines.push(line) }, ...given });
+  const all = await filledApp({ clock: () => time.now, passwords, log: { add: (...line) => lines.push(line), kicked() {} }, ...given });
   pause = 5;
   all.app.addHook("preHandler", async () => late.act());
   /** A page where someone is signed in. Their sign in is not in lines. */

@@ -35,6 +35,8 @@ export const IN_COPY: Record<string, "keep" | "empty"> = {
   botChannels: "keep",
   skins: "keep",
   whitelist: "keep",
+  // Without it the guests in the game's file would count as the whitelist.
+  maintenance: "keep",
   operators: "keep",
   bans: "keep",
   seenPlayers: "keep",

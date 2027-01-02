@@ -12,7 +12,7 @@ import { SECRET_KEY, testParts } from "./testParts.ts";
 import { setWorldRules } from "./worldRules.ts";
 
 const GUILD = "100000000000000001";
-const FIRST = { join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES };
+const FIRST = { join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES, maintenance: { operators: true, admins: true } };
 
 /** One server, and a way to put any text into its rows. */
 function one() {
@@ -54,9 +54,11 @@ test("a wrong part of a row loses only itself", () => {
   const { showPlayers: _names, logAddresses: _addresses, commandBlocks: _blocks, icon: _icon, ...old } = DEFAULT_GAME;
   put("game", { ...old, maxPlayers: 5000, messageTop: "a\nonline-mode=false", messageBottom: "Hello", difficulty: "constructor", viewDistance: 7, pvp: 0, nether: false, icon: "data:image/png;base64,AAAA", seed: 12, hardcore: true, onlineMode: false });
   put("rules", { keepInventory: true, weather: "off", sleepPercent: 101, pvp: false });
+  put("maintenance", { operators: false, admins: "no" });
   expect(read()).toEqual({
     game: { ...DEFAULT_GAME, messageBottom: "Hello", viewDistance: 7, nether: false, hardcore: true },
     rules: { ...DEFAULT_RULES, keepInventory: true },
+    maintenance: { operators: false, admins: true },
     discord: { ...DEFAULT_SERVER_DISCORD, guild: GUILD, status: false, events: { ...DEFAULT_SERVER_DISCORD.events, backup: false } },
     join: { ...DEFAULT_JOIN_PAGE, links: false, texts: { ...DEFAULT_JOIN_PAGE.texts, en: { ...DEFAULT_JOIN_PAGE.texts.en, intro: "Hello" } } },
   });
@@ -95,6 +97,13 @@ test("a start gets what is saved at that moment, and so do the world rules", asy
   const rcon = { send } as unknown as Parameters<typeof setWorldRules>[0];
   expect(await setWorldRules(rcon, () => savedStart(db, "survival"), ["pvp", "keepInventory"])).toEqual({ pvp: "set", keepInventory: "set" });
   expect(new Set(sent)).toEqual(new Set(["pvp false"]));
+
+  // Only while it is on, also where the settings say no whitelist.
+  saveSettings(db, "survival", { game: { whitelist: false } }, null);
+  for (const [since, line] of [["NULL", "white-list=false"], ["7", "white-list=true"]]) {
+    db.exec(`INSERT OR REPLACE INTO maintenance (server, since, message, players, holds) VALUES ('survival', ${since}, '', '[]', 1)`);
+    expect(serverProperties(savedStart(db, "survival"), "x").split("\n")).toContain(line);
+  }
 
   db.exec("UPDATE servers SET removedAt = 1");
   for (const id of ["survival", "invented"]) expect(() => savedStart(db, id)).toThrow("not there any more");

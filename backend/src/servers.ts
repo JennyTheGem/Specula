@@ -16,7 +16,7 @@ import { readSettings, type Settings } from "./settings.ts";
 import { shownPlaying } from "./whoPlays.ts";
 
 type Ran = { game: GameSettings; version: string };
-type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; ranWith: string | null; online: string | null };
+type Row = { id: string; name: string; type: ServerType; version: string; memory: number; port: number | null; createdAt: number; state: ServerState; stateSince: number | null; trouble: Trouble | null; restartAfterCrash: number; nextTryAt: number | null; ranWith: string | null; online: string | null; maintenance: number | null };
 
 /** Whether something that is saved only counts from the next start on. */
 function waits(ran: Ran, game: GameSettings, version: string) {
@@ -108,7 +108,7 @@ function bannedOf(rows: BanRow[]): Ban[] {
 }
 
 /** What a server is right now, with everything on it. serverControl.ts writes its state and who plays. */
-const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online }: Row, { join, game }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
+const serverOf = ({ id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, maintenance }: Row, { join, game, maintenance: always }: Settings, commands: SavedCommand[], whitelist: Player[], banned: Ban[], operators: Player[], discordNames: Server["discordNames"], requests: JoinRequest[], links: JoinLink[], backups: Backup[], { publicUrl }: Config, ran: Ran | null = ranWith === null ? null : JSON.parse(ranWith)): Server => ({
   id,
   name,
   type,
@@ -142,13 +142,13 @@ const serverOf = ({ id, name, type, version, memory, port, createdAt, state, sta
   restored: null,
   map: null,
   countdown: null,
-  maintenance: null,
+  maintenance: maintenance === null ? null : { since: maintenance, always },
   commands,
   nextJob: null,
   mods: null,
 });
 
-const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online FROM servers WHERE removedAt IS NULL";
+const THERE = "SELECT id, name, type, version, memory, port, createdAt, state, stateSince, trouble, restartAfterCrash, nextTryAt, ranWith, online, (SELECT since FROM maintenance WHERE server = servers.id) AS maintenance FROM servers WHERE removedAt IS NULL";
 type Known = Pick<Parts, "db" | "config" | "clock">;
 function readServer({ db, config, clock }: Known, row: Row): Server {
   const whitelist = whitelistOf(db, row.id);

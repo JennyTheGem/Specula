@@ -27,6 +27,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
     INSERT INTO declines VALUES ('one', '1', 0), ('one-2', '1', 0);
     INSERT INTO bans (server, uuid, name, source) VALUES ('one', '${"1".repeat(36)}', 'Mossfox', 'Rcon'), ('one-2', '${"1".repeat(36)}', 'Mossfox', 'Rcon');
     INSERT INTO operators VALUES ('one', '${"1".repeat(36)}', 'Mossfox'), ('one-2', '${"1".repeat(36)}', 'Mossfox');
+    INSERT INTO maintenance VALUES ('one', 1, 1, '', '[]', 1), ('one-2', NULL, NULL, '', '[]', 0);
     INSERT INTO banTries VALUES ('one', 'u', ''), ('one-2', 'u', '');
     INSERT INTO playerMessages (server, discordId, uuid, name, accepted, language, at) VALUES ('one', '1', 'u', 'Mossfox', 1, 'en', 0), ('one-2', '1', 'u', 'Mossfox', 1, 'en', 0);
     INSERT INTO settings VALUES ('one', 'join', '{}'), ('one', 'discord', '{}'), ('one-2', 'join', '{}');
@@ -43,7 +44,7 @@ test("a removed server keeps its row and the log, everything else of it goes, an
   expect(db.prepare("SELECT id FROM commands").pluck().all()).toEqual(["c2"]);
   expect(db.prepare("SELECT server FROM joinLinks").pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT server FROM joinRequests").pluck().all()).toEqual(["one-2"]);
-  for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
+  for (const table of ["whitelist", "seenPlayers", "discordNames", "declines", "joinAnswers", "bans", "banTries", "playerMessages", "operators", "maintenance"]) expect(db.prepare(`SELECT server FROM ${table}`).pluck().all()).toEqual(["one-2"]);
   expect(db.prepare("SELECT purpose FROM secrets").pluck().all()).toEqual(["rconPassword one-2"]);
   expect(db.prepare("SELECT server FROM activity").pluck().all()).toEqual(["one"]);
   expect(db.prepare("SELECT server, number FROM backups").raw().all()).toEqual([["one", 3]]);

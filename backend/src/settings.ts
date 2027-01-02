@@ -1,6 +1,7 @@
 import type { SettingsTab } from "../../shared/activity.ts";
 import { DEFAULT_GAME, DEFAULT_RULES, isFixed, isFixedValue, isGameValue, type Game, type GameSettings, type WorldRules } from "../../shared/game.ts";
 import { checkJoinPage, DEFAULT_JOIN_PAGE, type JoinPage } from "../../shared/joinPage.ts";
+import type { AlwaysJoin } from "../../shared/server.ts";
 import { checkServerDiscord, DEFAULT_SERVER_DISCORD, type ServerDiscord } from "../../shared/serverDiscord.ts";
 import type { SeenBot } from "./bot/bot.ts";
 import type { Db } from "./db.ts";
@@ -54,6 +55,15 @@ export const SECTIONS = {
     },
     tab: "minecraft",
   }),
+  maintenance: section<AlwaysJoin>({
+    first: { operators: true, admins: true },
+    check(changes, before) {
+      const next = { ...before, ...changes };
+      if (!Object.values(next).every((on) => typeof on === "boolean")) throw new Error("always is on or off");
+      return next;
+    },
+    tab: "general",
+  }),
 };
 type Name = keyof typeof SECTIONS;
 export type Settings = { [Key in Name]: (typeof SECTIONS)[Key]["first"] };
@@ -105,12 +115,12 @@ export function readSettings(db: Db, server: string): Settings {
 
 /** What a start and the world rules go by, as it is saved right now: for prepareStart as it is, for setWorldRules as `() => savedStart(db, id)`. */
 export function savedStart(db: Db, server: string): StartsWith & Pick<Settings, "game" | "rules"> {
-  const version = db.prepare<[string], string>("SELECT version FROM servers WHERE id = ? AND removedAt IS NULL").pluck().get(server);
+  const row = db.prepare<[string], { version: string; maintenance: number }>("SELECT version, EXISTS (SELECT 1 FROM maintenance WHERE server = servers.id AND since IS NOT NULL) AS maintenance FROM servers WHERE id = ? AND removedAt IS NULL").get(server);
   // The defaults would count for it.
-  if (version === undefined) throw new Error("This server is not there any more.");
+  if (!row) throw new Error("This server is not there any more.");
   const { game, rules } = readSettings(db, server);
-  // There are no own jars and no maintenance here yet.
-  return { game, rules, version, ownJar: false, maintenance: false };
+  // There are no own jars here yet.
+  return { game, rules, version: row.version, ownJar: false, maintenance: row.maintenance === 1 };
 }
 
 /** Saves all of changes or throws the Refusal. Only inside sessions.change. Returns which sections had one. */

@@ -53,7 +53,7 @@ const INVALID = [400, { error: "invalid" }];
 test("a change is saved, answered whole, and everything else stays", async () => {
   const { read, save, parts } = await filled();
   const first = await read();
-  expect(first).toEqual({ join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES });
+  expect(first).toEqual({ join: DEFAULT_JOIN_PAGE, discord: DEFAULT_SERVER_DISCORD, game: DEFAULT_GAME, rules: DEFAULT_RULES, maintenance: { operators: true, admins: true } });
   const discord = { ...DEFAULT_SERVER_DISCORD, guild: id(10), channel: id(11), role: id(12), whitelist: false, events: { ...EVENTS, backup: false } };
   const [status, saved] = await save({ discord: { guild: id(10), channel: id(11), role: id(12), whitelist: false, events: discord.events }, ...withText({ heading: "Hello" }) });
   expect([status, saved.discord]).toEqual([200, discord]);
@@ -103,6 +103,7 @@ const WRONG: [name: string, changes: object | string][] = [
   ...["http://packs.example.org/a.zip", `https://packs.example.org/${"x".repeat(500)}`, "https://packs.example.org/a b", 5, null].map((value): [string, object] => ["a resource pack", { game: { resourcePack: value } }]),
   ...["difficulty", "gameMode"].flatMap((key) => ["constructor", "", 1, null].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { game: { [key]: value } }])),
   ...["", 5, {}, "https://example.org/x.png", testIcon().slice(0, -8), junkIcon()].map((value): [string, object] => ["an icon", { game: { icon: value } }]),
+  ...["operators", "admins"].flatMap((key) => [null, 1, "true"].map((value): [string, object] => [`${key} as ${JSON.stringify(value)}`, { maintenance: { [key]: value } }])),
   ["a text that is none", withText({ heading: 5 })],
   ["only one language", { join: { texts: { en: TEXTS.en } } }],
 ];

@@ -32,6 +32,8 @@ test("a refusal is its code, and is no error for the log", async () => {
   app.get("/taken", { config }, () => {
     throw new Refusal("taken");
   });
+  app.get("/nobody", { config }, () => Promise.reject(new Refusal("noSuchPlayer", undefined, "Nobody99")));
+  expect((await app.inject("/nobody")).json()).toEqual({ error: "noSuchPlayer", player: "Nobody99" });
   const [wait, taken] = [await app.inject("/wait"), await app.inject("/taken")];
   expect([wait.statusCode, wait.body, taken.statusCode, taken.body]).toEqual([429, '{"error":"wait","waitFor":2000}', 409, '{"error":"taken"}']);
   expect(lines.filter((line) => line.includes('"level":50'))).toEqual([]);

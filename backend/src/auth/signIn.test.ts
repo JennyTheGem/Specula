@@ -31,8 +31,9 @@ async function filled({ settings = { N: 16, r: 1, p: 1 }, fails = false, limited
   const log: ActivityLog = {
     add(...line) {
       if (fails) throw new Error("the disk is full");
-      lines.push(line);
+      return lines.push(line);
     },
+    kicked() {},
   };
   const time = { now: Date.UTC(2026, 11, 27) };
   const all = await filledApp({ passwords, log, clock: () => time.now, ...(limited && { limits: createLimits(() => performance.now()) }) });

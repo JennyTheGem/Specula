@@ -5,8 +5,10 @@ import type { Db } from "./db.ts";
 import type { Clock, Parts } from "./parts.ts";
 
 export type ActivityLog = {
-  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Wrong passwords of ten minutes are one entry per account that counts them, apart for the sign in and for open sessions, and failed sign ins with unknown names are one for all. */
-  add(by: By, deed: Deed, server?: string): void;
+  /** Writes one entry. Call it in the transaction of the change, so both happen or none. server is its id. Wrong passwords of ten minutes are one entry per account that counts them, apart for the sign in and for open sessions, and failed sign ins with unknown names are one for all. Gives the id of the entry. */
+  add(by: By, deed: Deed, server?: string): number;
+  /** Writes into an entry of maintenance how many were kicked by now. */
+  kicked(entry: number, count: number): void;
 };
 
 const KEPT = KEEP_DAYS * 86_400_000;
@@ -57,6 +59,7 @@ export function createActivityLog(db: Db, clock: Clock, added = () => {}): Activ
   const earlier = db.prepare<[object], number | null>(`SELECT max(id) FROM activity WHERE ${SAME_TIME} AND account IS @account AND id <> @id`).pluck();
   const countUp = db.prepare(`UPDATE activity SET touched = 1 - touched, count = iif(id = @entry, coalesce(count, 1) + 1, count) WHERE ${SAME_TIME}`);
   const takeBack = db.prepare("DELETE FROM activity WHERE id = ?");
+  const setKicked = db.prepare("UPDATE activity SET details = json_set(details, '$.kicked', CAST(? AS INTEGER)) WHERE id = ?");
 
   const add = db.transaction((by: By, given: Deed, server?: string) => {
     const deed = given.kind === "command" ? { ...given, text: commandText(given.text) } : "name" in given ? { ...given, name: unlinked(given.name) } : given.kind === "banned" || given.kind === "kicked" ? { ...given, reason: unlinked(given.reason) } : given;
@@ -65,21 +68,26 @@ export function createActivityLog(db: Db, clock: Clock, added = () => {}): Activ
     const { id: account, name } = typeof by === "string" ? { id: null, name: by } : by;
     const details = Object.fromEntries((FIELDS.get(deed.kind) ?? []).map((field) => [field, (deed as Record<string, unknown>)[field]]));
     forget.run(now - KEPT);
-    const write = (length = 0) => insert.run(now, deed.kind, account, name, server ?? null, server === undefined ? null : (serverName.get(server) ?? server), JSON.stringify(details).padEnd(length), counted ? 1 : null).lastInsertRowid;
-    if (!counted) return void write();
+    const write = (length = 0) => insert.run(now, deed.kind, account, name, server ?? null, server === undefined ? null : (serverName.get(server) ?? server), JSON.stringify(details).padEnd(length), counted ? 1 : null).lastInsertRowid as number;
+    if (!counted) return write();
     // The time of a sign in would tell whether the name exists, so every try writes the same pages of the file: a new entry of the same size that goes again, and each one that counts now, also those of others.
     const id = write(100 - name.length - (account?.length ?? 0));
     const when = { id, account, kind: deed.kind, now, since: now - COUNT_FOR };
-    const entry = earlier.get(when)!;
+    const entry = earlier.get(when) ?? null;
     countUp.run({ ...when, entry });
     takeBack.run(id);
-    if (entry === null) write();
+    return entry ?? write();
   });
 
   forget.run(clock() - KEPT);
   return {
     add(...entry) {
-      add.immediate(...entry);
+      const id = add.immediate(...entry);
+      added();
+      return id;
+    },
+    kicked(entry, count) {
+      setKicked.run(count, entry);
       added();
     },
   };

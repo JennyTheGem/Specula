@@ -58,21 +58,23 @@ export const STATUS = {
 } as const;
 export type RefusalCode = keyof typeof STATUS;
 
-/** Throw it anywhere in a route: it undoes the transaction and answers { error: code }, with waitFor in ms when there is one. */
+/** Throw it anywhere in a route: it undoes the transaction and answers { error: code }, with waitFor in ms when there is one. player: whom it is about, when the call named several. */
 export class Refusal extends Error {
   readonly code: RefusalCode;
   readonly waitFor?: number;
-  constructor(code: RefusalCode, waitFor?: number) {
+  readonly player?: string;
+  constructor(code: RefusalCode, waitFor?: number, player?: string) {
     super(code);
     this.code = code;
     this.waitFor = waitFor;
+    this.player = player;
   }
 }
 
 /** The browser gets short codes only. The text of an inner error can hold paths and names from the host, so only the log gets it, also when a library such as the Docker client sets its own status. */
 export function errors(app: FastifyInstance) {
   app.setErrorHandler((error: FastifyError | Refusal | null, request, reply) => {
-    if (error instanceof Refusal) return reply.code(STATUS[error.code]).send({ error: error.code, waitFor: error.waitFor });
+    if (error instanceof Refusal) return reply.code(STATUS[error.code]).send({ error: error.code, waitFor: error.waitFor, player: error.player });
     const status = error?.statusCode ?? 500;
     if (status >= 400 && status < 500 && error?.code?.startsWith("FST_")) return reply.code(status).send({ error: "invalid" });
     // The body never came whole. No error of ours, and strangers could fill the disk with it.

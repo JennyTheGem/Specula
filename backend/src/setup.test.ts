@@ -264,7 +264,7 @@ test("an error on the way leaves nothing behind, and the setup can be sent again
   const { add } = parts.log;
   parts.log.add = (by, deed, server) => {
     if (deed.kind === "serverAdded") throw new Error("disk full");
-    add(by, deed, server);
+    return add(by, deed, server);
   };
   const { statusCode, headers } = await page.send("POST", "/api/setup", { ...VALUES, discordToken: TOKEN });
   expect([statusCode, headers["set-cookie"]]).toEqual([500, undefined]);

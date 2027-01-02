@@ -5,6 +5,7 @@ import { askAgain } from "./auth/gate.ts";
 import { forgetMessages } from "./bot/messages.ts";
 import { Refusal } from "./http/errors.ts";
 import { endDiscordLinks } from "./joinLinks.ts";
+import { planOf, rulesChanged } from "./maintenance.ts";
 import type { Parts } from "./parts.ts";
 import { serverNow } from "./servers.ts";
 import { isObject, readSettings, saveSettings, SECTIONS, type Settings, type SettingsChanges } from "./settings.ts";
@@ -32,12 +33,14 @@ type Asked = { Params: { server: string }; Body: SettingsChanges };
 
 /** The settings of one server. */
 export function serverSettings(app: FastifyInstance, parts: Parts) {
-  const { db, sessions, log, live, bot, control } = parts;
+  const { db, clock, sessions, log, live, bot, control, whitelist, kicks } = parts;
 
   app.get<Asked>(ADDRESS, { config: { access: { right: "manage" } } }, async ({ params }): Promise<Settings> => readSettings(db, params.server));
 
   app.patch<Asked>(ADDRESS, { config: { access: { right: "manage" } }, ...CHANGES }, async (request): Promise<Settings> => {
     const { server } = request.params;
+    // Whoever plays already counts as there before.
+    if (request.body.maintenance && planOf(db, server).since !== null) await kicks.see(server);
     return sessions.change(() => {
       const { account } = askAgain(parts, request);
       // Who may change only some of it.
@@ -45,7 +48,7 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
       const before = readSettings(db, server).discord;
       const may = maySave(account, server, request.body) && (guild === undefined || mayTie(account, server, guild, before.guild)) && (ban === undefined || mayBanThere(account, server, ban, before.ban));
       if (!may) throw new Refusal("forbidden");
-      const { joinNote, links, maxPlayers, restartNeeded } = serverNow(parts, server);
+      const was = serverNow(parts, server);
       const saved = saveSettings(db, server, request.body, bot.seen());
       if (saved.length === 0) return readSettings(db, server);
       if (saved.includes("discord")) {
@@ -57,9 +60,15 @@ export function serverSettings(app: FastifyInstance, parts: Parts) {
         }
       }
       if (saved.includes("game") || saved.includes("rules")) sessions.after(() => control.setRules(server));
+      // Who stands in the file of the game can be others now.
+      if (saved.includes("maintenance")) {
+        rulesChanged(db, server, clock());
+        sessions.after(() => void whitelist.look(server));
+      }
       live.send({ type: "settings", serverId: server });
       const now = serverNow(parts, server);
-      if (now.joinNote !== joinNote || now.maxPlayers !== maxPlayers || now.restartNeeded !== restartNeeded || (now.links === null) !== (links === null)) live.send({ type: "server", server: now });
+      const shown = ({ joinNote, maxPlayers, restartNeeded, links, maintenance }: typeof now) => JSON.stringify([joinNote, maxPlayers, restartNeeded, links === null, maintenance]);
+      if (shown(now) !== shown(was)) live.send({ type: "server", server: now });
       log.add(account, { kind: "settingsSaved", tabs: [...new Set(saved.map((name) => SECTIONS[name].tab))] }, server);
       return readSettings(db, server);
     });

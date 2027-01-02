@@ -92,7 +92,7 @@ export type ServerControl = ReturnType<typeof createServerControl>;
 
 /** Everything that happens to a server's container goes through here, nobody else calls the Docker helper. A server without a container is normal: its first start makes it. */
 export function createServerControl(
-  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators">,
+  { config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, joined }: Pick<Parts, "config" | "db" | "clock" | "sessions" | "secrets" | "live" | "log" | "logs" | "bot" | "skins" | "whitelist" | "bans" | "operators"> & { joined(id: string): void },
   { helper = config.helperSocket === null ? null : openDockerHelper(config.helperSocket), say = console.log, longestLook = 20_000, pause = 10_000, tries, again = { first: 1000, longest: 30_000 }, comeBack: waits = COME_BACK, crash = CRASH, rconPort = 25575, watch: times }: ControlOptions = {},
 ) {
   const row = db.prepare<[string], Kept>("SELECT type, version, loader, installer, memory, port, shouldRun, state, restartAfterCrash, crashTries, nextTryAt FROM servers WHERE id = ? AND removedAt IS NULL");
@@ -165,6 +165,7 @@ export function createServerControl(
   function plays(id: string, players: Listed[]) {
     // Before it is up the pages do not show them.
     if (notePlayers(db, id, players, clock(), skins.seen) && row.get(id)?.state !== "starting") live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
+    sessions.after(() => joined(id));
   }
 
   const watched = new Map<string, ReturnType<typeof watchServer>>();
@@ -194,7 +195,7 @@ export function createServerControl(
         heard = true;
       },
       isUp() {
-        if (row.get(id)?.state !== "starting") return;
+        if (row.get(id)?.state !== "starting") return whitelist.again(id);
         if (!heard) forgetPlayers.run(id);
         put(id, "online", { trouble, since });
         calmDown(id);

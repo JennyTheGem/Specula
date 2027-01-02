@@ -1,14 +1,20 @@
 import type { FastifyInstance } from "fastify";
 import { askAgain } from "./auth/gate.ts";
 import { Refusal } from "./http/errors.ts";
+import { planOf, rulesChanged } from "./maintenance.ts";
 import type { Player } from "./mojang.ts";
 import type { Parts } from "./parts.ts";
 
 const BODY = { body: { type: "object", additionalProperties: false, required: ["name"], properties: { name: { type: ["string", "null"] } } } };
 
 /** A name came or went: who can join during maintenance is part of every server's settings. */
-export function namesChanged({ db, live }: Parts) {
-  for (const serverId of db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck().all()) live.send({ type: "settings", serverId });
+export function namesChanged({ db, clock, live, sessions, whitelist }: Parts) {
+  for (const serverId of db.prepare<[], string>("SELECT id FROM servers WHERE removedAt IS NULL").pluck().all()) {
+    live.send({ type: "settings", serverId });
+    if (planOf(db, serverId).since === null) continue;
+    rulesChanged(db, serverId, clock());
+    sessions.after(() => void whitelist.look(serverId));
+  }
 }
 
 /** An overall admin's own name in Minecraft. */

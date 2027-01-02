@@ -12,6 +12,7 @@ import { createServerControl, type ControlOptions, type ServerControl } from "./
 import { createCookies, type Cookies } from "./http/cookies.ts";
 import { createKicks, type Kicks } from "./kicks.ts";
 import { createLive, type Live } from "./live.ts";
+import { createMaintenance, type Maintenance } from "./maintenance.ts";
 import { createMojang, type Mojang } from "./mojang.ts";
 import { createOperators, type Operators } from "./operators.ts";
 import { createOutside, type Outside } from "./outside.ts";
@@ -68,6 +69,8 @@ export type Parts = {
   kicks: Kicks;
   /** The copies of Specula's own database. */
   ownCopies: OwnCopies;
+  /** When only some may join. */
+  maintenance: Maintenance;
 };
 
 /** Builds the parts. Tests give their own clocks, cheaper scrypt settings, a Docker helper or a whole part. Production gives only config and db. */
@@ -85,7 +88,9 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
   const mojang = given.mojang ?? createMojang(outside, steady);
   const bans = given.bans ?? createBans({ config, db, clock, steady, sessions, live, log, skins, mojang, whitelist }, (id) => control.ownLine(id), docker);
   const operators = given.operators ?? createOperators({ config, db, clock, steady, sessions, live, skins, mojang }, (id) => control.ownLine(id), docker);
-  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators }, docker);
+  const control: ServerControl = given.control ?? createServerControl({ config, db, clock, sessions, secrets, live, log, logs, bot, skins, whitelist, bans, operators, joined: (id) => maintenance.joined(id) }, docker);
+  const kicks = given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker);
+  const maintenance: Maintenance = given.maintenance ?? createMaintenance({ db, config, clock, steady, live, log, whitelist, kicks });
   const ownCopies: OwnCopies = given.ownCopies ?? createOwnCopies({ db, config, clock, sessions, live, log });
   return {
     clock,
@@ -112,7 +117,8 @@ export function createParts({ scrypt, docker, ...given }: Pick<Parts, "config" |
     bans,
     operators,
     control,
-    kicks: given.kicks ?? createKicks({ db, steady, sessions, log, control }, docker),
+    kicks,
+    maintenance,
     ownCopies,
   };
 }

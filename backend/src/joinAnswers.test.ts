@@ -473,6 +473,7 @@ test("putting someone on the whitelist who was taken off it just now closes noth
   const page = await as("mira");
   await start();
   put([tom]);
+  game.names = ["TinkerTom"];
   game.deaf = true;
   expect([await page.call("PUT", "/api/servers/survival/whitelist/Mossfox"), asks().length]).toEqual([refused(503, "notTaken"), 2]);
 });

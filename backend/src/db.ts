@@ -439,6 +439,17 @@ export const migrations = [
     PRIMARY KEY (server, number)
   ) STRICT;
   `,
+  // Maintenance of each server, see maintenance.ts. players: uuid and name of each, as JSON. ruledAt: when who may join last changed.
+  `
+  CREATE TABLE maintenance (
+    server TEXT PRIMARY KEY REFERENCES servers (id) ON DELETE CASCADE,
+    since INTEGER,
+    ruledAt INTEGER,
+    message TEXT NOT NULL,
+    players TEXT NOT NULL,
+    holds INTEGER NOT NULL CHECK (holds = 1 OR (holds = 0 AND since IS NULL))
+  ) STRICT;
+  `,
 ];
 
 /** Only the user it runs as may read it. SQLite gives -wal and -shm the rights of the file, but a crash can have left older ones. Means something on Linux only. */

@@ -15,6 +15,7 @@ import { notFound, pages } from "./http/pages.ts";
 import { shield, shieldOptions } from "./http/shield.ts";
 import { events } from "./live.ts";
 import { kicks } from "./kicks.ts";
+import { maintenance } from "./maintenance.ts";
 import { minecraftName } from "./minecraftName.ts";
 import { operators } from "./operators.ts";
 import { owners } from "./owners.ts";
@@ -70,6 +71,7 @@ export function buildApp(parts: Parts, options: FastifyServerOptions = {}) {
   bans(app, parts);
   kicks(app, parts);
   operators(app, parts);
+  maintenance(app, parts);
   activity(app, parts);
   events(app, parts);
   pages(app, parts);

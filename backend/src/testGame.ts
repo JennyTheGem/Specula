@@ -28,7 +28,10 @@ export async function filled({ lists = QUICK.lists } = {}) {
   const bans = () => (existsSync(bansOf()) ? (JSON.parse(readFileSync(bansOf(), "utf8")) as { uuid: string; name: string }[]) : []);
   /** Somebody bans them in the game, or it does what Specula sent. */
   const banIn = ({ uuid, name }: { uuid: string; name: string }, reason = "", source = "Server") => writeFileSync(bansOf(), JSON.stringify([...bans(), { uuid, name, created: "2027-01-01 10:00:00 +0000", source, expires: "forever", reason }]));
-  const game = { names: [] as string[], deaf: false, mute: false, old: false, team: "", ran: [] as string[],
+  const game = { names: [] as string[],
+    /** Whether only those on the list get in, and who that is. */
+    isOn: true, letsIn: (name: string) => !game.isOn || game.operators.has(players.get(name.toLowerCase())?.uuid ?? "") || game.names.some((one) => samePlayer(one, name)),
+    deaf: false, mute: false, old: false, team: "", ran: [] as string[],
     /** In ms before each answer. */
     slow: 0,
     /** Whether it does what it is told about bans. */
@@ -92,6 +95,12 @@ export async function filled({ lists = QUICK.lists } = {}) {
       game.ran.push(text);
       if (game.mute) return true;
       if (own === "whitelist reload" && !game.deaf) game.names = list().map(({ name }) => name);
+      const [, turned] = /^whitelist (on|off)$/.exec(own) ?? [];
+      if (turned) {
+        const was = game.isOn;
+        if (!game.deaf) game.isOn = turned === "on";
+        return void socket.write(rconPacket(id, 0, game.deaf ? "No" : game.old ? `Turned ${turned} the whitelist` : `Whitelist is ${was === game.isOn ? "already" : "now"} turned ${turned}`)), true;
+      }
       const { length } = game.names;
       // Minecraft 1.12 says it in other words.
       const old = `There are ${length} (out of 3 seen) whitelisted players:${game.names.join(", ").replace(/, ([^,]*)$/, " and $1")}`;
@@ -112,7 +121,7 @@ export async function filled({ lists = QUICK.lists } = {}) {
     return player.name;
   });
   const docker = pretend({}, "127.0.0.1");
-  const load = () => (game.operators = new Map(existsSync(opsPath()) ? (JSON.parse(readFileSync(opsPath(), "utf8")) as Operator[]).map((one) => [one.uuid, one]) : []));
+  const load = () => (game.names = list().map(({ name }) => name), game.isOn = /^white-list=true$/m.test(readFileSync(pathOf("survival", "server.properties"), "utf8")), game.operators = new Map(existsSync(opsPath()) ? (JSON.parse(readFileSync(opsPath(), "utf8")) as Operator[]).map((one) => [one.uuid, one]) : []));
   const helper = { ...docker.helper, start: async (id: string) => (load(), await docker.helper.start(id)) };
   const said: string[] = [];
   const given = { config: { dataDir }, mojang: { playerCalled, nameOf }, docker: { ...QUICK, lists, helper, rconPort: rcon.port, say: (line: string) => void said.push(line) } };
