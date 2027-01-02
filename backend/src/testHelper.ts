@@ -20,9 +20,9 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
     if (error) throw error;
   };
   /** From one state into the next, as Docker does it. */
-  const turn = (id: string, running: boolean, exitCode: number | null) => {
+  const turn = (id: string, running: boolean, exitCode: number | null, outOfMemory = false) => {
     there.set(id, running);
-    says.set(id, { ...says.get(id), exitCode });
+    says.set(id, { ...says.get(id), exitCode, outOfMemory });
   };
   return {
     there,
@@ -37,7 +37,7 @@ export function pretend(containers: Record<string, boolean> = {}, address: strin
       return () => (held.delete(name), go());
     },
     /** It ends by itself. */
-    end: (id: string, exitCode = 0) => turn(id, false, exitCode),
+    end: (id: string, exitCode = 0, outOfMemory = false) => turn(id, false, exitCode, outOfMemory),
     helper: {
       async list() {
         await call("list");

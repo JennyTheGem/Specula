@@ -114,6 +114,8 @@ test("what went wrong with the last start or stop stays on the page, with the wa
   expect(alert()).toEqual([expect.stringContaining("SERVER_PORTS")]);
   tell("survival", { state: "offline", trouble: "unclean" });
   expect(alert()).toEqual([expect.stringContaining("the last minutes may be missing")]);
+  tell("survival", { state: "online", trouble: "outOfMemory" });
+  expect(alert()).toEqual(["Survival used all of its memory, so the system ended it. It needs a higher memory limit."]);
   tell("survival", { state: "starting", trouble: null });
   expect(alert()).toEqual([]);
   cleanup();
@@ -122,6 +124,8 @@ test("what went wrong with the last start or stop stays on the page, with the wa
   await screen.findByRole("heading", { level: 1, name: "Survival" });
   tell("survival", { state: "offline", trouble: "noPort" });
   expect(alert()).toEqual(["Survival did not start"]);
+  tell("survival", { state: "crashed", trouble: "outOfMemory" });
+  expect(alert()).toEqual([expect.stringContaining("used all of its memory"), "Survival stays down until an owner or an admin starts it."]);
 });
 
 test("one that hangs while it starts can be stopped from the dashboard and the menu, while the start still waits", async () => {

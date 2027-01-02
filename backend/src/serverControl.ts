@@ -138,10 +138,10 @@ export function createServerControl(
     if (!kept) throw new Error("This server is not there any more.");
     return kept;
   }
-  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = @trouble, shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
+  const write = db.prepare("UPDATE servers SET state = @state, stateSince = @since, trouble = iif(@trouble IS NULL AND @shouldRun IS NULL AND @state IN ('starting', 'online') AND trouble = 'outOfMemory', trouble, @trouble), shouldRun = coalesce(@shouldRun, shouldRun), crashTries = coalesce(@tries, iif(@shouldRun IS NULL, crashTries, 0)), nextTryAt = @nextTryAt, ranWith = iif(@fresh, NULL, ranWith), online = iif(@fresh OR (@state = 'stopping' AND state = 'starting'), NULL, online) WHERE id = @id AND removedAt IS NULL");
   /** Who is saved can be from before Specula started. */
   const forgetPlayers = db.prepare("UPDATE servers SET online = NULL WHERE id = ?");
-  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. Who plays on one that is starting counts only once it is up. */
+  /** Writes how it is now and tells the pages. shouldRun left out stays as it is, given it also ends the count of tries after a crash. A wait for the next try ends with every other state. fresh: what it ran with and who played does not count any more. That it ran out of memory stays until someone starts, stops or restarts it: the new tries after a crash would hide it within seconds. Who plays on one that is starting counts only once it is up. */
   function put(id: string, state: State, { trouble = null, shouldRun, since = clock(), fresh = state === "offline" || state === "crashed", tries = null, nextTryAt = null }: { trouble?: Trouble | null; shouldRun?: boolean; since?: number; fresh?: boolean; tries?: number | null; nextTryAt?: number | null } = {}) {
     if (!write.run({ id, state, since, trouble, shouldRun: shouldRun === undefined ? null : Number(shouldRun), fresh: Number(fresh), tries, nextTryAt }).changes) return;
     live.send({ type: "server", server: serverNow({ db, config, clock }, id) });
@@ -212,7 +212,7 @@ export function createServerControl(
           // Someone wanted it off, only Docker did not manage it back then.
           if (!kept.shouldRun) return hasStopped(id, "server", isClean(now, kept.state === "online"));
           const failed = deed !== null && kept.state === "starting";
-          hasCrashed(id, kept, failed ? by : "server", failed ? "startFailed" : "crashed");
+          hasCrashed(id, kept, failed ? by : "server", failed ? "startFailed" : "crashed", now?.outOfMemory ? "outOfMemory" : null);
         });
         watched.delete(id);
       },

@@ -82,6 +82,60 @@ test.each([0, 1])("one that never comes up and ends with %i is tried three more 
   expect([starts(), saved(), log()]).toEqual([4, ["crashed", 0, 0, false], ["startFailed adam", "staysDown server"]]);
 });
 
+test("a server that ran out of memory says so to everyone who sees it, also while it starts again and runs, until someone restarts it", async () => {
+  const { page, as, docker, until, now, log, again, parts } = await crashing();
+  const stream = await (await as("jonas")).listen();
+  await page.call(...POWER("start"));
+  await until("online");
+  docker.end("survival", 137, true);
+  await until("crashed");
+  await until("online");
+  expect(states(stream.heard())).toEqual([["offline", null], ["starting", null], ["online", null], ["crashed", "outOfMemory"], ["starting", "outOfMemory"], ["online", "outOfMemory"]]);
+  expect(log()).toEqual(["started adam", "crashed server"]);
+  parts.live.close();
+  // A start of Specula is nobody who did something about it.
+  const next = await again();
+  await next.control.begin();
+  await until("online");
+  expect(now()).toEqual(["online", 1, "outOfMemory"]);
+  next.control.power("survival", "restart", () => ({ id: "x", name: "adam" }) as never);
+  await until("online");
+  expect(now()).toEqual(["online", 1, null]);
+});
+
+test("one that runs out of memory while it starts is tried again too, then stays down with the reason, and another crash has none", async () => {
+  const { page, docker, log, now, starts, until, mute } = await crashing({ silent: true });
+  const { start } = docker.helper;
+  docker.helper.start = async (id) => (await start(id), docker.end(id, 137, true));
+  await page.call(...POWER("start"));
+  await expect.poll(() => log().at(-1)).toBe("staysDown server");
+  expect([now(), starts(), log()]).toEqual([["crashed", 0, "outOfMemory"], 4, ["startFailed adam", "staysDown server"]]);
+  docker.helper.start = start;
+  mute.on = false;
+  await page.call(...POWER("start"));
+  expect(now()[2]).toBeNull();
+  await until("online");
+  docker.end("survival", 1);
+  await until("crashed");
+  expect(now()[2]).toBeNull();
+});
+
+test("with more memory nothing says any more that it ran out of it, with less or the same it stays", async () => {
+  const { page, as, docker, until, now, parts } = await crashing({ crash: SLOW });
+  const stream = await (await as("jonas")).listen();
+  await page.call(...POWER("start"));
+  await until("online");
+  docker.end("survival", 137, true);
+  await until("crashed");
+  const save = async (general: object) => {
+    expect((await page.call("PATCH", "/api/servers/survival/settings", { general }))[0]).toBe(200);
+    return now()[2];
+  };
+  expect([await save({ memory: 4 }), await save({ cpu: 1 }), await save({ memory: 2 }), await save({ memory: 3 })]).toEqual(["outOfMemory", "outOfMemory", "outOfMemory", null]);
+  await expect.poll(() => states(stream.heard()).at(-1)).toEqual(["crashed", null]);
+  parts.live.close();
+});
+
 test("a try that Docker refuses counts, and says why", async () => {
   const { crashed, docker, now, starts, log, until } = await crashing();
   const went = crashed();

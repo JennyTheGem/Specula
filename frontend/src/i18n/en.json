@@ -222,6 +222,7 @@
     "trouble": {
       "unclean": "{{name}} did not stop cleanly, so the last minutes may be missing from its world.",
       "notStopped": "Docker could not stop {{name}}, so it is still running. Specula's log says why.",
+      "outOfMemory": "{{name}} used all of its memory, so the system ended it. It needs a higher memory limit.",
       "portTaken": "{{name}} did not start: another program on this machine uses its port.",
       "noPort": "{{name}} did not start: its port is not one of SERVER_PORTS in the .env file.",
       "noDocker": "{{name}} did not start: Specula cannot reach Docker right now.",

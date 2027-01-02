@@ -56,6 +56,8 @@ export default function ControlsPane({ server }: { server: Server }) {
   const { t, i18n } = useTranslation();
   const { id, name, state, trouble, memory, cpu, nextJob } = server;
   const running = state === "online";
+  // About how it ended, not why it is off: everyone reads it, and it can run again.
+  const ended = trouble === "unclean" || trouble === "outOfMemory";
   const manage = useCan(id)("manage");
   const power = useRunning()(powerKey(server));
   const restarting = power?.act === "restart";
@@ -108,7 +110,7 @@ export default function ControlsPane({ server }: { server: Server }) {
 
       {server.maintenance && <MaintenanceNote {...server.maintenance} />}
 
-      {trouble && <Alert tone={trouble === "unclean" ? "warning" : "danger"}>{t(manage || trouble === "unclean" ? `overview.trouble.${trouble}` : trouble === "notStopped" ? "power.stopFailed" : "power.startFailed", { name })}</Alert>}
+      {trouble && <Alert tone={ended ? "warning" : "danger"}>{t(manage || ended ? `overview.trouble.${trouble}` : trouble === "notStopped" ? "power.stopFailed" : "power.startFailed", { name })}</Alert>}
 
       {state === "crashed" && <CrashNote server={server} />}
 
