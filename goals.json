@@ -176,7 +176,6 @@
       "body": "Start, stop and restart, with a console that shows the log and takes commands. Docker kills a server 10 seconds after a stop, and a big world needs longer to save. One broken mod can also write the log without end and fill the disk and Specula's memory.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-01T15:33:12.210Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -324,7 +323,6 @@
       "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-01T22:11:54.457Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -359,7 +357,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. 0.24.10: the backend accepts and declines for real: an accept puts the player on the whitelist and closes every request for them, after a decline someone from Discord waits (1 hour, per server 0 to 168). Tried on Paper and Vanilla. Left: the buttons on the page, the bot's message after an answer, and a line on the Discord page why there is no command without PUBLIC_URL."
+      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. 0.24.10 and 0.27.0: the team accepts and declines for real, an accept puts the player on the whitelist and closes every request for them, after a decline someone from Discord waits (1 hour, per server 0 to 168). 0.27.1: a name typed after /whitelist is already in the form. 0.27.6: bans count everywhere. 0.28.0: the bot writes the player what came of their request, and nothing about a ban. Left: a line on the Discord page why there is no command without PUBLIC_URL, and someone banned in the game can still be accepted for up to 10 seconds. On 2027-01-02 the owner saw the whole way in the real Discord, the message after an answer too."
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -368,7 +366,6 @@
       "body": "The bot makes its category and channels by itself, nobody types in ids. The right it needs for that can delete every channel of a Discord server for good, so it must never touch one it did not make. A new bot can also be added by strangers to a Discord server that looks like yours.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-01T16:20:28.474Z",
       "size": "M",
       "pointers": {
         "depends": [
@@ -530,7 +527,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. Tried on Paper and Vanilla, newest and 1.20.1. Still open: ban, unban, kick, teleport, gamemode, and everything about maintenance."
+      "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. 0.27.7: the backend bans and unbans for real, by id, also for a time, with the server on or off, and takes over what operators ban in the game. An empty or broken ban list is written again before a start. Tried on Paper and Vanilla, newest and 1.20.1. Kick is built and in review. Still open: the buttons on the page for ban, unban and kick, then teleport, gamemode, and everything about maintenance."
     },
     {
       "id": "live-minimap-via-bluemap-replaces-dynmap",
@@ -881,7 +878,6 @@
       "body": "Asked for by the owner on 2026-12-27: after the password the sign in asks for a code from an authenticator app, each account turns it on for itself, admins can require it. It breaks most easily between password and code, and where it is turned on or off. Someone at an open session could lock the real person out with their own phone, and a lost key could turn it off for everyone without a word.",
       "phase": "later",
       "status": "planned",
-      "working": "2027-01-01T19:58:23.332Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -1117,7 +1113,6 @@
       "body": "Looked up on 2026-12-27: from 1.21.9 on PvP, monsters, Nether and command blocks are world rules and no longer in server.properties, all on by default. From 1.21.11 on all rules have new names. Without a table an update turns PvP on, and the page still says off.",
       "phase": "later",
       "status": "partial",
-      "working": "2027-01-01T14:24:05.795Z",
       "size": "S",
       "pointers": {
         "files": [
@@ -2626,7 +2621,7 @@
       "body": "The pages and all rules run on sample data since 0.17.2. The backend has to do the same for real: makeLink, endLink, invite, requestJoin and joinAnswer.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-02T00:38:20.512Z",
+      "working": "2027-01-02T11:45:10.136Z",
       "size": "L",
       "scope": [
         "backend"
@@ -3264,6 +3259,7 @@
       "body": "Decided by the owner on 2027-01-02. The whitelist command needs PUBLIC_URL for its link, and npm run docker refuses every PUBLIC_URL with Docker Desktop, because a mod could claim any address there and get past the limit on password tries. So nobody can try it in Docker on a Windows or Mac computer.",
       "phase": "now",
       "status": "planned",
+      "working": "2027-01-02T01:34:43.263Z",
       "size": "M",
       "scope": [
         "backend"
