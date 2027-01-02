@@ -358,7 +358,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. Left: accept and decline with the wait after it (built, in its checks), the bot's message after it (next), and a line on the Discord page why there is no command without PUBLIC_URL."
+      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. 0.24.10: the backend accepts and declines for real: an accept puts the player on the whitelist and closes every request for them, after a decline someone from Discord waits (1 hour, per server 0 to 168). Tried on Paper and Vanilla. Left: the buttons on the page, the bot's message after an answer, and a line on the Discord page why there is no command without PUBLIC_URL."
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -396,7 +396,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.19.78 and 0.19.79: the bot makes its category and channels and deletes only its own status channels. 0.20.10: the Discord page works on the real backend and the invite asks for the four rights. 0.24.3: the page warns while anyone can add the bot, and Discord servers of the same name show their id. On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. Open: the status channel's name while the server runs (being built), and a second Discord account that cannot add the bot."
+      "note": "The bot makes its category and channels and deletes only its own status channels (0.19.79), the Discord page works on the real backend and the invite asks for the four rights (0.20.10), the page warns while anyone can add the bot and same names show their id (0.24.3), the status channel's name follows the server (0.25.0). On 2027-01-01 tried in a real Discord server: category and both channels appear, the message channel is closed for members, the status channel goes and comes back with its switch. Open, both only on the real Discord: the renaming while a server runs, and a second account that cannot add the bot."
     },
     {
       "id": "discord-status-notifications-crash-backup-start",
@@ -436,8 +436,7 @@
       "title": "Live status voice channel per server",
       "body": "Live status voice channel per server, renamed on a poll timer (every 5-10 min) to show online/offline + player count, respecting Discord's 2-renames/10min limit",
       "phase": "now",
-      "status": "planned",
-      "working": "2027-01-01T22:54:23.740Z",
+      "status": "done",
       "pointers": {
         "depends": [
           "bot-auto-creates-needed-discord-channels",
@@ -448,7 +447,8 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02",
+      "note": "0.25.0: the voice channel's name shows '🟢 survival: 5/20', online without a number while nobody knows it, or '🔴 survival: offline', also after a crash. Online and offline within seconds, the number at most once in 10 minutes because of Discord's limit. Shown with a made up Discord, how the real one counts renames was not checked."
     },
     {
       "id": "backups-create-list-download-delete-zip-tar",
@@ -498,7 +498,7 @@
       "body": "Minecraft's lists go by id (UUID), its commands by name. After a name change a removal or an unban hits nobody or the wrong person, and the game only says so in a line of text. The lists also live twice, in the game's files and in Specula, and an empty ban file lets everyone back in.",
       "phase": "now",
       "status": "partial",
-      "working": "2027-01-01T22:23:50.420Z",
+      "working": "2027-01-02T00:15:27.142Z",
       "size": "L",
       "pointers": {
         "depends": [
@@ -528,7 +528,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "note": "0.22.0: the whitelist is real, by id, both ways between Specula and the game's file. Tried on Paper and Vanilla, newest and 1.20.1. Still open: ban, unban, kick, teleport, gamemode, and everything about maintenance."
     },
     {
@@ -3212,6 +3212,42 @@
           "Without one: an empty field, as today.",
           "A name with spaces, @a, HTML or 200 characters: a link and an empty field.",
           "A banned or listed name gets the same answer in Discord as any other."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "the-discord-bot-starts-with-docker-by-default",
+      "section": 1,
+      "title": "The Discord bot starts with Docker by default",
+      "body": "Asked for by the owner on 2027-01-02: the bot is opt out, not opt in. Today it needs COMPOSE_PROFILES=bot in .env, nothing says so, and whoever types a token in the setup waits for a bot that never comes.",
+      "phase": "now",
+      "status": "planned",
+      "working": "2027-01-02T00:24:03.420Z",
+      "size": "S",
+      "scope": [
+        "bot"
+      ],
+      "pointers": {
+        "files": [
+          "compose.yaml",
+          ".env.example",
+          "docs/docker.md",
+          "scripts/check-docker.mjs"
+        ],
+        "how": [
+          "npm run docker and docker compose up start the bot like the rest. Without a token it only waits, as it does now, and uses next to nothing.",
+          "One line in .env turns it off, with a name that says what it does, and .env.example and docs/docker.md show it. COMPOSE_PROFILES stays free for the proxy.",
+          "An .env that has COMPOSE_PROFILES=bot already goes on working and needs no change.",
+          "Turned off later: the next start also takes away the container that runs. A bot that is off or broken never keeps Specula from starting.",
+          "docs/docker.md says not to run it in Docker and with npm run dev:bot at once with the same token."
+        ],
+        "check": [
+          "An empty .env and npm run docker: the bot runs and waits for a token, and Specula is up.",
+          "With the line that turns it off: no bot, also when one ran before.",
+          "An old .env with COMPOSE_PROFILES=bot: one bot, no warning.",
+          "The Docker job on GitHub sees the bot container without a profile."
         ]
       },
       "created": "2027-01-02",
