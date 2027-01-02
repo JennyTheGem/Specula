@@ -16,9 +16,8 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `guided-first-run-web-setup-wizard-discord-bot` Guided first-run web setup wizard (Discord bot token, first server config, owner account) (next)
 - `dockerized-setup-docker-compose-bundles` Docker setup: one line installs Specula, the same line updates it (next)
 - `server-start-stop-restart-with-live-console-rcon` Server start/stop/restart with live console + RCON (now, partial)
-- `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (later)
+- `per-server-resource-limits-memory-cpu-caps-so` Per-server resource limits (memory/CPU caps) so servers can't starve each other (later, working on)
 - `crash-handling-auto-restart-by-default` Crash handling: auto-restart by default (next, working on)
-- `whitelist-flow` Whitelist flow, with limits and without banned people (now, partial, working on)
 - `bot-auto-creates-needed-discord-channels` The bot makes its own Discord channels, with few rights and only in your Discord servers (now, partial)
 - `discord-status-notifications-crash-backup-start` Discord messages about crash, backup, start and stop, closed for members at first (later)
 - `backups-create-list-download-delete-zip-tar` Backups: create, list, download and delete (tar.gz), local disk only (next)
@@ -60,7 +59,7 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `quick-search-with-ctrl-k` Quick search with Ctrl+K (later)
 - `mod-and-plugin-upload` Backend: mods and plugins on a server (later)
 - `backend-server-icon` Backend: a server's icon has its own address (later)
-- `backend-operators` Backend: operators from Minecraft's own list (later, working on)
+- `backend-operators` Backend: operators from Minecraft's own list (later)
 - `world-rules-in-extra-dimensions-on-paper` World rules in extra dimensions on Paper (later)
 - `saving-the-minecraft-name-and-ending-sessions` Saving the Minecraft name and ending sessions also say which account they are for (later)
 - `a-player-whose-name-specula-cannot-use-stays` A player whose name Specula cannot use stays shown after they left (later)
@@ -72,8 +71,12 @@ Open work only. Full item: `upgo show <id>`. Any slice: `upgo list --phase later
 - `the-page-says-why-a-server-stays-off-with-a` The page says why a server stays off with a broken ban list (later)
 - `specula-ends-while-the-game-is-asked-the-player` Specula ends while the game is asked: the player is in, but nothing says so (later)
 - `maintenance-form-says-who-reads-the-text` Maintenance form says on every type who reads the text (later)
-- `backend-maintenance-also-while-the-server-is-off` Backend: maintenance, also while the server is off (next)
+- `backend-maintenance-also-while-the-server-is-off` Backend: maintenance, also while the server is off (next, working on)
 - `the-status-channel-in-discord-shows-maintenance` The status channel in Discord shows maintenance (next)
+- `two-operators-with-the-same-name-taking-one` Two operators with the same name: taking one away after a lost answer can hit the other (later)
+- `while-a-whole-group-joins-by-one-link-the-team` While a whole group joins by one link, the team can still look up players (later)
+- `backend-a-player-s-page-and-when-people-play` Backend: a player's page and when people play (next)
+- `paper-and-purpur-show-the-text-of-maintenance` Paper and Purpur show the text of maintenance to everyone who tries to join (next)
 
 ## 2. Phase 2: Hosting panel expansion
 

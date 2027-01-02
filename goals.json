@@ -261,6 +261,7 @@
       "body": "The number people type is the limit of the whole container. Java needs a part of it for itself, else the system kills the server as soon as many chunks are loaded. Without a rule for swap a server may take the same amount again on the disk and slow down all others.",
       "phase": "later",
       "status": "planned",
+      "working": "2027-01-02T12:53:22.102Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -283,7 +284,7 @@
         ]
       },
       "created": "2026-12-26",
-      "updated": "2027-01-01"
+      "updated": "2027-01-02"
     },
     {
       "id": "crash-handling-auto-restart-by-default",
@@ -292,7 +293,7 @@
       "body": "A crashed server starts again by itself, with a switch per server. One that crashes at every start would do that forever and slow down all others. Minecraft can end with exit code 0 after a crash too, so the code says nothing.",
       "phase": "next",
       "status": "planned",
-      "working": "2027-01-02T11:46:53.126Z",
+      "working": "2027-01-02T13:22:10.650Z",
       "size": "S",
       "pointers": {
         "depends": [
@@ -323,8 +324,7 @@
       "title": "Whitelist flow, with limits and without banned people",
       "body": "/whitelist in Discord gives a player a private link that lives 5 minutes and works once, the page for it runs on sample data and the rules are in docs/agents/join.md, From Discord. Without limits one person can test who is on the whitelist and use up Mojang's limit for the whole VPS. A helper cannot see bans, so today they can let a banned player back in without knowing.",
       "phase": "now",
-      "status": "partial",
-      "working": "2027-01-02T11:47:50.675Z",
+      "status": "done",
       "size": "L",
       "pointers": {
         "depends": [
@@ -359,7 +359,7 @@
       },
       "created": "2026-12-26",
       "updated": "2027-01-02",
-      "note": "0.21.8: a join link from Discord opens the real sign-up page, and the request shows in the dashboard at once, with limits. 0.24.0: /whitelist in Discord gives that link, in English and German, with a choice when several servers share one Discord server. 0.24.10 and 0.27.0: the team accepts and declines for real, an accept puts the player on the whitelist and closes every request for them, after a decline someone from Discord waits (1 hour, per server 0 to 168). 0.27.1: a name typed after /whitelist is already in the form. 0.27.6: bans count everywhere. 0.28.0: the bot writes the player what came of their request, and nothing about a ban. Left: a line on the Discord page why there is no command without PUBLIC_URL, and someone banned in the game can still be accepted for up to 10 seconds. On 2027-01-02 the owner saw the whole way in the real Discord, the message after an answer too."
+      "note": "/whitelist in Discord works from the command to the answer: a private link, in two languages, a choice with several servers, the name typed after it in the form, limits for names and lookups, accept and decline by the team, a wait after a decline, bans that count everywhere, also one made in the game a moment ago (0.29.4), the bot's message after the answer (0.28.0), and the Discord page says why there is no command without a PUBLIC_URL (0.29.2). Seen by the owner in the real Discord on 2027-01-02."
     },
     {
       "id": "bot-auto-creates-needed-discord-channels",
@@ -3032,7 +3032,6 @@
       "body": "The page shows Server.operators and can take operator away. The real backend always sends an empty list and has no call for it yet.",
       "phase": "later",
       "status": "planned",
-      "working": "2027-01-02T00:47:16.064Z",
       "size": "M",
       "pointers": {
         "how": [
@@ -3415,6 +3414,7 @@
       "body": "The page has the maintenance switch on sample data only, on a real install it does nothing. Asked for by the owner on 2027-01-02: the server does not have to be on for it.",
       "phase": "next",
       "status": "planned",
+      "working": "2027-01-02T13:28:13.194Z",
       "size": "L",
       "scope": [
         "backend",
@@ -3470,6 +3470,98 @@
         ],
         "check": [
           "With a made up Discord: on and off while the server is online, offline and crashed, and a start during maintenance changes nothing in the name."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "two-operators-with-the-same-name-taking-one",
+      "section": 1,
+      "title": "Two operators with the same name: taking one away after a lost answer can hit the other",
+      "body": "When an account is changed or removed, the page also takes operator away. Two operators of one name on a server and a lost answer: Try again sends the name, which by then is the other one. A clean repair needs the id of the player in the page, not only the name.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "frontend/src/operators.ts"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "while-a-whole-group-joins-by-one-link-the-team",
+      "section": 1,
+      "title": "While a whole group joins by one link, the team can still look up players",
+      "body": "Names are looked up at Mojang at most 30 times a minute for all of Specula. When 30 people send the form of one link at the same moment, somebody from the team who puts a player on the whitelist by hand reads 'too many names' for up to a minute. Keep a few lookups for the team.",
+      "phase": "later",
+      "status": "planned",
+      "size": "S",
+      "pointers": {
+        "files": [
+          "backend/src/mojang.ts"
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "backend-a-player-s-page-and-when-people-play",
+      "section": 1,
+      "title": "Backend: a player's page and when people play",
+      "body": "On a real install the page of a player and the chart of when people play still say that they are not built (player, playHours and forgetPlayer in frontend/src/api/real.ts). The pages themselves are finished on sample data.",
+      "phase": "next",
+      "status": "planned",
+      "size": "L",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "files": [
+          "frontend/src/api/real.ts",
+          "docs/agents/players.md",
+          "backend/src/whoPlays.ts"
+        ],
+        "depends": [
+          "player-list-kick-ban-teleport-gamemode-toggle"
+        ],
+        "how": [
+          "Everything as decided in docs/agents/players.md: the hours, what is kept and for how long, who sees what, and forgetting someone.",
+          "In parts that each work: the hours someone played with the chart, then the page of a player, then forgetting someone with its security review."
+        ],
+        "check": [
+          "On a real server: someone plays, and their page and the chart show it, also after a restart of Specula. A helper sees only what the rules give them.",
+          "Someone who was forgotten is in no table any more."
+        ]
+      },
+      "created": "2027-01-02",
+      "updated": "2027-01-02"
+    },
+    {
+      "id": "paper-and-purpur-show-the-text-of-maintenance",
+      "section": 1,
+      "title": "Paper and Purpur show the text of maintenance to everyone who tries to join",
+      "body": "Minecraft answers with its own whitelist line. Only Paper and Purpur can swap it. Until this is built the form says for every type that only kicked players read the text.",
+      "phase": "next",
+      "status": "planned",
+      "size": "S",
+      "scope": [
+        "backend",
+        "frontend"
+      ],
+      "pointers": {
+        "depends": [
+          "backend-maintenance-also-while-the-server-is-off"
+        ],
+        "how": [
+          "As decided in docs/agents/server-pages.md, Maintenance: written into the file of Paper before a start while maintenance is on, and the old text comes back after it. Look up first which file and key each version really uses.",
+          "The text is escaped for the file and for Paper's own tags, so a typed text can break neither."
+        ],
+        "check": [
+          "On a real Paper: try to join during maintenance, the text shows. After maintenance and a restart the old text is back, and everything else in that file is as before."
         ]
       },
       "created": "2027-01-02",
